@@ -6,11 +6,15 @@ const nextConfig = {
   // output: "export",
   trailingSlash: true,
 
-  // Proxy all /api/* requests to Express backend — runs before pages/api/ resolution
+  // Proxy /api/* requests to the Express backend — runs before pages/api/
+  // resolution. EXCEPTION: /api/ai-vaidya/* is served by Next.js itself
+  // (pages/api/ai-vaidya/*); the Express backend has no AI-Vaidya endpoints,
+  // so it must NOT be proxied or every assistant query would 404. The negative
+  // lookahead keeps everything else (auth, patient, doctor, …) proxied.
   async rewrites() {
     return {
       beforeFiles: [
-        { source: '/api/:path*', destination: `${BACKEND_URL}/api/:path*` },
+        { source: '/api/:path((?!ai-vaidya/).*)', destination: `${BACKEND_URL}/api/:path` },
       ],
     };
   },

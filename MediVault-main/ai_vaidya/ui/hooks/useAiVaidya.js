@@ -6,7 +6,9 @@ import { useState, useCallback, useRef } from 'react';
 // not the external backend URL stored in apiClient's baseURL.
 async function postAiVaidyaQuery(payload) {
   const token = typeof window !== 'undefined' ? localStorage.getItem('mv_token') : null;
-  const res = await fetch('/api/ai-vaidya/query', {
+  // Trailing slash matches next.config `trailingSlash: true`, so the POST hits
+  // the route directly instead of being 308-redirected (which can drop the body).
+  const res = await fetch('/api/ai-vaidya/query/', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
