@@ -118,14 +118,31 @@ Query: "${query.slice(0, 500)}"`;
 }
 
 /**
+ * Per-portal default intent used when the heuristic can't confidently match a
+ * keyword. Must be an intent that lives in each portal's `allowed_intents`,
+ * otherwise a legitimate query would be wrongly blocked when the classifier LLM
+ * is unavailable (e.g. Groq rate-limited). Patient's general_medicine_query is
+ * NOT allowed on clinical portals, so each portal needs its own safe default.
+ */
+const PORTAL_DEFAULT_INTENT = {
+  patient: 'general_medicine_query',
+  doctor: 'clinical_case_analysis',
+  hospital: 'clinical_case_analysis',
+  admin: 'system_analytics',
+  researcher: 'research_literature',
+  lab: 'lab_interpretation',
+};
+
+/**
  * Heuristic fallback when Groq is unavailable.
  */
 function buildFallbackClassification(query, portalId) {
   const lower = query.toLowerCase();
   const isDoctor = ['doctor', 'hospital'].includes(portalId);
 
-  // Simple keyword matching
-  let intent = 'general_medicine_query';
+  // Simple keyword matching — start from a portal-appropriate default so that,
+  // when no keyword matches, the query isn't blocked by the portal policy.
+  let intent = PORTAL_DEFAULT_INTENT[portalId] || 'general_medicine_query';
   if (/symptom|fever|pain|ache|hurt|sick|ill|nausea|vomit|diarr|cough|breathe/.test(lower)) {
     intent = 'symptom_guidance';
   } else if (/soap|note|differential|diagnos|risk score|stratif/.test(lower) && isDoctor) {
@@ -140,6 +157,15 @@ function buildFallbackClassification(query, portalId) {
     intent = isDoctor ? 'ward_summary' : 'medication_guidance';
   } else if (/diet|exercise|lifestyle|sleep|weight|nutrition/.test(lower)) {
     intent = 'lifestyle_advice';
+  }
+
+  // Final guard: several keyword branches yield patient-oriented intents
+  // (symptom_guidance, lifestyle_advice, ward_summary…) that aren't in every
+  // portal's allowed list. If the chosen intent isn't permitted here, remap to
+  // the portal's safe default so a legitimate query is never wrongly blocked
+  // while the classifier LLM is unavailable.
+  if (!checkIntentAllowed(intent, portalId) && PORTAL_DEFAULT_INTENT[portalId]) {
+    intent = PORTAL_DEFAULT_INTENT[portalId];
   }
 
   const isHindi = /[^\u0000-\u007F]/.test(query) || /\b(kya|hai|mujhe|mere|paas|jana|chahiye|dard|bukhar|dawa)\b/i.test(query);

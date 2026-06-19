@@ -156,7 +156,9 @@ async function callGroq({ modelName, systemPrompt, userMessage, conversationHist
 
 /**
  * Retry a function up to `retries` times with a fixed 1-second delay.
- * Does NOT retry on auth errors (401/403) or bad requests (400).
+ * Does NOT retry on auth errors (401/403), bad requests (400), or quota
+ * exhaustion (429) — those won't resolve within seconds, so we fail fast and
+ * let the caller fall over to the next provider in the chain.
  */
 async function withRetry(fn, retries = 2) {
   let lastErr;
@@ -166,8 +168,8 @@ async function withRetry(fn, retries = 2) {
     } catch (err) {
       lastErr = err;
       const msg = err.message || '';
-      // Don't retry on client-side errors
-      if (msg.includes('400') || msg.includes('401') || msg.includes('403')) {
+      // Don't retry on client-side errors or quota limits — fail over instead
+      if (msg.includes('400') || msg.includes('401') || msg.includes('403') || msg.includes('429')) {
         throw err;
       }
       if (attempt < retries) {
@@ -176,6 +178,29 @@ async function withRetry(fn, retries = 2) {
     }
   }
   throw lastErr;
+}
+
+// ─── Quota circuit breaker ────────────────────────────────────────────────────
+// When a provider returns 429 (quota/rate-limit), re-hitting it on every
+// subsequent request wastes a full round-trip + timeout before failing over.
+// We mark the model "tripped" for a cooldown window and skip straight to the
+// next provider in the chain until the window expires.
+
+const COOLDOWN_MS = parseInt(process.env.AIVAIDYA_QUOTA_COOLDOWN_MS || '60000', 10);
+const _cooldownUntil = new Map(); // model id → epoch ms when it can be retried
+
+function _isCoolingDown(modelId) {
+  const until = _cooldownUntil.get(modelId);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    _cooldownUntil.delete(modelId);
+    return false;
+  }
+  return true;
+}
+
+function _tripBreaker(modelId) {
+  _cooldownUntil.set(modelId, Date.now() + COOLDOWN_MS);
 }
 
 // ─── Main entry point ─────────────────────────────────────────────────────────
@@ -214,6 +239,10 @@ async function callLLM(opts) {
       errors.push(`${model.id}: API key not configured`);
       continue;
     }
+    if (_isCoolingDown(model.id)) {
+      errors.push(`${model.id}: skipped (quota cooldown active)`);
+      continue;
+    }
 
     const modelName = model.name();
 
@@ -240,6 +269,11 @@ async function callLLM(opts) {
       const errMsg = `${model.id} (${modelName}): ${err.message}`;
       errors.push(errMsg);
       console.warn(`[llm_client] ${errMsg}`);
+      // Trip the circuit breaker on quota exhaustion so we skip this provider
+      // for the cooldown window instead of re-hitting it every request.
+      if ((err.message || '').includes('429')) {
+        _tripBreaker(model.id);
+      }
     }
   }
 

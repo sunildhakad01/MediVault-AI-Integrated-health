@@ -1,18 +1,91 @@
 // AI-Vaidya — embeddings.js | MediVault Platform
 // ================================================
-// HuggingFace Inference API wrapper for medical embeddings.
-// Model: pritamdeka/S-PubMedBert-MS-MARCO (free tier, medical domain)
+// Text → vector embeddings for the RAG pipeline.
+//
+// Provider is selected via AIVAIDYA_EMBED_PROVIDER:
+//   'local'       → deterministic feature-hashing vectorizer (default; no network,
+//                   no API key, no quota — always available)
+//   'gemini'      → Google Gemini embedding API (true semantic embeddings,
+//                   gemini-embedding-001). Uses GEMINI_API_KEY. Best recall for
+//                   paraphrases/synonyms; auto-falls back to 'local' on failure.
+//   'huggingface' → HuggingFace Inference API (medical-domain model). Optional;
+//                   auto-falls back to 'local' if the API is unreachable/401.
+//
+// Any remote provider auto-falls back to 'local' so the pipeline never breaks.
+// NOTE: query and stored-document embeddings must share the same provider/space,
+// so after changing this you MUST re-run the ingestion script:
+//   node ai_vaidya/rag/knowledge_base/sources.js
 
 const crypto = require('crypto');
 
-const HF_API_URL = 'https://api-inference.huggingface.co/models/';
+const HF_API_URL = 'https://router.huggingface.co/hf-inference/models/';
+const GEMINI_EMBED_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const EMBED_MODEL = process.env.AIVAIDYA_EMBED_MODEL || 'pritamdeka/S-PubMedBert-MS-MARCO';
+const GEMINI_EMBED_MODEL = process.env.AIVAIDYA_GEMINI_EMBED_MODEL || 'gemini-embedding-001';
+const EMBED_PROVIDER = (process.env.AIVAIDYA_EMBED_PROVIDER || 'local').toLowerCase();
+
+// Fixed dimensionality for the local feature-hashing embedding.
+const LOCAL_EMBED_DIM = 384;
 
 // In-memory embedding cache: content hash → number[]
 const embeddingCache = new Map();
 
 function hashText(text) {
   return crypto.createHash('md5').update(text).digest('hex');
+}
+
+// ─── Local feature-hashing embedding (no external dependencies) ───────────────
+
+/**
+ * Deterministic 32-bit FNV-1a hash of a token, mixed with a seed.
+ */
+function fnv1a(token, seed) {
+  let h = (2166136261 ^ seed) >>> 0;
+  for (let i = 0; i < token.length; i++) {
+    h ^= token.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Tokenize into unigrams + bigrams for richer lexical signal.
+ */
+function featureTokens(text) {
+  const words = text.toLowerCase().split(/\W+/).filter(w => w.length > 1);
+  const tokens = words.slice();
+  for (let i = 0; i < words.length - 1; i++) {
+    tokens.push(`${words[i]}_${words[i + 1]}`);
+  }
+  return tokens;
+}
+
+/**
+ * Signed feature-hashing vectorizer with sublinear term-frequency weighting
+ * and L2 normalization. Produces a fixed-length vector suitable for cosine
+ * similarity. Fully deterministic and offline.
+ */
+function localEmbed(text) {
+  const vec = new Array(LOCAL_EMBED_DIM).fill(0);
+  const tokens = featureTokens(text);
+  if (tokens.length === 0) return vec;
+
+  const tf = {};
+  for (const t of tokens) tf[t] = (tf[t] || 0) + 1;
+
+  for (const token in tf) {
+    const weight = 1 + Math.log(tf[token]);          // sublinear TF
+    const idx = fnv1a(token, 0) % LOCAL_EMBED_DIM;
+    const sign = (fnv1a(token, 0x9e3779b9) & 1) ? 1 : -1; // signed hashing reduces collisions
+    vec[idx] += sign * weight;
+  }
+
+  // L2 normalize
+  let norm = 0;
+  for (const v of vec) norm += v * v;
+  norm = Math.sqrt(norm) || 1;
+  for (let i = 0; i < vec.length; i++) vec[i] /= norm;
+  return vec;
 }
 
 /**
@@ -66,31 +139,84 @@ async function callHuggingFace(inputs, retries = 3) {
 }
 
 /**
+ * Embed a single text via the HuggingFace Inference API.
+ * Returns a pooled number[] vector. Throws on any failure (caller falls back).
+ */
+async function huggingFaceEmbed(text) {
+  const result = await callHuggingFace(text);
+
+  // HF returns: number[][] (one vector per token) or number[] (pooled).
+  // For sentence transformers, it typically returns number[][] — mean-pool it.
+  if (Array.isArray(result[0])) {
+    const numTokens = result.length;
+    const dim = result[0].length;
+    const vector = new Array(dim).fill(0);
+    for (const tokenVec of result) {
+      for (let i = 0; i < dim; i++) vector[i] += tokenVec[i];
+    }
+    return vector.map(v => v / numTokens);
+  }
+  return result;
+}
+
+/**
+ * Embed a single text via the Google Gemini embedding API.
+ * Returns a number[] vector. Throws on any failure (caller falls back to local).
+ */
+async function geminiEmbed(text) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error('GEMINI_API_KEY not configured');
+
+  const url = `${GEMINI_EMBED_URL}/${GEMINI_EMBED_MODEL}:embedContent?key=${apiKey}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: `models/${GEMINI_EMBED_MODEL}`,
+      content: { parts: [{ text }] },
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+
+  if (!res.ok) {
+    const err = await res.text().catch(() => '');
+    throw new Error(`Gemini embed ${res.status}: ${err.slice(0, 150)}`);
+  }
+
+  const data = await res.json();
+  const values = data?.embedding?.values;
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new Error('Gemini embed returned empty vector');
+  }
+  return values;
+}
+
+/**
  * Get embedding for a single text string.
- * Returns a flat number[] vector.
+ * Returns a flat number[] vector. Never throws — falls back to the local
+ * embedding so ingestion and retrieval always succeed.
  */
 async function getEmbedding(text) {
   const hash = hashText(text);
   if (embeddingCache.has(hash)) return embeddingCache.get(hash);
 
-  const result = await callHuggingFace(text);
-
-  // HF returns: number[][] (one vector per token) or number[] (pooled)
-  // For sentence transformers, it typically returns number[][]
-  // We average to get a single pooled vector
   let vector;
-  if (Array.isArray(result[0])) {
-    // Token-level embeddings — mean pooling
-    const numTokens = result.length;
-    const dim = result[0].length;
-    vector = new Array(dim).fill(0);
-    for (const tokenVec of result) {
-      for (let i = 0; i < dim; i++) vector[i] += tokenVec[i];
+  if (EMBED_PROVIDER === 'gemini' && process.env.GEMINI_API_KEY) {
+    try {
+      vector = await geminiEmbed(text);
+    } catch (err) {
+      console.warn(`[embeddings] Gemini embed failed, using local fallback: ${err.message}`);
+      vector = localEmbed(text);
     }
-    vector = vector.map(v => v / numTokens);
+  } else if (EMBED_PROVIDER === 'huggingface' && process.env.HUGGINGFACE_API_KEY) {
+    try {
+      vector = await huggingFaceEmbed(text);
+    } catch (err) {
+      console.warn(`[embeddings] HuggingFace embed failed, using local fallback: ${err.message}`);
+      vector = localEmbed(text);
+    }
   } else {
-    // Already pooled
-    vector = result;
+    vector = localEmbed(text);
   }
 
   embeddingCache.set(hash, vector);

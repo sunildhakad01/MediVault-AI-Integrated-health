@@ -120,11 +120,15 @@ async function rerank(query, chunks, topK = 5, useGemini = false) {
     reranked = tfidfRerank(query, chunks, topK);
   }
 
-  // Determine retrieval confidence from top chunk score
+  // Determine retrieval confidence from top chunk score.
+  // Thresholds are calibrated for the TF-IDF cosine scorer used above: short
+  // queries against ~400-char chunks yield top scores around 0.2–0.4 for strong
+  // lexical matches, near 0 when nothing relevant is found. The Gemini path
+  // returns a 0–1 relevance score, which also fits these bands.
   const topScore = reranked[0]?.rerank_score ?? 0;
   let retrieval_confidence;
-  if (topScore >= 0.7) retrieval_confidence = 'high';
-  else if (topScore >= 0.4) retrieval_confidence = 'medium';
+  if (topScore >= 0.25) retrieval_confidence = 'high';
+  else if (topScore >= 0.10) retrieval_confidence = 'medium';
   else retrieval_confidence = 'low';
 
   return { chunks: reranked, retrieval_confidence };

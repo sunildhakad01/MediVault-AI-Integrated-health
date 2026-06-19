@@ -45,8 +45,12 @@ const ALL_PORTAL_BLOCK_PATTERNS = [
     replacement: '[REDACTED — ABHA ID]',
   },
   {
-    // Full phone numbers
-    pattern: /\b(?:\+91[\s-]?)?[6-9]\d{9}\b/g,
+    // Indian mobile numbers: optional +91/91 prefix, then 10 digits starting
+    // 6-9, allowing one space/dash separator for the common 5+5 grouping
+    // (e.g. "+91 98765 43210", "98765-43210", "9876543210"). The leading inner
+    // \b is intentionally omitted so a "+91 " prefix (space → "9") still matches;
+    // the trailing \b prevents matching inside longer digit runs (e.g. Aadhaar).
+    pattern: /(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g,
     reason: 'pii_phone',
     replacement: '[REDACTED — phone number]',
   },
