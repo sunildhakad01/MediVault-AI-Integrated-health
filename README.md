@@ -2,10 +2,6 @@
 
 > A trusted digital foundation for the healthcare ecosystem — Web3-powered, patient-centric healthcare data management platform.
 
-**WitchHunt: AI Hackathon 2026**  
-Theme: Health & Well Being  
-Stage: Functional MVP (Foundational Layer)
-
 ---
 
 ## The Problem
