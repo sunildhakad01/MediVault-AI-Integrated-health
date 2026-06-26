@@ -310,16 +310,5 @@ MediVault-main/
 
 ---
 
-## Team
 
-**Medi-Vaulters**
-
-| Name | Role |
-|------|------|
-| Sunil Dhakad | Team & Blockchain Lead |
-| Rishabh Rangawat | Project Lead & Backend Systems|
-| Milan Goswami | Frontend & AI Lead |
-| AnuShree CV. | Product & Healthcare Domain Lead |
-
----
 
