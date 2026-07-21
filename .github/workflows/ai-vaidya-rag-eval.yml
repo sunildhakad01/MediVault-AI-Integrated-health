@@ -1,0 +1,43 @@
+# AI-Vaidya RAG eval CI gate (Roadmap C4).
+# Runs the retrieval eval on every PR/push that touches the RAG pipeline.
+# Fully offline: rebuilds the index with the local embedding provider (no API
+# keys, deterministic) and fails the job on ANY audience leak or a recall@k
+# regression below the floor.
+
+name: ai-vaidya-rag-eval
+
+on:
+  push:
+    paths:
+      - 'MediVault-main/ai_vaidya/**'
+      - '.github/workflows/ai-vaidya-rag-eval.yml'
+  pull_request:
+    paths:
+      - 'MediVault-main/ai_vaidya/**'
+      - '.github/workflows/ai-vaidya-rag-eval.yml'
+
+jobs:
+  rag-eval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: MediVault-main
+    env:
+      # Deterministic, offline embeddings so the gate needs no secrets.
+      AIVAIDYA_EMBED_PROVIDER: local
+      EVAL_RECALL_FLOOR: '0.75'
+      EVAL_K: '5'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # The eval + ingest use only Node built-ins (native fetch, fs). No install
+      # needed; dotenv is optional and its absence is tolerated by load_env.js.
+      - name: Build index (local embeddings)
+        run: node ai_vaidya/rag/knowledge_base/sources.js --reset
+
+      - name: Run RAG eval + audience-leak gate
+        run: node ai_vaidya/rag/eval/run_eval.js

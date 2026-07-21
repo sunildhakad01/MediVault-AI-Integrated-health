@@ -14,6 +14,9 @@ const { checkConsentCached } = require('../blockchain/consent_cache');
 const { trimConversationHistory } = require('../utils/token_counter');
 const { allowedAudiencesForPortal, RAG_VERSIONS } = require('../config/rag_config');
 const semanticCache = require('../rag/semantic_cache');
+const { correctiveRetrieve } = require('../rag/crag');
+const { checkGroundedness, applyGroundedness } = require('./groundedness');
+const { detectCrisis, applyOutputGuardrails } = require('./output_guardrails');
 
 // ─── Emergency response ───────────────────────────────────────────────────────
 
@@ -151,6 +154,23 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
       return { ...EMERGENCY_RESPONSE, session_id: sessionId };
     }
 
+    // ─── STEP 1.5: CRISIS CHECK (self-harm) — deterministic, non-LLM (A10) ───
+    // A crisis response must never be model-generated. This runs before any LLM
+    // call and returns a fixed, clinician-reviewed helpline response.
+    const crisis = detectCrisis(query);
+    if (crisis) {
+      await logAudit({ query, response: crisis.response, intent: `crisis_${crisis.type}`, portalContext, blocked: false });
+      return {
+        response: crisis.response,
+        urgency: 'emergency',
+        disclaimer: null,
+        confidence: 1.0,
+        sources: [],
+        crisis: crisis.type,
+        session_id: sessionId,
+      };
+    }
+
     // ─── STEP 2: VALIDATE PORTAL CONTEXT ────────────────────────────────────
     const policy = PORTAL_POLICIES[portalContext.portal_id];
     if (!policy) {
@@ -251,7 +271,19 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
 
         const rawChunks = await hybridRetrieve(query, 20, { dense: 0.6, sparse: 0.4 }, filter);
         if (rawChunks.length > 0) {
-          const reranked = await rerank(query, rawChunks, 5, false);
+          let reranked = await rerank(query, rawChunks, 5, false);
+
+          // CRAG (A8): if the first pass is graded weak, run ONE corrective
+          // retrieval pass (multi-query + step-back) and re-rank the fused set.
+          if (process.env.AIVAIDYA_ENABLE_CRAG !== 'false' && reranked.retrieval_confidence !== 'high') {
+            const corrected = await correctiveRetrieve(
+              query, filter, reranked.chunks, reranked.retrieval_confidence, { topK: 20 }
+            );
+            if (corrected.corrected) {
+              reranked = await rerank(query, corrected.chunks, 5, false);
+            }
+          }
+
           rankedChunks = reranked.chunks;
           retrievalConfidence = reranked.retrieval_confidence;
         }
@@ -281,6 +313,25 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
 
     // ─── STEP 12: SAFETY FILTER ───────────────────────────────────────────────
     const filtered = safetyCheck(rawResponse, classification, portalContext, retrievalConfidence);
+
+    // ─── STEP 12b: GROUNDEDNESS / ATTRIBUTION (A9) ───────────────────────────
+    // Verify the answer's claims are supported by the retrieved chunks. Poorly
+    // grounded answers get a caveat and a downgraded confidence.
+    let finalConfidence = classification.confidence;
+    let groundednessCaveat = null;
+    if (rankedChunks.length > 0) {
+      const grounded = checkGroundedness(filtered.response, rankedChunks);
+      const applied = applyGroundedness(filtered.response, finalConfidence, grounded);
+      filtered.response = applied.response;
+      finalConfidence = applied.confidence;
+      groundednessCaveat = applied.caveat;
+      retrievalConfidence = grounded.verdict === 'ungrounded' ? 'low' : retrievalConfidence;
+    }
+
+    // ─── STEP 12c: OUTPUT GUARDRAILS — dosage safety (A10) ───────────────────
+    const guarded = applyOutputGuardrails(filtered.response);
+    filtered.response = guarded.response;
+    if (groundednessCaveat) filtered.response += `\n\n${groundednessCaveat}`;
 
     // ─── STEP 13: PERSONA FORMATTING ─────────────────────────────────────────
     const persona = policy.response_persona || 'patient_friendly';
@@ -316,7 +367,7 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     // ─── STEP 15: RETURN ─────────────────────────────────────────────────────
     const finalResult = {
       response: formatted.text,
-      confidence: classification.confidence,
+      confidence: finalConfidence,
       sources: [...new Set(rankedChunks.map(c => c.metadata?.source_name || c.metadata?.source).filter(Boolean))],
       citations,
       retrieval_confidence: retrievalConfidence,

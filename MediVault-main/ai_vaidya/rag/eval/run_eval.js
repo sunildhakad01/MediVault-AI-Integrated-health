@@ -19,11 +19,25 @@ const path = require('path');
 const { hybridRetrieve } = require('../retriever');
 const { rerank } = require('../reranker');
 const { vectorStore } = require('../vector_store');
+const fs = require('fs');
 const { allowedAudiencesForPortal, AUDIENCE } = require('../../config/rag_config');
 const goldenSet = require('./golden_set');
 
 const K = Number(process.env.EVAL_K || 5);
 const RECALL_FLOOR = Number(process.env.EVAL_RECALL_FLOOR || 0.75);
+
+// Optionally fold in the synthetic bootstrap set (Part B). Off by default so the
+// CI gate runs on the curated, clinician-reviewable golden set.
+let dataset = goldenSet;
+if (process.env.EVAL_INCLUDE_SYNTHETIC === 'true') {
+  try {
+    const syn = JSON.parse(fs.readFileSync(path.join(__dirname, 'synthetic_set.json'), 'utf8'));
+    dataset = goldenSet.concat(syn);
+    console.log(`[eval] Including ${syn.length} synthetic pairs (${goldenSet.length} golden + synthetic).`);
+  } catch {
+    console.warn('[eval] EVAL_INCLUDE_SYNTHETIC=true but synthetic_set.json not found — run generate_synthetic.js.');
+  }
+}
 
 function sourceOf(chunk) {
   return chunk.metadata?.source;
@@ -36,10 +50,10 @@ async function evaluate() {
   }
 
   const results = [];
-  let hits = 0, recallAtK = 0, mrrSum = 0;
+  let hits = 0, recallAtK = 0, mrrSum = 0, top1 = 0;
   const leaks = [];
 
-  for (const item of goldenSet) {
+  for (const item of dataset) {
     const audiences = allowedAudiencesForPortal(item.portal);
     const filter = { audiences };
 
@@ -70,10 +84,11 @@ async function evaluate() {
         hits++;
         mrrSum += 1 / (rank + 1);
         if (rank < K) recallAtK++;
+        if (rank === 0) top1++;
       }
     } else {
       // No expected source (pure leakage-guard case) — counts as satisfied if no leak.
-      hits++; recallAtK++; mrrSum += 1;
+      hits++; recallAtK++; mrrSum += 1; top1++;
     }
 
     results.push({
@@ -86,10 +101,11 @@ async function evaluate() {
   }
 
   // ── Report ──
-  const n = goldenSet.length;
+  const n = dataset.length;
   const recall = recallAtK / n;
   const hitRate = hits / n;
   const mrr = mrrSum / n;
+  const top1Acc = top1 / n;
 
   console.log('\n══════════════ AI-Vaidya RAG Eval ══════════════');
   console.log(`Corpus chunks: ${vectorStore.count()}   Golden queries: ${n}   k=${K}`);
@@ -100,7 +116,7 @@ async function evaluate() {
     console.log(`${mark} [${r.portal.padEnd(8)}] ${r.id.padEnd(22)} ${rankTxt.padEnd(6)} top: ${r.top.join(', ')}`);
   }
   console.log('────────────────────────────────────────────────');
-  console.log(`recall@${K}: ${(recall * 100).toFixed(1)}%   hit-rate: ${(hitRate * 100).toFixed(1)}%   MRR: ${mrr.toFixed(3)}`);
+  console.log(`recall@${K}: ${(recall * 100).toFixed(1)}%   top-1: ${(top1Acc * 100).toFixed(1)}%   hit-rate: ${(hitRate * 100).toFixed(1)}%   MRR: ${mrr.toFixed(3)}`);
 
   if (leaks.length) {
     console.log('\n🚨 AUDIENCE LEAKS DETECTED (portal received forbidden content):');

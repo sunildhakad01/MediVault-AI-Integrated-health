@@ -42,3 +42,6 @@ typechain-types
 cache
 
 
+
+# AI-Vaidya generated eval artifacts
+ai_vaidya/rag/eval/synthetic_set.json
