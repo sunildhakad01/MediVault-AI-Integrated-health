@@ -12,6 +12,8 @@ const { check: safetyCheck } = require('./safety_filter');
 const { format: formatResponse } = require('./response_formatter');
 const { checkConsentCached } = require('../blockchain/consent_cache');
 const { trimConversationHistory } = require('../utils/token_counter');
+const { allowedAudiencesForPortal, RAG_VERSIONS } = require('../config/rag_config');
+const semanticCache = require('../rag/semantic_cache');
 
 // ─── Emergency response ───────────────────────────────────────────────────────
 
@@ -188,6 +190,18 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
       return { ...blocked, session_id: sessionId };
     }
 
+    // ─── STEP 6.5: SEMANTIC CACHE (general-knowledge, PHI-free only) ─────────
+    // Only queries that need no patient records are eligible — the answer is
+    // derived purely from the shared corpus, so it is safe to reuse across
+    // sessions within the same portal-audience scope (Roadmap A11).
+    const semCacheEligible = !uploadedFile && !classification.needs_patient_records;
+    if (semCacheEligible) {
+      const hit = await semanticCache.get(query, portalContext.portal_id).catch(() => null);
+      if (hit) {
+        return { ...hit.result, session_id: sessionId, cached: true, cache_kind: hit.via };
+      }
+    }
+
     // ─── STEP 7: CONSENT CHECK ───────────────────────────────────────────────
     if (policy.requires_consent_check && portalContext.patient_id && portalContext.user_id && portalContext.patient_id !== portalContext.user_id) {
       const consentResult = await checkConsentCached(portalContext.patient_id, portalContext.user_id, portalContext.auth_token);
@@ -225,8 +239,14 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
 
     if (process.env.AIVAIDYA_ENABLE_RAG === 'true') {
       try {
+        // Audience filter is the retrieval-layer enforcement of portal policy
+        // (Roadmap A12): a patient portal can never retrieve clinician-only
+        // chunks, regardless of embedding similarity.
         const filter = {
-          patient_id: policy.data_scope === 'own_records_only' ? (portalContext.patient_id || portalContext.user_id) : undefined,
+          audiences: allowedAudiencesForPortal(portalContext.portal_id),
+          patient_id: policy.data_scope === 'own_records_only'
+            ? (portalContext.patient_id || portalContext.user_id)
+            : undefined,
         };
 
         const rawChunks = await hybridRetrieve(query, 20, { dense: 0.6, sparse: 0.4 }, filter);
@@ -268,7 +288,18 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
       detected_language: classification.detected_language,
     });
 
-    // ─── STEP 14: AUDIT LOG ───────────────────────────────────────────────────
+    // ─── STEP 14: STRUCTURED CITATIONS (Roadmap A9) ─────────────────────────
+    // Verifiable citation objects (id, source, section, date) rather than a bare
+    // source name — the doctor portal's "proper citations" requirement.
+    const citations = rankedChunks.map(c => ({
+      chunk_id: c.id,
+      source: c.metadata?.source_name || c.metadata?.source || 'MediVault KB',
+      section: Array.isArray(c.metadata?.heading_path) ? c.metadata.heading_path.join(' › ') : null,
+      date: c.metadata?.effective_date || c.metadata?.ingested_at || null,
+      audience: c.metadata?.audience || null,
+    }));
+
+    // ─── STEP 14b: AUDIT LOG (five-way versioning, Roadmap D) ────────────────
     await logAudit({
       query,
       response: formatted.text,
@@ -278,22 +309,32 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
       safetyPassed: filtered.passed,
       confidence: classification.confidence,
       sources: rankedChunks.map(c => c.metadata?.source).filter(Boolean),
+      retrievedChunkIds: rankedChunks.map(c => c.id),
+      retrievalConfidence,
     });
 
     // ─── STEP 15: RETURN ─────────────────────────────────────────────────────
     const finalResult = {
       response: formatted.text,
       confidence: classification.confidence,
-      sources: rankedChunks.map(c => c.metadata?.source_name || c.metadata?.source).filter(Boolean),
+      sources: [...new Set(rankedChunks.map(c => c.metadata?.source_name || c.metadata?.source).filter(Boolean))],
+      citations,
+      retrieval_confidence: retrievalConfidence,
       disclaimer: filtered.disclaimer,
       urgency: classification.urgency,
       session_id: sessionId,
       blocked: false,
     };
 
-    // Store in response cache (skip file-based and emergency responses)
+    // Per-(portal,patient) exact response cache (in-process, short TTL).
     if (!uploadedFile && classification.urgency !== 'emergency') {
       _setCachedResponse(query, portalContext.patient_id, portalContext.portal_id, finalResult);
+    }
+
+    // Cross-session semantic cache — ONLY for PHI-free general-knowledge answers
+    // (needs_patient_records === false), scoped by portal audience (Roadmap A11).
+    if (semCacheEligible && !filtered.blocked && classification.urgency !== 'emergency') {
+      await semanticCache.set(query, portalContext.portal_id, finalResult).catch(() => {});
     }
 
     return finalResult;
@@ -321,7 +362,7 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
 
 // ─── Audit logging ────────────────────────────────────────────────────────────
 
-async function logAudit({ query, response, intent, portalContext, blocked, safetyPassed, confidence, sources }) {
+async function logAudit({ query, response, intent, portalContext, blocked, safetyPassed, confidence, sources, retrievedChunkIds, retrievalConfidence }) {
   if (process.env.AIVAIDYA_AUDIT_LOGGING !== 'true') return;
 
   try {
@@ -337,7 +378,14 @@ async function logAudit({ query, response, intent, portalContext, blocked, safet
       intent: intent || 'unknown',
       agent_used: intent || 'unknown',
       model_version: process.env.AIVAIDYA_PRIMARY_MODEL || 'gemini-2.0-flash',
+      // Five-way versioning (Roadmap D) — makes any answer reproducible.
+      corpus_version: RAG_VERSIONS.corpusVersion,
+      index_version: RAG_VERSIONS.indexVersion,
+      embedding_model_version: RAG_VERSIONS.embeddingModel,
+      prompt_template_version: process.env.AIVAIDYA_PROMPT_VERSION || 'v1',
       retrieved_sources: sources || [],
+      retrieved_chunk_ids: retrievedChunkIds || [],
+      retrieval_confidence: retrievalConfidence || 'n/a',
       response_hash: crypto.createHash('sha256').update(response || '').digest('hex'),
       confidence: confidence || 0,
       urgency: 'normal',

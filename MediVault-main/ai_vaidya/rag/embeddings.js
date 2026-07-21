@@ -163,32 +163,51 @@ async function huggingFaceEmbed(text) {
  * Embed a single text via the Google Gemini embedding API.
  * Returns a number[] vector. Throws on any failure (caller falls back to local).
  */
-async function geminiEmbed(text) {
+async function geminiEmbed(text, retries = 4) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error('GEMINI_API_KEY not configured');
 
   const url = `${GEMINI_EMBED_URL}/${GEMINI_EMBED_MODEL}:embedContent?key=${apiKey}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: `models/${GEMINI_EMBED_MODEL}`,
-      content: { parts: [{ text }] },
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
 
-  if (!res.ok) {
-    const err = await res.text().catch(() => '');
-    throw new Error(`Gemini embed ${res.status}: ${err.slice(0, 150)}`);
-  }
+  let lastErr;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: `models/${GEMINI_EMBED_MODEL}`,
+          content: { parts: [{ text }] },
+        }),
+        signal: AbortSignal.timeout(20000),
+      });
 
-  const data = await res.json();
-  const values = data?.embedding?.values;
-  if (!Array.isArray(values) || values.length === 0) {
-    throw new Error('Gemini embed returned empty vector');
+      // Retry on rate-limit (429) and transient 5xx — the main cause of the
+      // partial-fallback / mixed-dimension corruption during batch ingest.
+      if (res.status === 429 || res.status >= 500) {
+        const waitMs = Math.pow(2, attempt) * 800;
+        await sleep(waitMs);
+        lastErr = new Error(`Gemini embed ${res.status} (retrying)`);
+        continue;
+      }
+
+      if (!res.ok) {
+        const err = await res.text().catch(() => '');
+        throw new Error(`Gemini embed ${res.status}: ${err.slice(0, 150)}`);
+      }
+
+      const data = await res.json();
+      const values = data?.embedding?.values;
+      if (!Array.isArray(values) || values.length === 0) {
+        throw new Error('Gemini embed returned empty vector');
+      }
+      return values;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries - 1) await sleep(Math.pow(2, attempt) * 500);
+    }
   }
-  return values;
+  throw lastErr || new Error('Gemini embed failed after retries');
 }
 
 /**
@@ -196,7 +215,13 @@ async function geminiEmbed(text) {
  * Returns a flat number[] vector. Never throws — falls back to the local
  * embedding so ingestion and retrieval always succeed.
  */
-async function getEmbedding(text) {
+async function getEmbedding(text, opts = {}) {
+  // strict=true (used by ingestion): a remote-provider failure must THROW rather
+  // than fall back to the 384-dim local vector. Mixing dimensions in the stored
+  // index silently breaks retrieval (mismatched-dim pairs score 0). Better to
+  // fail the ingest loudly than persist a corrupt index. Query-time calls leave
+  // strict=false so a degraded (parametric-only) answer is still returned.
+  const { strict = false } = opts;
   const hash = hashText(text);
   if (embeddingCache.has(hash)) return embeddingCache.get(hash);
 
@@ -205,6 +230,7 @@ async function getEmbedding(text) {
     try {
       vector = await geminiEmbed(text);
     } catch (err) {
+      if (strict) throw new Error(`Gemini embed failed (strict, not falling back to avoid mixed-dim index): ${err.message}`);
       console.warn(`[embeddings] Gemini embed failed, using local fallback: ${err.message}`);
       vector = localEmbed(text);
     }
@@ -212,6 +238,7 @@ async function getEmbedding(text) {
     try {
       vector = await huggingFaceEmbed(text);
     } catch (err) {
+      if (strict) throw new Error(`HuggingFace embed failed (strict, not falling back to avoid mixed-dim index): ${err.message}`);
       console.warn(`[embeddings] HuggingFace embed failed, using local fallback: ${err.message}`);
       vector = localEmbed(text);
     }

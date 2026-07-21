@@ -1,30 +1,18 @@
 // AI-Vaidya — retriever.js | MediVault Platform
 // ===============================================
-// Hybrid search: dense (vector similarity) + sparse (TF-IDF keyword).
-// Combines both with configurable weights.
+// Hybrid search: dense (vector similarity) + sparse (BM25-style keyword),
+// fused with Reciprocal Rank Fusion (Roadmap A6). Query is concept-expanded
+// (lay↔clinical↔Hindi) before retrieval, and every path honours the audience
+// filter so portal policy is enforced at the retrieval layer (A12).
 
 const { getEmbedding } = require('./embeddings');
 const { vectorStore } = require('./vector_store');
+const { expandQuery } = require('../utils/medical_ner');
 
-// ─── Sparse retrieval (TF-IDF BM25-style) ────────────────────────────────────
-
-/**
- * Compute TF-IDF term frequency for a text.
- */
-function computeTF(text) {
-  const words = text.toLowerCase().split(/\W+/).filter(w => w.length > 2);
-  const tf = {};
-  for (const word of words) {
-    tf[word] = (tf[word] || 0) + 1;
-  }
-  const total = words.length || 1;
-  for (const word in tf) tf[word] /= total;
-  return tf;
-}
+// ─── Sparse retrieval (BM25-style) ────────────────────────────────────────────
 
 /**
- * Simple BM25-inspired sparse scoring.
- * Scores each document based on query term frequency overlap.
+ * BM25-inspired sparse scoring of query terms against a document.
  */
 function sparseScore(queryTerms, docText) {
   const docWords = docText.toLowerCase().split(/\W+/);
@@ -35,7 +23,7 @@ function sparseScore(queryTerms, docText) {
   const k1 = 1.5;
   const b = 0.75;
   const avgDocLen = 200;
-  const docLen = docWords.length;
+  const docLen = docWords.length || 1;
 
   for (const term of queryTerms) {
     const tf = docFreq[term] || 0;
@@ -57,79 +45,83 @@ async function denseRetrieve(query, topK = 20, filter = {}) {
 }
 
 /**
- * Sparse (keyword) retrieval across all documents matching the filter.
+ * Sparse (keyword) retrieval. Matches against content + the chunk's context
+ * prefix / heading path, so heading terms (e.g. a drug name in the section
+ * title) contribute to the score even when absent from the chunk body.
  */
 async function sparseRetrieve(query, topK = 20, filter = {}) {
-  // Access the raw documents from the store
   vectorStore._ensureLoaded();
-  let candidates = vectorStore.documents;
-
-  // Apply same filters as dense
-  if (filter.patient_id) {
-    candidates = candidates.filter(d =>
-      !d.metadata.patient_id || d.metadata.patient_id === filter.patient_id
-    );
-  }
-  if (filter.doc_type) {
-    candidates = candidates.filter(d =>
-      !d.metadata.doc_type || d.metadata.doc_type === filter.doc_type
-    );
-  }
+  const candidates = vectorStore.applyFilters(vectorStore.documents, filter);
 
   const queryTerms = query.toLowerCase().split(/\W+/).filter(w => w.length > 2);
+  if (queryTerms.length === 0) return [];
 
-  const scored = candidates.map(doc => ({
-    id: doc.id,
-    content: doc.content,
-    metadata: doc.metadata,
-    score: sparseScore(queryTerms, doc.content),
-  })).filter(d => d.score > 0);
+  const scored = candidates.map(doc => {
+    const searchText = doc.embed_text || doc.content;
+    return {
+      id: doc.id,
+      content: doc.content,
+      metadata: doc.metadata,
+      score: sparseScore(queryTerms, searchText),
+    };
+  }).filter(d => d.score > 0);
 
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, topK);
 }
 
+// ─── Reciprocal Rank Fusion ────────────────────────────────────────────────────
+
 /**
- * Hybrid retrieval: combines dense + sparse scores.
+ * Fuse ranked result lists with weighted RRF.
+ * RRF(d) = Σ_lists  weight_list / (k + rank_d_in_list)
+ * Rank-based fusion is robust to the two scorers living on different scales
+ * (cosine vs BM25), which the previous score-blend was not.
+ */
+function reciprocalRankFusion(lists, k = 60) {
+  const fused = new Map();
+  for (const { results, weight } of lists) {
+    results.forEach((doc, rank) => {
+      const contribution = weight / (k + rank + 1);
+      const existing = fused.get(doc.id);
+      if (existing) {
+        existing.score += contribution;
+      } else {
+        fused.set(doc.id, { ...doc, score: contribution });
+      }
+    });
+  }
+  return [...fused.values()].sort((a, b) => b.score - a.score);
+}
+
+/**
+ * Hybrid retrieval: concept-expand → dense + sparse → RRF.
+ *
  * @param {string} query
- * @param {number} topK - Final number of results to return
- * @param {object} weights - { dense: 0.6, sparse: 0.4 }
- * @param {object} filter - Metadata filters
+ * @param {number} topK - final number of results
+ * @param {object} weights - { dense, sparse }
+ * @param {object} filter - metadata filters, incl. `audiences` (portal policy)
  * @returns {Promise<Array>}
  */
 async function hybridRetrieve(query, topK = 20, weights = { dense: 0.6, sparse: 0.4 }, filter = {}) {
-  // If no documents in store, return empty
   if (vectorStore.count() === 0) return [];
 
+  // Concept expansion (A3/A6): lay/Hindi phrasing gains clinical vocabulary,
+  // and the detected concept slugs are threaded to dense search for boosting.
+  const { expanded, concepts } = expandQuery(query);
+  const denseFilter = { ...filter, concepts };
+
   const [denseResults, sparseResults] = await Promise.all([
-    denseRetrieve(query, topK * 2, filter).catch(() => []),
-    sparseRetrieve(query, topK * 2, filter).catch(() => []),
+    denseRetrieve(expanded, topK * 2, denseFilter).catch(() => []),
+    sparseRetrieve(expanded, topK * 2, filter).catch(() => []),
   ]);
 
-  // Merge by document ID with reciprocal rank fusion
-  const scores = new Map();
+  const merged = reciprocalRankFusion([
+    { results: denseResults, weight: weights.dense },
+    { results: sparseResults, weight: weights.sparse },
+  ]);
 
-  const addScores = (results, weight) => {
-    const maxScore = results[0]?.score || 1;
-    results.forEach((doc, rank) => {
-      const normalizedScore = (doc.score / maxScore) * weight;
-      const rrfScore = weight / (60 + rank + 1); // RRF
-      const combined = normalizedScore * 0.5 + rrfScore * 0.5;
-      const existing = scores.get(doc.id);
-      if (existing) {
-        existing.score += combined;
-      } else {
-        scores.set(doc.id, { ...doc, score: combined });
-      }
-    });
-  };
-
-  addScores(denseResults, weights.dense);
-  addScores(sparseResults, weights.sparse);
-
-  const merged = Array.from(scores.values());
-  merged.sort((a, b) => b.score - a.score);
   return merged.slice(0, topK);
 }
 
-module.exports = { hybridRetrieve, denseRetrieve, sparseRetrieve };
+module.exports = { hybridRetrieve, denseRetrieve, sparseRetrieve, reciprocalRankFusion };

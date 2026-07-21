@@ -47,15 +47,37 @@ class VectorStore {
 
   /**
    * Add documents to the store.
-   * @param {Array<{ content: string, metadata: object }>} docs
+   * Embeds `embed_text` (context prefix + content, Roadmap A2) when present so
+   * the vector carries the chunk's situating context; falls back to `content`.
+   * @param {Array<{ content: string, embed_text?: string, metadata: object }>} docs
    */
   async addDocuments(docs) {
     this._ensureLoaded();
     for (const doc of docs) {
-      const embedding = await getEmbedding(doc.content);
+      // strict: never persist a local-fallback vector alongside remote-provider
+      // vectors — a mixed-dimension index silently breaks retrieval.
+      const embedding = await getEmbedding(doc.embed_text || doc.content, { strict: true });
       const id = `doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      this.documents.push({ id, content: doc.content, embedding, metadata: doc.metadata || {} });
+      this.documents.push({
+        id,
+        content: doc.content,
+        embed_text: doc.embed_text || doc.content,
+        embedding,
+        metadata: doc.metadata || {},
+      });
     }
+    this._persist();
+  }
+
+  /**
+   * Remove all documents (idempotent re-ingestion / --reset). Preserves any
+   * patient_record chunks by default so a corpus rebuild never drops PHI.
+   */
+  clear({ keepPatientRecords = true } = {}) {
+    this._ensureLoaded();
+    this.documents = keepPatientRecords
+      ? this.documents.filter(d => d.metadata?.doc_type === 'patient_record')
+      : [];
     this._persist();
   }
 
@@ -68,31 +90,61 @@ class VectorStore {
    */
   search(queryEmbedding, topK = 5, filter = {}) {
     this._ensureLoaded();
+    const candidates = this.applyFilters(this.documents, filter);
 
-    let candidates = this.documents;
+    // Score and rank. Concept overlap (Roadmap A3) gives a small deterministic
+    // boost so exact clinical-concept matches outrank fuzzy vector neighbours.
+    const queryConcepts = filter.concepts || [];
+    const scored = candidates.map(doc => {
+      let score = cosineSimilarity(queryEmbedding, doc.embedding);
+      if (queryConcepts.length && Array.isArray(doc.metadata.concepts)) {
+        const overlap = doc.metadata.concepts.filter(c => queryConcepts.includes(c)).length;
+        if (overlap) score += 0.05 * overlap;
+      }
+      return { id: doc.id, content: doc.content, metadata: doc.metadata, score };
+    });
 
-    // Apply metadata filters
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, topK);
+  }
+
+  /**
+   * Apply metadata filters shared by dense and sparse retrieval.
+   * The `audience` filter is the hard portal-policy boundary (Roadmap A12):
+   * a chunk whose audience is not in the caller's allow-list is never returned.
+   * @param {Array} docs
+   * @param {object} filter - { patient_id?, doc_type?, audiences?: string[] }
+   */
+  applyFilters(docs, filter = {}) {
+    let candidates = docs;
+
+    // AUDIENCE (fail-closed): if audiences is provided, a chunk must carry an
+    // audience tag that is in the allow-list. Untagged chunks are treated as
+    // 'both' for backward-compat with any legacy records.
+    if (Array.isArray(filter.audiences) && filter.audiences.length) {
+      candidates = candidates.filter(d => {
+        const a = d.metadata.audience || 'both';
+        return filter.audiences.includes(a);
+      });
+    }
+
+    // PHI scoping: only ever surface a patient's own records to that patient's
+    // context; shared-corpus chunks (no patient_id) always pass.
     if (filter.patient_id) {
       candidates = candidates.filter(d =>
         !d.metadata.patient_id || d.metadata.patient_id === filter.patient_id
       );
+    } else {
+      // No patient scope requested → never leak any patient_record PHI.
+      candidates = candidates.filter(d => !d.metadata.patient_id);
     }
+
     if (filter.doc_type) {
       candidates = candidates.filter(d =>
         !d.metadata.doc_type || d.metadata.doc_type === filter.doc_type
       );
     }
-
-    // Score and rank
-    const scored = candidates.map(doc => ({
-      id: doc.id,
-      content: doc.content,
-      metadata: doc.metadata,
-      score: cosineSimilarity(queryEmbedding, doc.embedding),
-    }));
-
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, topK);
+    return candidates;
   }
 
   /**
