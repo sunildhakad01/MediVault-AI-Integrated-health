@@ -1,0 +1,166 @@
+// AI-Vaidya — fetchers/aikosh.js | MediVault Platform
+// =====================================================
+// AIKosh (MeitY / IndiaAI) dataset client (Roadmap Part E / E3). AIKosh exposes
+// three APIs — Fetch Dataset List, Fetch Dataset Metadata, Fetch File Download
+// URL — gated by an API key you generate after registering (National SSO).
+//
+// The EXACT base URL / header / field names are shown on the portal's
+// "View Tool" pages once you log in, so this client is fully ENV-CONFIGURABLE —
+// set the values from your account and run, no code edits:
+//
+//   AIKOSH_API_KEY=...                      # from your AIKosh account/toolkit
+//   AIKOSH_BASE_URL=https://.../api         # base shown on the View Tool page
+//   AIKOSH_AUTH_HEADER=Authorization        # or "x-api-key"
+//   AIKOSH_AUTH_SCHEME=Bearer               # or "" (empty) for a raw key header
+//   AIKOSH_LIST_PATH=/datasets              # path templates from the docs;
+//   AIKOSH_METADATA_PATH=/datasets/{id}     # {id}/{fileId} are substituted
+//   AIKOSH_DOWNLOAD_PATH=/datasets/{id}/files/{fileId}/download-url
+//   AIKOSH_DATASETS=id1,id2                 # dataset ids to ingest (optional)
+//
+// Modes:
+//   node fetchers/aikosh.js --list            # list datasets + metadata (discovery)
+//   node fetchers/aikosh.js --meta=<id>       # print one dataset's metadata
+//   (default fetchDocs)                       # ingest AIKOSH_DATASETS narrative files
+//
+// ROUTING (E3 rule): narrative files (pdf/txt/md/html) → RAG vector index;
+// STRUCTURED files (csv/json/xlsx — HMIS, hospital directory, statistics) are
+// NOT vector-indexed — they are saved to a staging dir for load into PostgreSQL
+// and text-to-SQL (admin analytics), per the roadmap.
+
+const fs = require('fs');
+const path = require('path');
+const { getJSON, getText, clean, provenance } = require('./_util');
+
+const CFG = {
+  key: process.env.AIKOSH_API_KEY,
+  base: (process.env.AIKOSH_BASE_URL || '').replace(/\/$/, ''),
+  header: process.env.AIKOSH_AUTH_HEADER || 'Authorization',
+  scheme: process.env.AIKOSH_AUTH_SCHEME ?? 'Bearer',
+  listPath: process.env.AIKOSH_LIST_PATH || '/datasets',
+  metaPath: process.env.AIKOSH_METADATA_PATH || '/datasets/{id}',
+  dlPath: process.env.AIKOSH_DOWNLOAD_PATH || '/datasets/{id}/files/{fileId}/download-url',
+};
+const STAGE_DIR = path.join(process.env.VECTOR_DB_PATH || './ai_vaidya/vector_store', 'aikosh_structured');
+
+const STRUCTURED_EXT = /\.(csv|xlsx?|json|parquet|tsv)$/i;
+const NARRATIVE_EXT = /\.(pdf|txt|md|html?)$/i;
+
+function authHeaders() {
+  if (!CFG.key) throw new Error('AIKOSH_API_KEY not set');
+  if (!CFG.base) throw new Error('AIKOSH_BASE_URL not set (copy it from the View Tool page)');
+  const value = CFG.scheme ? `${CFG.scheme} ${CFG.key}` : CFG.key;
+  return { [CFG.header]: value, Accept: 'application/json' };
+}
+
+function url(pathTemplate, params = {}) {
+  let p = pathTemplate;
+  for (const [k, v] of Object.entries(params)) p = p.replace(`{${k}}`, encodeURIComponent(v));
+  return `${CFG.base}${p}`;
+}
+
+// Defensive pluck across likely field names (the exact schema varies).
+const pick = (obj, keys) => keys.map(k => obj?.[k]).find(v => v != null);
+
+async function listDatasets() {
+  const data = await getJSON(url(CFG.listPath), { headers: authHeaders() });
+  const rows = pick(data, ['data', 'datasets', 'results', 'items']) || data;
+  return (Array.isArray(rows) ? rows : []).map(d => ({
+    id: pick(d, ['id', 'dataset_id', 'slug', 'datasetId']),
+    title: pick(d, ['title', 'name', 'dataset_name']),
+    audience: 'both',
+    raw: d,
+  }));
+}
+
+async function getMetadata(id) {
+  return getJSON(url(CFG.metaPath, { id }), { headers: authHeaders() });
+}
+
+async function getDownloadUrl(id, fileId) {
+  const data = await getJSON(url(CFG.dlPath, { id, fileId }), { headers: authHeaders() });
+  return pick(data, ['url', 'downloadUrl', 'download_url', 'signedUrl']) || (typeof data === 'string' ? data : null);
+}
+
+// ─── Ingestion (narrative → RAG; structured → staging for SQL) ─────────────────
+
+async function fetchDocs({ datasets } = {}) {
+  const ids = datasets || (process.env.AIKOSH_DATASETS || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (ids.length === 0) {
+    console.warn('[aikosh] No AIKOSH_DATASETS configured. Run with --list to discover ids.');
+    return [];
+  }
+
+  const out = [];
+  for (const id of ids) {
+    try {
+      const meta = await getMetadata(id);
+      const title = pick(meta, ['title', 'name', 'dataset_name']) || id;
+      const files = pick(meta, ['files', 'resources', 'distributions']) || [];
+      const license = pick(meta, ['license', 'licence']) || 'AIKosh (see dataset)';
+
+      for (const f of (Array.isArray(files) ? files : [])) {
+        const fileId = pick(f, ['id', 'file_id', 'fileId', 'name']);
+        const fileName = pick(f, ['name', 'filename', 'title']) || String(fileId);
+        const dl = await getDownloadUrl(id, fileId).catch(() => null);
+        if (!dl) continue;
+
+        if (STRUCTURED_EXT.test(fileName)) {
+          // E3: structured data → staging dir for PostgreSQL / text-to-SQL, NOT RAG.
+          fs.mkdirSync(STAGE_DIR, { recursive: true });
+          const bin = await fetch(dl, { signal: AbortSignal.timeout(60000) });
+          fs.writeFileSync(path.join(STAGE_DIR, fileName), Buffer.from(await bin.arrayBuffer()));
+          console.log(`[aikosh] STRUCTURED "${fileName}" → ${STAGE_DIR} (load to Postgres; not vector-indexed)`);
+          continue;
+        }
+
+        if (NARRATIVE_EXT.test(fileName)) {
+          // Narrative → RAG. PDFs should first go through the Document AI service;
+          // here we handle text/markdown/html directly.
+          const text = /\.pdf$/i.test(fileName)
+            ? '' // route PDFs via services/ingestion_service (see README)
+            : clean(await getText(dl, { timeout: 60000 }));
+          if (text && text.length > 150) {
+            out.push({
+              text: `# ${title} — ${fileName}\n\n${text}`,
+              metadata: provenance({
+                source: `aikosh_${id}`,
+                source_name: `AIKosh: ${title}`,
+                url: `https://aikosh.indiaai.gov.in/home/datasets/details/${id}.html`,
+                publisher: 'MeitY / IndiaAI (AIKosh)',
+                license,
+                jurisdiction: 'India',
+                audience: 'both',
+                data_type: 'aikosh_dataset',
+                text,
+              }),
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn(`[aikosh] ${id}: ${e.message}`);
+    }
+  }
+  return out;
+}
+
+// ─── CLI ───────────────────────────────────────────────────────────────────────
+
+if (require.main === module) {
+  require('../../../config/load_env');
+  const arg = process.argv.slice(2)[0] || '';
+  (async () => {
+    if (arg === '--list') {
+      const ds = await listDatasets();
+      console.log(`[aikosh] ${ds.length} datasets:`);
+      for (const d of ds.slice(0, 50)) console.log(`  ${d.id}\t${d.title}`);
+    } else if (arg.startsWith('--meta=')) {
+      console.log(JSON.stringify(await getMetadata(arg.split('=')[1]), null, 2));
+    } else {
+      const docs = await fetchDocs();
+      console.log(`[aikosh] ${docs.length} narrative docs ready to ingest (use via fetch_external.js).`);
+    }
+  })().catch(e => { console.error('[aikosh] error:', e.message); process.exit(1); });
+}
+
+module.exports = { fetchDocs, listDatasets, getMetadata, getDownloadUrl, id: 'aikosh' };

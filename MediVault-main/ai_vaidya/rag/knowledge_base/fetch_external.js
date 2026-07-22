@@ -22,6 +22,7 @@ const FETCHERS = {
   openfda: require('./fetchers/openfda'),
   clinicaltrials: require('./fetchers/clinicaltrials'),
   pubmed: require('./fetchers/pubmed'),
+  aikosh: require('./fetchers/aikosh'), // keyed — needs AIKOSH_* env (see EXTERNAL_SOURCES.md)
 };
 
 function alreadyIngestedHashes() {
