@@ -158,6 +158,19 @@ class VectorStore {
   }
 
   /**
+   * Fetch documents by id (for graph-guided retrieval), applying the same
+   * audience/PHI filters so GraphRAG can never bypass portal policy (A12).
+   */
+  getByIds(ids, filter = {}) {
+    this._ensureLoaded();
+    const idSet = ids instanceof Set ? ids : new Set(ids);
+    const docs = this.documents.filter(d => idSet.has(d.id));
+    return this.applyFilters(docs, filter).map(d => ({
+      id: d.id, content: d.content, metadata: d.metadata,
+    }));
+  }
+
+  /**
    * Get total document count.
    */
   count() {

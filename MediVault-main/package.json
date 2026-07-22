@@ -11,12 +11,13 @@
     "lint": "next lint",
     "clear": "rm -rf node_modules package-lock.json .next out",
     "postinstall": "patch-package",
-    "rag:ingest": "node ai_vaidya/rag/knowledge_base/sources.js --reset",
+    "rag:ingest": "node ai_vaidya/rag/knowledge_base/sources.js --reset && node ai_vaidya/rag/graph/graph_build.js",
+    "rag:graph": "node ai_vaidya/rag/graph/graph_build.js",
     "rag:eval": "node ai_vaidya/rag/eval/run_eval.js",
     "rag:synth": "node ai_vaidya/rag/eval/generate_synthetic.js",
     "rag:trainpairs": "node ai_vaidya/rag/eval/export_training_pairs.js",
     "rag:pg:migrate": "node ai_vaidya/rag/stores/pgvector_migrate.js",
-    "rag:eval:ci": "node ai_vaidya/rag/knowledge_base/sources.js --reset && node ai_vaidya/rag/eval/run_eval.js"
+    "rag:eval:ci": "node ai_vaidya/rag/knowledge_base/sources.js --reset && node ai_vaidya/rag/graph/graph_build.js && node ai_vaidya/rag/eval/run_eval.js"
   },
   "dependencies": {
     "@formspree/react": "^2.5.4",

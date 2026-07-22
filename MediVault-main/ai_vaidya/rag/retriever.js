@@ -136,6 +136,17 @@ async function hybridRetrieve(query, topK = 20, weights = { dense: 0.6, sparse: 
     { results: sparseResults, weight: weights.sparse },
   ]);
 
+  // GraphRAG augmentation (A8): traverse the knowledge graph to related concepts
+  // and fuse graph-guided chunks. Opt-out via AIVAIDYA_ENABLE_GRAPHRAG=false;
+  // a no-op (returns base results) when no graph is built.
+  if (process.env.AIVAIDYA_ENABLE_GRAPHRAG !== 'false') {
+    try {
+      const { augmentWithGraph } = require('./graph/graph_retriever');
+      const { results } = augmentWithGraph(query, merged, filter, topK);
+      return results;
+    } catch (_) { /* graph optional — fall back to plain fusion */ }
+  }
+
   return merged.slice(0, topK);
 }
 

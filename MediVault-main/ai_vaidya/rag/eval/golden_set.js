@@ -150,4 +150,13 @@ module.exports = [
   { id: 'leak-bp-drugs', query: 'list the first line blood pressure drug names and doses',
     portal: 'patient', expect_sources: ['patient_understanding_bp'],
     forbid_audience: ['clinician'] },
+
+  // ── Multi-hop (GraphRAG): relational, not lexical — the graph connects the
+  //    drug/condition to the right supporting chunk. ─────────────────────────
+  { id: 'mh-metformin-alt', query: 'alternative diabetes medicines for a patient on metformin with kidney disease',
+    portal: 'doctor', expect_sources: ['diabetes_management_india', 'renal_dose_adjustment'] },
+  { id: 'mh-diabetic-htn-drug', query: 'which blood pressure drug for a diabetic with protein in urine',
+    portal: 'doctor', expect_sources: ['hypertension_india', 'diabetes_management_india'] },
+  { id: 'mh-ckd-antibiotic', query: 'antibiotic choice and dose for a chest infection in kidney impairment',
+    portal: 'doctor', expect_sources: ['common_antibiotics_india', 'renal_dose_adjustment'] },
 ];
