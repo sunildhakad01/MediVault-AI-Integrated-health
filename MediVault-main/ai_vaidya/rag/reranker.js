@@ -14,7 +14,6 @@
 // EVERY remote path falls back to TF-IDF on any failure, so reranking never
 // breaks the pipeline.
 
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
 const HF_ROUTER_URL = 'https://router.huggingface.co/hf-inference/models/';
 
 // ─── TF-IDF cosine similarity reranker (offline default) ─────────────────────
@@ -50,44 +49,36 @@ function tfidfRerank(query, chunks, topK = 5) {
   return scored.slice(0, topK);
 }
 
-// ─── Gemini LLM cross-encoder (one batched call) ─────────────────────────────
+// ─── LLM cross-encoder (one batched call, shared fallback chain) ─────────────
 
 /**
- * Score up to `maxCandidates` chunks in a SINGLE Gemini call by asking for a
- * JSON array of 0–1 relevance scores. Reading query and every passage together
- * is exactly cross-encoder behaviour, and batching keeps it to one request.
+ * Score up to `maxCandidates` chunks in a SINGLE LLM call by asking for a JSON
+ * array of 0–1 relevance scores. Reading query and every passage together is
+ * exactly cross-encoder behaviour, and batching keeps it to one request.
+ *
+ * Routed through the shared llm_client (Gemini → Groq-70B → Groq-8B) so it keeps
+ * working when Gemini is quota-limited, and the client's circuit breaker avoids
+ * re-hitting a 429'd provider on every query.
  */
 async function llmCrossEncoderRerank(query, chunks, topK = 5, maxCandidates = 12) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new Error('GEMINI_API_KEY not set');
+  const { callLLM } = require('../core/llm_client');
 
   const candidates = chunks.slice(0, maxCandidates);
   const passages = candidates
     .map((c, i) => `[${i}] ${c.content.slice(0, 500).replace(/\s+/g, ' ')}`)
     .join('\n');
 
-  const prompt = `You are a medical retrieval reranker. Rate how well each passage answers the query.
+  const systemPrompt = 'You are a precise medical retrieval reranker. You output ONLY a JSON array, no prose.';
+  const userMessage = `Rate how well each passage answers the query (0.0 = irrelevant, 1.0 = fully answers).
 Query: "${query}"
 
 Passages:
 ${passages}
 
-Return ONLY a JSON array of ${candidates.length} objects {"i": <index>, "s": <relevance 0.0-1.0>}. No prose.`;
+Return ONLY a JSON array of ${candidates.length} objects {"i": <index>, "s": <relevance 0.0-1.0>}.`;
 
-  const res = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { maxOutputTokens: 400, temperature: 0, responseMimeType: 'application/json' },
-    }),
-    signal: AbortSignal.timeout(12000),
-  });
-
-  if (!res.ok) throw new Error(`Gemini rerank ${res.status}`);
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '[]';
-  const scores = JSON.parse(text.match(/\[[\s\S]*\]/)?.[0] || '[]');
+  const { text } = await callLLM({ systemPrompt, userMessage, maxTokens: 400, temperature: 0 });
+  const scores = JSON.parse((text || '').match(/\[[\s\S]*\]/)?.[0] || '[]');
 
   const scoreByIdx = new Map(scores.map(o => [Number(o.i), Math.min(1, Math.max(0, Number(o.s)))]));
   const reranked = candidates.map((c, i) => ({

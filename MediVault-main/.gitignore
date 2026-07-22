@@ -46,3 +46,4 @@ cache
 # AI-Vaidya generated eval artifacts
 ai_vaidya/rag/eval/synthetic_set.json
 ai_vaidya/rag/eval/training_pairs.jsonl
+ai_vaidya/vector_store/embed_cache/

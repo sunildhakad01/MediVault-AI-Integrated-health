@@ -17,6 +17,8 @@
 //   node ai_vaidya/rag/knowledge_base/sources.js
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 const HF_API_URL = 'https://router.huggingface.co/hf-inference/models/';
 const GEMINI_EMBED_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -27,11 +29,56 @@ const EMBED_PROVIDER = (process.env.AIVAIDYA_EMBED_PROVIDER || 'local').toLowerC
 // Fixed dimensionality for the local feature-hashing embedding.
 const LOCAL_EMBED_DIM = 384;
 
-// In-memory embedding cache: content hash → number[]
+// In-memory embedding cache: cacheKey → number[]
 const embeddingCache = new Map();
 
+// ─── Persistent disk cache (remote providers only) ────────────────────────────
+// Re-embedding on every ingest/eval/migration run is what exhausts remote API
+// quotas. We persist remote-provider vectors to disk keyed by provider+model+
+// text, so repeat runs are free and offline. The local provider is deterministic
+// and instant, so it is never persisted.
+const REMOTE = EMBED_PROVIDER === 'gemini' || EMBED_PROVIDER === 'huggingface';
+const activeModel = EMBED_PROVIDER === 'gemini' ? GEMINI_EMBED_MODEL
+  : EMBED_PROVIDER === 'huggingface' ? EMBED_MODEL : 'local';
+const CACHE_DIR = path.join(process.env.VECTOR_DB_PATH || './ai_vaidya/vector_store', 'embed_cache');
+const CACHE_FILE = path.join(CACHE_DIR, `${EMBED_PROVIDER}__${activeModel.replace(/[\\/:]/g, '_')}.json`);
+const DISABLE_DISK_CACHE = process.env.AIVAIDYA_EMBED_DISK_CACHE === 'false';
+
+let _diskLoaded = false;
+let _diskDirty = 0;
+
+function _loadDiskCache() {
+  if (_diskLoaded || !REMOTE || DISABLE_DISK_CACHE) return;
+  _diskLoaded = true;
+  try {
+    if (fs.existsSync(CACHE_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
+      for (const [k, v] of Object.entries(raw)) embeddingCache.set(k, v);
+      console.log(`[embeddings] Loaded ${embeddingCache.size} cached vectors from ${path.basename(CACHE_FILE)}`);
+    }
+  } catch (_) { /* corrupt cache → ignore, recompute */ }
+}
+
+function _flushDiskCache() {
+  if (!REMOTE || DISABLE_DISK_CACHE || _diskDirty === 0) return;
+  try {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+    const obj = {};
+    for (const [k, v] of embeddingCache) obj[k] = v;
+    fs.writeFileSync(CACHE_FILE, JSON.stringify(obj));
+    _diskDirty = 0;
+  } catch (err) {
+    console.warn('[embeddings] disk cache flush failed:', err.message);
+  }
+}
+
+// Flush once on process exit so a bulk ingest persists without per-item writes.
+process.once('exit', _flushDiskCache);
+
 function hashText(text) {
-  return crypto.createHash('md5').update(text).digest('hex');
+  // Key includes provider+model so switching providers never returns a
+  // wrong-dimensional cached vector.
+  return crypto.createHash('md5').update(`${EMBED_PROVIDER}:${activeModel}:${text}`).digest('hex');
 }
 
 // ─── Local feature-hashing embedding (no external dependencies) ───────────────
@@ -222,6 +269,7 @@ async function getEmbedding(text, opts = {}) {
   // fail the ingest loudly than persist a corrupt index. Query-time calls leave
   // strict=false so a degraded (parametric-only) answer is still returned.
   const { strict = false } = opts;
+  _loadDiskCache();
   const hash = hashText(text);
   if (embeddingCache.has(hash)) return embeddingCache.get(hash);
 
@@ -247,6 +295,12 @@ async function getEmbedding(text, opts = {}) {
   }
 
   embeddingCache.set(hash, vector);
+  // Persist remote-provider vectors so subsequent runs don't re-hit the API.
+  // Flush periodically during long ingests (plus the process-exit flush).
+  if (REMOTE && !DISABLE_DISK_CACHE) {
+    _diskDirty++;
+    if (_diskDirty >= 25) _flushDiskCache();
+  }
   return vector;
 }
 

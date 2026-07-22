@@ -20,6 +20,30 @@ services:
       timeout: 10s
       retries: 5
 
+  # ── pgvector (AI-Vaidya RAG vector store, Roadmap A5) ─────────────────────────
+  # Separate from the main `postgres` service so the app DB is untouched. Hosts
+  # the ai_vaidya_chunks table (dense <=> + full-text). Enable in the app via
+  # VECTOR_DB_TYPE=pgvector; DATABASE_URL points here (localhost:5434).
+  # Provision: npm run rag:pg:migrate
+  pgvector:
+    image: pgvector/pgvector:pg16
+    container_name: medivault-pgvector
+    environment:
+      POSTGRES_USER: medivault
+      POSTGRES_PASSWORD: medivault123
+      POSTGRES_DB: medivault
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+    networks:
+      - medivault-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medivault"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
   # ── Redis ─────────────────────────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
@@ -254,6 +278,8 @@ services:
       CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
       CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9440
       CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE: medivault-network
+      CORE_CHAINCODE_BUILDER: hyperledger/fabric-ccenv:2.5
+      CORE_CHAINCODE_GOLANG_RUNTIME: hyperledger/fabric-baseos:2.5
     working_dir: /root
     command: peer node start
     ports:
@@ -302,6 +328,8 @@ services:
       CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD: adminpw
       CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9441
       CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE: medivault-network
+      CORE_CHAINCODE_BUILDER: hyperledger/fabric-ccenv:2.5
+      CORE_CHAINCODE_GOLANG_RUNTIME: hyperledger/fabric-baseos:2.5
     working_dir: /root
     command: peer node start
     ports:
@@ -393,6 +421,7 @@ networks:
 
 volumes:
   postgres_data:
+  pgvector_data:
   redis_data:
   couchdb_hospital1_data:
   couchdb_hospital2_data:
