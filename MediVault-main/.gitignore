@@ -49,3 +49,9 @@ ai_vaidya/rag/eval/training_pairs.jsonl
 ai_vaidya/vector_store/embed_cache/
 ai_vaidya/vector_store/graph.json
 ai_vaidya/vector_store/raptor_summaries.json
+# AI-Vaidya Python services — generated artifacts
+ai_vaidya/services/finetune/models/
+ai_vaidya/services/**/__pycache__/
+ai_vaidya/services/**/*.log
+ai_vaidya/services/ingestion_service/*.pdf
+ai_vaidya/vector_store/store.json

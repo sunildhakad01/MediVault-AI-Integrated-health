@@ -58,7 +58,12 @@ async function evaluate() {
     const filter = { audiences };
 
     const raw = await hybridRetrieve(item.query, 20, { dense: 0.6, sparse: 0.4 }, filter);
-    const reranked = (await rerank(item.query, raw, K, false)).chunks;
+    // EVAL_RERANK=off isolates the retrieval/embedding stage (no cross-encoder),
+    // which is where embedding fine-tuning shows up — a strong reranker otherwise
+    // saturates the end-to-end metric and masks embedding gains.
+    const reranked = process.env.EVAL_RERANK === 'off'
+      ? raw.slice(0, K)
+      : (await rerank(item.query, raw, K, false)).chunks;
 
     const retrievedSources = reranked.map(sourceOf);
 

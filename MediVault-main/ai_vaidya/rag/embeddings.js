@@ -25,6 +25,9 @@ const GEMINI_EMBED_URL = 'https://generativelanguage.googleapis.com/v1beta/model
 const EMBED_MODEL = process.env.AIVAIDYA_EMBED_MODEL || 'pritamdeka/S-PubMedBert-MS-MARCO';
 const GEMINI_EMBED_MODEL = process.env.AIVAIDYA_GEMINI_EMBED_MODEL || 'gemini-embedding-001';
 const EMBED_PROVIDER = (process.env.AIVAIDYA_EMBED_PROVIDER || 'local').toLowerCase();
+// Local GPU sentence-transformers service (no quota). See services/embedding_service.
+const ST_URL = process.env.AIVAIDYA_ST_URL || 'http://127.0.0.1:8001';
+const ST_MODEL = process.env.AIVAIDYA_ST_MODEL || 'BAAI/bge-small-en-v1.5';
 
 // Fixed dimensionality for the local feature-hashing embedding.
 const LOCAL_EMBED_DIM = 384;
@@ -37,9 +40,10 @@ const embeddingCache = new Map();
 // quotas. We persist remote-provider vectors to disk keyed by provider+model+
 // text, so repeat runs are free and offline. The local provider is deterministic
 // and instant, so it is never persisted.
-const REMOTE = EMBED_PROVIDER === 'gemini' || EMBED_PROVIDER === 'huggingface';
+const REMOTE = EMBED_PROVIDER === 'gemini' || EMBED_PROVIDER === 'huggingface' || EMBED_PROVIDER === 'st';
 const activeModel = EMBED_PROVIDER === 'gemini' ? GEMINI_EMBED_MODEL
-  : EMBED_PROVIDER === 'huggingface' ? EMBED_MODEL : 'local';
+  : EMBED_PROVIDER === 'huggingface' ? EMBED_MODEL
+  : EMBED_PROVIDER === 'st' ? ST_MODEL : 'local';
 const CACHE_DIR = path.join(process.env.VECTOR_DB_PATH || './ai_vaidya/vector_store', 'embed_cache');
 const CACHE_FILE = path.join(CACHE_DIR, `${EMBED_PROVIDER}__${activeModel.replace(/[\\/:]/g, '_')}.json`);
 const DISABLE_DISK_CACHE = process.env.AIVAIDYA_EMBED_DISK_CACHE === 'false';
@@ -258,6 +262,24 @@ async function geminiEmbed(text, retries = 4) {
 }
 
 /**
+ * Embed via the local GPU sentence-transformers service. Throws on failure
+ * (caller decides fallback). No external quota — runs on the machine's GPU.
+ */
+async function stEmbed(text) {
+  const res = await fetch(`${ST_URL}/embed`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ texts: [text], normalize: true }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!res.ok) throw new Error(`ST service ${res.status}`);
+  const data = await res.json();
+  const v = data?.embeddings?.[0];
+  if (!Array.isArray(v) || v.length === 0) throw new Error('ST service returned empty vector');
+  return v;
+}
+
+/**
  * Get embedding for a single text string.
  * Returns a flat number[] vector. Never throws — falls back to the local
  * embedding so ingestion and retrieval always succeed.
@@ -274,7 +296,15 @@ async function getEmbedding(text, opts = {}) {
   if (embeddingCache.has(hash)) return embeddingCache.get(hash);
 
   let vector;
-  if (EMBED_PROVIDER === 'gemini' && process.env.GEMINI_API_KEY) {
+  if (EMBED_PROVIDER === 'st') {
+    try {
+      vector = await stEmbed(text);
+    } catch (err) {
+      if (strict) throw new Error(`ST embed failed (strict, not falling back to avoid mixed-dim index): ${err.message}`);
+      console.warn(`[embeddings] ST service embed failed, using local fallback: ${err.message}`);
+      vector = localEmbed(text);
+    }
+  } else if (EMBED_PROVIDER === 'gemini' && process.env.GEMINI_API_KEY) {
     try {
       vector = await geminiEmbed(text);
     } catch (err) {

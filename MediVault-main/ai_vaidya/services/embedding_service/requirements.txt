@@ -1,0 +1,6 @@
+# AI-Vaidya embedding service (GPU). torch is installed separately with the
+# CUDA build matching your driver, e.g.:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+fastapi>=0.110
+uvicorn>=0.29
+sentence-transformers>=3.0

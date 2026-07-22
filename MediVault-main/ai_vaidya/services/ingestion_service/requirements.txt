@@ -1,0 +1,8 @@
+# AI-Vaidya ingestion (Document AI) service.
+fastapi>=0.110
+uvicorn>=0.29
+pdfplumber>=0.11
+requests>=2.31
+# OCR fallback for scanned PDFs (optional — also needs the Tesseract binary
+# installed on the system, and poppler for some rasterisers):
+#   pip install pytesseract pillow
