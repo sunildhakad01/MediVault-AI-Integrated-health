@@ -8,11 +8,16 @@
 //   • PHI-bearing responses are NEVER cached. The orchestrator only offers a
 //     query to this cache when it needs no patient records — so cached answers
 //     are derived purely from the shared, non-PHI corpus.
-//   • In-memory, per-process, TTL-bounded — nothing is persisted to disk.
+//   • TTL-bounded. The in-memory tiers are per-process; the optional Redis
+//     exact tier is shared across instances but holds only PHI-free answers.
 //
-// Two-tier lookup: exact normalised-query hit first (free), then a semantic
-// hit if a prior query's embedding is within `SIM_THRESHOLD` cosine distance.
+// Tiers (Roadmap A11):
+//   1. Redis exact match (if REDIS_URL set) — O(1), shared across instances;
+//      health Q&A repeats a lot, so this removes most LLM calls fleet-wide.
+//   2. In-process exact match — same-process fast path / Redis-absent fallback.
+//   3. In-process semantic match — cosine ≥ SIM_THRESHOLD to a prior query.
 
+const crypto = require('crypto');
 const { getEmbedding, cosineSimilarity } = require('./embeddings');
 const { RAG_VERSIONS } = require('../config/rag_config');
 
@@ -22,6 +27,34 @@ const SIM_THRESHOLD = Number(process.env.AIVAIDYA_SEMCACHE_SIM || 0.92);
 
 // entries: Map<scopeKey, Array<{ qNorm, embedding, result, cachedAt }>>
 const store = new Map();
+
+// ─── Optional Redis exact-tier (lazy, guarded) ────────────────────────────────
+let _redis = null;
+let _redisTried = false;
+
+function redis() {
+  if (_redisTried) return _redis;
+  _redisTried = true;
+  if (!process.env.REDIS_URL) return null;
+  try {
+    const Redis = require('ioredis'); // optional dependency
+    _redis = new Redis(process.env.REDIS_URL, {
+      // Queue commands until the connection is ready (so the first set/get after
+      // startup isn't dropped), but fail fast if Redis stays unreachable.
+      maxRetriesPerRequest: 2,
+      connectTimeout: 3000,
+    });
+    _redis.on('error', () => { /* swallow — cache is best-effort */ });
+  } catch (_) {
+    _redis = null; // ioredis not installed → in-memory only
+  }
+  return _redis;
+}
+
+function redisKey(audienceKey, qNorm) {
+  const h = crypto.createHash('md5').update(qNorm).digest('hex');
+  return `aivaidya:sc:${scopeKey(audienceKey)}:e:${h}`;
+}
 
 function scopeKey(audienceKey) {
   return `${audienceKey}|${RAG_VERSIONS.corpusVersion}`;
@@ -42,16 +75,25 @@ function isFresh(entry) {
  * @returns {Promise<{ result: object, via: 'exact'|'semantic' }|null>}
  */
 async function get(query, audienceKey) {
+  const qNorm = normalizeQuery(query);
+
+  // Tier 1: Redis exact match (shared across instances).
+  const rc = redis();
+  if (rc) {
+    try {
+      const raw = await rc.get(redisKey(audienceKey, qNorm));
+      if (raw) return { result: JSON.parse(raw), via: 'exact-redis' };
+    } catch (_) { /* fall through to in-memory */ }
+  }
+
   const bucket = store.get(scopeKey(audienceKey));
   if (!bucket || bucket.length === 0) return null;
 
-  const qNorm = normalizeQuery(query);
-
-  // Tier 1: exact normalised match (no embedding needed).
+  // Tier 2: in-process exact match (no embedding needed).
   const exact = bucket.find(e => e.qNorm === qNorm && isFresh(e));
   if (exact) return { result: exact.result, via: 'exact' };
 
-  // Tier 2: semantic match.
+  // Tier 3: in-process semantic match.
   let queryEmbedding;
   try {
     queryEmbedding = await getEmbedding(query);
@@ -81,6 +123,16 @@ async function get(query, audienceKey) {
  * @param {object} result
  */
 async function set(query, audienceKey, result) {
+  const qNorm = normalizeQuery(query);
+
+  // Shared Redis exact tier (best-effort, TTL). PHI-free by caller contract.
+  const rc = redis();
+  if (rc) {
+    try {
+      await rc.set(redisKey(audienceKey, qNorm), JSON.stringify(result), 'PX', TTL_MS);
+    } catch (_) { /* best-effort */ }
+  }
+
   const key = scopeKey(audienceKey);
   let bucket = store.get(key);
   if (!bucket) { bucket = []; store.set(key, bucket); }
@@ -107,14 +159,20 @@ async function set(query, audienceKey, result) {
   }
 }
 
-/** Clear the whole cache (used by eval / tests). */
+/** Clear the in-process cache (Redis keys expire via TTL). */
 function clear() { store.clear(); }
 
 /** Stats for observability. */
 function stats() {
   let total = 0;
   for (const b of store.values()) total += b.length;
-  return { buckets: store.size, entries: total, ttlMs: TTL_MS, simThreshold: SIM_THRESHOLD };
+  return {
+    backend: redis() ? 'redis+memory' : 'memory',
+    buckets: store.size, entries: total, ttlMs: TTL_MS, simThreshold: SIM_THRESHOLD,
+  };
 }
 
-module.exports = { get, set, clear, stats };
+/** Close the Redis connection (graceful shutdown / tests). */
+function close() { if (_redis) { try { _redis.disconnect(); } catch (_) {} _redis = null; _redisTried = false; } }
+
+module.exports = { get, set, clear, stats, close };
