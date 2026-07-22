@@ -92,30 +92,42 @@ Return ONLY a JSON array of ${candidates.length} objects {"i": <index>, "s": <re
 // ─── HuggingFace cross-encoder (MedCPT / BGE-reranker / ms-marco) ─────────────
 
 /**
- * Rerank via a HuggingFace cross-encoder using the sentence-similarity task
- * shape ({ source_sentence, sentences[] } → number[] of scores). Works with
- * cross-encoder/* and MedCPT cross-encoders. Requires a valid HF token.
+ * Rerank via a HuggingFace cross-encoder (text-classification reranker) using
+ * the batched text-pair shape { inputs: [{ text: query, text_pair: passage }] }.
+ * Default model BAAI/bge-reranker-base — a true cross-encoder served by the
+ * hf-inference provider (the older cross-encoder/ms-marco-* models are no longer
+ * served there). Returns one relevance score per passage in a single request.
+ * Requires a valid HUGGINGFACE_API_KEY.
  */
 async function hfCrossEncoderRerank(query, chunks, topK = 5, maxCandidates = 20) {
   const apiKey = process.env.HUGGINGFACE_API_KEY;
   if (!apiKey) throw new Error('HUGGINGFACE_API_KEY not set');
-  const model = process.env.AIVAIDYA_RERANK_MODEL || 'cross-encoder/ms-marco-MiniLM-L-6-v2';
+  const model = process.env.AIVAIDYA_RERANK_MODEL || 'BAAI/bge-reranker-base';
 
   const candidates = chunks.slice(0, maxCandidates);
   const res = await fetch(`${HF_ROUTER_URL}${model}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      inputs: { source_sentence: query, sentences: candidates.map(c => c.content.slice(0, 500)) },
+      inputs: candidates.map(c => ({ text: query, text_pair: c.content.slice(0, 500) })),
     }),
     signal: AbortSignal.timeout(15000),
   });
 
-  if (!res.ok) throw new Error(`HF rerank ${res.status}`);
-  const scores = await res.json();
-  if (!Array.isArray(scores)) throw new Error('HF rerank: unexpected response shape');
+  if (!res.ok) throw new Error(`HF rerank ${res.status}: ${(await res.text().catch(() => '')).slice(0, 120)}`);
+  const data = await res.json();
 
-  const reranked = candidates.map((c, i) => ({ ...c, rerank_score: Number(scores[i]) || 0 }));
+  // Response shape: [[ {label, score}, ... ]] — one {label, score} per input pair.
+  // Normalise defensively across the nested/flat and top-k variants.
+  const rows = Array.isArray(data?.[0]) ? data[0] : data;
+  if (!Array.isArray(rows)) throw new Error('HF rerank: unexpected response shape');
+
+  const scoreOf = (entry) => {
+    const e = Array.isArray(entry) ? entry[0] : entry; // top-k → take first
+    return Number(e?.score) || 0;
+  };
+
+  const reranked = candidates.map((c, i) => ({ ...c, rerank_score: scoreOf(rows[i]) }));
   reranked.sort((a, b) => b.rerank_score - a.rerank_score);
   return reranked.slice(0, topK);
 }
@@ -123,12 +135,22 @@ async function hfCrossEncoderRerank(query, chunks, topK = 5, maxCandidates = 20)
 // ─── Confidence banding ───────────────────────────────────────────────────────
 
 function bandConfidence(topScore, provider) {
-  // LLM/HF scores are calibrated 0–1 relevance; TF-IDF cosine tops out lower.
   if (provider === 'tfidf') {
+    // TF-IDF cosine on short chunks tops out ~0.2–0.4 for strong matches.
     if (topScore >= 0.25) return 'high';
     if (topScore >= 0.10) return 'medium';
     return 'low';
   }
+  if (provider === 'crossencoder') {
+    // bge-reranker sigmoid scores are compressed: a strong match on short
+    // guideline chunks is ~0.2–0.6, a clear miss < 0.02. Calibrated so real
+    // matches aren't mislabelled 'low' (which would spuriously trigger the
+    // low-confidence warning and an extra CRAG pass).
+    if (topScore >= 0.30) return 'high';
+    if (topScore >= 0.05) return 'medium';
+    return 'low';
+  }
+  // 'llm' — the model returns calibrated 0–1 relevance directly.
   if (topScore >= 0.6) return 'high';
   if (topScore >= 0.35) return 'medium';
   return 'low';
