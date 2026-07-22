@@ -148,6 +148,19 @@ class VectorStore {
   }
 
   /**
+   * Remove all documents of a given doc_type (e.g. rebuild RAPTOR summaries
+   * idempotently). Returns the number removed.
+   */
+  removeByDocType(docType) {
+    this._ensureLoaded();
+    const before = this.documents.length;
+    this.documents = this.documents.filter(d => d.metadata?.doc_type !== docType);
+    const removed = before - this.documents.length;
+    if (removed) this._persist();
+    return removed;
+  }
+
+  /**
    * Delete all documents for a specific patient (for consent revocation).
    */
   deleteByPatient(patientId) {

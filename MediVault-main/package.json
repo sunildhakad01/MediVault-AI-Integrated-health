@@ -13,6 +13,7 @@
     "postinstall": "patch-package",
     "rag:ingest": "node ai_vaidya/rag/knowledge_base/sources.js --reset && node ai_vaidya/rag/graph/graph_build.js",
     "rag:graph": "node ai_vaidya/rag/graph/graph_build.js",
+    "rag:raptor": "node ai_vaidya/rag/raptor/build_raptor.js",
     "rag:eval": "node ai_vaidya/rag/eval/run_eval.js",
     "rag:synth": "node ai_vaidya/rag/eval/generate_synthetic.js",
     "rag:trainpairs": "node ai_vaidya/rag/eval/export_training_pairs.js",

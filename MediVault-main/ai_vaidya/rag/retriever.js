@@ -139,15 +139,36 @@ async function hybridRetrieve(query, topK = 20, weights = { dense: 0.6, sparse: 
   // GraphRAG augmentation (A8): traverse the knowledge graph to related concepts
   // and fuse graph-guided chunks. Opt-out via AIVAIDYA_ENABLE_GRAPHRAG=false;
   // a no-op (returns base results) when no graph is built.
+  let results = merged;
   if (process.env.AIVAIDYA_ENABLE_GRAPHRAG !== 'false') {
     try {
       const { augmentWithGraph } = require('./graph/graph_retriever');
-      const { results } = augmentWithGraph(query, merged, filter, topK);
-      return results;
+      results = augmentWithGraph(query, merged, filter, topK).results;
     } catch (_) { /* graph optional — fall back to plain fusion */ }
   }
 
-  return merged.slice(0, topK);
+  // RAPTOR (A8): for BROAD/overview queries only, fuse in summary nodes from the
+  // separate summary index so an overview node can surface — without displacing
+  // precise leaves on specific queries. Opt-out via AIVAIDYA_ENABLE_RAPTOR=false.
+  if (process.env.AIVAIDYA_ENABLE_RAPTOR !== 'false') {
+    try {
+      const raptor = require('./raptor/raptor_store');
+      if (raptor.isAvailable() && raptor.isBroadQuery(query)) {
+        const summaries = await raptor.search(expanded, 2, filter);
+        if (summaries.length) {
+          // For a genuinely broad query, let the overview lead (weight >= base)
+          // then supporting leaves follow. Safe because the narrow broad-detector
+          // does not fire on specific factual lookups.
+          results = reciprocalRankFusion([
+            { results, weight: 1.0 },
+            { results: summaries, weight: 1.3 },
+          ]);
+        }
+      }
+    } catch (_) { /* raptor optional */ }
+  }
+
+  return results.slice(0, topK);
 }
 
 module.exports = { hybridRetrieve, denseRetrieve, sparseRetrieve, reciprocalRankFusion };
