@@ -17,6 +17,7 @@ const semanticCache = require('../rag/semantic_cache');
 const { correctiveRetrieve } = require('../rag/crag');
 const { checkGroundedness, applyGroundedness } = require('./groundedness');
 const { detectCrisis, applyOutputGuardrails } = require('./output_guardrails');
+const { newTrace } = require('./telemetry');
 
 // ─── Emergency response ───────────────────────────────────────────────────────
 
@@ -141,6 +142,7 @@ function getAgentRegistry() {
 async function orchestrate(query, portalContext, conversationHistory = [], uploadedFile = null) {
   const sessionId = portalContext.session_id || `sess_${Date.now()}`;
   portalContext.session_id = sessionId;
+  const trace = newTrace({ portal: portalContext.portal_id }); // per-stage observability (D)
   // Trim history to stay within the 6000-token context budget
   portalContext.conversationHistory = trimConversationHistory(
     (conversationHistory || []).slice(-10),
@@ -189,7 +191,9 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     }
 
     // ─── STEP 4: CLASSIFY INTENT ─────────────────────────────────────────────
+    const endIntent = trace.span('intent');
     const classification = await classifyIntent(query, portalContext.portal_id);
+    endIntent();
 
     // Override urgency if emergency detected
     if (classification.urgency === 'emergency' || detectEmergency(query)) {
@@ -218,6 +222,7 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     if (semCacheEligible) {
       const hit = await semanticCache.get(query, portalContext.portal_id).catch(() => null);
       if (hit) {
+        trace.finish({ cached: true });
         return { ...hit.result, session_id: sessionId, cached: true, cache_kind: hit.via };
       }
     }
@@ -256,8 +261,10 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     // ─── STEP 10: RAG RETRIEVAL ───────────────────────────────────────────────
     let rankedChunks = [];
     let retrievalConfidence = 'low';
+    let ragUsed = false;
 
     if (process.env.AIVAIDYA_ENABLE_RAG === 'true') {
+      const endRetrieval = trace.span('retrieval');
       try {
         // Audience filter is the retrieval-layer enforcement of portal policy
         // (Roadmap A12): a patient portal can never retrieve clinician-only
@@ -286,9 +293,12 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
 
           rankedChunks = reranked.chunks;
           retrievalConfidence = reranked.retrieval_confidence;
+          ragUsed = rankedChunks.length > 0;
         }
       } catch (_) {
         // RAG failure is non-fatal — LLM answers from parametric knowledge
+      } finally {
+        endRetrieval();
       }
     }
 
@@ -304,12 +314,14 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
       throw new Error(`No agent found for: ${agentName}`);
     }
 
+    const endGen = trace.span('generation');
     let rawResponse;
     if (agentName === 'document_analysis') {
       rawResponse = await agentFn.run(query, rankedChunks, patientContext, classification, portalContext, uploadedFile);
     } else {
       rawResponse = await agentFn.run(query, rankedChunks, patientContext, classification, portalContext);
     }
+    endGen();
 
     // ─── STEP 12: SAFETY FILTER ───────────────────────────────────────────────
     const filtered = safetyCheck(rawResponse, classification, portalContext, retrievalConfidence);
@@ -365,6 +377,7 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     });
 
     // ─── STEP 15: RETURN ─────────────────────────────────────────────────────
+    const traceSummary = trace.finish({ ragUsed });
     const finalResult = {
       response: formatted.text,
       confidence: finalConfidence,
@@ -375,6 +388,7 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
       urgency: classification.urgency,
       session_id: sessionId,
       blocked: false,
+      trace: traceSummary,
     };
 
     // Per-(portal,patient) exact response cache (in-process, short TTL).
@@ -392,6 +406,7 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
 
   } catch (err) {
     console.error('[orchestrator] Pipeline error:', err.message);
+    try { trace.finish({ error: true }); } catch (_) { /* trace best-effort */ }
 
     // User-friendly error messages based on portal
     const portal = portalContext.portal_id;

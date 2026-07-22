@@ -104,11 +104,26 @@ function reciprocalRankFusion(lists, k = 60) {
  * @returns {Promise<Array>}
  */
 async function hybridRetrieve(query, topK = 20, weights = { dense: 0.6, sparse: 0.4 }, filter = {}) {
-  if (vectorStore.count() === 0) return [];
-
   // Concept expansion (A3/A6): lay/Hindi phrasing gains clinical vocabulary,
   // and the detected concept slugs are threaded to dense search for boosting.
   const { expanded, concepts } = expandQuery(query);
+
+  // Optional pgvector backend (A5). Opt-in via VECTOR_DB_TYPE=pgvector; any
+  // failure falls through to the in-memory JSON path so the default is never
+  // affected by a missing/unreachable DB.
+  if ((process.env.VECTOR_DB_TYPE || '').toLowerCase() === 'pgvector') {
+    try {
+      const pg = require('./stores/pgvector_store');
+      const embedding = await getEmbedding(expanded);
+      const rows = await pg.hybridSearch(embedding, expanded, topK, weights, filter);
+      if (rows.length) return rows;
+    } catch (err) {
+      console.warn(`[retriever] pgvector path failed, using JSON store: ${err.message}`);
+    }
+  }
+
+  if (vectorStore.count() === 0) return [];
+
   const denseFilter = { ...filter, concepts };
 
   const [denseResults, sparseResults] = await Promise.all([
