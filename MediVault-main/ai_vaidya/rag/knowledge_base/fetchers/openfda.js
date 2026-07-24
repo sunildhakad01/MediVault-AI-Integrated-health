@@ -8,8 +8,16 @@ const { getJSON, clean, provenance, sleep } = require('./_util');
 
 const DEFAULT_DRUGS = [
   'metformin', 'amlodipine', 'atorvastatin', 'amoxicillin', 'azithromycin',
-  'losartan', 'ramipril', 'empagliflozin', 'insulin glargine', 'paracetamol',
-  'ibuprofen', 'salbutamol', 'sertraline', 'levothyroxine', 'doxycycline',
+  'losartan', 'ramipril', 'empagliflozin', 'insulin glargine', 'acetaminophen',
+  'ibuprofen', 'albuterol', 'sertraline', 'levothyroxine', 'doxycycline',
+  // Expanded common drugs to grow the clinician drug-reference corpus
+  'omeprazole', 'pantoprazole', 'cetirizine', 'montelukast', 'prednisone',
+  'metoprolol', 'clopidogrel', 'warfarin', 'glimepiride', 'sitagliptin',
+  'telmisartan', 'rosuvastatin', 'levofloxacin', 'ceftriaxone', 'ondansetron',
+  'tramadol', 'gabapentin', 'pregabalin', 'escitalopram', 'fluoxetine',
+  'aspirin', 'clopidogrel', 'furosemide', 'spironolactone', 'hydrochlorothiazide',
+  'dapagliflozin', 'liraglutide', 'insulin aspart', 'budesonide', 'fluticasone',
+  'ciprofloxacin', 'metronidazole', 'clarithromycin', 'diclofenac', 'naproxen',
 ];
 
 function field(rec, key) {

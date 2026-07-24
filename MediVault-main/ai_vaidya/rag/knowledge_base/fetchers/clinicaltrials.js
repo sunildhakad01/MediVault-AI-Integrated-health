@@ -5,7 +5,11 @@
 
 const { getJSON, clean, provenance } = require('./_util');
 
-const DEFAULT_CONDITIONS = ['type 2 diabetes', 'hypertension', 'asthma', 'chronic kidney disease', 'tuberculosis'];
+const DEFAULT_CONDITIONS = [
+  'type 2 diabetes', 'hypertension', 'asthma', 'chronic kidney disease', 'tuberculosis',
+  'COPD', 'heart failure', 'stroke', 'depression', 'breast cancer',
+  'coronary artery disease', 'obesity', 'hypothyroidism', 'anemia', 'dengue',
+];
 
 async function fetchDocs({ conditions = DEFAULT_CONDITIONS, perCondition = 2 } = {}) {
   const out = [];

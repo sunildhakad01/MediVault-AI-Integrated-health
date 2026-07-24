@@ -11,6 +11,16 @@ const DEFAULT_QUERIES = [
   'hypertension treatment guideline',
   'metformin renal impairment',
   'asthma management GINA',
+  'COPD GOLD guideline management',
+  'heart failure treatment guideline',
+  'chronic kidney disease management',
+  'community acquired pneumonia antibiotics',
+  'stroke acute management guideline',
+  'depression treatment first line',
+  'hypothyroidism levothyroxine dosing',
+  'anemia iron deficiency treatment',
+  'dengue fever management WHO',
+  'tuberculosis treatment regimen India',
 ];
 
 const KEY = process.env.NCBI_API_KEY ? `&api_key=${process.env.NCBI_API_KEY}` : '';

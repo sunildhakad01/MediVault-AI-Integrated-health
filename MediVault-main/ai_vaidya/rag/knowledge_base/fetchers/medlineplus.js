@@ -10,6 +10,16 @@ const DEFAULT_TOPICS = [
   'diabetes', 'high blood pressure', 'asthma', 'tuberculosis', 'anemia',
   'thyroid', 'depression', 'anxiety', 'dengue', 'cholesterol', 'kidney disease',
   'heart attack', 'stroke', 'nutrition', 'immunization',
+  // Expanded patient-safe topics to grow the RAG corpus
+  'malaria', 'typhoid', 'chikungunya', 'hepatitis', 'HIV AIDS', 'pneumonia',
+  'COPD', 'arthritis', 'migraine', 'epilepsy', 'obesity', 'PCOS',
+  'hypothyroidism', 'kidney stones', 'urinary tract infection', 'GERD',
+  'jaundice', 'allergy', 'eczema', 'psoriasis', 'insomnia', 'menopause',
+  'pregnancy', 'breastfeeding', 'osteoporosis', 'gout', 'sinusitis',
+  'diarrhea', 'constipation', 'hemorrhoids', 'cataract', 'glaucoma',
+  'hearing loss', 'dengue fever', 'vitamin D deficiency', 'iron deficiency',
+  'high triglycerides', 'fatty liver', 'peptic ulcer', 'varicose veins',
+  'dementia', 'parkinsons disease', 'back pain', 'osteoarthritis',
 ];
 
 function extractSummaries(xml, max) {

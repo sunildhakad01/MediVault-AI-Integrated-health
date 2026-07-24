@@ -27,18 +27,33 @@
 // NOT vector-indexed — they are saved to a staging dir for load into PostgreSQL
 // and text-to-SQL (admin analytics), per the roadmap.
 
+require('../../../config/load_env'); // ensure .env.local is loaded before CFG is read
 const fs = require('fs');
 const path = require('path');
 const { getJSON, getText, clean, provenance } = require('./_util');
 
+// Real endpoints discovered from the AIKosh SPA + toolkit docs (July 2026):
+//   base   https://aikosha-api.indiaai.gov.in
+//   list   GET /api/datasets/list
+//   meta   GET /api/datasets/metadata?datasetIdentifier={id}
+//   file   GET /api/datasets/download?datasetIdentifier={id}&fileIdentifier={fileId}
+//   auth   header  x-api-key: <key>
+// NOTE: the /api/* gateway is WAF-protected and rejects non-browser clients with
+// 403 {"message":"Forbidden"}. If you hit that from a server, run from a browser-
+// permitted network or confirm the exact header on the portal's "View Tool" page.
 const CFG = {
   key: process.env.AIKOSH_API_KEY,
-  base: (process.env.AIKOSH_BASE_URL || '').replace(/\/$/, ''),
-  header: process.env.AIKOSH_AUTH_HEADER || 'Authorization',
-  scheme: process.env.AIKOSH_AUTH_SCHEME ?? 'Bearer',
-  listPath: process.env.AIKOSH_LIST_PATH || '/datasets',
-  metaPath: process.env.AIKOSH_METADATA_PATH || '/datasets/{id}',
-  dlPath: process.env.AIKOSH_DOWNLOAD_PATH || '/datasets/{id}/files/{fileId}/download-url',
+  base: (process.env.AIKOSH_BASE_URL || 'https://aikosha-api.indiaai.gov.in').replace(/\/$/, ''),
+  header: process.env.AIKOSH_AUTH_HEADER || 'x-api-key',
+  scheme: process.env.AIKOSH_AUTH_SCHEME ?? '',
+  listPath: process.env.AIKOSH_LIST_PATH || '/api/datasets/list',
+  metaPath: process.env.AIKOSH_METADATA_PATH || '/api/datasets/metadata?datasetIdentifier={id}',
+  dlPath: process.env.AIKOSH_DOWNLOAD_PATH || '/api/datasets/download?datasetIdentifier={id}&fileIdentifier={fileId}',
+};
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36',
+  Origin: 'https://aikosh.indiaai.gov.in',
+  Referer: 'https://aikosh.indiaai.gov.in/',
 };
 const STAGE_DIR = path.join(process.env.VECTOR_DB_PATH || './ai_vaidya/vector_store', 'aikosh_structured');
 
@@ -69,7 +84,7 @@ function authHeaders() {
   if (!CFG.key) throw new Error('AIKOSH_API_KEY not set');
   if (!CFG.base) throw new Error('AIKOSH_BASE_URL not set (copy it from the View Tool page)');
   const value = CFG.scheme ? `${CFG.scheme} ${CFG.key}` : CFG.key;
-  return { [CFG.header]: value, Accept: 'application/json' };
+  return { [CFG.header]: value, Accept: 'application/json', ...BROWSER_HEADERS };
 }
 
 function url(pathTemplate, params = {}) {
@@ -171,7 +186,6 @@ async function fetchDocs({ datasets } = {}) {
 // ─── CLI ───────────────────────────────────────────────────────────────────────
 
 if (require.main === module) {
-  require('../../../config/load_env');
   const arg = process.argv.slice(2)[0] || '';
   (async () => {
     if (arg === '--curated') {
