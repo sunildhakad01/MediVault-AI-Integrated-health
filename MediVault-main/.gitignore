@@ -55,3 +55,4 @@ ai_vaidya/services/**/__pycache__/
 ai_vaidya/services/**/*.log
 ai_vaidya/services/ingestion_service/*.pdf
 ai_vaidya/vector_store/store.json
+ai_vaidya/vector_store/aikosh_structured/

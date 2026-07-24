@@ -45,6 +45,26 @@ const STAGE_DIR = path.join(process.env.VECTOR_DB_PATH || './ai_vaidya/vector_st
 const STRUCTURED_EXT = /\.(csv|xlsx?|json|parquet|tsv)$/i;
 const NARRATIVE_EXT = /\.(pdf|txt|md|html?)$/i;
 
+// ─── Curated MediVault-relevant AIKosh datasets (real slugs, verified on the
+// portal) ──────────────────────────────────────────────────────────────────────
+// Access: all Open (downloadable by any registered user with an API key).
+// route: 'sql' = structured → PostgreSQL + text-to-SQL (admin/hospital analytics,
+// Roadmap E3); 'rag' = narrative → vector index; 'special' = out-of-scope corpus.
+const CURATED = [
+  { id: 'national_hospital_directory_with_geo_code_and_additional_parameters_updated_till_last_month',
+    title: 'National Hospital Directory (geo-coded)', route: 'sql', use: 'facility lookup, hospital onboarding, admin maps' },
+  { id: 'list_of_hospitals_empaneled_under_cghs_all_over_india',
+    title: 'CGHS-empanelled hospitals (all India)', route: 'sql', use: 'scheme empanelment, patient referrals' },
+  { id: 'hmis_data_for_tamil_nadu_year_state_and_district_for_all_health_indicators',
+    title: 'HMIS Tamil Nadu — year/state/district indicators', route: 'sql', use: 'admin benchmarking, capacity context' },
+  { id: 'hmis_data_for_tamil_nadu_year_month_and_state_for_all_health_indicators',
+    title: 'HMIS Tamil Nadu — year/month/state indicators', route: 'sql', use: 'admin trend analytics' },
+  { id: 'all_india_level_and_state_wise_key_indicators_of_nfhs_3_and_nfhs_4',
+    title: 'NFHS-3 & NFHS-4 key indicators (all India + state)', route: 'sql', use: 'population-health analytics' },
+  { id: 'eka_medical_asr_evaluation_dataset',
+    title: 'EKA Medical ASR evaluation dataset', route: 'special', use: 'future: telemedicine speech-to-text eval (not corpus)' },
+];
+
 function authHeaders() {
   if (!CFG.key) throw new Error('AIKOSH_API_KEY not set');
   if (!CFG.base) throw new Error('AIKOSH_BASE_URL not set (copy it from the View Tool page)');
@@ -84,14 +104,18 @@ async function getDownloadUrl(id, fileId) {
 // ─── Ingestion (narrative → RAG; structured → staging for SQL) ─────────────────
 
 async function fetchDocs({ datasets } = {}) {
-  const ids = datasets || (process.env.AIKOSH_DATASETS || '').split(',').map(s => s.trim()).filter(Boolean);
-  if (ids.length === 0) {
-    console.warn('[aikosh] No AIKOSH_DATASETS configured. Run with --list to discover ids.');
+  // Default to the curated MediVault datasets (all routes) when none specified.
+  const ids = datasets
+    || (process.env.AIKOSH_DATASETS || '').split(',').map(s => s.trim()).filter(Boolean);
+  const targets = ids.length ? ids : CURATED.filter(d => d.route !== 'special').map(d => d.id);
+  if (targets.length === 0) {
+    console.warn('[aikosh] No datasets configured. Run with --list to discover ids.');
     return [];
   }
+  console.log(`[aikosh] fetching ${targets.length} dataset(s): ${targets.join(', ')}`);
 
   const out = [];
-  for (const id of ids) {
+  for (const id of targets) {
     try {
       const meta = await getMetadata(id);
       const title = pick(meta, ['title', 'name', 'dataset_name']) || id;
@@ -150,7 +174,10 @@ if (require.main === module) {
   require('../../../config/load_env');
   const arg = process.argv.slice(2)[0] || '';
   (async () => {
-    if (arg === '--list') {
+    if (arg === '--curated') {
+      console.log(`[aikosh] ${CURATED.length} curated MediVault datasets:`);
+      for (const d of CURATED) console.log(`  [${d.route}] ${d.id}\n        ${d.title} — ${d.use}`);
+    } else if (arg === '--list') {
       const ds = await listDatasets();
       console.log(`[aikosh] ${ds.length} datasets:`);
       for (const d of ds.slice(0, 50)) console.log(`  ${d.id}\t${d.title}`);

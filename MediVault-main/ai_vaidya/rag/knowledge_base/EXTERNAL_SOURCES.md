@@ -30,6 +30,35 @@ Optional keys that only *raise rate limits* (not required):
 | **UMLS / RxNorm bulk** | Ontology (A3) | Free **UMLS licence + API key** (UTS account) for full UMLS/SNOMED subsets. (RxNorm *REST* is already keyless.) | <https://uts.nlm.nih.gov> |
 | **ABDM sandbox** | Interoperability (E4, not corpus) | Register as HIP/HIU on the ABDM sandbox → sandbox client credentials (~2–4 week approval). Belongs in the integration layer, **not** the RAG index. | <https://sandbox.abdm.gov.in> |
 
+## 🇮🇳 AIKosh — curated MediVault datasets (real slugs, pre-wired)
+
+Found on the portal and pre-wired in `fetchers/aikosh.js` (`node …/aikosh.js --curated`).
+All are **Open** access (need only a registered API key). Most are **structured**
+→ they go to **PostgreSQL + text-to-SQL** for admin/hospital analytics, **not**
+the vector index (Roadmap E3).
+
+| Dataset slug | Route | MediVault use |
+|---|---|---|
+| `national_hospital_directory_with_geo_code_and_additional_parameters_updated_till_last_month` | SQL | Facility lookup, hospital onboarding, admin maps |
+| `list_of_hospitals_empaneled_under_cghs_all_over_india` | SQL | Scheme empanelment, referrals |
+| `hmis_data_for_tamil_nadu_year_state_and_district_for_all_health_indicators` | SQL | Admin benchmarking, capacity |
+| `hmis_data_for_tamil_nadu_year_month_and_state_for_all_health_indicators` | SQL | Admin trend analytics |
+| `all_india_level_and_state_wise_key_indicators_of_nfhs_3_and_nfhs_4` | SQL | Population-health analytics |
+| `eka_medical_asr_evaluation_dataset` | special | Future telemedicine speech-to-text eval (not corpus) |
+
+**Workflow once you have the key** (paste one "View Tool" curl so I can set the
+`AIKOSH_*` endpoint env exactly):
+```
+node …/fetchers/aikosh.js --list         # confirm access + ids
+node …/fetchers/aikosh.js --meta=<id>    # inspect files/format
+node …/knowledge_base/fetch_external.js aikosh   # downloads: narrative→RAG, structured→staging
+npm run sql:load  ai_vaidya/vector_store/aikosh_structured/<file>.csv   # CSV → Postgres
+npm run sql:query "how many government hospitals are in Tamil Nadu"     # text-to-SQL (admin)
+```
+The structured→SQL path is built and verified (`structured/load_csv.js`,
+`structured/text_to_sql.js`): SELECT-only, scoped to `aikosh_*` tables, LIMIT
+enforced — safe for the admin/hospital portals.
+
 ## 💳 Licensed / paid (never scrape around the licence)
 
 | Source | Category | Note |
