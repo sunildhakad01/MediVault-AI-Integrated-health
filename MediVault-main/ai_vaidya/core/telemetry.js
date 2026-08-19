@@ -68,7 +68,7 @@ function newTrace(meta = {}) {
       tokenTotals.output += outputTokens;
     },
     /** Finalise: update rolling SLOs and return the structured trace. */
-    finish({ ragUsed = false, cached = false, error = false } = {}) {
+    finish({ ragUsed = false, cached = false, error = false, degraded = false, generation = null } = {}) {
       const total = Date.now() - startedAt;
       _record(_latencies, total);
       for (const [name, ms] of Object.entries(spans)) {
@@ -87,7 +87,13 @@ function newTrace(meta = {}) {
         stages_ms: spans,
         cost_usd: Number(costUsd.toFixed(6)),
         tokens: tokenTotals,
-        ragUsed, cached, error,
+        ragUsed, cached, error, degraded,
+        // D-2.3: which model actually answered, how far down the chain it was,
+        // and what every tier above it said on the way. Without this a silent
+        // failover is indistinguishable from a healthy primary.
+        model_used: generation?.model_used ?? null,
+        fallback_depth: generation?.fallback_depth ?? null,
+        provider_errors: generation?.provider_errors ?? [],
       };
       if (process.env.AIVAIDYA_TRACE === 'true') {
         console.info('[telemetry]', JSON.stringify(trace));

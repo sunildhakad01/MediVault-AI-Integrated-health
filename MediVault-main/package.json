@@ -11,6 +11,7 @@
     "lint": "next lint",
     "clear": "rm -rf node_modules package-lock.json .next out",
     "postinstall": "patch-package",
+    "ai:preflight": "node ai_vaidya/scripts/preflight.js",
     "rag:ingest": "node ai_vaidya/rag/knowledge_base/sources.js --reset && node ai_vaidya/rag/graph/graph_build.js",
     "rag:fetch": "node ai_vaidya/rag/knowledge_base/fetch_external.js",
     "rag:aikosh": "node ai_vaidya/rag/knowledge_base/fetchers/aikosh.js",

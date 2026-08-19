@@ -12,6 +12,7 @@ const { check: safetyCheck } = require('./safety_filter');
 const { format: formatResponse } = require('./response_formatter');
 const { checkConsentCached } = require('../blockchain/consent_cache');
 const { trimConversationHistory } = require('../utils/token_counter');
+const { runWithLlmTrace, getLlmTrace } = require('./llm_client');
 const { allowedAudiencesForPortal, RAG_VERSIONS } = require('../config/rag_config');
 const semanticCache = require('../rag/semantic_cache');
 const { correctiveRetrieve } = require('../rag/crag');
@@ -163,7 +164,16 @@ function getAgentRegistry() {
  * @param {object|null} uploadedFile - { data, filename, mimeType } or null
  * @returns {Promise<object>} - { response, urgency, disclaimer, confidence, sources, session_id }
  */
+/**
+ * Public entry point. Establishes the per-request generation-trace context so
+ * callLLM() attribution (model_used / fallback_depth / provider_errors) is
+ * scoped to THIS request even under concurrency, then runs the pipeline.
+ */
 async function orchestrate(query, portalContext, conversationHistory = [], uploadedFile = null) {
+  return runWithLlmTrace(() => _orchestrate(query, portalContext, conversationHistory, uploadedFile));
+}
+
+async function _orchestrate(query, portalContext, conversationHistory = [], uploadedFile = null) {
   const sessionId = portalContext.session_id || `sess_${Date.now()}`;
   portalContext.session_id = sessionId;
   const trace = newTrace({ portal: portalContext.portal_id }); // per-stage observability (D)
@@ -172,6 +182,13 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     (conversationHistory || []).slice(-10),
     6000
   );
+
+  // Hoisted so the catch block can still serve the retrieved sources when
+  // generation fails (degraded mode, D-2.2). Inside the try they would be out
+  // of scope exactly when they are most useful.
+  let rankedChunks = [];
+  let retrievalConfidence = 'low';
+  let ragUsed = false;
 
   try {
     // ─── STEP 1: EMERGENCY CHECK (synchronous, no API calls) ─────────────────
@@ -287,9 +304,6 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     }
 
     // ─── STEP 10: RAG RETRIEVAL ───────────────────────────────────────────────
-    let rankedChunks = [];
-    let retrievalConfidence = 'low';
-    let ragUsed = false;
 
     if (process.env.AIVAIDYA_ENABLE_RAG === 'true') {
       const endRetrieval = trace.span('retrieval');
@@ -382,13 +396,7 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     // ─── STEP 14: STRUCTURED CITATIONS (Roadmap A9) ─────────────────────────
     // Verifiable citation objects (id, source, section, date) rather than a bare
     // source name — the doctor portal's "proper citations" requirement.
-    const citations = rankedChunks.map(c => ({
-      chunk_id: c.id,
-      source: c.metadata?.source_name || c.metadata?.source || 'MediVault KB',
-      section: Array.isArray(c.metadata?.heading_path) ? c.metadata.heading_path.join(' › ') : null,
-      date: c.metadata?.effective_date || c.metadata?.ingested_at || null,
-      audience: c.metadata?.audience || null,
-    }));
+    const citations = buildCitations(rankedChunks);
 
     // ─── STEP 14b: AUDIT LOG (five-way versioning, Roadmap D) ────────────────
     await logAudit({
@@ -405,7 +413,7 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     });
 
     // ─── STEP 15: RETURN ─────────────────────────────────────────────────────
-    const traceSummary = trace.finish({ ragUsed });
+    const traceSummary = trace.finish({ ragUsed, generation: summariseGeneration() });
     const finalResult = {
       response: formatted.text,
       confidence: finalConfidence,
@@ -434,9 +442,41 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
 
   } catch (err) {
     console.error('[orchestrator] Pipeline error:', err.message);
+
+    // ─── DEGRADED MODE (D-2.2) ───────────────────────────────────────────────
+    // Generation failed on every tier. If retrieval succeeded we still hold
+    // ranked, audience-filtered, citable sources — and a clinical assistant that
+    // hands back its sources is strictly more useful than one that returns
+    // nothing. Answer with an extractive summary, clearly labelled, HTTP 200.
+    //
+    // Scope note: this covers GENERATION failure only. It must never be used to
+    // paper over a failure of a safety control — a consent, policy or audit
+    // failure still refuses the request.
+    const generationFailed = err?.name === 'AllProvidersFailedError'
+      || /All LLM providers failed/.test(err?.message || '');
+
+    if (generationFailed && rankedChunks.length > 0) {
+      try { trace.finish({ degraded: true, ragUsed, generation: summariseGeneration() }); } catch (_) { /* best-effort */ }
+      const citations = buildCitations(rankedChunks);
+      return {
+        response: buildExtractiveSummary(rankedChunks),
+        urgency: 'normal',
+        disclaimer: 'AI generation is unavailable; showing retrieved sources only. These extracts are unsummarised — verify against the cited source before acting.',
+        confidence: 0.3,
+        sources: [...new Set(rankedChunks.map(c => c.metadata?.source_name || c.metadata?.source).filter(Boolean))],
+        citations,
+        retrieval_confidence: retrievalConfidence,
+        session_id: sessionId,
+        blocked: false,
+        degraded: true,
+        degraded_reason: 'llm_unavailable',
+        provider_errors: err?.provider_errors || [],
+      };
+    }
+
     try { trace.finish({ error: true }); } catch (_) { /* trace best-effort */ }
 
-    // User-friendly error messages based on portal
+    // Nothing retrieved either — there is genuinely nothing to serve.
     const portal = portalContext.portal_id;
     const errorMsg = ['doctor', 'hospital'].includes(portal)
       ? 'AI-Vaidya is temporarily unavailable. Please use standard clinical references for immediate needs.'
@@ -450,8 +490,64 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
       sources: [],
       session_id: sessionId,
       error: true,
+      degraded: generationFailed,
+      degraded_reason: generationFailed ? 'llm_unavailable_no_sources' : 'pipeline_error',
     };
   }
+}
+
+/**
+ * Collapse this request's generation calls into one trace summary. The answering
+ * call is the deepest successful one; failures still contribute their errors so
+ * a silent failover leaves evidence.
+ */
+function summariseGeneration() {
+  const calls = getLlmTrace();
+  if (calls.length === 0) return null;
+  const answered = calls.filter(c => c.model_used).pop() || null;
+  return {
+    model_used: answered?.model_used ?? null,
+    fallback_depth: answered?.fallback_depth ?? null,
+    provider_errors: calls.flatMap(c => c.provider_errors || []),
+  };
+}
+
+// ─── Citations & degraded rendering ──────────────────────────────────────────
+
+function buildCitations(chunks) {
+  return chunks.map(c => ({
+    chunk_id: c.id,
+    source: c.metadata?.source_name || c.metadata?.source || 'MediVault KB',
+    section: Array.isArray(c.metadata?.heading_path) ? c.metadata.heading_path.join(' › ') : null,
+    date: c.metadata?.effective_date || c.metadata?.ingested_at || null,
+    audience: c.metadata?.audience || null,
+  }));
+}
+
+/**
+ * Extractive (NOT generative) summary for degraded mode. Deliberately verbatim:
+ * when the model tier is down we must not synthesise clinical prose by some
+ * other means. Quote the retrieved passages and attribute each one.
+ */
+const DEGRADED_MAX_SOURCES = 5;
+const DEGRADED_EXTRACT_CHARS = 400;
+
+function buildExtractiveSummary(chunks) {
+  const lines = [
+    '**AI generation is unavailable right now — showing the sources that matched your question.**',
+    '',
+    'These are verbatim extracts from MediVault\'s knowledge base, not a generated answer:',
+    '',
+  ];
+  chunks.slice(0, DEGRADED_MAX_SOURCES).forEach((c, i) => {
+    const name = c.metadata?.source_name || c.metadata?.source || 'MediVault KB';
+    const section = Array.isArray(c.metadata?.heading_path) ? c.metadata.heading_path.join(' › ') : null;
+    const body = String(c.text || c.content || '').replace(/\s+/g, ' ').trim().slice(0, DEGRADED_EXTRACT_CHARS);
+    lines.push(`**${i + 1}. ${name}**${section ? ` — ${section}` : ''}`);
+    lines.push(`> ${body}${body.length >= DEGRADED_EXTRACT_CHARS ? '…' : ''}`);
+    lines.push('');
+  });
+  return lines.join('\n');
 }
 
 // ─── Audit logging ────────────────────────────────────────────────────────────

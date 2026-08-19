@@ -225,3 +225,112 @@ model-chain work, not a policy problem.
 
 See `DEFERRED.md` DEF-1.1 (hospital clinical tier retained — a product decision,
 flagged rather than silently taken) and DEF-2.1 / DEF-2.2 (Phase 2 scope).
+
+---
+
+## Phase 2 — D-2: primary LLM decommissioned, all traffic on a rate-limited fallback
+
+### What was wrong
+
+`AIVAIDYA_PRIMARY_MODEL=gemini-2.0-flash` was decommissioned. But the status doc
+understated it: **all three models in the hardcoded chain were dead** —
+`gemini-2.0-flash`, `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` each
+returned 404. Every request paid three round-trips into dead providers before
+failing, and nothing detected it because a 404 looks like any other failure and
+the breaker only tripped on 429.
+
+The status doc's prescribed replacement, `gemini-2.5-flash`, is **also dead** for
+this key: listed by the models endpoint, 404 on `generateContent` ("no longer
+available to new users"). Enumerating a provider's model list is not evidence a
+model is callable — which is exactly why the preflight invokes each one.
+
+### What changed
+
+**Chain is env-driven, four tiers** (`llm_client.js`):
+
+```
+primary    gemini-3.5-flash       pinned explicit version
+secondary  gemini-flash-latest    alias — drift beats an outage, one rung down
+tertiary   openai/gpt-oss-120b    different provider, so one vendor != total outage
+degraded   retrieval-only         orchestrator.js — citations + verbatim extracts
+```
+
+The primary is deliberately a pinned version, never a `*-latest` alias; the
+config validator warns if it looks like one.
+
+**Circuit breaker now distinguishes permanent from transient.** A 404 marks the
+model gone for the process lifetime with a `FATAL` log, instead of being retried
+on every request forever. 429/5xx still cool down and recover.
+
+**Backoff** is exponential with jitter and honours `Retry-After`, but capped
+(`AIVAIDYA_MAX_BACKOFF_MS=2000`). Providers answer 429 with `Retry-After: 8`;
+honouring that literally stalls a clinical query on a saturated provider when the
+next tier is likely free. Fail over fast instead.
+
+**Degraded mode** (`orchestrator.js`): when every tier fails but retrieval
+succeeded, return ranked citations plus verbatim extracts, HTTP 200,
+`degraded: true`, clearly labelled. Retrieval state was hoisted above the `try`
+so the catch can still reach it. The summary is deliberately *extractive*, not
+generative — with the model tier down we must not synthesise clinical prose by
+some other means.
+
+Scope boundary, asserted by test: degraded mode covers **generation** failure
+only. A policy refusal still refuses mid-outage — degrading a blocked query into
+a source dump would turn an outage into a policy bypass.
+
+**Trace attribution** (`telemetry.js` + `llm_client.js`): `model_used`,
+`fallback_depth` and `provider_errors[]` on every response. Agents keep only
+`.text` from `callLLM`, so rather than churn six agent signatures this uses
+`AsyncLocalStorage` — which, unlike a module-level "last call" variable, stays
+correct when requests run concurrently.
+
+**Preflight + config validator**: `npm run ai:preflight` validates config and
+actually calls every configured model, exiting non-zero on a 404.
+
+### Verification
+
+```
+$ npm run ai:preflight
+  config: ok
+  chain:
+    primary    gemini  gemini-3.5-flash
+    secondary  gemini  gemini-flash-latest
+    tertiary   groq    openai/gpt-oss-120b
+[preflight] ok     primary   gemini-3.5-flash (1406ms)
+[preflight] ok     secondary gemini-flash-latest (13160ms)
+[preflight] ok     tertiary  openai/gpt-oss-120b (609ms)
+  reachable tiers : 3/3
+  decommissioned  : 0
+PREFLIGHT OK
+
+$ node ai_vaidya/tests/llm_failover.test.js          8 passed, 0 failed
+    primary answers at fallback_depth 0
+    primary 429 fails over to secondary with fallback_depth 1
+    two tiers down fails over to the Groq tier at fallback_depth 2
+    all tiers down throws AllProvidersFailedError with every tier's error
+    404 model is called once, then skipped (not retried every request)
+    429 is transient - primary is used again after cooldown
+
+$ node ai_vaidya/tests/degraded_mode.test.js         11 passed, 0 failed
+    HTTP 200, degraded:true, citations returned, never a 500 or empty body
+    policy refusal still refuses during a total outage
+
+live doctor query:
+    trace.model_used=gemini-3.5-flash  fallback_depth=0  provider_errors=[]
+```
+
+No regressions:
+
+```
+portal_intents  39 passed, 0 failed   (D-1 5/5 still answered)
+e2e-smoke       19 passed, 0 failed
+jest            13 passed, 13 total
+rag:eval        91.8% / 67.3% / 0.774 — identical to baseline; isolation PASS
+```
+
+### Still open from Phase 2
+
+`.env.example` is written and documents the full chain. Startup wiring is a
+script (`npm run ai:preflight`) rather than an in-process boot hook — the Express
+boot sequence gets its health-gating in Phase 7, and that is where the preflight
+call belongs. Tracked as DEF-2.3.

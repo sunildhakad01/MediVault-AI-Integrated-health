@@ -1,38 +1,79 @@
-// AI-Vaidya — llm_client.js | MediVault Platform
+// AI-Vaidya - llm_client.js | MediVault Platform
 // ================================================
-// Shared LLM client with a 3-tier fallback chain:
-//   1. Gemini 2.0 Flash (primary — Google AI Studio, free tier)
-//   2. Groq Llama 3.1 70B (fallback 1 — fast, free)
-//   3. Groq Llama 3.1 8B  (fallback 2 — fastest, free)
+// Shared LLM client with an env-driven fallback chain (D-2):
+//   1. primary    - pinned explicit Gemini version
+//   2. secondary  - Gemini alias, so a decommissioned pin is survivable
+//   3. tertiary   - Groq, a different provider entirely
+//   (4. degraded  - retrieval-only; owned by orchestrator.js, not this module)
 //
-// All agents should import `callLLM` from here instead of calling Gemini directly.
-// This centralises retry logic, fallback handling, and model-version tracking.
+// All agents should import `callLLM` from here instead of calling a provider
+// directly. This centralises retry, failover, circuit-breaking and model-version
+// tracking.
+//
+// Why the chain is configured rather than hardcoded: the previous hardcoded
+// chain pointed at gemini-2.0-flash, llama-3.3-70b-versatile and
+// llama-3.1-8b-instant. By 2026-08-19 ALL THREE had been decommissioned and
+// returned 404 on every call. Nothing detected it because a 404 looks like any
+// other failure and the breaker only tripped on 429, so every request paid three
+// round-trips into dead providers before failing. See preflightModels().
+
+const { AsyncLocalStorage } = require('node:async_hooks');
 
 const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+// ── Per-request generation attribution ───────────────────────────────────────
+// The trace must record which model actually answered, how deep the failover
+// went, and what each tier said when it failed (D-2.3). Agents call callLLM()
+// and keep only `.text`, so the metadata would be lost -- and threading a return
+// value back through six agents would churn every signature. AsyncLocalStorage
+// gives correct per-request attribution instead, which a module-level "last
+// call" variable would not: concurrent requests would overwrite each other.
+const _llmTrace = new AsyncLocalStorage();
+
+/** Run `fn` with a fresh generation-trace context. */
+function runWithLlmTrace(fn) {
+  return _llmTrace.run({ calls: [] }, fn);
+}
+
+/** Generation calls recorded during the current request. */
+function getLlmTrace() {
+  return _llmTrace.getStore()?.calls || [];
+}
+
+function _recordCall(entry) {
+  const store = _llmTrace.getStore();
+  if (store) store.calls.push(entry);
+}
 const GROQ_API_URL   = 'https://api.groq.com/openai/v1/chat/completions';
 
 // ─── Per-model config ─────────────────────────────────────────────────────────
 
-const MODELS = [
-  {
-    id: 'gemini',
-    name: () => process.env.AIVAIDYA_PRIMARY_MODEL || 'gemini-2.0-flash',
-    available: () => Boolean(process.env.GEMINI_API_KEY),
-    call: callGemini,
-  },
-  {
-    id: 'groq-70b',
-    name: () => 'llama-3.3-70b-versatile',
-    available: () => Boolean(process.env.GROQ_API_KEY),
-    call: callGroq,
-  },
-  {
-    id: 'groq-8b',
-    name: () => process.env.AIVAIDYA_FAST_MODEL || 'llama-3.1-8b-instant',
-    available: () => Boolean(process.env.GROQ_API_KEY),
-    call: callGroq,
-  },
+const PROVIDERS = {
+  gemini: { call: (...a) => callGemini(...a), keyVar: 'GEMINI_API_KEY' },
+  groq:   { call: (...a) => callGroq(...a),   keyVar: 'GROQ_API_KEY' },
+};
+
+// Defaults are verified-callable as of 2026-08-19. The primary is deliberately a
+// PINNED EXPLICIT VERSION, never a *-latest alias: an alias silently changing
+// model behaviour underneath a clinical assistant is unacceptable, and CDSCO
+// Algorithm Change Protocol expects a known model version. The alias sits one
+// rung DOWN the chain, where drift is preferable to an outage.
+const CHAIN_DEFAULTS = [
+  { id: 'primary',   provider: 'gemini', env: 'AIVAIDYA_PRIMARY_MODEL',   fallback: 'gemini-3.5-flash' },
+  { id: 'secondary', provider: 'gemini', env: 'AIVAIDYA_SECONDARY_MODEL', fallback: 'gemini-flash-latest' },
+  { id: 'tertiary',  provider: 'groq',   env: 'AIVAIDYA_TERTIARY_MODEL',  fallback: 'openai/gpt-oss-120b' },
 ];
+
+/** Resolve the chain from env at call time so tests can repoint it. */
+function getChain() {
+  return CHAIN_DEFAULTS.map(t => ({
+    id: t.id,
+    provider: t.provider,
+    name: process.env[t.env] || t.fallback,
+    call: PROVIDERS[t.provider].call,
+    available: () => Boolean(process.env[PROVIDERS[t.provider].keyVar]),
+  }));
+}
 
 // ─── Gemini implementation ────────────────────────────────────────────────────
 
@@ -92,7 +133,13 @@ async function callGemini({ modelName, systemPrompt, userMessage, conversationHi
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new Error(`Gemini ${res.status}: ${errText.slice(0, 200)}`);
+    // Carry the status on the error object. Parsing it back out of the message
+    // is how the old breaker decided what to do, and it could not tell a
+    // permanent 404 from a transient 429.
+    throw Object.assign(new Error(`Gemini ${res.status}: ${errText.slice(0, 200)}`), {
+      status: res.status,
+      retryAfterMs: parseRetryAfter(res.headers.get('retry-after')),
+    });
   }
 
   const data = await res.json();
@@ -143,7 +190,10 @@ async function callGroq({ modelName, systemPrompt, userMessage, conversationHist
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new Error(`Groq ${res.status}: ${errText.slice(0, 200)}`);
+    throw Object.assign(new Error(`Groq ${res.status}: ${errText.slice(0, 200)}`), {
+      status: res.status,
+      retryAfterMs: parseRetryAfter(res.headers.get('retry-after')),
+    });
   }
 
   const data = await res.json();
@@ -154,11 +204,27 @@ async function callGroq({ modelName, systemPrompt, userMessage, conversationHist
 
 // ─── Retry helper ─────────────────────────────────────────────────────────────
 
+function parseRetryAfter(header) {
+  if (!header) return 0;
+  const secs = parseFloat(header);
+  if (!Number.isNaN(secs)) return secs * 1000;
+  const when = Date.parse(header);
+  return Number.isNaN(when) ? 0 : Math.max(0, when - Date.now());
+}
+
+// Ceiling on time spent waiting inside a single provider before failing over.
+// Providers answer 429 with Retry-After values in the 8-60s range; honouring
+// those literally would stall a clinical query for a minute on a provider that
+// is already saturated, when the NEXT provider in the chain is probably free.
+// Failing over fast beats waiting.
+const MAX_BACKOFF_MS = parseInt(process.env.AIVAIDYA_MAX_BACKOFF_MS || '2000', 10);
+
 /**
- * Retry a function up to `retries` times with a fixed 1-second delay.
- * Does NOT retry on auth errors (401/403), bad requests (400), or quota
- * exhaustion (429) — those won't resolve within seconds, so we fail fast and
- * let the caller fall over to the next provider in the chain.
+ * Retry a provider call with exponential backoff + jitter.
+ *
+ * Retries only what can plausibly succeed on a second attempt within the
+ * backoff ceiling: 5xx, network errors, and 429 when Retry-After fits. Never
+ * retries 400/401/403 (won't change) or 404 (model is gone -- fail over now).
  */
 async function withRetry(fn, retries = 2) {
   let lastErr;
@@ -167,14 +233,17 @@ async function withRetry(fn, retries = 2) {
       return await fn();
     } catch (err) {
       lastErr = err;
-      const msg = err.message || '';
-      // Don't retry on client-side errors or quota limits — fail over instead
-      if (msg.includes('400') || msg.includes('401') || msg.includes('403') || msg.includes('429')) {
-        throw err;
-      }
-      if (attempt < retries) {
-        await new Promise(r => setTimeout(r, 1000));
-      }
+      const status = err.status || 0;
+
+      if (status === 400 || status === 401 || status === 403 || status === 404) throw err;
+      if (attempt === retries) throw err;
+
+      const jitter = Math.random() * 250;
+      const wait = err.retryAfterMs > 0
+        ? err.retryAfterMs
+        : Math.min(1000, 250 * 2 ** attempt) + jitter;
+      if (wait > MAX_BACKOFF_MS) throw err;   // fail over instead of stalling
+      await new Promise(r => setTimeout(r, wait));
     }
   }
   throw lastErr;
@@ -187,68 +256,114 @@ async function withRetry(fn, retries = 2) {
 // next provider in the chain until the window expires.
 
 const COOLDOWN_MS = parseInt(process.env.AIVAIDYA_QUOTA_COOLDOWN_MS || '60000', 10);
-const _cooldownUntil = new Map(); // model id → epoch ms when it can be retried
+const CONSECUTIVE_FAILS_TO_TRIP = parseInt(process.env.AIVAIDYA_BREAKER_THRESHOLD || '3', 10);
 
-function _isCoolingDown(modelId) {
-  const until = _cooldownUntil.get(modelId);
+const _cooldownUntil = new Map();   // model name -> epoch ms it may be retried
+const _consecutiveFails = new Map(); // model name -> count
+const _gone = new Set();            // model names that returned 404 (permanent)
+
+function _isCoolingDown(modelName) {
+  if (_gone.has(modelName)) return true;
+  const until = _cooldownUntil.get(modelName);
   if (!until) return false;
   if (Date.now() >= until) {
-    _cooldownUntil.delete(modelId);
+    _cooldownUntil.delete(modelName);
     return false;
   }
   return true;
 }
 
-function _tripBreaker(modelId) {
-  _cooldownUntil.set(modelId, Date.now() + COOLDOWN_MS);
+/**
+ * A 404 means the model has been decommissioned. That does not heal on a
+ * cooldown timer, so retrying it every request forever -- which is what the old
+ * breaker did, because it only tripped on 429 -- burns a round-trip on every
+ * single call. Mark it gone for the life of the process and say so loudly.
+ */
+function _markGone(modelName, detail) {
+  if (_gone.has(modelName)) return;
+  _gone.add(modelName);
+  console.error(`[llm_client] FATAL: model "${modelName}" returned 404 and is being removed from the chain for this process. Update its env var. ${detail || ''}`);
+}
+
+function _recordFailure(modelName, status) {
+  if (status === 404) return _markGone(modelName);
+  const n = (_consecutiveFails.get(modelName) || 0) + 1;
+  _consecutiveFails.set(modelName, n);
+  if (status === 429 || status >= 500 || status === 0) {
+    if (n >= CONSECUTIVE_FAILS_TO_TRIP || status === 429) {
+      _cooldownUntil.set(modelName, Date.now() + COOLDOWN_MS);
+    }
+  }
+}
+
+function _recordSuccess(modelName) {
+  _consecutiveFails.delete(modelName);
+  _cooldownUntil.delete(modelName);
+}
+
+/** Test/ops hook: forget all breaker state. */
+function resetBreakers() {
+  _cooldownUntil.clear();
+  _consecutiveFails.clear();
+  _gone.clear();
 }
 
 // ─── Main entry point ─────────────────────────────────────────────────────────
 
 /**
- * Call the LLM with automatic fallback across the 3-tier chain.
+ * Call the LLM with automatic failover across the configured chain.
  *
  * @param {object} opts
- * @param {string}  opts.systemPrompt         - System/persona prompt
- * @param {string}  opts.userMessage          - The user's query
+ * @param {string}  opts.systemPrompt
+ * @param {string}  opts.userMessage
  * @param {Array}   [opts.conversationHistory] - [{role, content}] prior turns
- * @param {number}  [opts.maxTokens]          - Max output tokens (default: env or 1500)
- * @param {number}  [opts.temperature]        - LLM temperature (default: env or 0.3)
- * @param {object}  [opts.fileAttachment]     - { data: base64, mimeType } for vision
- * @param {string}  [opts.preferModel]        - 'gemini' | 'groq-70b' | 'groq-8b' to skip ahead
+ * @param {number}  [opts.maxTokens]
+ * @param {number}  [opts.temperature]
+ * @param {object}  [opts.fileAttachment]      - { data: base64, mimeType }
+ * @param {string}  [opts.preferModel]         - chain id to start from
  *
- * @returns {Promise<{ text: string, model_used: string }>}
- * @throws {Error} Only when ALL fallbacks are exhausted
+ * @returns {Promise<{text, model_used, provider, fallback_depth, provider_errors}>}
+ * @throws {AllProvidersFailedError} only when every tier is exhausted. The
+ *         caller is expected to degrade to retrieval-only rather than surface a
+ *         500 -- see orchestrator.js.
  */
+class AllProvidersFailedError extends Error {
+  constructor(providerErrors) {
+    super(`All LLM providers failed: ${providerErrors.map(e => e.error).join(' | ')}`);
+    this.name = 'AllProvidersFailedError';
+    this.provider_errors = providerErrors;
+  }
+}
+
 async function callLLM(opts) {
-  const maxTokens  = opts.maxTokens  ?? parseInt(process.env.AIVAIDYA_MAX_TOKENS  || '1500', 10);
+  const maxTokens = opts.maxTokens ?? parseInt(process.env.AIVAIDYA_MAX_TOKENS || '1500', 10);
   const temperature = opts.temperature ?? parseFloat(process.env.AIVAIDYA_TEMPERATURE || '0.3');
 
-  const errors = [];
-  let startIndex = 0;
+  const chain = getChain();
+  const providerErrors = [];
 
-  // Allow callers to skip to a specific model (e.g. intent classifier prefers Groq speed)
+  let startIndex = 0;
   if (opts.preferModel) {
-    const idx = MODELS.findIndex(m => m.id === opts.preferModel);
+    const idx = chain.findIndex(m => m.id === opts.preferModel);
     if (idx !== -1) startIndex = idx;
   }
 
-  for (let i = startIndex; i < MODELS.length; i++) {
-    const model = MODELS[i];
-    if (!model.available()) {
-      errors.push(`${model.id}: API key not configured`);
-      continue;
-    }
-    if (_isCoolingDown(model.id)) {
-      errors.push(`${model.id}: skipped (quota cooldown active)`);
-      continue;
-    }
+  for (let i = startIndex; i < chain.length; i++) {
+    const tier = chain[i];
+    const modelName = tier.name;
 
-    const modelName = model.name();
+    if (!tier.available()) {
+      providerErrors.push({ tier: tier.id, model: modelName, error: `${PROVIDERS[tier.provider].keyVar} not configured` });
+      continue;
+    }
+    if (_isCoolingDown(modelName)) {
+      providerErrors.push({ tier: tier.id, model: modelName, error: _gone.has(modelName) ? 'model gone (404)' : 'circuit open (cooldown)' });
+      continue;
+    }
 
     try {
       const text = await withRetry(() =>
-        model.call({
+        tier.call({
           modelName,
           systemPrompt: opts.systemPrompt,
           userMessage: opts.userMessage,
@@ -259,36 +374,144 @@ async function callLLM(opts) {
         })
       );
 
-      if (i > startIndex) {
-        console.info(`[llm_client] Fallback to ${model.id} (${modelName}) succeeded`);
+      _recordSuccess(modelName);
+      const depth = i - startIndex;
+      if (depth > 0) {
+        console.info(`[llm_client] failover to ${tier.id} (${modelName}) succeeded at depth ${depth}`);
       }
 
-      return { text, model_used: modelName };
+      const result = {
+        text,
+        model_used: modelName,
+        provider: tier.provider,
+        fallback_depth: depth,
+        provider_errors: providerErrors,
+      };
+      _recordCall({
+        model_used: modelName,
+        provider: tier.provider,
+        tier: tier.id,
+        fallback_depth: depth,
+        provider_errors: providerErrors,
+      });
+      return result;
 
     } catch (err) {
-      const errMsg = `${model.id} (${modelName}): ${err.message}`;
-      errors.push(errMsg);
-      console.warn(`[llm_client] ${errMsg}`);
-      // Trip the circuit breaker on quota exhaustion so we skip this provider
-      // for the cooldown window instead of re-hitting it every request.
-      if ((err.message || '').includes('429')) {
-        _tripBreaker(model.id);
-      }
+      const status = err.status || 0;
+      _recordFailure(modelName, status);
+      providerErrors.push({ tier: tier.id, model: modelName, status, error: err.message });
+      console.warn(`[llm_client] ${tier.id} (${modelName}): ${err.message}`);
     }
   }
 
-  // All fallbacks exhausted
-  const detail = errors.join(' | ');
-  console.error(`[llm_client] All LLM fallbacks failed: ${detail}`);
-  throw new Error(`All LLM providers failed: ${detail}`);
+  _recordCall({ model_used: null, provider: null, tier: null, fallback_depth: null, provider_errors: providerErrors });
+  console.error(`[llm_client] every tier failed: ${providerErrors.map(e => e.error).join(' | ')}`);
+  throw new AllProvidersFailedError(providerErrors);
 }
 
 /**
- * Convenience: call Groq specifically for fast classification tasks.
- * Uses `preferModel: 'groq-8b'` for <200ms response.
+ * Convenience: start from the last (cheapest/fastest) tier.
  */
 async function callLLMFast(opts) {
-  return callLLM({ ...opts, preferModel: 'groq-8b', maxTokens: opts.maxTokens ?? 500 });
+  return callLLM({ ...opts, preferModel: 'tertiary', maxTokens: opts.maxTokens ?? 500 });
 }
 
-module.exports = { callLLM, callLLMFast, callGemini, callGroq };
+// --- Preflight ---------------------------------------------------------------
+
+/**
+ * Call every configured model once with a trivial prompt.
+ *
+ * This exists because a decommissioned model is invisible in normal operation:
+ * it fails, the chain silently falls through, and answers keep appearing. Three
+ * models died that way and nobody noticed. Enumerating the provider's model list
+ * is NOT a substitute -- gemini-2.5-flash is listed by the models endpoint and
+ * still 404s on generateContent -- so this actually invokes each one.
+ *
+ * @returns {Promise<{ok: boolean, results: Array}>}
+ */
+async function preflightModels() {
+  const chain = getChain();
+  const results = [];
+
+  for (const tier of chain) {
+    const modelName = tier.name;
+    if (!tier.available()) {
+      results.push({ tier: tier.id, model: modelName, status: 'no_api_key', ok: false, fatal: false });
+      continue;
+    }
+    const t0 = Date.now();
+    try {
+      await tier.call({
+        modelName,
+        systemPrompt: 'You are a health check.',
+        userMessage: 'Reply with the single word: ok',
+        conversationHistory: [],
+        maxTokens: 2000,
+        temperature: 0,
+      });
+      results.push({ tier: tier.id, model: modelName, status: 'ok', ms: Date.now() - t0, ok: true, fatal: false });
+    } catch (err) {
+      const gone = err.status === 404;
+      if (gone) _markGone(modelName, '(detected at preflight)');
+      results.push({
+        tier: tier.id, model: modelName, ms: Date.now() - t0,
+        status: gone ? 'GONE_404' : `error_${err.status || 'network'}`,
+        ok: false, fatal: gone, detail: err.message.slice(0, 160),
+      });
+    }
+  }
+
+  for (const r of results) {
+    if (r.fatal) {
+      console.error(`[preflight] FATAL  ${r.tier.padEnd(9)} ${r.model} -> ${r.status}. This model is decommissioned; update its env var.`);
+    } else if (!r.ok) {
+      console.warn(`[preflight] WARN   ${r.tier.padEnd(9)} ${r.model} -> ${r.status}`);
+    } else {
+      console.info(`[preflight] ok     ${r.tier.padEnd(9)} ${r.model} (${r.ms}ms)`);
+    }
+  }
+
+  return { ok: results.some(r => r.ok) && !results.some(r => r.fatal), results };
+}
+
+// --- Config validation -------------------------------------------------------
+
+/**
+ * Fail fast on unset/invalid AI-Vaidya configuration rather than degrading
+ * silently. Returns a list of problems; empty means healthy.
+ */
+function validateConfig() {
+  const problems = [];
+
+  if (!process.env.GEMINI_API_KEY && !process.env.GROQ_API_KEY) {
+    problems.push('FATAL: neither GEMINI_API_KEY nor GROQ_API_KEY is set - no generation tier is reachable');
+  }
+  for (const t of CHAIN_DEFAULTS) {
+    const name = process.env[t.env];
+    if (!name) {
+      problems.push(`WARN: ${t.env} unset, defaulting to "${t.fallback}"`);
+    } else if (t.id === 'primary' && /-latest$/.test(name)) {
+      problems.push(`WARN: ${t.env}="${name}" is a moving alias. Pin an explicit version as primary so model behaviour cannot change underneath a clinical assistant.`);
+    }
+  }
+  const maxTokens = parseInt(process.env.AIVAIDYA_MAX_TOKENS || '1500', 10);
+  if (Number.isNaN(maxTokens) || maxTokens < 1) problems.push('FATAL: AIVAIDYA_MAX_TOKENS is not a positive integer');
+  const temp = parseFloat(process.env.AIVAIDYA_TEMPERATURE || '0.3');
+  if (Number.isNaN(temp) || temp < 0 || temp > 2) problems.push('FATAL: AIVAIDYA_TEMPERATURE must be between 0 and 2');
+
+  return problems;
+}
+
+module.exports = {
+  runWithLlmTrace,
+  getLlmTrace,
+  callLLM,
+  callLLMFast,
+  callGemini,
+  callGroq,
+  preflightModels,
+  validateConfig,
+  getChain,
+  resetBreakers,
+  AllProvidersFailedError,
+};

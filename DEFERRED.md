@@ -53,15 +53,36 @@ Phase 2 is **not complete**. Only the model repointing landed, because Phase 1's
 acceptance criterion ("a substantive grounded answer") is undemonstrable without a
 working generation model.
 
-### DEF-2.1 — Remaining D-2 scope still open
+### DEF-2.1 — CLOSED
 
-Still to build: the four-tier chain as code (primary → secondary → tertiary →
-degraded citation-only mode), startup preflight that *calls* every configured
-model, per-provider circuit breaker, exponential backoff with jitter honouring
-`Retry-After` on the generation path, `trace.model_used` / `fallback_depth` /
-`provider_errors[]`, the startup config validator, and `.env.example` documentation.
+All of it landed in Phase 2: four-tier chain, preflight, breaker (now
+404-aware), capped jittered backoff, trace fields, config validator,
+`.env.example`.
 
-**Effort to close:** ~1 day.
+### DEF-2.3 — Preflight is not yet called on boot
+
+`npm run ai:preflight` exists and passes, but nothing invokes it during Express
+startup, so a decommissioned model would still be discovered by the first user
+request rather than at boot.
+
+**Why deferred:** the boot sequence is being restructured in Phase 7 (D-9,
+health-gated startup and `/health/ready`). Adding a boot hook now would be
+written twice. The preflight belongs in the same readiness path as the DB, Redis
+and embedding-service checks.
+
+**Effort to close:** ~30 min, inside Phase 7.
+
+### DEF-2.4 — Groq free-tier capacity cannot sustain the classifier
+
+Measured during Phase 1: 368 of 390 classifier calls fell back to the heuristic
+under sustained load, because the free tier's tokens-per-minute budget is
+exhausted. The policy is correct on both paths, so this is not a safety issue —
+but LLM-grade classification is effectively unavailable at load.
+
+**Options:** a paid Groq tier, moving classification onto the Gemini chain, or
+caching classifications by normalised query. Needs a cost decision.
+
+**Effort to close:** ~2h once the tier decision is made.
 
 ### DEF-2.2 — Model availability differs from the status doc
 
