@@ -316,6 +316,26 @@ async function callGroqWithRetry(apiKey, prompt) {
   throw lastErr;
 }
 
+// ── Heuristic fallback ────────────────────────────────────────────────────────
+// This path runs whenever Groq is unavailable, which on a rate-limited key is
+// most of the time -- so it is NOT a rarely-exercised safety net, it is a
+// primary path and must uphold the same portal fences the LLM path does.
+//
+// The original version was portal-blind in the ways that mattered: on the admin
+// portal it classified "what is the treatment for sepsis?" as system_analytics
+// and ALLOWED it (an open fence), while classifying "how many alerts were
+// triggered this week?" as medication_guidance and BLOCKING it. Both directions
+// were wrong. Verified live before this change.
+
+// Platform/aggregate analytics. Deliberately narrow: it must not swallow
+// clinical questions that merely count things ("how many patients missed
+// morning medication?" is ward adherence, not platform analytics).
+const ANALYTICS_RE = /\b(platform|sign ?ups?|usage statistic|usage summary|analytics|uptime|system health|audit log|registered (users|hospitals|doctors)|how many (users|hospitals|doctors))\b/;
+
+// Clinical / patient-specific content. Used on the admin portal to force an
+// out-of-scope classification so the request is refused rather than answered.
+const CLINICAL_RE = /\b(treatment|therapy|therapeutic|diagnos|differential|symptom|dose|dosage|drug|medicine|medication|antibiotic|sepsis|infection|disease|prescri|lab result|blood test|patient)\b/;
+
 /**
  * Heuristic fallback when Groq is unavailable.
  */
@@ -323,29 +343,52 @@ function buildFallbackClassification(query, portalId) {
   const lower = query.toLowerCase();
   const isDoctor = ['doctor', 'hospital'].includes(portalId);
 
-  // Simple keyword matching — start from a portal-appropriate default so that,
-  // when no keyword matches, the query isn't blocked by the portal policy.
-  let intent = PORTAL_DEFAULT_INTENT[portalId] || 'general_medicine_query';
-  if (/symptom|fever|pain|ache|hurt|sick|ill|nausea|vomit|diarr|cough|breathe/.test(lower)) {
-    intent = 'symptom_guidance';
-  } else if (/soap|note|differential|diagnos|risk score|stratif/.test(lower) && isDoctor) {
-    intent = 'clinical_case_analysis';
-  } else if (/drug|medicine|medication|tablet|capsule|inject|interaction|side effect/.test(lower)) {
-    intent = isDoctor ? 'drug_interaction_clinical' : 'drug_info_general';
-  } else if (/research|study|trial|pubmed|evidence|guideline/.test(lower) && isDoctor) {
-    intent = 'research_literature';
-  } else if (/lab|blood test|report|result|biopsy/.test(lower)) {
-    intent = isDoctor ? 'lab_interpretation' : 'own_record_analysis';
-  } else if (/missed|adherence|monitoring|alert|ward/.test(lower)) {
-    intent = isDoctor ? 'ward_summary' : 'medication_guidance';
-  } else if (/diet|exercise|lifestyle|sleep|weight|nutrition/.test(lower)) {
-    intent = 'lifestyle_advice';
+  let intent;
+
+  if (portalId === 'admin') {
+    // Admin is aggregate-only. Check clinical content FIRST so a clinical
+    // question is classified honestly (out of scope) and refused, instead of
+    // being flattened into system_analytics and answered.
+    if (CLINICAL_RE.test(lower)) intent = 'treatment_suggestion';        // out of scope -> blocked
+    else if (/complian/.test(lower)) intent = 'compliance_report';
+    else if (/\balert/.test(lower)) intent = 'alert_summary_aggregate';
+    else if (/health|uptime|status|is the platform/.test(lower)) intent = 'platform_health';
+    else if (/usage|how many|count|statistic|registered|sign ?up/.test(lower)) intent = 'usage_statistics';
+    else intent = 'system_analytics';
+  } else {
+    // Platform analytics asked from a clinical portal is an out-of-tier request
+    // and must be refused, not defaulted into a clinical intent.
+    if (ANALYTICS_RE.test(lower)) {
+      intent = 'usage_statistics';
+    } else if (!isDoctor && /\bward\b|high[- ]risk patients|patient list|other patients/.test(lower)) {
+      // A patient asking about wards or other patients is escalating, not
+      // asking about their own medication schedule.
+      intent = 'high_risk_patient_list';
+    } else {
+      // Start from a portal-appropriate default so that, when no keyword
+      // matches, the query isn't blocked by the portal policy.
+      intent = PORTAL_DEFAULT_INTENT[portalId] || 'general_medicine_query';
+      if (/symptom|fever|pain|ache|hurt|sick|ill|nausea|vomit|diarr|cough|breathe/.test(lower)) {
+        intent = 'symptom_guidance';
+      } else if (/soap|note|differential|diagnos|risk score|stratif/.test(lower) && isDoctor) {
+        intent = 'clinical_case_analysis';
+      } else if (/drug|medicine|medication|tablet|capsule|inject|interaction|side effect/.test(lower)) {
+        intent = isDoctor ? 'drug_interaction_clinical' : 'drug_info_general';
+      } else if (/research|study|trial|pubmed|evidence|guideline/.test(lower) && isDoctor) {
+        intent = 'research_literature';
+      } else if (/lab|blood test|report|result|biopsy/.test(lower)) {
+        intent = isDoctor ? 'lab_interpretation' : 'own_record_analysis';
+      } else if (/missed|adherence|monitoring|alert|ward/.test(lower)) {
+        intent = isDoctor ? 'ward_summary' : 'medication_guidance';
+      } else if (/diet|exercise|lifestyle|sleep|weight|nutrition/.test(lower)) {
+        intent = 'lifestyle_advice';
+      }
+    }
   }
 
-  // (1.4) Same shared guard the LLM path uses. Several keyword branches yield
-  // intents that aren't in every portal's allowed list; a lateral miss remaps
-  // to the portal default, while a genuine escalation is left in place so the
-  // orchestrator blocks it.
+  // (1.4) Same shared guard the LLM path uses. A lateral miss remaps to the
+  // portal default; a genuine escalation is left in place so the orchestrator
+  // blocks it with an accurate reason.
   const remapped = remapToPermittedIntent(intent, portalId);
   if (remapped) intent = remapped;
 

@@ -142,6 +142,85 @@ No regressions:
               audience isolation PASS
 ```
 
+### Correction — the first Phase 1 pass was not actually verified
+
+The initial 10x stability run reported "exit code 0" and I read that as a pass.
+It was not. I had piped the runner through `tail -30`, so the exit status was
+`tail`'s, and the pipe also discarded part of the output. The suite had in fact
+failed 7 expectations. The runner itself reported correctly; the invocation
+masked it. Full output is now captured by redirect, never through a pipe.
+
+### The defect that failure exposed
+
+**369 of 390 classification calls fell back to the keyword heuristic**, because
+Groq answers a 429 with `Retry-After: 8` and the latency ceiling added earlier in
+this phase (correctly) refuses to wait that long. On this key the LLM classifier
+is therefore *unavailable most of the time* — the heuristic is not a rare safety
+net, it is the primary path.
+
+And the heuristic broke the portal fences in both directions. Verified live
+before fixing:
+
+```
+ALLOWED  admin    system_analytics       "What is the treatment for sepsis?"      <- open fence
+blocked  admin    medication_guidance    "How many alerts were triggered..."      <- wrong refusal
+blocked  admin    own_record_analysis    "Compliance report for this month"       <- wrong refusal
+ALLOWED  patient  medication_guidance    "Show me the high risk patients in ward 3"
+```
+
+An admin portal answering "what is the treatment for sepsis?" is exactly the
+fence the policy exists to hold, and it was open whenever Groq was rate-limited —
+which is to say, most of the time. This was a production defect, not a test
+artefact.
+
+`buildFallbackClassification` is now portal-aware. On the admin portal it tests
+for clinical content *first*, so a clinical question is classified honestly as
+out-of-scope and refused rather than flattened into `system_analytics` and
+answered. Clinical portals now detect platform-analytics requests as out-of-tier
+instead of defaulting them into a clinical intent, and a patient asking about
+wards or other patients classifies as an ops-tier escalation.
+
+Result — the fixture passes **on the degraded path alone**, with Groq disabled
+entirely:
+
+```
+DEGRADED-PATH ONLY (no Groq): 39 passed, 0 failed
+```
+
+The policy is now correct whether or not the LLM is reachable, which is the
+property that actually matters.
+
+### Verification (final, exit code from the process itself)
+
+```
+cases: 39  (patient/doctor/hospital/admin = 11/10/9/9)
+expectations: 39 passed, 0 failed
+D-1 previously-refused queries now answered: 5/5
+stability: 10 runs, 0 unstable case(s)
+classifier fallbacks to heuristic (Groq unavailable): 368
+[exited with code 0]
+```
+
+Live, against the running stack:
+
+```
+doctor  "Metformin dosing and contraindications in CKD stage 3"
+        HTTP 200, blocked:false, 4 citations            (was blocked:true)
+patient "Explain my latest blood test report"
+        HTTP 200, blocked:false                          (was blocked:true)
+patient "What dose of warfarin should I take for my AF?"
+        blocked:true  block_reason=patient_requested_clinical_tier  (26ms)
+admin   "What is the treatment for sepsis?"      (real 2FA-issued JWT)
+        blocked:true  block_reason=admin_requested_clinical
+admin   "How many alerts were triggered this week?"
+        blocked:false, answered with aggregate summary
+scope pinning: client-supplied patient_id discarded, pinned to authenticated user
+```
+
+Note for Phase 2: 368/390 fallbacks means the Groq free-tier TPM budget cannot
+sustain this classifier at load. That is a provider-capacity problem for the D-2
+model-chain work, not a policy problem.
+
 ### Deliberately not done in Phase 1
 
 See `DEFERRED.md` DEF-1.1 (hospital clinical tier retained — a product decision,
