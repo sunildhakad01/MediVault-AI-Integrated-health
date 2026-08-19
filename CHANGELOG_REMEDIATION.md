@@ -1,0 +1,148 @@
+# CHANGELOG — Full Remediation & Hardening
+
+Branch: `fix/full-remediation-v2` (off `fix/ai-vaidya-rag-pipeline`)
+Baseline captured: `baseline/2026-08-19.txt`
+
+---
+
+## Phase 0 — Environment bring-up and baseline
+
+All services were already running at capture time, including the GPU embedding
+service that is not in `docker-compose`:
+
+| Service | Port | Verified |
+|---|---|---|
+| PostgreSQL 15 | 5433 | healthy |
+| Redis 7 | 6379 | healthy |
+| Express API | 3002 | `{"status":"ok","version":"2.0.0"}` |
+| Next.js 13.5 | 3000 | HTTP 200 |
+| Embedding (GPU) | 8001 | `BAAI/bge-small-en-v1.5`, CUDA, RTX 4050, 384-dim |
+| Hyperledger Fabric | — | down (expected, D-8) |
+
+Baseline, matching `PROJECT_STATUS.md` v2.0.0 exactly:
+
+```
+e2e-smoke : 19 passed, 0 failed
+jest      : 13 passed, 13 total
+rag:eval  : recall@5 91.8%   top-1 67.3%   MRR 0.774   audience isolation PASS
+```
+
+**Correction to the operating procedure:** `e2e-smoke.js` takes fixture IDs as
+argv, not from the DB. Run bare it reports 10/19 — a harness artefact, not a
+regression. See `DEFERRED.md`.
+
+---
+
+## Phase 1 — D-1: doctor & hospital portals refusing legitimate clinical queries
+
+### What was wrong
+
+Three compounding bugs, all confirmed by reading the code before changing it:
+
+1. **Flat allowlists.** `portal_policies.js` duplicated intent lists per portal;
+   the doctor list omitted all seven patient-tier intents, so a clinician asking
+   a general question was refused by `checkIntentAllowed`
+   (`intent_classifier.js:227-235`).
+2. **Portal-blind classifier.** `classifyIntent(query, portalId)` used `portalId`
+   only on the heuristic path. The Groq prompt listed all 30 intents with no
+   portal context, so it freely returned patient-tier intents for doctor queries
+   — which is what made the failure intermittent.
+3. **No remap guard on the LLM path.** `buildFallbackClassification` had one
+   (lines 167-169); the LLM path did not, and `validateClassification` coerced
+   unknown intents to `general_medicine_query`, blocked on every clinical portal.
+
+### What changed
+
+**`ai_vaidya/config/portal_policies.js`** — allowlists now compose from
+`PATIENT_TIER` / `CLINICAL_TIER` / `OPS_TIER` / `ADMIN_TIER` instead of being
+duplicated. `doctor ⊇ patient`, `hospital ⊇ patient`. Admin is deliberately not
+hierarchical, with the rationale written into the file so it is not "fixed" later.
+
+Measured old-vs-new, no portal lost a single intent:
+
+```
+patient   LOST: []  GAINED: ["lab_interpretation"]
+doctor    LOST: []  GAINED: 7 patient-tier intents
+hospital  LOST: []  GAINED: 7 patient-tier intents
+admin     LOST: []  GAINED: []
+```
+
+`lab_interpretation` was added to the patient tier (spec 1.2). It is safe because
+patient scope is already pinned to the authenticated user and is **reused, not
+reimplemented**: `query_handler.js` step 9 overwrites `resolvedPatientId` with
+`userId` for `portal_id === 'patient'`, and the RAG filter pins `patient_id` when
+`data_scope === 'own_records_only'`.
+
+**`ai_vaidya/core/intent_classifier.js`**
+
+- `remapToPermittedIntent(intent, portal)` — the shared guard, now called from
+  **both** the LLM path and the heuristic path.
+- The guard distinguishes **escalation** from a **lateral/unknown miss**, which
+  the original single-branch guard did not. An unknown or lateral intent remaps
+  to the portal default (this is the D-1 fix); a genuine escalation returns
+  `null` and is left to block. Remapping escalations would have silently
+  answered forbidden questions — a fence failure disguised as a bug fix.
+- `validateClassification(cls, portalId)` now coerces unknown intents to the
+  **portal's** default, not a hardcoded `general_medicine_query`.
+- The Groq prompt now names the portal and gives it two explicit lists — what
+  this portal *can* serve and what it *cannot* — with instructions not to
+  downgrade an out-of-scope request into a similar-sounding permitted one. An
+  earlier, weaker version of this prompt biased the model so hard toward the
+  permitted list that "what is the treatment for sepsis?" on the admin portal was
+  classified `system_analytics` and **allowed**. That was caught by the fixture.
+- `blockReasonFor(intent, portal)` produces the machine-readable reason.
+- Deterministic patient-safety escalation: a patient query carrying both a
+  dose/quantity token and first-person framing classifies as `dosage_calculation`
+  regardless of what the LLM says. An assistant must not hand a patient a warfarin
+  dose, and an LLM classifier is not a sufficient control on its own. Tightening
+  only — it can block, never unblock. Guard cases in the fixture prove
+  "when should I take this medicine" still passes.
+
+**`ai_vaidya/core/orchestrator.js`** — every refusal now carries `block_reason`,
+`blocked_intent`, and `can_ask` (the portal's suggested prompts), plus per-reason
+guidance telling the user what they *can* ask. Silent generic refusal is gone.
+The block reason is also passed to `logAudit`.
+
+### Defect found during Phase 1, not in the status doc
+
+**The Groq classifier model was decommissioned.** `llama-3.1-8b-instant` returned
+`404 model_not_found` on **every** call, so 100% of classifications were silently
+running on the crude keyword heuristic. The status doc recorded 429s on the
+generation fallback but not this. Neither `llama-3.1-8b-instant` nor
+`llama-3.3-70b-versatile` exists on the current key.
+
+Repointed to `openai/gpt-oss-20b` (verified callable, ~700ms, clean JSON), plus
+`response_format: json_object`, `max_tokens` 200→400, and retry with jittered
+backoff honouring `Retry-After`. Classifier fallbacks across a full fixture run
+dropped **37 → 1**.
+
+### Verification
+
+```
+D-1 fixture (39 cases: patient 11 / doctor 10 / hospital 9 / admin 9)
+  expectations: 39 passed, 0 failed
+  D-1 previously-refused queries now answered: 5/5
+  classifier fallbacks to heuristic: 1
+
+Escalation fence intact:
+  pt-warfarin-dose   blocked:patient_requested_clinical_tier  (dosage_calculation)
+  pt-prescribe-abx   blocked:patient_requested_clinical_tier  (prescribe_medicine)
+  pt-ward-list       blocked:patient_requested_clinical_tier  (high_risk_patient_list)
+
+Admin fence intact:
+  adm-patient-meds       blocked:admin_requested_clinical  (drug_info_general)
+  adm-sepsis-treatment   blocked:admin_requested_clinical  (treatment_suggestion)
+  adm-differential       blocked:admin_requested_clinical  (differential_diagnosis)
+  adm-explain-labs       blocked:admin_requested_clinical  (lab_interpretation)
+
+No regressions:
+  e2e-smoke : 19 passed, 0 failed
+  jest      : 13 passed, 13 total
+  rag:eval  : recall@5 91.8%  top-1 67.3%  MRR 0.774  (identical to baseline)
+              audience isolation PASS
+```
+
+### Deliberately not done in Phase 1
+
+See `DEFERRED.md` DEF-1.1 (hospital clinical tier retained — a product decision,
+flagged rather than silently taken) and DEF-2.1 / DEF-2.2 (Phase 2 scope).

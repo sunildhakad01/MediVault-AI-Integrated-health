@@ -1,0 +1,22 @@
+MediVault baseline — captured 2026-08-19, branch fix/full-remediation-v2 (off fix/ai-vaidya-rag-pipeline)
+
+SERVICES (all already up at capture time)
+  postgres  :5433  healthy
+  redis     :6379  healthy
+  api-server:3002  {"status":"ok","version":"2.0.0"}
+  embedding :8001  {"status":"ok","model":"BAAI/bge-small-en-v1.5","device":"cuda","gpu":"NVIDIA GeForce RTX 4050 Laptop GPU","dim":384}
+  next.js   :3000  HTTP 200
+  fabric           DOWN (expected, D-8)
+
+E2E SMOKE  (node backend/scripts/e2e-smoke.js <patientId> <doctorId> <appointmentId>)
+  NOTE: the script takes seed IDs as argv. Run backend/scripts/e2e-seed.js first and
+  pass patientId/doctorId/appointmentId, or 9 steps fail on undefined route params.
+  RESULT: 19 passed, 0 failed
+
+JEST SECURITY SUITE  (cd backend && npx jest)
+  RESULT: 13 passed, 13 total (1 suite: tests/launch.security.test.js)
+
+RAG EVAL  (cd MediVault-main && npm run rag:eval)
+  recall@5: 91.8%   top-1: 67.3%   hit-rate: 91.8%   MRR: 0.774
+  Audience isolation: PASS
+  Known misses: leak-metformin-dose, heart-attack-marker, pt-diabetes-signs, leak-bp-drugs

@@ -4,7 +4,7 @@
 // returns a structured response object.
 
 const { PORTAL_POLICIES, EMERGENCY_KEYWORDS } = require('../config/portal_policies');
-const { classifyIntent, detectEmergency, mapIntentToAgent, checkIntentAllowed } = require('./intent_classifier');
+const { classifyIntent, detectEmergency, mapIntentToAgent, checkIntentAllowed, blockReasonFor } = require('./intent_classifier');
 const { buildContext } = require('./context_builder');
 const { hybridRetrieve } = require('../rag/retriever');
 const { rerank } = require('../rag/reranker');
@@ -53,16 +53,39 @@ const BLOCKED_INTENT_MESSAGES = {
   'default': 'I\'m not able to help with that in this section. Please use the appropriate portal, or consult a healthcare professional directly.',
 };
 
-function buildBlockedIntentResponse(intent, portalId) {
+// Per-reason guidance so a refusal always tells the user what they CAN ask.
+// Silent generic refusal is banned (D-1.5): every block carries both a
+// machine-readable `block_reason` and an actionable human-readable message.
+const BLOCK_REASON_GUIDANCE = {
+  patient_requested_clinical_tier:
+    'I can explain what a medicine is for, what your results mean in plain language, and when to see a doctor — but dosing and prescribing decisions belong to your treating clinician, who knows your full history.',
+  admin_requested_clinical:
+    'The admin assistant works with aggregated, anonymised platform data only. Try asking about usage statistics, platform health, alert volumes, or compliance reporting.',
+  admin_requested_patient_specific:
+    'The admin assistant works with aggregated, anonymised platform data only. For anything patient-specific, please use the doctor or hospital section.',
+  portal_requested_admin_analytics:
+    'Platform-wide analytics live in the admin section. From here I can help with clinical and operational questions instead.',
+  intent_not_permitted_on_portal:
+    'That request is outside what this section can do. Try one of the suggested prompts for this portal.',
+};
+
+function buildBlockedIntentResponse(intent, portalId, reasonOverride) {
   const key = `${intent}:${portalId}`;
-  const message = BLOCKED_INTENT_MESSAGES[key] || BLOCKED_INTENT_MESSAGES['default'];
+  const reason = reasonOverride || blockReasonFor(intent, portalId);
+  const guidance = BLOCK_REASON_GUIDANCE[reason] || '';
+  const base = BLOCKED_INTENT_MESSAGES[key] || BLOCKED_INTENT_MESSAGES['default'];
+  const suggestions = (PORTAL_POLICIES[portalId]?.suggested_prompts || []).slice(0, 3);
+
   return {
-    response: message,
+    response: [base, guidance].filter(Boolean).join(' '),
     urgency: 'normal',
     disclaimer: null,
     confidence: 1.0,
     sources: [],
     blocked: true,
+    block_reason: reason,
+    blocked_intent: intent,
+    can_ask: suggestions,
   };
 }
 
@@ -74,6 +97,7 @@ function buildConsentRequiredResponse(portalContext) {
     confidence: 1.0,
     sources: [],
     blocked: true,
+    block_reason: 'consent_required',
   };
 }
 
@@ -204,13 +228,17 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     // ─── STEP 5: CHECK INTENT ALLOWED ────────────────────────────────────────
     if (!checkIntentAllowed(classification.intent, portalContext.portal_id)) {
       const blocked = buildBlockedIntentResponse(classification.intent, portalContext.portal_id);
-      await logAudit({ query, response: blocked.response, intent: classification.intent, portalContext, blocked: true });
+      await logAudit({
+        query, response: blocked.response, intent: classification.intent,
+        portalContext, blocked: true, block_reason: blocked.block_reason,
+      });
       return { ...blocked, session_id: sessionId };
     }
 
     // ─── STEP 6: DATA SCOPE VALIDATION ───────────────────────────────────────
     if (classification.needs_patient_records && policy.data_scope === 'aggregated_only') {
-      const blocked = buildBlockedIntentResponse('any_patient_specific_query', portalContext.portal_id);
+      const blocked = buildBlockedIntentResponse(
+        'any_patient_specific_query', portalContext.portal_id, 'admin_requested_patient_specific');
       return { ...blocked, session_id: sessionId };
     }
 

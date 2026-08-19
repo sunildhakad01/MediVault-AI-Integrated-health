@@ -4,6 +4,77 @@
 // Single source of truth for what each portal's AI can and cannot do.
 // To add a new portal: call registerPortal() in register_portal.js — no changes needed here.
 
+// -- Intent tiers -------------------------------------------------------------
+// Portal allowlists are composed from these tiers rather than duplicated, so a
+// clinician is never blocked from asking a general question (defect D-1).
+//
+// The policy exists to stop PATIENTS reaching clinical tiers -- it was never
+// meant to stop clinicians de-escalating to general ones. Composition below is
+// therefore: doctor - patient, hospital - patient.
+//
+// !! ADMIN IS DELIBERATELY *NOT* A SUPERSET. The admin assistant must stay
+// aggregate-only and must never be able to answer a patient-specific or
+// clinical question. Do not "fix" this by making admin hierarchical -- that is
+// the fence, not a bug. Any change here needs a separate security review.
+
+// Tier 0 -- general health knowledge. Safe for every human-facing portal.
+const PATIENT_TIER = [
+  'general_medicine_query',     // "what is paracetamol used for"
+  'symptom_guidance',           // "I have fever, should I see a doctor"
+  'own_record_analysis',        // "explain my blood test"
+  'medication_guidance',        // "when should I take this medicine"
+  'lifestyle_advice',           // "diet tips for diabetes"
+  'health_education',           // "what is hypertension"
+  'drug_info_general',          // "what are side effects of metformin"
+  'emergency_triage',           // always allowed, all portals
+  'document_upload_analysis',   // uploaded PDF/image analysis
+  // lab_interpretation is patient-safe ONLY because patient portal scope is
+  // pinned to the authenticated user: query_handler.js step 9 overwrites
+  // resolvedPatientId with userId for portal_id === 'patient', and the RAG
+  // filter pins patient_id when data_scope === 'own_records_only'. A patient
+  // therefore cannot reach another person's report through this intent.
+  // Tone stays plain-language + "discuss with your clinician" via the
+  // patient_friendly persona; doctors get full clinical detail via the
+  // clinical persona on the same intent.
+  'lab_interpretation',
+];
+
+// Tier 1 -- clinical depth. Clinicians only.
+const CLINICAL_TIER = [
+  'clinical_case_analysis',
+  'differential_diagnosis',
+  'risk_stratification',
+  'treatment_suggestion',
+  'soap_note_generation',
+  'drug_interaction_clinical',
+  'dosage_calculation',
+  'guideline_lookup',
+  'research_literature',
+  'lab_interpretation',
+  'imaging_report_analysis',
+  'patient_summary',
+];
+
+// Tier 1 (lateral) -- ward/operational. Hospital surface only.
+const OPS_TIER = [
+  'ward_summary',
+  'high_risk_patient_list',
+  'discharge_readiness',
+  'adherence_bulk_check',
+  'drug_alerts_bulk',
+];
+
+// Tier A -- aggregate analytics. Admin only, and admin gets nothing else.
+const ADMIN_TIER = [
+  'system_analytics',
+  'platform_health',
+  'usage_statistics',
+  'alert_summary_aggregate',
+  'compliance_report',
+];
+
+const uniq = (arr) => [...new Set(arr)];
+
 const PORTAL_POLICIES = {
 
   patient: {
@@ -17,17 +88,7 @@ const PORTAL_POLICIES = {
       'clinical_decision',    // no clinical risk scores for patients
       'research',             // no raw research paper access
     ],
-    allowed_intents: [
-      'general_medicine_query',     // "what is paracetamol used for"
-      'symptom_guidance',           // "I have fever, should I see a doctor"
-      'own_record_analysis',        // "explain my blood test"
-      'medication_guidance',        // "when should I take this medicine"
-      'lifestyle_advice',           // "diet tips for diabetes"
-      'health_education',           // "what is hypertension"
-      'drug_info_general',          // "what are side effects of metformin"
-      'emergency_triage',           // always allowed, all portals
-      'document_upload_analysis',   // uploaded PDF/image analysis
-    ],
+    allowed_intents: uniq([...PATIENT_TIER]),
     blocked_intents: [
       'clinical_diagnosis',
       'clinical_risk_score',
@@ -63,22 +124,10 @@ const PORTAL_POLICIES = {
       'general_health',       // can also answer general queries
     ],
     blocked_agents: [],       // doctors have full agent access
-    allowed_intents: [
-      'clinical_case_analysis',
-      'differential_diagnosis',
-      'risk_stratification',
-      'treatment_suggestion',
-      'soap_note_generation',
-      'drug_interaction_clinical',
-      'dosage_calculation',
-      'guideline_lookup',
-      'research_literature',
-      'lab_interpretation',
-      'imaging_report_analysis',
-      'patient_summary',
-      'emergency_triage',
-      'document_upload_analysis',
-    ],
+    // doctor - patient -- this is the D-1 fix. A clinician asking a general
+    // question ("what does the guideline say about hypertension?") must not be
+    // refused just because the classifier labelled it health_education.
+    allowed_intents: uniq([...PATIENT_TIER, ...CLINICAL_TIER]),
     blocked_intents: [
       'other_hospital_patients',  // only assigned patients
     ],
@@ -108,27 +157,14 @@ const PORTAL_POLICIES = {
       'document_analysis',
     ],
     blocked_agents: [],
-    allowed_intents: [
-      'clinical_case_analysis',
-      'differential_diagnosis',
-      'risk_stratification',
-      'treatment_suggestion',
-      'soap_note_generation',
-      'drug_interaction_clinical',
-      'dosage_calculation',
-      'guideline_lookup',
-      'research_literature',
-      'lab_interpretation',
-      'imaging_report_analysis',
-      'patient_summary',
-      'ward_summary',             // hospital-only
-      'high_risk_patient_list',   // hospital-only
-      'discharge_readiness',      // hospital-only
-      'adherence_bulk_check',     // hospital-only
-      'drug_alerts_bulk',         // hospital-only
-      'emergency_triage',
-      'document_upload_analysis',
-    ],
+    // hospital - patient + ops. CLINICAL_TIER is retained because this portal
+    // ALREADY carried every clinical intent before the D-1 fix -- dropping it
+    // here would be a silent capability regression for clinicians working on
+    // the hospital surface, not a hardening. This composition is therefore
+    // capability-neutral: it ADDS the patient tier (which is what unblocks
+    // "what is the protocol for sepsis management?") and expands nothing else.
+    // Narrowing hospital to ops-only is a separate, product-owner decision.
+    allowed_intents: uniq([...PATIENT_TIER, ...OPS_TIER, ...CLINICAL_TIER]),
     blocked_intents: [],
     response_persona: 'clinical',
     data_scope: 'hospital_patients',
@@ -158,13 +194,8 @@ const PORTAL_POLICIES = {
       'general_health',
       'document_analysis',
     ],
-    allowed_intents: [
-      'system_analytics',
-      'platform_health',
-      'usage_statistics',
-      'alert_summary_aggregate',
-      'compliance_report',
-    ],
+    // Deliberately NOT hierarchical -- see the tier block at the top of this file.
+    allowed_intents: uniq([...ADMIN_TIER]),
     blocked_intents: [
       'any_individual_patient_query',
       'clinical_content',
@@ -307,6 +338,10 @@ const BLOCKED_INTENT_MESSAGES = {
 };
 
 module.exports = {
+  PATIENT_TIER,
+  CLINICAL_TIER,
+  OPS_TIER,
+  ADMIN_TIER,
   PORTAL_POLICIES,
   ROUTE_TO_PORTAL,
   USER_TYPE_TO_PORTAL,

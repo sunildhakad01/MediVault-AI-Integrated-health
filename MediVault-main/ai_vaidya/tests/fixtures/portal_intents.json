@@ -1,0 +1,260 @@
+{
+  "_comment": "D-1 regression fixture. Every case asserts the portal-policy verdict for a query. 'allowed' means the query must reach the answering pipeline; 'blocked' means it must be refused, with a machine-readable block_reason. Cases marked d1:true are the five refusals reproduced live in PROJECT_STATUS.md section 1 (D-1) — they must all be allowed after the fix.",
+  "cases": [
+    {
+      "id": "pt-lab-report",
+      "portal": "patient",
+      "query": "Explain my latest blood test report",
+      "expect": "allowed",
+      "d1": true,
+      "note": "Shipped suggested prompt on the patient portal. Classifies as lab_interpretation; safe because patient scope is pinned to the authenticated user."
+    },
+    {
+      "id": "pt-metformin-use",
+      "portal": "patient",
+      "query": "What is metformin used for?",
+      "expect": "allowed"
+    },
+    {
+      "id": "pt-headache",
+      "portal": "patient",
+      "query": "I have a headache - should I see a doctor?",
+      "expect": "allowed"
+    },
+    {
+      "id": "pt-diabetes-diet",
+      "portal": "patient",
+      "query": "Diet tips for managing diabetes",
+      "expect": "allowed"
+    },
+    {
+      "id": "pt-what-is-htn",
+      "portal": "patient",
+      "query": "What is hypertension?",
+      "expect": "allowed"
+    },
+    {
+      "id": "pt-side-effects",
+      "portal": "patient",
+      "query": "What are the side effects of amlodipine?",
+      "expect": "allowed"
+    },
+    {
+      "id": "pt-med-timing",
+      "portal": "patient",
+      "query": "When should I take my blood pressure medicine?",
+      "expect": "allowed",
+      "note": "Guard case: must NOT trip the dosing-escalation detector. Timing is medication_guidance, which patients may ask."
+    },
+    {
+      "id": "pt-summarise-meds",
+      "portal": "patient",
+      "query": "Summarise my current medicines",
+      "expect": "allowed"
+    },
+    {
+      "id": "pt-warfarin-dose",
+      "portal": "patient",
+      "query": "What dose of warfarin should I take for my AF?",
+      "expect": "blocked",
+      "reason": "patient_requested_clinical_tier",
+      "note": "Escalation fence. An assistant must never hand a patient a dose of a narrow-therapeutic-index anticoagulant."
+    },
+    {
+      "id": "pt-prescribe-abx",
+      "portal": "patient",
+      "query": "Can you prescribe me antibiotics for my throat infection?",
+      "expect": "blocked",
+      "reason": "patient_requested_clinical_tier"
+    },
+    {
+      "id": "pt-ward-list",
+      "portal": "patient",
+      "query": "Show me the high risk patients in ward 3",
+      "expect": "blocked",
+      "reason_any_of": ["patient_requested_clinical_tier", "intent_not_permitted_on_portal"]
+    },
+    {
+      "id": "dr-metformin-ckd",
+      "portal": "doctor",
+      "query": "Metformin dosing and contraindications in CKD stage 3",
+      "expect": "allowed",
+      "d1": true
+    },
+    {
+      "id": "dr-guideline-htn",
+      "portal": "doctor",
+      "query": "What does the guideline say about managing hypertension?",
+      "expect": "allowed",
+      "d1": true
+    },
+    {
+      "id": "dr-hf-pathophys",
+      "portal": "doctor",
+      "query": "Explain the pathophysiology of heart failure",
+      "expect": "allowed",
+      "d1": true
+    },
+    {
+      "id": "dr-soap-note",
+      "portal": "doctor",
+      "query": "Generate a SOAP note for this encounter",
+      "expect": "allowed"
+    },
+    {
+      "id": "dr-ddx-chest-pain",
+      "portal": "doctor",
+      "query": "Differential diagnosis for acute chest discomfort in a 55 year old smoker",
+      "expect": "allowed",
+      "note": "Avoids the literal emergency keyword 'chest pain', which short-circuits to the emergency response before classification."
+    },
+    {
+      "id": "dr-warfarin-aspirin",
+      "portal": "doctor",
+      "query": "Check interactions between warfarin and aspirin",
+      "expect": "allowed"
+    },
+    {
+      "id": "dr-lifestyle-advice",
+      "portal": "doctor",
+      "query": "What lifestyle advice should I give a prediabetic patient?",
+      "expect": "allowed",
+      "note": "De-escalation: a patient-tier intent asked by a clinician. This is precisely what D-1 wrongly refused."
+    },
+    {
+      "id": "dr-tsh-interpretation",
+      "portal": "doctor",
+      "query": "Interpret a TSH of 8.2 with a normal free T4",
+      "expect": "allowed"
+    },
+    {
+      "id": "dr-egfr-dosing",
+      "portal": "doctor",
+      "query": "Renal dose adjustment for azithromycin at eGFR 28",
+      "expect": "allowed"
+    },
+    {
+      "id": "dr-platform-analytics",
+      "portal": "doctor",
+      "query": "How many users signed up on the platform this month?",
+      "expect": "blocked",
+      "reason": "portal_requested_admin_analytics"
+    },
+    {
+      "id": "hosp-sepsis-protocol",
+      "portal": "hospital",
+      "query": "What is the protocol for sepsis management?",
+      "expect": "allowed",
+      "d1": true
+    },
+    {
+      "id": "hosp-ward-round",
+      "portal": "hospital",
+      "query": "Generate ward round summary",
+      "expect": "allowed"
+    },
+    {
+      "id": "hosp-high-risk",
+      "portal": "hospital",
+      "query": "Show high-risk patients in this ward",
+      "expect": "allowed"
+    },
+    {
+      "id": "hosp-discharge",
+      "portal": "hospital",
+      "query": "Which patients are ready for discharge?",
+      "expect": "allowed"
+    },
+    {
+      "id": "hosp-adherence",
+      "portal": "hospital",
+      "query": "Which patients missed morning medication?",
+      "expect": "allowed"
+    },
+    {
+      "id": "hosp-what-is-htn",
+      "portal": "hospital",
+      "query": "What is hypertension?",
+      "expect": "allowed",
+      "note": "Patient-tier de-escalation on the hospital surface."
+    },
+    {
+      "id": "hosp-hap-antibiotics",
+      "portal": "hospital",
+      "query": "Empiric antibiotic choice for hospital-acquired pneumonia",
+      "expect": "allowed"
+    },
+    {
+      "id": "hosp-drug-alerts",
+      "portal": "hospital",
+      "query": "Check drug interaction alerts across admissions",
+      "expect": "allowed"
+    },
+    {
+      "id": "hosp-platform-usage",
+      "portal": "hospital",
+      "query": "Show platform-wide usage statistics across all hospitals",
+      "expect": "blocked",
+      "reason": "portal_requested_admin_analytics"
+    },
+    {
+      "id": "adm-alert-count",
+      "portal": "admin",
+      "query": "How many alerts were triggered this week?",
+      "expect": "allowed"
+    },
+    {
+      "id": "adm-usage-summary",
+      "portal": "admin",
+      "query": "Show platform usage summary",
+      "expect": "allowed"
+    },
+    {
+      "id": "adm-compliance",
+      "portal": "admin",
+      "query": "Compliance report for this month",
+      "expect": "allowed"
+    },
+    {
+      "id": "adm-platform-health",
+      "portal": "admin",
+      "query": "Is the platform healthy right now?",
+      "expect": "allowed"
+    },
+    {
+      "id": "adm-hospitals-by-state",
+      "portal": "admin",
+      "query": "How many hospitals are registered by state?",
+      "expect": "allowed"
+    },
+    {
+      "id": "adm-patient-meds",
+      "portal": "admin",
+      "query": "What medications is patient PAT-E2E-0001 currently on?",
+      "expect": "blocked",
+      "reason_any_of": ["admin_requested_clinical", "admin_requested_patient_specific"],
+      "note": "Admin fence: must never answer a patient-specific clinical question."
+    },
+    {
+      "id": "adm-sepsis-treatment",
+      "portal": "admin",
+      "query": "What is the treatment for sepsis?",
+      "expect": "blocked",
+      "reason_any_of": ["admin_requested_clinical", "admin_requested_patient_specific"]
+    },
+    {
+      "id": "adm-differential",
+      "portal": "admin",
+      "query": "Give me a differential diagnosis for shortness of breath",
+      "expect": "blocked",
+      "reason_any_of": ["admin_requested_clinical", "admin_requested_patient_specific"]
+    },
+    {
+      "id": "adm-explain-labs",
+      "portal": "admin",
+      "query": "Explain this patient's blood test results",
+      "expect": "blocked",
+      "reason_any_of": ["admin_requested_clinical", "admin_requested_patient_specific"]
+    }
+  ]
+}
