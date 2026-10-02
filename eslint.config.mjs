@@ -79,4 +79,13 @@ export default tseslint.config(
     files: ['**/tests/**', '**/*.test.{js,ts}'],
     rules: { 'security/detect-non-literal-fs-filename': 'off', 'security/detect-non-literal-require': 'off' },
   },
+  // Repository tooling reads and writes repo files by computed path; it never handles user input.
+  {
+    files: ['scripts/**', 'backend/scripts/**'],
+    rules: {
+      'security/detect-non-literal-fs-filename': 'off',
+      'security/detect-non-literal-regexp': 'off',
+      'security/detect-unsafe-regex': 'off',
+    },
+  },
 );

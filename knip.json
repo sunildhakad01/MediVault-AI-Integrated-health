@@ -3,16 +3,23 @@
   "workspaces": {
     ".": {
       "entry": ["scripts/**/*.{js,mjs}"],
-      "project": ["scripts/**/*.{js,mjs}"]
+      "project": ["scripts/**/*.{js,mjs}"],
+      "ignoreDependencies": ["@prisma/client"]
     },
     "backend": {
-      "entry": ["server.js", "prisma/seed.js", "scripts/*.js", "tests/**/*.test.js"],
-      "project": ["**/*.js"]
+      "entry": ["server.js", "scripts/*.{js,mjs,mts}", "tests/**/*.test.{js,ts}"],
+      "project": ["**/*.{js,cjs,mjs,ts,mts}"]
     },
     "MediVault-main": {
-      "entry": ["pages/**/*.{js,jsx,ts,tsx}", "ai_vaidya/scripts/**/*.js", "ai_vaidya/rag/**/*.js", "ai_vaidya/tests/**/*.js"],
+      "entry": [
+        "pages/**/*.{js,jsx,ts,tsx}",
+        "ai_vaidya/scripts/**/*.js",
+        "ai_vaidya/rag/**/*.js",
+        "ai_vaidya/tests/**/*.js",
+        "ai_vaidya/services/finetune/**/*.js"
+      ],
       "project": ["**/*.{js,jsx,ts,tsx}"],
-      "ignore": ["ai_vaidya/vector_store/**", "ai_vaidya/services/**"]
+      "ignore": ["ai_vaidya/vector_store/**"]
     }
   }
 }

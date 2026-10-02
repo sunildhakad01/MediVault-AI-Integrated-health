@@ -1,6 +1,4 @@
 const axios = require('axios');
-const FormData = require('form-data');
-const path = require('path');
 
 const PINATA_GATEWAY = process.env.PINATA_GATEWAY || 'https://gateway.pinata.cloud';
 

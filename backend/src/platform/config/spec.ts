@@ -3,7 +3,7 @@
 import { z } from 'zod';
 
 /** Values that were published (repo history, docs, defaults) and must never be accepted. */
-export const KNOWN_WEAK = new Set([
+const KNOWN_WEAK = new Set([
   'change_this_secret_in_production',
   'mv-dev-hmac-secret-not-for-prod',
   'medivault123',

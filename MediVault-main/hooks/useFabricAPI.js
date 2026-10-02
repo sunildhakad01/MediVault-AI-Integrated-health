@@ -173,8 +173,5 @@ const useFabricAPI = () => {
   };
 };
 
-export default useFabricAPI;
-export { useFabricAPI };
-
-// Named alias kept for easy drop-in replacement in legacy components
+// Legacy wallet-era API; its /contracts/* routes do not exist (B-41). Removed with Fabric in Phase 6.
 export const useHealthcareContract = useFabricAPI;

@@ -15,4 +15,4 @@ const mockModule = (relPath, exports) => {
 /** Loads a backend module through the same CommonJS cache the mocks live in. */
 const load = (relPath) => require(path.join(backendRoot, relPath));
 
-module.exports = { mockModule, load, backendRoot };
+module.exports = { mockModule, load };

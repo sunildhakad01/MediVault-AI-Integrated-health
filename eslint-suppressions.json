@@ -812,28 +812,5 @@
     "no-unused-vars": {
       "count": 1
     }
-  },
-  "backend/src/models/LoginHistory.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "backend/src/services/fileUpload.service.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "scripts/docs/route-diff.mjs": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 4
-    },
-    "security/detect-non-literal-regexp": {
-      "count": 1
-    }
-  },
-  "scripts/enroll-admin-wallet.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 2
-    }
   }
 }

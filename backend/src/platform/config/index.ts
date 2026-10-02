@@ -10,7 +10,7 @@ export type Config = Record<string, unknown>;
 const schema = z.object(Object.fromEntries(Object.entries(ENV).map(([key, v]) => [key, v.schema])));
 
 /** Replaces KEY with the contents of KEY_FILE for secret variables. */
-export function resolveFileSecrets(env: Env): { env: Env; problems: string[] } {
+function resolveFileSecrets(env: Env): { env: Env; problems: string[] } {
   const resolved: Env = { ...env };
   const problems: string[] = [];
   for (const [key, spec] of Object.entries(ENV)) {

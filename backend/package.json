@@ -18,7 +18,6 @@
     "env:example": "node scripts/env-example.mts"
   },
   "dependencies": {
-    "@hyperledger/fabric-gateway": "^1.4.0",
     "@prisma/client": "^6.19.3",
     "axios": "^1.6.2",
     "bcryptjs": "^2.4.3",
@@ -26,7 +25,6 @@
     "dotenv": "^16.3.1",
     "express": "^5.2.1",
     "express-rate-limit": "^7.1.5",
-    "express-validator": "^7.0.1",
     "fabric-ca-client": "^2.2.20",
     "fabric-network": "^2.2.20",
     "helmet": "^7.1.0",
@@ -38,8 +36,6 @@
     "node-cron": "^3.0.3",
     "nodemailer": "^6.9.7",
     "pdfkit": "^0.15.2",
-    "pg": "^8.11.3",
-    "rate-limit-redis": "^4.2.0",
     "razorpay": "^2.9.8",
     "socket.io": "^4.8.3",
     "uuid": "^9.0.1",
