@@ -1,0 +1,6 @@
+SERVICE    IMAGE                                                                     STATUS
+api        medivault-api (dev build)   Up 13 minutes (healthy)
+mailpit    axllent/mailpit:v1.27                                                     Up 42 minutes (healthy)
+postgres   postgres:17-bookworm                                                      Up 42 minutes (healthy)
+valkey     valkey/valkey:8-bookworm                                                  Up 42 minutes (healthy)
+web        medivault-web                                                             Up 21 minutes (healthy)

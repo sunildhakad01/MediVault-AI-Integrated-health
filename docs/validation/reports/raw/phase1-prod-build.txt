@@ -1,0 +1,3 @@
+ Image medivault-api Built 
+ Image medivault-web Built 
+prod-build exit 0

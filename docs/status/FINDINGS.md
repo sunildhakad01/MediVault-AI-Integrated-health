@@ -21,8 +21,8 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-15 | Text-to-SQL reads PHI tables | 11 | OPEN | — |
 | B-16 | AI caches before consent, not user-keyed | 11 | OPEN | — |
 | B-17 | No TLS | 12 | OPEN | — |
-| B-18 | Datastore ports published / default creds | 1, 12 | IN_PROGRESS | pg/redis bound to 127.0.0.1, DB password from env, pgAdmin/pgvector removed; Redis auth + Fabric ports in Phase 1/6 |
-| B-19 | NODE_ENV=development in compose | 1, 7 | OPEN | — |
+| B-18 | Datastore ports published / default creds | 1, 12 | IN_PROGRESS | dev binds 127.0.0.1; prod overlay publishes no datastore ports; Valkey password mandatory (compose.yml); Fabric file retired; TLS in Phase 12 |
+| B-19 | NODE_ENV=development in compose | 1, 7 | IN_PROGRESS | compose.prod.yml sets NODE_ENV=production with prod image targets; Phase 7 hardening |
 | B-20 | Drug safety: 15 pairs, brand-blind, override unrecorded | 9 (+ human §4.5) | OPEN | — |
 | B-21 | No record-access audit log | 2, 4 | OPEN | — |
 | B-22 | AI audit persists nothing | 11 | OPEN | — |
@@ -41,7 +41,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-35 | 3.1 % schema validation | 5 | OPEN | — |
 | B-36 | Cannot run 2 replicas (5 blockers) | 7 | OPEN | — |
 | B-37 | No observability | 12 | OPEN | — |
-| B-38 | No CI/CD, no staging | 1, 12 | OPEN | — |
+| B-38 | No CI/CD, no staging | 1, 12 | IN_PROGRESS | .github/workflows/ci.yml (lint, typecheck, knip, tests, build, docs:check, gitleaks); verify:full passes locally; staging/CD in Phase 12 |
 | B-39 | Consent re-grant erases revocation history | 2, 4 | OPEN | — |
 | B-40 | Success toast after failed save | 5, 8 | OPEN | — |
 | B-41 | Six pages call non-existent routes | 5 | OPEN | — |
@@ -91,12 +91,12 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | FE-P1 | TanStack Query unused, no code splitting, images unoptimised, debounce unused | 8 | OPEN | — |
 | FE-P2 | MetaMask suppressor swallows errors; no error boundary | 8 | OPEN | — |
 | FE-A11Y | WCAG 2.1 AA failures (§5.3) | 8 | OPEN | — |
-| DOC-1 | Status docs wrong in both directions; DISHA/HIPAA claims | 0, 14 | IN_PROGRESS | BASELINE.md replaces status docs as the verified state; archive in Phase 14 |
+| DOC-1 | Status docs wrong in both directions; DISHA/HIPAA claims | 0, 14 | IN_PROGRESS | superseded docs archived (docs/archive/2026-10), docs:check guards claims; full doc set Phase 14 |
 | CL-1 | No terminology coding (SNOMED/LOINC/ICD) | 9 | OPEN | — |
 | CL-2 | No break-glass | 4 | OPEN | — |
 | CL-3 | Duplicate patient detection absent | 5 | OPEN | — |
 | ABDM-1 | ABDM/FHIR/HFR/HPR not started | DEFERRED (§3.8) | DEFERRED (§3.8) | — |
-| D-1 … D-10 | Status-doc defects (allowlists, decommissioned model, AI audit, admin analytics 403, corpus HTML, cache telemetry, provenance tag, Fabric queue, cold start, OTP log) | 11 (D-1…D-7), 6 (D-8), 1 (D-9), 0 (D-10) | IN_PROGRESS | D-10 FIXED (= B-11); D-1/D-2/D-4 PARTIAL; rest OPEN — see BASELINE.md |
+| D-1 … D-10 | Status-doc defects (allowlists, decommissioned model, AI audit, admin analytics 403, corpus HTML, cache telemetry, provenance tag, Fabric queue, cold start, OTP log) | 11 (D-1…D-7), 6 (D-8), 1 (D-9), 0 (D-10) | IN_PROGRESS | D-10 FIXED (= B-11); D-9 FIXED (compose healthchecks + service_healthy, API no longer waits on Fabric; dev stack healthy); D-1/D-2/D-4 PARTIAL; rest OPEN |
 | N-xx | New findings from Phase 0.1 inspection of unaudited files | as assigned | — | see N-01…N-11 below |
 | N-01 | Anonymous profile registration with body userId | 0 | FIXED | phase0.containment.test.js › N-01 (3 cases) |
 | N-02 | Anonymous document upload endpoint to public IPFS | 0 | IN_PROGRESS | uploads disabled + rate-limited; Phase 6 file store |
@@ -106,6 +106,9 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-06 | GET /hospital/:id public full row | 0 | FIXED | phase0.containment.test.js covers scope middleware |
 | N-07 | admin /stats unauthenticated | 0 | FIXED | phase0.containment.test.js › B-02 stats case |
 | N-08 | Duplicate compose with literal DB password | 0 | FIXED | file deleted |
-| N-09 | LoadingSpinner not exported from components/common | 0 | OPEN | next build warning |
+| N-09 | LoadingSpinner not exported from components/common | 0 | FIXED | named export; next build has zero warnings (commit 31309da) |
 | N-10 | Email/SMS recipients logged in full | 0 | FIXED | notification.service.js masking |
 | N-11 | Temporary admin PIN stored in notifications table | 0 | FIXED | admin.routes.js emailBody only |
+| N-12 | Hospital/admin portals render fabricated patients, invoices, claims, lab orders and report fake success on failed writes | 1 | FIXED | mocks removed; failures surface as errors (commit d8202b4); catch-then-success grep = 0 |
+| N-13 | Chat and medicine-marketplace screens call undefined wallet-era functions (HealthcareChat, PatientMedicines) | 1 | OPEN | lint no-undef (suppressed); removed with Fabric in Phase 6 |
+| N-14 | AdminDoctorsManagement rendered an undefined icon component (FiCalendar not imported) | 1 | FIXED | import added; react/jsx-no-undef clean |

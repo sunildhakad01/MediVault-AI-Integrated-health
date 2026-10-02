@@ -16,6 +16,7 @@ services:
         limits: { memory: 512m }
 
   api:
+    image: medivault-api:prod
     build:
       target: prod
     environment:
@@ -27,6 +28,7 @@ services:
         limits: { cpus: "1.0", memory: 1g }
 
   web:
+    image: medivault-web:prod
     build:
       target: prod
     environment:

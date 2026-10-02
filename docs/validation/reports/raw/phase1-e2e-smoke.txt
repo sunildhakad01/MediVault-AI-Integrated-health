@@ -1,0 +1,21 @@
+PASS  patient login
+PASS  doctor login
+PASS  doctor blocked without consent (CONSENT_REQUIRED)
+PASS  lab reports gated without consent
+PASS  patient grants consent
+PASS  clinical summary after consent
+PASS  summary flags include penicillin allergy
+PASS  prescription blocked by drug-safety (warfarin+aspirin)
+PASS  prescription with explicit override
+PASS  patient rates completed appointment
+PASS  doctor public rating aggregate
+PASS  doctor search with city+rating+online filters
+PASS  patient records vault list
+PASS  ABHA linkage
+PASS  patient revokes consent
+PASS  doctor blocked after revoke
+PASS  logout
+PASS  revoked token rejected after logout
+PASS  compliance report refused anonymously
+
+19 passed, 0 failed
