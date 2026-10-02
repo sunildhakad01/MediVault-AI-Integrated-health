@@ -1,9 +1,10 @@
 const router = require('express').Router();
 const prisma  = require('../config/prisma');
 const logger = require('../utils/logger.util');
+const { authenticate, authorize } = require('../middlewares/auth.middleware');
 
 // GET /api/admin/announcements
-router.get('/', async (req, res) => {
+router.get('/', authenticate, async (req, res) => {
   try {
     const list = await prisma.announcement.findMany({ orderBy: { createdAt: 'desc' }, take: 50 });
     res.json({ success: true, data: list });
@@ -13,14 +14,12 @@ router.get('/', async (req, res) => {
 });
 
 // POST /api/admin/announcements
-router.post('/', async (req, res) => {
+router.post('/', authenticate, authorize('admin'), async (req, res) => {
   try {
     const { title, message, targets, scheduledAt } = req.body;
     if (!title?.trim() || !message?.trim()) return res.status(400).json({ success: false, error: 'Title and message are required' });
     const isScheduled = scheduledAt && new Date(scheduledAt) > new Date();
-    const adminId = req.headers['x-admin-session']
-      ? JSON.parse(Buffer.from(req.headers['x-admin-session'], 'base64').toString())?.email || 'admin'
-      : (req.user?.userId || 'admin');
+    const adminId = req.user.userId;
     const announcement = await prisma.announcement.create({
       data: {
         title: title.trim(), message: message.trim(),

@@ -14,7 +14,6 @@ export default async function handler(req, res) {
   const forwardHeaders = {};
   if (req.headers['authorization'])   forwardHeaders['authorization']   = req.headers['authorization'];
   if (req.headers['content-type'])    forwardHeaders['content-type']    = req.headers['content-type'];
-  if (req.headers['x-admin-session']) forwardHeaders['x-admin-session'] = req.headers['x-admin-session'];
 
   try {
     const response = await axios({

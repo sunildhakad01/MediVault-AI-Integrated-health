@@ -5,15 +5,10 @@ const { submitFabric }  = require('../services/fabricQueue.service');
 const { notify }        = require('../services/notification.service');
 const logger = require('../utils/logger.util');
 
+// Admin = an authenticated user whose verified token says userType 'admin'.
+// The former base64 `x-admin-session` header fallback was forgeable and is gone (B-02).
 const adminAuth = (req, res, next) => {
   if (req.user && req.user.userType === 'admin') return next();
-  const sessionHeader = req.headers['x-admin-session'];
-  if (sessionHeader) {
-    try {
-      const session = JSON.parse(Buffer.from(sessionHeader, 'base64').toString());
-      if (session && session.role === 'admin') { req.adminSession = session; return next(); }
-    } catch (_) {}
-  }
   return res.status(403).json({ success: false, error: 'Admin access required' });
 };
 
@@ -23,7 +18,7 @@ const logAudit = async (adminId, action, targetType, targetId, metadata, ip) => 
 };
 
 // GET /api/admin/stats
-router.get('/stats', async (req, res) => {
+router.get('/stats', authenticate, adminAuth, async (req, res) => {
   try {
     const [totalDoctors, approvedDoctors, pendingDoctors, totalPatients, totalHospitals, pendingHospitals, totalAppointments] = await Promise.all([
       prisma.doctor.count(),
@@ -124,7 +119,7 @@ router.post('/team', authenticate, adminAuth, async (req, res) => {
     const { hashPin } = require('../utils/hash.util');
     const tempPin = Math.random().toString().slice(2, 8);
     const user = await prisma.user.create({ data: { email, mobile, firstName, lastName, pinHash: await hashPin(tempPin), pinSalt: '', pinLength: '6', userType: 'admin', role, isActive: true, isEmailVerified: true } });
-    notify({ userId: user.userId, userType: 'admin', type: 'account', title: 'MediVault Admin Account Created', message: `Your admin account has been created. Temporary PIN: ${tempPin}. Please change it immediately.`, sendEmailFlag: true, email, emailSubject: 'MediVault Admin Account — Welcome' }).catch(() => {});
+    notify({ userId: user.userId, userType: 'admin', type: 'account', title: 'MediVault Admin Account Created', message: 'Your admin account has been created. Your temporary PIN was sent by email; change it at first login.', sendEmailFlag: true, email, emailSubject: 'MediVault Admin Account — Welcome', emailBody: `<p>Your admin account has been created. Temporary PIN: <strong>${tempPin}</strong>. Change it immediately.</p>` }).catch(() => {});
     await logAudit(req.user.userId, 'sub_admin_created', 'admin', user.userId, { role, email }, req.ip);
     res.json({ success: true, message: 'Sub-admin created.', data: { userId: user.userId, email, role } });
   } catch (err) {
@@ -204,7 +199,7 @@ router.put('/hospitals/:id/verify', authenticate, adminAuth, async (req, res) =>
     const hospital = await prisma.hospital.findUnique({ where: { id } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
 
-    const adminId = req.user?.userId || req.adminSession?.email || 'admin';
+    const adminId = req.user.userId;
     let newStatus;
     const data = { verifiedByAdminId: adminId, verifiedAt: new Date() };
 
@@ -267,7 +262,7 @@ router.put('/doctors/:id/verify', authenticate, adminAuth, async (req, res) => {
     const doctor = await prisma.doctor.findUnique({ where: { id } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
 
-    const adminId = req.user?.userId || req.adminSession?.email || 'admin';
+    const adminId = req.user.userId;
     let newStatus;
     const data = { verifiedBy: 'admin', verifiedById: adminId, verifiedAt: new Date() };
 
