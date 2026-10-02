@@ -1,0 +1,14 @@
+# Optional: run the embedding service on an NVIDIA GPU (needs the NVIDIA container toolkit).
+#   docker compose -f compose.yml -f compose.dev.yml -f compose.gpu.yml --profile ai up -d
+services:
+  embedding:
+    build:
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu121
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

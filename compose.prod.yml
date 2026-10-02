@@ -1,0 +1,38 @@
+# Production overlay: built images, no published datastore ports, resource limits,
+# read-only root filesystems where possible, non-root users (set in the Dockerfiles).
+# TLS + routing (Caddy) arrive in Phase 12; until then do not expose this stack publicly.
+services:
+  postgres:
+    shm_size: 256mb
+    deploy:
+      resources:
+        limits: { memory: 2g }
+        reservations: { memory: 1g }
+
+  valkey:
+    read_only: true
+    deploy:
+      resources:
+        limits: { memory: 512m }
+
+  api:
+    build:
+      target: prod
+    environment:
+      NODE_ENV: production
+    read_only: true
+    tmpfs: ["/tmp"]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1g }
+
+  web:
+    build:
+      target: prod
+    environment:
+      NODE_ENV: production
+    read_only: true
+    tmpfs: ["/tmp", "/repo/MediVault-main/.next/cache"]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1g }

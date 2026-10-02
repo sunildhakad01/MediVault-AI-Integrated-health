@@ -38,6 +38,12 @@ app.use(morgan('combined', { stream: { write: msg => logger.info(msg.trim()) } }
 // ── Body parsing ──────────────────────────────────────────────────────────────
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+// Express 5 leaves req.body undefined when no body was parsed; handlers predate
+// that and destructure it. Phase 5 replaces this with per-route zod schemas.
+app.use((req, _res, next) => {
+  if (req.body === undefined) req.body = {};
+  next();
+});
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/health', (_req, res) => res.json({ status: 'ok', version: '2.0.0' }));

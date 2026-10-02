@@ -1,0 +1,53 @@
+# Development overlay: hot reload, Mailpit, ports on 127.0.0.1 only.
+services:
+  postgres:
+    ports: ["127.0.0.1:5433:5432"]
+
+  valkey:
+    ports: ["127.0.0.1:6379:6379"]
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports: ["127.0.0.1:8025:8025"]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      target: dev
+    environment:
+      NODE_ENV: development
+      # Every dev email and SMS (OTPs included) lands in Mailpit: http://127.0.0.1:8025
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: 1025
+      EMAIL_SECURE: "false"
+      EMAIL_USER: ""
+      EMAIL_PASSWORD: ""
+    ports: ["127.0.0.1:3002:3002"]
+    volumes:
+      - ./backend/src:/repo/backend/src
+      - ./backend/prisma:/repo/backend/prisma
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+  web:
+    build:
+      target: dev
+    env_file:
+      - path: ./MediVault-main/.env.local
+        required: false
+    environment:
+      NODE_ENV: development
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./MediVault-main:/repo/MediVault-main
+      - /repo/MediVault-main/node_modules
+      - /repo/MediVault-main/.next
+
+  embedding:
+    ports: ["127.0.0.1:8001:8001"]

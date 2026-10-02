@@ -99,10 +99,9 @@ const put = (url, body, token) =>
   const afterLogout = await get('/patient/profile', pTok);
   ok('revoked token rejected after logout', afterLogout.status === 401, `status=${afterLogout.status}`);
 
-  // 14. Compliance dashboard
+  // 14. Compliance report is tenant-scoped since Phase 0 (B-03): anonymous callers are refused
   const compliance = await get(`/hospital/any/compliance`);
-  ok('compliance report', compliance.status === 200 && Array.isArray(compliance.data.data?.controls),
-    `status=${compliance.status}`);
+  ok('compliance report refused anonymously', compliance.status === 401, `status=${compliance.status}`);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

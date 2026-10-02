@@ -1,62 +1,7 @@
+# RETIRED: Hyperledger Fabric network, kept only until the Phase 6 export/archive.
+# Not part of the runtime; the API works without it. Do not extend.
+#   docker compose -f compose.yml -f compose.dev.yml -f compose.fabric.yml up -d
 services:
-
-  # ── PostgreSQL ────────────────────────────────────────────────────────────────
-  postgres:
-    restart: unless-stopped
-    image: postgres:15-alpine
-    container_name: medivault-postgres
-    environment:
-      POSTGRES_USER: medivault
-      # No default: set POSTGRES_PASSWORD in the root .env (see .env.example).
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: medivault
-    ports:
-      - "127.0.0.1:5433:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    networks:
-      - medivault-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U medivault"]
-      interval: 10s
-      timeout: 10s
-      retries: 5
-
-  # ── Redis ─────────────────────────────────────────────────────────────────────
-  redis:
-    restart: unless-stopped
-    image: redis:7-alpine
-    container_name: medivault-redis
-    ports:
-      - "127.0.0.1:6379:6379"
-    command: redis-server --appendonly yes
-    volumes:
-      - redis_data:/data
-    networks:
-      - medivault-network
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 10s
-      retries: 5
-
-  # ── Mailpit (dev mail catcher) ────────────────────────────────────────────────
-  # OTPs are never logged. In dev, every email — and every SMS, delivered as
-  # <digits>@sms.mailpit.test — lands here: http://127.0.0.1:8025
-  mailpit:
-    image: axllent/mailpit:v1.27
-    container_name: medivault-mailpit
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8025:8025"
-    networks:
-      - medivault-network
-    healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   # ── CouchDB (Fabric state DB) ─────────────────────────────────────────────────
   couchdb_hospital1:
     restart: unless-stopped
@@ -66,11 +11,9 @@ services:
       COUCHDB_USER: admin
       COUCHDB_PASSWORD: adminpw
     ports:
-      - "5984:5984"
+      - "127.0.0.1:5984:5984"
     volumes:
       - couchdb_hospital1_data:/opt/couchdb/data
-    networks:
-      - medivault-network
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5984/_up"]
       interval: 10s
@@ -85,11 +28,9 @@ services:
       COUCHDB_USER: admin
       COUCHDB_PASSWORD: adminpw
     ports:
-      - "5985:5984"
+      - "127.0.0.1:5985:5984"
     volumes:
       - couchdb_hospital2_data:/opt/couchdb/data
-    networks:
-      - medivault-network
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5984/_up"]
       interval: 10s
@@ -109,7 +50,7 @@ services:
       FABRIC_CA_SERVER_PORT: 7054
       FABRIC_CA_SERVER_TLS_ENABLED: "false"
     ports:
-      - "7054:7054"
+      - "127.0.0.1:7054:7054"
     command: >
       sh -c '
         KEY=$$(find /ca-keys -maxdepth 1 \( -name "*_sk" -o -name "priv_sk" \) 2>/dev/null | head -1);
@@ -129,8 +70,6 @@ services:
     volumes:
       - ca_hospital1_data:/etc/hyperledger/fabric-ca-server
       - ./fabric/organizations/peerOrganizations/hospital1.medivault.local/ca:/ca-keys:ro
-    networks:
-      - medivault-network
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:7054/cainfo"]
       interval: 10s
@@ -147,7 +86,7 @@ services:
       FABRIC_CA_SERVER_PORT: 7054
       FABRIC_CA_SERVER_TLS_ENABLED: "false"
     ports:
-      - "7055:7054"
+      - "127.0.0.1:7055:7054"
     command: >
       sh -c '
         KEY=$$(find /ca-keys -maxdepth 1 \( -name "*_sk" -o -name "priv_sk" \) 2>/dev/null | head -1);
@@ -167,8 +106,6 @@ services:
     volumes:
       - ca_hospital2_data:/etc/hyperledger/fabric-ca-server
       - ./fabric/organizations/peerOrganizations/hospital2.medivault.local/ca:/ca-keys:ro
-    networks:
-      - medivault-network
 
   ca-orderer:
     restart: unless-stopped
@@ -180,7 +117,7 @@ services:
       FABRIC_CA_SERVER_PORT: 7056
       FABRIC_CA_SERVER_TLS_ENABLED: "false"
     ports:
-      - "7056:7056"
+      - "127.0.0.1:7056:7056"
     command: >
       sh -c '
         KEY=$$(find /ca-keys -maxdepth 1 \( -name "*_sk" -o -name "priv_sk" \) 2>/dev/null | head -1);
@@ -198,8 +135,6 @@ services:
     volumes:
       - ca_orderer_data:/etc/hyperledger/fabric-ca-server
       - ./fabric/organizations/ordererOrganizations/medivault.local/ca:/ca-keys:ro
-    networks:
-      - medivault-network
 
   # ── Fabric Orderer ────────────────────────────────────────────────────────────
   orderer.medivault.local:
@@ -225,14 +160,14 @@ services:
     working_dir: /opt/gopath/src/github.com/hyperledger/fabric
     command: orderer
     ports:
-      - "7050:7050"
+      - "127.0.0.1:7050:7050"
     volumes:
       - ./fabric/organizations/ordererOrganizations/medivault.local/orderers/orderer.medivault.local/msp:/var/hyperledger/orderer/msp
       - ./fabric/organizations/ordererOrganizations/medivault.local/orderers/orderer.medivault.local/tls:/var/hyperledger/orderer/tls
       - ./fabric/channel-artifacts/orderer.genesis.block:/var/hyperledger/orderer/orderer.genesis.block
       - orderer_data:/var/hyperledger/production/orderer
     networks:
-      medivault-network:
+      default:
         aliases:
           - orderer.medivault.local
     depends_on:
@@ -272,8 +207,8 @@ services:
     working_dir: /root
     command: peer node start
     ports:
-      - "7051:7051"
-      - "9440:9440"
+      - "127.0.0.1:7051:7051"
+      - "127.0.0.1:9440:9440"
     volumes:
       - ./fabric/organizations/peerOrganizations/hospital1.medivault.local/peers/peer0.hospital1.medivault.local/msp:/etc/hyperledger/fabric/msp
       - ./fabric/organizations/peerOrganizations/hospital1.medivault.local/peers/peer0.hospital1.medivault.local/tls:/etc/hyperledger/fabric/tls
@@ -281,7 +216,7 @@ services:
       - peer0_hospital1_data:/var/hyperledger/production
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
-      medivault-network:
+      default:
         aliases:
           - peer0.hospital1.medivault.local
     depends_on:
@@ -323,8 +258,8 @@ services:
     working_dir: /root
     command: peer node start
     ports:
-      - "8051:7051"
-      - "9441:9441"
+      - "127.0.0.1:8051:7051"
+      - "127.0.0.1:9441:9441"
     volumes:
       - ./fabric/organizations/peerOrganizations/hospital2.medivault.local/peers/peer0.hospital2.medivault.local/msp:/etc/hyperledger/fabric/msp
       - ./fabric/organizations/peerOrganizations/hospital2.medivault.local/peers/peer0.hospital2.medivault.local/tls:/etc/hyperledger/fabric/tls
@@ -332,7 +267,7 @@ services:
       - peer0_hospital2_data:/var/hyperledger/production
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
-      medivault-network:
+      default:
         aliases:
           - peer0.hospital2.medivault.local
     depends_on:
@@ -341,88 +276,29 @@ services:
       ca-hospital2:
         condition: service_started
 
-  # ── Express API Server ────────────────────────────────────────────────────────
-  api-server:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: medivault-api-server
-    env_file:
-      - ./backend/.env
-    environment:
-      NODE_ENV: development
-      PORT: 3002
-      DATABASE_URL: postgresql://medivault:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/medivault
-      REDIS_URL: redis://redis:6379
-      FABRIC_CA_URL: http://ca-hospital1:7054
-      FABRIC_ORDERER_URL: orderer.medivault.local:7050
-      FABRIC_PEER_URL: peer0.hospital1.medivault.local:7051
-      FABRIC_CONNECTION_PROFILE: /app/fabric-config/connection-profile.json
-      FABRIC_WALLET_PATH: /app/wallet
-      FRONTEND_URL: http://localhost:3000
-      # Dev mail goes to Mailpit (no auth); overrides any EMAIL_* in backend/.env
-      EMAIL_HOST: mailpit
-      EMAIL_PORT: 1025
-      EMAIL_SECURE: "false"
-      EMAIL_USER: ""
-      EMAIL_PASSWORD: ""
-    ports:
-      - "127.0.0.1:3002:3002"
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
-      - ./fabric/organizations:/app/fabric-config/organizations:ro
-      - ./wallet:/app/wallet
-    networks:
-      - medivault-network
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      mailpit:
-        condition: service_healthy
-      peer0.hospital1.medivault.local:
-        condition: service_started
-    restart: unless-stopped
-    command: npm start
-
-  # ── Next.js Frontend ──────────────────────────────────────────────────────────
-  frontend:
-    build:
-      context: ./MediVault-main
-      dockerfile: Dockerfile.frontend
-    container_name: medivault-frontend
-    environment:
-      NODE_ENV: development
-      # NEXT_PUBLIC_ vars are embedded in the browser bundle — browser accesses host:3002
-      NEXT_PUBLIC_API_URL: http://localhost:3002
-      NEXT_PUBLIC_APP_NAME: MediVault
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./MediVault-main:/app
-      - /app/node_modules
-      - /app/.next
-    networks:
-      - medivault-network
-    depends_on:
-      - api-server
-    command: npm run dev
-
-networks:
-  medivault-network:
-    driver: bridge
-    name: medivault-network
-
+# The ledger data lives in the pre-split project's volumes; Phase 6 exports from them.
 volumes:
-  postgres_data:
-  redis_data:
   couchdb_hospital1_data:
+    external: true
+    name: medivault-main_couchdb_hospital1_data
   couchdb_hospital2_data:
+    external: true
+    name: medivault-main_couchdb_hospital2_data
   ca_hospital1_data:
+    external: true
+    name: medivault-main_ca_hospital1_data
   ca_hospital2_data:
+    external: true
+    name: medivault-main_ca_hospital2_data
   ca_orderer_data:
+    external: true
+    name: medivault-main_ca_orderer_data
   orderer_data:
+    external: true
+    name: medivault-main_orderer_data
   peer0_hospital1_data:
+    external: true
+    name: medivault-main_peer0_hospital1_data
   peer0_hospital2_data:
+    external: true
+    name: medivault-main_peer0_hospital2_data

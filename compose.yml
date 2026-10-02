@@ -1,0 +1,100 @@
+# Base stack. Always combine with an environment overlay:
+#   dev : docker compose -f compose.yml -f compose.dev.yml up -d
+#   prod: docker compose -f compose.yml -f compose.prod.yml up -d
+# Required in the root .env: POSTGRES_PASSWORD, VALKEY_PASSWORD (see .env.example).
+name: medivault
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 20s
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    environment:
+      POSTGRES_USER: medivault
+      POSTGRES_DB: medivault
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pg17_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "pg_isready -U medivault -d medivault"]
+
+  valkey:
+    image: valkey/valkey:8-bookworm
+    restart: unless-stopped
+    command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD:?set VALKEY_PASSWORD in .env}", "--appendonly", "yes"]
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "valkey-cli -a \"$$VALKEY_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD}
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgresql://medivault:${POSTGRES_PASSWORD}@postgres:5432/medivault
+      REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  web:
+    build:
+      context: .
+      dockerfile: MediVault-main/Dockerfile
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://api:3002
+      AIVAIDYA_ST_URL: http://embedding:8001
+      REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+
+  # AI-Vaidya embedding model server. Opt-in: `--profile ai`. CPU by default;
+  # add compose.gpu.yml for CUDA. Mounts the fine-tuned checkpoint read-only.
+  embedding:
+    profiles: ["ai"]
+    build:
+      context: MediVault-main/ai_vaidya/services/embedding_service
+    restart: unless-stopped
+    environment:
+      AIVAIDYA_ST_MODEL: /models/bge-small-medivault
+    volumes:
+      - ./MediVault-main/ai_vaidya/services/finetune/models:/models:ro
+    healthcheck:
+      <<: *healthcheck
+      start_period: 120s
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/health').status==200 else 1)"]
+
+networks:
+  default:
+    name: medivault-network
+
+volumes:
+  pg17_data:
+  valkey_data:

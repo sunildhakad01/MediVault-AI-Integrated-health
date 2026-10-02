@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+# Build from the repository root:  docker build -f MediVault-main/Dockerfile .
+FROM node:24-bookworm-slim AS base
+WORKDIR /repo
+
+FROM base AS deps
+COPY package.json package-lock.json ./
+COPY backend/package.json backend/package.json
+COPY MediVault-main/package.json MediVault-main/package.json
+RUN npm ci --workspace MediVault-main --ignore-scripts --no-audit --no-fund
+
+FROM deps AS dev
+COPY MediVault-main MediVault-main
+WORKDIR /repo/MediVault-main
+CMD ["npx", "next", "dev", "-H", "0.0.0.0", "-p", "3000"]
+
+FROM deps AS build
+COPY MediVault-main MediVault-main
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build --workspace MediVault-main
+
+FROM base AS prod
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+COPY --from=build --chown=node:node /repo/MediVault-main/.next/standalone /repo
+COPY --from=build --chown=node:node /repo/MediVault-main/.next/static /repo/MediVault-main/.next/static
+COPY --from=build --chown=node:node /repo/MediVault-main/public /repo/MediVault-main/public
+WORKDIR /repo/MediVault-main
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]

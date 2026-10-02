@@ -5,7 +5,7 @@ Current work is governed by **[docs/agent/IMPLEMENTATION_BRIEF.md](docs/agent/IM
 State: [docs/status/PROGRESS.md](docs/status/PROGRESS.md) · findings: [docs/status/FINDINGS.md](docs/status/FINDINGS.md) · decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Repo map
-- `backend/` — Express API (port 3002), Prisma schema + migrations, jest tests
+- `backend/` — Express API (port 3002), Prisma schema + migrations, Vitest tests
 - `MediVault-main/` — Next.js app (port 3000) + `ai_vaidya/` (AI service, moves to `services/` in Phase 11)
 - `fabric/` — retired Hyperledger Fabric network (removed in Phase 6; do not extend)
 - `scripts/` — `docs/route-diff.mjs`, `security/` (intrusion check, purge runbook)
@@ -13,12 +13,13 @@ State: [docs/status/PROGRESS.md](docs/status/PROGRESS.md) · findings: [docs/sta
 
 ## Run
 ```
-cp .env.example .env              # set POSTGRES_PASSWORD; backend/.env needs JWT_SECRET ≥ 32 chars
-docker compose up -d postgres redis mailpit api-server
-cd MediVault-main && npm run dev  # http://localhost:3000 ; dev mail/SMS/OTPs: http://127.0.0.1:8025
-cd backend && npx jest            # tests
-node scripts/docs/route-diff.mjs  # frontend calls without a backend route
+cp .env.example .env              # POSTGRES_PASSWORD, VALKEY_PASSWORD; backend/.env needs JWT_SECRET ≥ 32 chars
+docker compose -f compose.yml -f compose.dev.yml up -d   # postgres 17, valkey 8, mailpit, api, web
+#   + --profile ai for the embedding service (add -f compose.gpu.yml for CUDA)
+npm run verify:quick              # lint + typecheck + tests (all workspaces)
+npm run routes:diff               # frontend calls without a backend route
 ```
+Dev mail/SMS/OTPs: http://127.0.0.1:8025 · API :3002 · web :3000 · Postgres 127.0.0.1:5433.
 
 ## Session protocol (brief §1)
 Start: read this file + PROGRESS.md + only the current phase in brief §6. End: update PROGRESS
