@@ -4,13 +4,13 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 
 | ID | Title | Phase | Status | Evidence |
 |---|---|---|---|---|
-| B-01 | Anonymous registration as admin | 0, 3 | FIXED | `phase0.containment.test.js` › B-01 (5 cases); Phase 3 adds invite-only provisioning |
+| B-01 | Anonymous registration as admin | 0, 3 | FIXED | `phase0.containment.test.js` › B-01 (strict registration schema, old set-pin gone); every non-patient account is invite-only — `auth-sessions.test.ts` › invites are single-use and provision the invited role |
 | B-02 | `x-admin-session` header backdoor | 0, 4 | FIXED | `phase0.containment.test.js` › B-02 (4 cases) |
 | B-03 | 44 endpoints unauthenticated | 0, 4 | IN_PROGRESS | stop-gap auth + DB-resolved hospital membership; `phase0.containment.test.js` › B-03 (14 cases). Closes with Phase 4 route registry |
 | B-04 | Payment forgery endpoint | 5 | IN_PROGRESS | invoice_payments with one-captured-payment partial unique index; payment routes in Phase 5 |
 | B-05 | No tenant binding | 4 | IN_PROGRESS | stop-gap middleware + FORCEd RLS (tests/integration/data-foundation.test.ts › tenant A never sees B); runtime switches to mv_app in Phase 4 |
 | B-06 | Consent on 4 of ~30 PHI endpoints / record-id bypass | 4 | OPEN | — |
-| B-07 | Role guards inert (role not in token) | 3 | OPEN | — |
+| B-07 | Role guards inert (role not in token) | 3 | FIXED | role read from the DB-backed session row on every request — `launch.security.test.js` › a live session authenticates; role comes from the session row |
 | B-08 | Pinata credential in browser bundle | 0, 6 | IN_PROGRESS | utils/ipfs.js deleted, env stripped, bundle grep clean (phase0-gate.md); key rotation = human §4.1 |
 | B-09 | Next.js auth secret default literal | 0, 3 | FIXED | devAuthStore + legacy server.js deleted; AI verifies via API (ai_vaidya/api/backend_auth.js) |
 | B-10 | JWT_SECRET hardcoded fallback | 0, 3 | FIXED | `phase0.containment.test.js` › B-09/B-10 (4 cases incl. boot refusal) |
@@ -29,8 +29,8 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-23 | Money stored as Float | 2 | FIXED | migration 6 (integer paise + CHECKs); tests/integration/data-foundation.test.ts › money columns reject negatives; zoned-paise.test.ts |
 | B-24 | Cascade deletes destroy clinical history | 2 | FIXED | migration 7 (ON DELETE RESTRICT); tests/integration/data-foundation.test.ts › deleting a doctor with history is refused |
 | B-25 | PHI unencrypted on public IPFS | 6 | IN_PROGRESS | new uploads return 503 UPLOAD_UNAVAILABLE; existing CIDs migrate in Phase 6 |
-| B-26 | No idle/session timeout | 3, 8 | OPEN | — |
-| B-27 | Logout doesn't revoke; fail-open revocation | 3 | OPEN | — |
+| B-26 | No idle/session timeout | 3, 8 | FIXED | server: `launch.security.test.js` › staff locked at 5 min, idle expiry at 15 min (fake timers); patients 30 min; UI lock overlay + re-auth modal `e2e/auth.spec.mjs` › expired session is renewed in place |
+| B-27 | Logout doesn't revoke; fail-open revocation | 3 | FIXED | `auth-sessions.test.ts` › logout on replica A → the very next request on replica B fails; Valkey stalled → Postgres fallback, never fail-open; stale cache after a stall never served |
 | B-28 | One transaction in backend | 5 | OPEN | — |
 | B-29 | No idempotency keys | 5 | OPEN | — |
 | B-30 | Appointment double-booking | 2, 5 | IN_PROGRESS | partial unique index + 409 SLOT_TAKEN + free slots exclude bookings; contention test (k6) in Phase 5/13 |
@@ -54,10 +54,12 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-48 | Embedding fallback corrupts retrieval | 11 | OPEN | — |
 | B-49 | No offline / network-failure handling | 8 | OPEN | — |
 | B-50 | Notifications to wrong identifier | 5 | OPEN | — |
-| F-FE-6 | Refresh interceptor no mutex, hard navigation | 3, 8 | OPEN | — |
+| F-FE-6 | Refresh interceptor no mutex, hard navigation | 3, 8 | FIXED | single-flight `utils/authEvents.js`; 401/423/step-up open in-page prompts — `e2e/auth.spec.mjs` › expired session is renewed in place without leaving the page |
 | F-BE-3 | Prescription TypeError after persist → duplicates | 5 | OPEN | — |
-| F-AUTH-4 | Refresh token accepted as access token | 3 | OPEN | — |
-| F-AUTH-5 | `/auth/verify` ignores blocklist | 3 | OPEN | checks isActive, not revocation list |
+| F-FE-2 | Tokens and identity kept in localStorage (`mv_*`) | 3 | FIXED | HttpOnly `__Host-mv_sid`; all 41 files moved to session state; one-time purge — `e2e/auth.spec.mjs` › nothing in web storage; legacy keys purged |
+| F-AUTH-3 | Two role fields (`userType` + `role`), role read from a token claim | 3 | FIXED | single `Role` enum + memberships (migration `20261003000001_identity`); guards read the session actor |
+| F-AUTH-4 | Refresh token accepted as access token | 3 | FIXED | no refresh or bearer tokens exist (opaque sessions only) — `launch.security.test.js` › a Bearer token is not an alternative; `/api/auth/*` removed. Service-to-service tokens (typ + aud, EdDSA, 60 s) arrive with the AI service split (Phase 11) |
+| F-AUTH-5 | `/auth/verify` ignores blocklist | 3 | FIXED | `/auth/verify` deleted; `/api/v1/auth/me` reads the session row (revocation, stage, lock, account status) — `launch.security.test.js` › deactivated account refused; database failure fails closed |
 | AI-6 | Groundedness check only when chunks retrieved; 28 % overlap threshold | 11 | OPEN | — |
 | AI-7 | admin-analytics bypasses portal policy, no rate limit/audit | 11 | OPEN | — |
 | AI-8 | Internal-only gate compares undefined env; Host-header fallback | 11 | OPEN | — |
@@ -101,7 +103,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-01 | Anonymous profile registration with body userId | 0 | FIXED | phase0.containment.test.js › N-01 (3 cases) |
 | N-02 | Anonymous document upload endpoint to public IPFS | 0 | IN_PROGRESS | uploads disabled + rate-limited; Phase 6 file store |
 | N-03 | Second Express backend + devAuthStore (MediVault-main/server.js) | 0 | FIXED | deleted in Phase 0 |
-| N-04 | Hospital application creates active hospital_admin with unverified contact | 0 | IN_PROGRESS | confined to own pending hospital; Phase 3 invite flow |
+| N-04 | Hospital application creates active hospital_admin with unverified contact | 0, 3 | FIXED | application now creates an emailed invite (password + mandatory TOTP); the role is only effective after platform approval (D 2026-10-03) |
 | N-05 | Fabric private keys tracked in git | 0 | IN_PROGRESS | untracked; purge-history.md (human) |
 | N-06 | GET /hospital/:id public full row | 0 | FIXED | phase0.containment.test.js covers scope middleware |
 | N-07 | admin /stats unauthenticated | 0 | FIXED | phase0.containment.test.js › B-02 stats case |
@@ -116,3 +118,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-16 | Invoice creation wrote status 'pending' (not in enum) — every invoice creation failed | 2 | FIXED | invoices created as 'sent'; commit 970d9ca |
 | N-17 | Claims/pharmacy routes checked role only — any hospital admin could read/modify any hospital's claims and stock | 2 | FIXED | requireHospitalScope on claimsPharmacy routes |
 | N-18 | Consultation notes: doctor could attach a note to any appointment by sending patientId | 2 | FIXED | appointment ownership always enforced; patient/tenant taken from it |
+| N-19 | AI-Vaidya consent check called a non-existent endpoint and defaulted to allowed=true on 404 / error | 3 | FIXED | `consent_cache.js` fails closed; data itself was always fetched through the API as the user (API consent still applied). Real consent check + 0 s caching: Phase 11 (N-21) |
+| N-20 | AI-Vaidya internal audit/stats endpoints accepted requests when `AIVAIDYA_INTERNAL_SECRET` was unset (undefined === undefined) or Host was localhost | 3, 11 | IN_PROGRESS | unset secret no longer matches; Host-header trust removed when AI audit moves server-side (Phase 11) |
+| N-21 | AI-Vaidya caches consent decisions for 5 minutes (brief §3.4: never cached) | 11 | OPEN | — |
+| N-22 | Staff/doctor/admin accounts were created with emailed temporary PINs | 3 | FIXED | replaced by single-use invites (`createInvite`), step-up required; `auth-sessions.test.ts` › invites |

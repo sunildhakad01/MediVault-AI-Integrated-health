@@ -1,11 +1,11 @@
-# Progress — current: Phase 3, Task 3.1 ▶
+# Progress — current: Phase 4, Task 4.1 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
 | 0 Recon & containment | ✅ 2026-10-02 | [phase0-gate.md](../validation/reports/phase0-gate.md) |
 | 1 Toolchain, workspaces, upgrades, CI | ✅ 2026-10-02 (CI not yet run on GitHub — see blockers) | [phase1-gate.md](../validation/reports/phase1-gate.md) |
 | 2 Data foundation | ✅ 2026-10-02 | [phase2-gate.md](../validation/reports/phase2-gate.md) |
-| 3 Identity, sessions, MFA | ⏳ | — |
+| 3 Identity, sessions, MFA | ✅ 2026-10-03 | [phase3-gate.md](../validation/reports/phase3-gate.md) |
 | 4 Authz, tenancy, consent, audit | ⏳ | — |
 | 5 API correctness | ⏳ | — |
 | 6 Storage (remove IPFS/Fabric) | ⏳ | — |
@@ -37,20 +37,34 @@
 - [x] 2.7 `seed:dev`, `seed:load`, EXPLAIN plans
 
 ## Phase 3 tasks
-- [ ] 3.1 Single `role` enum (§8.1, 10 roles) replacing `userType` + `User.role`; data migration ▶
-- [ ] 3.2 Opaque server sessions (`__Host-mv_sid`, Postgres + Valkey read-through, no fail-open), CSRF double-submit
-- [ ] 3.3 argon2id passwords for staff (breached-list check), 6-digit patient PINs, bcrypt → argon2 rehash
-- [ ] 3.4 TOTP MFA (mandatory admins/doctors), recovery codes, step-up re-auth
-- [ ] 3.5 Timeouts (staff 5 min lock / 15 min idle / 12 h; patients 30 min / 7 d), rotation, revoke-all
-- [ ] 3.6 Login rate limits + lockout, LoginHistory/device rows, `admin:bootstrap` CLI, staff invites
-- [ ] 3.7 Web: AuthContext on `/auth/me`, nothing in web storage, idle-lock overlay, re-auth modal
+- [x] 3.1 Single `role` enum (§8.1, 10 roles) replacing `userType` + `User.role`; data migration
+- [x] 3.2 Opaque server sessions (`__Host-mv_sid`, Postgres + Valkey read-through, no fail-open), CSRF double-submit
+- [x] 3.3 argon2id passwords for staff (breached-list check), 6-digit patient PINs, bcrypt → argon2 rehash
+- [x] 3.4 TOTP MFA (mandatory admins/doctors), recovery codes, step-up re-auth
+- [x] 3.5 Timeouts (staff 5 min lock / 15 min idle / 12 h; patients 30 min / 7 d), rotation, revoke-all
+- [x] 3.6 Login rate limits + lockout, LoginHistory/device rows, `admin:bootstrap` CLI, staff invites
+- [x] 3.7 Web: AuthContext on `/auth/me`, nothing in web storage, idle-lock overlay, re-auth modal
+
+## Phase 4 tasks
+- [ ] 4.1 Policy engine + permission matrix + resource resolvers ▶
+- [ ] 4.2 Route builder; boot fails for routes without a policy; public routes justified
+- [ ] 4.3 Tenancy middleware replacing every `req.params.hospitalId` trust (B-05)
+- [ ] 4.4 Record-level consent engine (B-06)
+- [ ] 4.5 Access audit in the same transaction (B-21), `audit.seal` worker, `audit:verify`
+- [ ] 4.6 Admin audit with before/after
+- [ ] 4.7 Break-glass (§3.4)
+- [ ] 4.8 "Who accessed my record"
+- [ ] 4.9 Adversarial suite generated from the route registry
 
 ## Carried into Phase 4 exit criteria
 - API `DATABASE_URL` switches from the bootstrap superuser to `mv_app`; every route runs in `$withContext`
+- Drop the legacy `req.user.userType` shim (`legacyUserType`) once every route uses the policy engine
+- Remove the platform-admin consent bypass in `consent.middleware.js` (§3.4)
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 3. `npm run verify:quick` (62 tests) and
-`npm run test:integration -w backend` (17). Start 3.1.
+Read AGENTS.md, this file, brief §6 Phase 4. `npm run verify:quick` (69 tests),
+`npm run test:integration -w backend` (28), `node backend/scripts/e2e-seed.js && npm run test:e2e` (3, dev stack up).
+Auth model: [docs/modules/platform-auth.md](../modules/platform-auth.md). Start 4.1.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1

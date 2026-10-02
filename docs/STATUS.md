@@ -12,7 +12,7 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 | Toolchain: workspaces, Node 24, TS, ESLint ratchet, Vitest, CI | ✅ (CI not yet run on GitHub) | [phase1-gate](validation/reports/phase1-gate.md) |
 | Data foundation: migrations, tenancy, paise, RLS, roles, audit tables, backups | ✅ (runtime role switch in Phase 4) | [phase2-gate](validation/reports/phase2-gate.md) |
 | Platform: Prisma 6, Express 5, PostgreSQL 17, Valkey 8, Next 15 / React 19 | ✅ upgraded | e2e smoke 19/19 |
-| Authentication (server sessions, CSRF, OTP, TOTP, step-up; web app switch in progress) | 🟡 | Phase 3 |
+| Authentication (server sessions, CSRF, OTP, TOTP, step-up, invites; nothing in web storage) | ✅ | Phase 3 — [gate](validation/reports/phase3-gate.md) |
 | Authorization / tenancy (stop-gap membership checks only) | 🟡 | Phase 4 |
 | Consent (route-level, 5 routes) and access audit (none) | ❌ | Phase 4 |
 | API correctness (validation 3 %, 1 transaction, no idempotency) | ❌ | Phase 5 |

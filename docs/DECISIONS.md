@@ -35,3 +35,11 @@ One line each: `date · decision · why · link`. Longer reasoning goes in `docs
 - 2026-10-03 · Step-up is enforced now where the endpoint exists: prescription issue, invites, staff create/role change/deactivate, admin team changes, patient deactivation, MFA reset/re-enrol, recovery codes. Encounter signing, break-glass, consent override and exports get it when they are built (Phases 4, 9) · brief §3.3
 - 2026-10-03 · OTP tickets (registration, PIN/password reset) are `handle.HMAC` strings redeemed once inside the follow-up transaction (`otp_logs.redeemedAt`) · no JWT temp tokens; single-use enforced by the DB
 - 2026-10-03 · `scripts/e2e-clean.js` deleted · it hard-deleted patient/doctor rows with cascades (§11) and cannot run under the Phase 2 RESTRICT foreign keys; synthetic fixtures are reset by `e2e-seed.js` instead
+- 2026-10-03 · AI-Vaidya (still inside the web app) authenticates by forwarding the browser's cookies to `/api/v1/auth/me` and calls the API as that user; no service token yet · one auth system now; EdDSA service tokens come with the AI service split (Phase 11) · `ai_vaidya/api/backend_auth.js`
+- 2026-10-03 · AI consent check fails closed (the old 404 → allowed default removed) · §2 safer choice; the API still enforces consent on the data itself · N-19
+- 2026-10-03 · OTP issuance cap per contact is configurable (`AUTH_OTP_MAX_PER_HOUR`, default 5) · repeated local E2E runs hit the production limit; the default is unchanged
+- 2026-10-03 · Web dev container polls for file changes (`WATCHPACK_POLLING`) · Docker Desktop does not forward bind-mount events; stale bundles were served during testing · `compose.dev.yml`
+- 2026-10-03 · The API client appends the trailing slash itself · Next `trailingSlash: true` would otherwise 308-redirect every API call before the rewrite
+- 2026-10-03 · Staff/doctor self-registration removed from the web app (role-select points to invitation sign-in) and the hospital application no longer collects an admin PIN · invite-only provisioning (§3.3)
+- 2026-10-03 · TOTP QR codes are rendered in the browser (`qrcode`, MIT) · the secret must never be sent to a third-party QR service
+- 2026-10-03 · Playwright (`e2e/`, `npm run test:e2e`) runs against the dev stack and is not in CI yet · needs the full compose stack; CI wiring is Phase 12
