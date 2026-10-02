@@ -14,11 +14,19 @@ services:
   postgres:
     image: postgres:17-bookworm
     restart: unless-stopped
-    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    # max_connections sizing: docs/modules/platform-db.md
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "max_connections=150"]
     environment:
       POSTGRES_USER: medivault
       POSTGRES_DB: medivault
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Read by infra/postgres/init/02-roles.sh on first start only.
+      MV_OWNER_PASSWORD: ${MV_OWNER_PASSWORD:-}
+      MV_APP_PASSWORD: ${MV_APP_PASSWORD:-}
+      MV_AUDIT_SEALER_PASSWORD: ${MV_AUDIT_SEALER_PASSWORD:-}
+      MV_AI_RO_PASSWORD: ${MV_AI_RO_PASSWORD:-}
+      MV_BACKUP_PASSWORD: ${MV_BACKUP_PASSWORD:-}
+      MV_REPORTING_PASSWORD: ${MV_REPORTING_PASSWORD:-}
     volumes:
       - pg17_data:/var/lib/postgresql/data
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro

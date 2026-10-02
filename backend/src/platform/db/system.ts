@@ -19,6 +19,8 @@ export function withSystemContext<T>(
   return client.$transaction(
     async (tx) => {
       await applyContext(tx, { role: `system:${reason}` }, true);
+      // Worker jobs may run longer than the API role default (10 s).
+      await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`;
       return fn(tx);
     },
     { timeout: timeoutMs },
