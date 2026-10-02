@@ -11,7 +11,7 @@
 
 import { answer } from '../../../ai_vaidya/rag/structured/text_to_sql';
 import { callLLM } from '../../../ai_vaidya/core/llm_client';
-import { verifyJWT } from '../../../lib/devAuthStore';
+import { verifyWithBackend } from '../../../ai_vaidya/api/backend_auth';
 
 function getToken(req) {
   const a = req.headers.authorization || req.headers.Authorization || '';
@@ -22,7 +22,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   // Admin / hospital only — this is operational analytics, not clinical or PHI.
-  const user = verifyJWT(getToken(req));
+  const user = await verifyWithBackend(getToken(req));
   const role = user?.userType || user?.role;
   if (!user || !['admin', 'hospital', 'hospital_admin'].includes(role)) {
     return res.status(403).json({ error: 'Admin or hospital access required.' });

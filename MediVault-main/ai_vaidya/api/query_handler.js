@@ -5,7 +5,7 @@
 
 const { orchestrate } = require('../core/orchestrator');
 const { ROUTE_TO_PORTAL } = require('../config/portal_policies');
-const { verifyJWT, store: devStore } = require('../../lib/devAuthStore');
+const { verifyWithBackend } = require('./backend_auth');
 
 // ─── Rate limiter (in-memory) ─────────────────────────────────────────────────
 
@@ -74,31 +74,12 @@ function detectPromptInjection(text) {
 // ─── JWT verification ─────────────────────────────────────────────────────────
 
 /**
- * Verify token using the local in-memory devAuthStore (no HTTP hop needed).
- * Returns the decoded user payload or throws.
+ * Verify the bearer token against the Express API. Returns the user or throws 401.
  */
 async function verifyToken(token) {
   if (!token) throw Object.assign(new Error('No token'), { status: 401 });
-
-  // First try the local devAuthStore (used in development / this Next.js-only setup)
-  const user = await verifyJWT(token);
+  const user = await verifyWithBackend(token);
   if (user) return user;
-
-  // Fallback: try the Next.js API route (handles production JWT scenarios)
-  try {
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
-    const res = await fetch(`${API_URL}/api/auth/verify`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.valid && data?.user) return data.user;
-    }
-  } catch (_) {
-    // Auth service unreachable — fall through to rejection below
-  }
-
   throw Object.assign(new Error('Invalid or expired token'), { status: 401 });
 }
 

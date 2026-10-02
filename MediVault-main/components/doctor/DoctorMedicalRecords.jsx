@@ -39,7 +39,7 @@ import { formatDateDMY } from "../../utils/helpers";
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
 const apiFetch = async (path, options = {}) => {
-  // Use mv_token (the key set by devAuthStore login), fall back to legacy "token"
+  // Use mv_token (set at login), fall back to legacy "token"
   const token = typeof window !== "undefined"
     ? (localStorage.getItem("mv_token") || localStorage.getItem("token"))
     : null;
