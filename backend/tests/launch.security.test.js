@@ -2,7 +2,7 @@
  * Launch-readiness security tests. All external services (Postgres, Redis,
  * Fabric) are mocked — these verify the LOGIC of the security controls.
  */
-process.env.JWT_SECRET = 'test_secret';
+process.env.JWT_SECRET = 'unit-test-secret-0123456789abcdef0123456789';
 process.env.JWT_EXPIRES_IN = '15m';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
