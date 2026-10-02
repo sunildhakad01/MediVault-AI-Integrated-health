@@ -8,7 +8,7 @@ WORKDIR /repo
 
 # Workspace manifests only, so dependency layers cache across source changes.
 FROM base AS deps
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY backend/package.json backend/package.json
 COPY MediVault-main/package.json MediVault-main/package.json
 RUN npm ci --workspace backend --ignore-scripts --no-audit --no-fund

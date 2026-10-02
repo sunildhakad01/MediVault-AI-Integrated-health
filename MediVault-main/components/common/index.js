@@ -251,4 +251,5 @@ export const FileUpload = ({
   );
 };
 
+export { LoadingSpinner };
 export default LoadingSpinner;

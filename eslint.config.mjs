@@ -16,7 +16,7 @@ export default tseslint.config(
       '**/node_modules/**', '**/.next/**', '**/coverage/**', 'fabric/**', 'archive/**', 'docs/**',
       'MediVault-main/public/**', 'MediVault-main/ai_vaidya/vector_store/**',
       'MediVault-main/ai_vaidya/rag/knowledge_base/**/*.json', 'MediVault-main/ai_vaidya/services/**',
-      'backend/prisma/migrations/**', '**/*.min.js',
+      'backend/prisma/migrations/**', '**/*.min.js', '**/next-env.d.ts',
     ],
   },
   js.configs.recommended,

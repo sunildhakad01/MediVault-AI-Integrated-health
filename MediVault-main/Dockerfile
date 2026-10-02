@@ -4,7 +4,7 @@ FROM node:24-bookworm-slim AS base
 WORKDIR /repo
 
 FROM base AS deps
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY backend/package.json backend/package.json
 COPY MediVault-main/package.json MediVault-main/package.json
 RUN npm ci --workspace MediVault-main --ignore-scripts --no-audit --no-fund

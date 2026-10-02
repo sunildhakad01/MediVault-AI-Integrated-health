@@ -1,7 +1,12 @@
-/** @type {import('next').NextConfig} */
+const path = require('path');
+
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3002';
 
+/** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Linting runs once at the repo root (`npm run lint`, CI) with the
+  // eslint-suppressions.json ratchet; the build must not re-lint without it.
+  eslint: { ignoreDuringBuilds: true },
   // Remove static export so server-side features (dynamic routes) work in Docker
   // output: "export",
   trailingSlash: true,
@@ -18,50 +23,17 @@ const nextConfig = {
       ],
     };
   },
-  images: {
-    unoptimized: true,
-    domains: ["gateway.pinata.cloud"],
-  },
-  // Webpack config – stub Node built-ins + block all wallet/Ethereum packages
+  // Standalone server for the prod image; trace from the monorepo root (hoisted node_modules).
+  output: 'standalone',
+  outputFileTracingRoot: path.join(__dirname, '..'),
+  // Node built-ins have no browser equivalent; stub them in client bundles.
   webpack: (config, { isServer }) => {
     if (!isServer) {
-      // Stub Node built-ins that don't exist in the browser.
       config.resolve.fallback = {
         ...config.resolve.fallback,
-        fs: false,
-        net: false,
-        tls: false,
-        crypto: false,
-        stream: false,
-        http: false,
-        https: false,
-        zlib: false,
-        path: false,
-        os: false,
+        fs: false, net: false, tls: false, crypto: false, stream: false,
+        http: false, https: false, zlib: false, path: false, os: false,
       };
-
-      // Hard-block every wallet / Ethereum package from being bundled.
-      // None of these are imported by application code; this is a safety net
-      // in case any stale transitive dependency tries to pull them in.
-      const walletPackages = [
-        'wagmi',
-        '@wagmi/core',
-        '@wagmi/connectors',
-        '@rainbow-me/rainbowkit',
-        '@coinbase/wallet-sdk',
-        '@coinbase/cdp-sdk',
-        '@walletconnect/universal-provider',
-        '@walletconnect/ethereum-provider',
-        '@reown/appkit',
-        'viem',
-        'ethers',
-        '@ethersproject/providers',
-        '@gemini-wallet/core',
-        '@base-org/account',
-      ];
-      walletPackages.forEach((pkg) => {
-        config.resolve.alias[pkg] = false;
-      });
     }
     return config;
   },
