@@ -162,7 +162,7 @@ DATABASE_URL=postgresql://medivault_user:secure_password_123@localhost:5432/medi
 REDIS_URL=redis://localhost:6379 ✅
 
 # ========== JWT & AUTH ==========
-JWT_SECRET=00b673cb1c83796cc9ee9e32caed5963b36721bfb710a5f75f25d1f823a36034 ✅
+JWT_SECRET=<generate: node -e "console.log(require('crypto').randomBytes(48).toString('hex'))">
 JWT_EXPIRES_IN=1h ✅
 REFRESH_TOKEN_EXPIRES_IN=7d ✅
 JWT_ALGORITHM=HS256 ✅

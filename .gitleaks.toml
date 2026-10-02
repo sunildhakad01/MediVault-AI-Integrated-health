@@ -1,0 +1,14 @@
+# gitleaks config — default rules plus project allowlist.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Generated / vendored / archived content"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''(^|/)package-lock\.json$''',
+  '''^docs/agent/IMPLEMENTATION_BRIEF\.md$''',
+  '''^MediVault-main/ai_vaidya/vector_store/''',
+  '''^MediVault-main/ai_vaidya/rag/knowledge_base/.*\.(json|jsonl)$''',
+]

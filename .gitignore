@@ -67,3 +67,21 @@ coverage/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Local overrides and backups of env files
+*.local
+*.local.bak*
+.env*.bak*
+
+# Key material
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Human-supplied licensed terminology / drug data (brief §4.4, §4.5)
+data/terminology/
+data/drug/
+
