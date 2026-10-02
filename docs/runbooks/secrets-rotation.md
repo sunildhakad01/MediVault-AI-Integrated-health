@@ -24,7 +24,8 @@ Generate random values with:
 | HuggingFace token | AI ingestion | `MediVault-main/.env.local` | HF settings → Access tokens → invalidate | ☐ |
 | AIKosh API key | `rag:aikosh` fetcher | `MediVault-main/.env.local` | AIKosh portal | ☐ |
 | `EMAIL_PASSWORD` (Gmail app password) | backend mail | `backend/.env` | Google account → App passwords → revoke; dev uses Mailpit (no password) | ☐ |
-| `JWT_SECRET` (backend) | `backend/src/utils/jwt.util.js` | `backend/.env` | generate ≥ 48 random bytes; all sessions are invalidated (expected) | ☐ |
+| `JWT_SECRET` (backend) | nowhere since Phase 3 (opaque server sessions replaced JWTs) | — delete from env files | the old value still signs nothing; remove it | ☐ |
+| `MV_KEK` (backend) | `backend/src/platform/crypto/secretbox.ts` (wraps TOTP secrets; file keys from Phase 6) | `backend/.env` / Docker secret `MV_KEK_FILE` | **do not just replace**: a new KEK needs re-wrapping (`keys:rotate`, Phase 6); until then rotating it forces every user to re-enrol TOTP | ☐ |
 | `JWT_REFRESH_SECRET`, `DEV_JWT_SECRET` | nowhere (removed) | — delete from env files | — | ☐ |
 | `POSTGRES_PASSWORD` / `DATABASE_URL` password | compose + `backend/.env` | root `.env`, `backend/.env` | `ALTER USER medivault WITH PASSWORD '<new>'` then update both files. **Dev DB rotated 2026-10-02** by the agent | ☑ dev |
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | payments | `backend/.env` | Razorpay dashboard → API keys → regenerate | ☐ |

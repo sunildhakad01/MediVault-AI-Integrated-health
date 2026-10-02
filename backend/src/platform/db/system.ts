@@ -5,9 +5,10 @@
 import type { Prisma } from '@prisma/client';
 import { applyContext } from './rls.ts';
 
-type Transactional = {
-  $transaction: <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, o?: object) => Promise<T>;
-};
+// Any Prisma client, base or $extends()-ed: their overloaded $transaction
+// signatures differ, so only the interactive form used below is assumed.
+type Transactional = { $transaction: unknown };
+type Interactive<T> = (fn: (tx: Prisma.TransactionClient) => Promise<T>, o?: object) => Promise<T>;
 
 export function withSystemContext<T>(
   client: Transactional,
@@ -16,7 +17,9 @@ export function withSystemContext<T>(
   timeoutMs = 120_000,
 ): Promise<T> {
   if (!reason || reason.length < 5) throw new Error('withSystemContext requires a reason');
-  return client.$transaction(
+  const run = client.$transaction as Interactive<T>;
+  return run.call(
+    client,
     async (tx) => {
       await applyContext(tx, { role: `system:${reason}` }, true);
       // Worker jobs may run longer than the API role default (10 s).

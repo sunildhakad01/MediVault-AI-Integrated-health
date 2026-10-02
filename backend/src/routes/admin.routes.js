@@ -1,16 +1,25 @@
 const router = require('express').Router();
 const prisma  = require('../config/prisma');
 const { authenticate }  = require('../middlewares/auth.middleware');
+const { requireStepUp } = require('../platform/auth/http.ts');
+const { createInvite } = require('../platform/auth/invites.ts');
+const { PLATFORM_ROLES } = require('../platform/auth/policy.ts');
+const { revokeAllForUser } = require('../platform/auth/sessions.ts');
+const { deliverInvite } = require('../modules/invites/routes.ts');
 const { submitFabric }  = require('../services/fabricQueue.service');
 const { notify }        = require('../services/notification.service');
 const logger = require('../utils/logger.util');
 const { paiseToRupees } = require('../platform/money/paise.ts');
 
-// Admin = an authenticated user whose verified token says userType 'admin'.
+// Admin = a platform_admin or super_admin session (role read from the session row).
 // The former base64 `x-admin-session` header fallback was forgeable and is gone (B-02).
 const adminAuth = (req, res, next) => {
-  if (req.user && req.user.userType === 'admin') return next();
+  if (req.actor && PLATFORM_ROLES.includes(req.actor.role)) return next();
   return res.status(403).json({ success: false, error: 'Admin access required' });
+};
+const superAdminOnly = (req, res, next) => {
+  if (req.actor?.role === 'super_admin') return next();
+  return res.status(403).json({ success: false, error: 'Only a super admin can manage platform administrators' });
 };
 
 const logAudit = async (adminId, action, targetType, targetId, metadata, ip) => {
@@ -35,22 +44,6 @@ router.get('/stats', authenticate, adminAuth, async (req, res) => {
     logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to fetch stats' });
   }
-});
-
-// POST /api/admin/auth/login
-router.post('/auth/login', authenticate, (req, res) => {
-  if (!req.user || req.user.userType !== 'admin')
-    return res.status(403).json({ success: false, error: 'Not an admin account' });
-  res.json({ success: true, data: { userId: req.user.userId, email: req.user.email, userType: req.user.userType, role: req.user.role || 'super_admin' } });
-});
-
-router.post('/auth/logout', authenticate, async (req, res) => {
-  try {
-    if (req.user?.userId) await prisma.user.update({ where: { userId: req.user.userId }, data: { registeredDevices: [] } });
-  } catch (err) {
-    logger.warn(`Admin logout device cleanup failed: ${err.message}`);
-  }
-  res.json({ success: true });
 });
 
 // GET /api/admin/profile
@@ -83,60 +76,48 @@ router.put('/profile', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.put('/profile/password', authenticate, adminAuth, async (req, res) => {
-  try {
-    const { currentPin, newPin } = req.body;
-    if (!currentPin || !newPin) return res.status(400).json({ success: false, error: 'currentPin and newPin required' });
-    const { hashPin, comparePin } = require('../utils/hash.util');
-    const user = await prisma.user.findFirst({ where: { userId: req.user.userId } });
-    if (!user) return res.status(404).json({ success: false, error: 'Admin not found' });
-    const valid = await comparePin(currentPin, user.pinHash);
-    if (!valid) return res.status(400).json({ success: false, error: 'Current PIN is incorrect' });
-    await prisma.user.update({ where: { userId: req.user.userId }, data: { pinHash: await hashPin(newPin) } });
-    await logAudit(req.user.userId, 'password_changed', 'admin', req.user.userId, {}, req.ip);
-    res.json({ success: true, message: 'PIN updated successfully' });
-  } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to update PIN' });
-  }
-});
-
 // GET /api/admin/team
 router.get('/team', authenticate, adminAuth, async (req, res) => {
   try {
-    const admins = await prisma.user.findMany({ where: { userType: 'admin' }, select: { userId: true, email: true, mobile: true, firstName: true, lastName: true, role: true, isActive: true, createdAt: true, lastLoginAt: true }, orderBy: { createdAt: 'asc' } });
+    const admins = await prisma.user.findMany({ where: { role: { in: PLATFORM_ROLES } }, select: { userId: true, email: true, mobile: true, firstName: true, lastName: true, role: true, isActive: true, createdAt: true, lastLoginAt: true }, orderBy: { createdAt: 'asc' } });
     res.json({ success: true, data: admins });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to fetch team' });
   }
 });
 
-router.post('/team', authenticate, adminAuth, async (req, res) => {
+// Platform administrators are invited (set their own password + TOTP), never
+// given a temporary credential. Role changes and deactivation need a step-up.
+router.post('/team', authenticate, adminAuth, superAdminOnly, requireStepUp, async (req, res) => {
   try {
-    if (req.user.role && req.user.role !== 'super_admin') return res.status(403).json({ success: false, error: 'Only super_admin can create sub-admins' });
-    const { firstName, lastName, email, mobile, role } = req.body;
-    if (!firstName || !email || !mobile || !role) return res.status(400).json({ success: false, error: 'firstName, email, mobile, and role are required' });
-    const validRoles = ['super_admin', 'ops_admin', 'billing_admin'];
-    if (!validRoles.includes(role)) return res.status(400).json({ success: false, error: 'Invalid role' });
-    const existing = await prisma.user.findFirst({ where: { email } });
+    const { email, role, fullName } = req.body;
+    if (typeof email !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ success: false, error: 'A valid email is required' });
+    if (!PLATFORM_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'Invalid role' });
+    const existing = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { userId: true } });
     if (existing) return res.status(409).json({ success: false, error: 'Email already registered' });
-    const { hashPin } = require('../utils/hash.util');
-    const tempPin = Math.random().toString().slice(2, 8);
-    const user = await prisma.user.create({ data: { email, mobile, firstName, lastName, pinHash: await hashPin(tempPin), pinSalt: '', pinLength: '6', userType: 'admin', role, isActive: true, isEmailVerified: true } });
-    notify({ userId: user.userId, userType: 'admin', type: 'account', title: 'MediVault Admin Account Created', message: 'Your admin account has been created. Your temporary PIN was sent by email; change it at first login.', sendEmailFlag: true, email, emailSubject: 'MediVault Admin Account — Welcome', emailBody: `<p>Your admin account has been created. Temporary PIN: <strong>${tempPin}</strong>. Change it immediately.</p>` }).catch(() => {});
-    await logAudit(req.user.userId, 'sub_admin_created', 'admin', user.userId, { role, email }, req.ip);
-    res.json({ success: true, message: 'Sub-admin created.', data: { userId: user.userId, email, role } });
+    const invite = await prisma.$transaction((tx) => createInvite(tx, { email, role, hospitalId: null, invitedBy: req.user.userId, fullName: typeof fullName === 'string' ? fullName.slice(0, 200) : null }));
+    await deliverInvite(invite.token, email.trim().toLowerCase(), role, null);
+    await logAudit(req.user.userId, 'sub_admin_invited', 'admin', invite.id, { role }, req.ip);
+    res.status(201).json({ success: true, message: 'Invitation sent.', data: { inviteId: invite.id, role, expiresAt: invite.expiresAt } });
   } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to create sub-admin' });
+    logger.error(`Sub-admin invite failed: ${err.message}`);
+    res.status(500).json({ success: false, error: 'Failed to invite sub-admin' });
   }
 });
 
-router.put('/team/:id', authenticate, adminAuth, async (req, res) => {
+router.put('/team/:id', authenticate, adminAuth, superAdminOnly, requireStepUp, async (req, res) => {
   try {
-    if (req.user.role && req.user.role !== 'super_admin') return res.status(403).json({ success: false, error: 'Only super_admin can update sub-admins' });
+    if (req.params.id === req.user.userId) return res.status(400).json({ success: false, error: 'Cannot change your own account' });
     const data = {};
-    if (req.body.role !== undefined)     data.role = req.body.role;
-    if (req.body.isActive !== undefined) data.isActive = req.body.isActive;
-    await prisma.user.updateMany({ where: { userId: req.params.id, userType: 'admin' }, data });
+    if (req.body.role !== undefined) {
+      if (!PLATFORM_ROLES.includes(req.body.role)) return res.status(400).json({ success: false, error: 'Invalid role' });
+      data.role = req.body.role;
+    }
+    if (req.body.isActive !== undefined) data.isActive = req.body.isActive === true;
+    const { count } = await prisma.user.updateMany({ where: { userId: req.params.id, role: { in: PLATFORM_ROLES } }, data });
+    if (!count) return res.status(404).json({ success: false, error: 'Admin not found' });
+    // A changed role or a deactivation takes effect on the very next request.
+    await revokeAllForUser(prisma, req.params.id, 'admin_account_changed');
     await logAudit(req.user.userId, 'sub_admin_updated', 'admin', req.params.id, data, req.ip);
     res.json({ success: true, message: 'Sub-admin updated' });
   } catch (err) {
@@ -144,11 +125,12 @@ router.put('/team/:id', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.delete('/team/:id', authenticate, adminAuth, async (req, res) => {
+router.delete('/team/:id', authenticate, adminAuth, superAdminOnly, requireStepUp, async (req, res) => {
   try {
-    if (req.user.role && req.user.role !== 'super_admin') return res.status(403).json({ success: false, error: 'Only super_admin can deactivate sub-admins' });
     if (req.params.id === req.user.userId) return res.status(400).json({ success: false, error: 'Cannot deactivate your own account' });
-    await prisma.user.updateMany({ where: { userId: req.params.id, userType: 'admin' }, data: { isActive: false } });
+    const { count } = await prisma.user.updateMany({ where: { userId: req.params.id, role: { in: PLATFORM_ROLES } }, data: { isActive: false } });
+    if (!count) return res.status(404).json({ success: false, error: 'Admin not found' });
+    await revokeAllForUser(prisma, req.params.id, 'account_deactivated');
     await logAudit(req.user.userId, 'sub_admin_deactivated', 'admin', req.params.id, {}, req.ip);
     res.json({ success: true, message: 'Sub-admin deactivated' });
   } catch (err) {
@@ -214,6 +196,13 @@ router.put('/hospitals/:id/verify', authenticate, adminAuth, async (req, res) =>
 
     data.status = newStatus;
     await prisma.hospital.update({ where: { id }, data });
+
+    // Approval is what makes the applicant's hospital_admin role effective. If
+    // the application invite lapsed unaccepted, issue a fresh one (D: hospital applications).
+    if (newStatus === 'approved' && !hospital.adminUserId && hospital.adminEmail) {
+      const invite = await prisma.$transaction((tx) => createInvite(tx, { email: hospital.adminEmail, role: 'hospital_admin', hospitalId: id, invitedBy: adminId, fullName: hospital.adminName }));
+      await deliverInvite(invite.token, hospital.adminEmail.trim().toLowerCase(), 'hospital_admin', id);
+    }
 
     submitFabric({ functionName: 'updateHospitalStatus', args: [id, newStatus, adminId, new Date().toISOString(), reason || ''], initiatedById: adminId, initiatedByRole: 'admin' }).catch(() => {});
     await logAudit(adminId, `hospital_${action}`, 'hospital', id, { newStatus, reason, hospitalName: hospital.name }, req.ip);
@@ -314,7 +303,7 @@ router.get('/patients/:id', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.put('/patients/:id/status', authenticate, adminAuth, async (req, res) => {
+router.put('/patients/:id/status', authenticate, adminAuth, requireStepUp, async (req, res) => {
   try {
     const { status, reason } = req.body;
     const isActive = status === 'active';
@@ -322,7 +311,8 @@ router.put('/patients/:id/status', authenticate, adminAuth, async (req, res) => 
     if (!patient) return res.status(404).json({ success: false, error: 'Patient not found' });
     await prisma.patient.update({ where: { id: req.params.id }, data: { isActive } });
     if (patient.userId) {
-      await prisma.user.update({ where: { userId: patient.userId }, data: { isActive, ...(!isActive && { registeredDevices: [] }) } });
+      await prisma.user.update({ where: { userId: patient.userId }, data: { isActive } });
+      if (!isActive) await revokeAllForUser(prisma, patient.userId, 'account_deactivated');
       if (!isActive) notify({ userId: patient.userId, userType: 'patient', type: 'account', title: 'Account Deactivated', message: 'Your MediVault account has been deactivated. Contact support@medivault.com.', sendSmsFlag: true, phone: patient.phone }).catch(() => {});
     }
     const adminId = req.user?.userId || 'admin';

@@ -3,9 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 
-const authRoutes = require('./routes/auth.routes');
 const contractRoutes = require('./routes/contract.routes');
-const userRoutes = require('./routes/user.routes');
 const adminRoutes = require('./routes/admin.routes');
 const hospitalRoutes = require('./routes/hospital.routes');
 const doctorRoutes = require('./routes/doctor.routes');
@@ -22,14 +20,21 @@ const bedRoutes = require('./routes/bed.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const errorMiddleware = require('./middlewares/error.middleware');
 const logger = require('./utils/logger.util');
+const { csrfGuard } = require('./platform/auth/http.ts');
+const { authRouter } = require('./modules/auth/routes.ts');
+const { invitesRouter } = require('./modules/invites/routes.ts');
 
 const app = express();
+// The web tier (Next.js rewrite) and any lab proxy sit on private addresses;
+// trust their X-Forwarded-For so per-IP throttling sees the real client.
+app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
 // ── Security middlewares ──────────────────────────────────────────────────────
 app.use(helmet());
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:3000',
   credentials: true,
+  allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'X-Activity', 'Idempotency-Key'],
 }));
 
 // ── Request logging ───────────────────────────────────────────────────────────
@@ -48,10 +53,13 @@ app.use((req, _res, next) => {
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/health', (_req, res) => res.json({ status: 'ok', version: '2.0.0' }));
 
+// ── CSRF (double-submit, bound to the session) on every unsafe method ─────────
+app.use(csrfGuard);
+
 // ── Routes ────────────────────────────────────────────────────────────────────
-app.use('/api/auth', authRoutes);
+app.use('/api/v1/auth', authRouter);
+app.use('/api/v1/invites', invitesRouter);
 app.use('/api/contracts', contractRoutes);
-app.use('/api/users', userRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/hospital', hospitalRoutes);
 app.use('/api/doctor', doctorRoutes);

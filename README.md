@@ -14,7 +14,7 @@ Prerequisites: Node.js 24 (`.nvmrc`), Docker with Compose v2, Git.
 ```bash
 npm install                                   # one install for every workspace
 cp .env.example .env                          # set POSTGRES_PASSWORD and VALKEY_PASSWORD
-cp backend/.env.example backend/.env          # set JWT_SECRET, DATABASE_URL, REDIS_URL
+cp backend/.env.example backend/.env          # set MV_KEK, DATABASE_URL, REDIS_URL
 docker compose -f compose.yml -f compose.dev.yml up -d
 ```
 

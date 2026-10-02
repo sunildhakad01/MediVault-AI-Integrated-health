@@ -1,16 +1,18 @@
 const router = require('express').Router();
-const bcrypt  = require('bcryptjs');
 const prisma  = require('../config/prisma');
-const { notify } = require('../services/notification.service');
 const logger = require('../utils/logger.util');
 const { hhmmToMinutes } = require('../platform/time/zoned.ts');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
+const { requireStepUp } = require('../platform/auth/http.ts');
+const { createInvite } = require('../platform/auth/invites.ts');
+const { revokeAllForUser } = require('../platform/auth/sessions.ts');
+const { deliverInvite } = require('../modules/invites/routes.ts');
 
 // Stop-gap tenant binding (Phase 0): staff management is limited to the hospital's own admin.
 router.use('/:hospitalId', authenticate, requireHospitalScope('hospitalId', { roles: ['hospital_admin'] }));
 
-const STAFF_ROLES = ['receptionist', 'nurse', 'lab_technician', 'billing_staff'];
+const STAFF_ROLES = ['receptionist', 'nurse', 'lab_technician', 'billing_staff', 'pharmacist'];
 
 // GET /api/hospital/staff/:hospitalId
 router.get('/:hospitalId', async (req, res) => {
@@ -27,7 +29,7 @@ router.get('/:hospitalId', async (req, res) => {
 });
 
 // POST /api/hospital/staff/:hospitalId
-router.post('/:hospitalId', async (req, res) => {
+router.post('/:hospitalId', requireStepUp, async (req, res) => {
   try {
     const { fullName, role, phone, email, department, shiftStart, shiftEnd, workingDays } = req.body;
     if (!fullName || !role || !phone || !email) return res.status(400).json({ success: false, error: 'fullName, role, phone and email are required' });
@@ -41,27 +43,18 @@ router.post('/:hospitalId', async (req, res) => {
     if (emailExists) return res.status(409).json({ success: false, error: 'An account with this email already exists.' });
     if (phoneExists) return res.status(409).json({ success: false, error: 'An account with this phone already exists.' });
 
-    const hospital = await prisma.hospital.findUnique({ where: { id: req.params.hospitalId }, select: { name: true } });
-    const tempPin = Math.floor(100000 + Math.random() * 900000).toString();
-    const pinHash = await bcrypt.hash(tempPin, 10);
-
-    const user = await prisma.user.create({
-      data: {
-        email, mobile: phone, pinHash, pinSalt: '', pinLength: '6',
-        userType: 'staff', role, hospital: req.params.hospitalId,
-        firstName: fullName.split(' ')[0], lastName: fullName.split(' ').slice(1).join(' ') || '',
-        isActive: true,
-        metadata: { tempPinExpiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(), firstLoginCompleted: false },
-      },
+    // The staff record is created now; the account comes from a single-use
+    // invite (72 h) and is linked to this record when accepted.
+    const { staff, invite } = await prisma.$transaction(async (tx) => {
+      const created = await tx.hospitalStaff.create({
+        data: { hospitalId: req.params.hospitalId, userId: null, fullName, role, phone, email, department, shiftStartMinute: hhmmToMinutes(shiftStart), shiftEndMinute: hhmmToMinutes(shiftEnd), workingDays: workingDays || [] },
+      });
+      const inv = await createInvite(tx, { email, role, hospitalId: req.params.hospitalId, invitedBy: req.user.userId, fullName });
+      return { staff: created, invite: inv };
     });
+    await deliverInvite(invite.token, email.trim().toLowerCase(), role, req.params.hospitalId);
 
-    const staff = await prisma.hospitalStaff.create({
-      data: { hospitalId: req.params.hospitalId, userId: user.userId, fullName, role, phone, email, department, shiftStartMinute: hhmmToMinutes(shiftStart), shiftEndMinute: hhmmToMinutes(shiftEnd), workingDays: workingDays || [] },
-    });
-
-    notify({ userId: user.userId, userType: 'staff', type: 'registration', title: 'Staff Account Created', message: `Your staff account has been created at ${hospital?.name}`, sendSmsFlag: true, phone, sendEmailFlag: true, email, emailSubject: `Your staff account at ${hospital?.name} — MediVault`, emailBody: `<p>Dear ${fullName},</p><p><strong>${hospital?.name}</strong> created your MediVault staff account as ${role.replace('_', ' ')}.<br/><strong>Temp PIN:</strong> ${tempPin} (expires 48 hours)</p>` }).catch(() => {});
-
-    res.status(201).json({ success: true, data: staff, message: `${fullName} added. Credentials sent.` });
+    res.status(201).json({ success: true, data: { ...staff, inviteExpiresAt: invite.expiresAt }, message: `${fullName} added. An invitation to set up sign-in was sent.` });
   } catch (err) {
     logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to create staff member' });
@@ -69,7 +62,7 @@ router.post('/:hospitalId', async (req, res) => {
 });
 
 // PUT /api/hospital/staff/:hospitalId/:staffId
-router.put('/:hospitalId/:staffId', async (req, res) => {
+router.put('/:hospitalId/:staffId', requireStepUp, async (req, res) => {
   try {
     const staff = await prisma.hospitalStaff.findFirst({ where: { id: req.params.staffId, hospitalId: req.params.hospitalId } });
     if (!staff) return res.status(404).json({ success: false, error: 'Staff member not found' });
@@ -79,7 +72,16 @@ router.put('/:hospitalId/:staffId', async (req, res) => {
     if (data.role !== undefined && !STAFF_ROLES.includes(data.role)) return res.status(400).json({ success: false, error: `Role must be one of: ${STAFF_ROLES.join(', ')}` });
     if (req.body.shiftStart !== undefined) data.shiftStartMinute = hhmmToMinutes(req.body.shiftStart);
     if (req.body.shiftEnd !== undefined) data.shiftEndMinute = hhmmToMinutes(req.body.shiftEnd);
-    const updated = await prisma.hospitalStaff.update({ where: { id: staff.id }, data });
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.hospitalStaff.update({ where: { id: staff.id }, data });
+      if (staff.userId && data.role !== undefined && data.role !== staff.role) {
+        await tx.hospitalMembership.updateMany({ where: { userId: staff.userId, hospitalId: req.params.hospitalId }, data: { role: data.role } });
+        await tx.user.update({ where: { userId: staff.userId }, data: { role: data.role } });
+      }
+      return row;
+    });
+    // A role change takes effect on the next request: the old sessions carry the old role.
+    if (staff.userId && data.role !== undefined && data.role !== staff.role) await revokeAllForUser(prisma, staff.userId, 'role_changed');
     res.json({ success: true, data: updated });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to update staff member' });
@@ -87,12 +89,19 @@ router.put('/:hospitalId/:staffId', async (req, res) => {
 });
 
 // DELETE /api/hospital/staff/:hospitalId/:staffId
-router.delete('/:hospitalId/:staffId', async (req, res) => {
+router.delete('/:hospitalId/:staffId', requireStepUp, async (req, res) => {
   try {
     const staff = await prisma.hospitalStaff.findFirst({ where: { id: req.params.staffId, hospitalId: req.params.hospitalId } });
     if (!staff) return res.status(404).json({ success: false, error: 'Staff member not found' });
-    await prisma.hospitalStaff.update({ where: { id: staff.id }, data: { isActive: false } });
-    if (staff.userId) await prisma.user.update({ where: { userId: staff.userId }, data: { isActive: false } });
+    await prisma.$transaction(async (tx) => {
+      await tx.hospitalStaff.update({ where: { id: staff.id }, data: { isActive: false } });
+      if (!staff.userId) return;
+      await tx.hospitalMembership.updateMany({ where: { userId: staff.userId, hospitalId: req.params.hospitalId }, data: { status: 'ENDED', endedAt: new Date() } });
+      // The account stays usable only if the person still works at another hospital.
+      const remaining = await tx.hospitalMembership.count({ where: { userId: staff.userId, status: 'ACTIVE' } });
+      if (remaining === 0) await tx.user.update({ where: { userId: staff.userId }, data: { isActive: false } });
+    });
+    if (staff.userId) await revokeAllForUser(prisma, staff.userId, 'staff_deactivated');
     res.json({ success: true, message: 'Staff member deactivated' });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to deactivate staff member' });

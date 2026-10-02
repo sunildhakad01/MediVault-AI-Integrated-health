@@ -807,10 +807,5 @@
     "no-unused-vars": {
       "count": 1
     }
-  },
-  "backend/src/middlewares/rateLimit.middleware.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
   }
 }

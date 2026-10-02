@@ -1,21 +1,32 @@
-/* Seeds deterministic E2E test users/data directly via Prisma. Idempotent. */
+/* Seeds deterministic E2E test users/data directly via Prisma. Idempotent.
+ * Credentials come from SEED_USER_PIN (patient) and SEED_USER_PASSWORD (doctor,
+ * admin) and are never printed. TOTP is enrolled by the E2E run itself. */
 require('dotenv').config({ path: __dirname + '/../.env' });
 const prisma = require('../src/config/prisma');
-const { hashPin } = require('../src/utils/hash.util');
+const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/auth/credentials.ts');
 
 (async () => {
-  const pinHash = await hashPin('123456');
+  const pin = process.env.SEED_USER_PIN || '';
+  const password = process.env.SEED_USER_PASSWORD || '';
+  if (pinProblem(pin) || passwordProblem(password)) throw new Error('Set SEED_USER_PIN and SEED_USER_PASSWORD (see docs/generated/env.md)');
+  const pinHash = await hashSecret(pin);
+  const passwordHash = await hashSecret(password);
 
-  const upsertUser = (email, userType, extra = {}) =>
-    prisma.user.upsert({
+  const upsertUser = (email, role, extra = {}) => {
+    const credential = role === 'patient' ? { pinHash, pinLength: '6', mustResetPin: false } : { passwordHash, passwordChangedAt: new Date() };
+    return prisma.user.upsert({
       where: { email },
-      update: { pinHash, isActive: true, isBlocked: false },
-      create: { email, isEmailVerified: true, pinHash, pinSalt: 'bcrypt', pinLength: '6', userType, ...extra },
+      update: { ...credential, isActive: true, isBlocked: false, failedLoginAttempts: 0, lockedUntil: null },
+      create: { email, isEmailVerified: true, role, ...credential, ...extra },
     });
+  };
 
   const pUser = await upsertUser('e2e.patient@test.mv', 'patient');
   const dUser = await upsertUser('e2e.doctor@test.mv', 'doctor');
-  const aUser = await upsertUser('e2e.admin@test.mv', 'admin', { firstName: 'E2E', lastName: 'Admin' });
+  const aUser = await upsertUser('e2e.admin@test.mv', 'super_admin', { firstName: 'E2E', lastName: 'Admin' });
+  // Every run starts without TOTP so the E2E flow enrols the factor itself (synthetic users only).
+  await prisma.mfaFactor.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId] }, disabledAt: null }, data: { disabledAt: new Date() } });
+  await prisma.recoveryCode.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId] }, usedAt: null }, data: { usedAt: new Date() } });
 
   let patient = await prisma.patient.findFirst({ where: { userId: pUser.userId } });
   if (!patient) {
@@ -40,6 +51,12 @@ const { hashPin } = require('../src/utils/hash.util');
       name: 'E2E Test Hospital (synthetic)', email: 'e2e.hospital@test.mv', registrationNumber: 'E2E-HOSP-0001',
       city: 'Indore', state: 'MP', pincode: '452001', phone: '+917312345670', status: 'approved', isActive: true,
     },
+  });
+
+  await prisma.hospitalMembership.upsert({
+    where: { userId_hospitalId: { userId: dUser.userId, hospitalId: hospital.id } },
+    update: { status: 'ACTIVE', role: 'doctor' },
+    create: { userId: dUser.userId, hospitalId: hospital.id, role: 'doctor' },
   });
 
   let doctor = await prisma.doctor.findFirst({ where: { userId: dUser.userId } });

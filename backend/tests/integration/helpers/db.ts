@@ -72,7 +72,7 @@ export async function seedTwoTenants(su: PrismaClient) {
   const b = await hospital('B');
   const mk = async (h: { id: string }, tag: string) => {
     const user = await su.user.create({
-      data: { email: `p${tag}@test.invalid`, pinHash: 'x'.repeat(60), pinSalt: '' },
+      data: { email: `p${tag}@test.invalid`, pinHash: 'x'.repeat(60) },
     });
     const patient = await su.patient.create({ data: { userId: user.userId, fullName: `Synthetic Patient ${tag}` } });
     const doctor = await su.doctor.create({

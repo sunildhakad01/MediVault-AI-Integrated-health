@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { v4: uuidv4 } = require('uuid');
 const prisma = require('../config/prisma');
 const { authenticate } = require('../middlewares/auth.middleware');
+const { requireStepUp } = require('../platform/auth/http.ts');
 const { submitFabric } = require('../services/fabricQueue.service');
 const { notify } = require('../services/notification.service');
 const { generatePrescriptionPDF } = require('../services/pdf.service');
@@ -9,8 +10,8 @@ const logger = require('../utils/logger.util');
 const { toDateOnly } = require('../platform/time/zoned.ts');
 const crypto = require('crypto');
 
-// POST /api/prescriptions
-router.post('/', authenticate, async (req, res) => {
+// POST /api/prescriptions — issuing needs a fresh re-authentication (brief §3.3 step-up)
+router.post('/', authenticate, requireStepUp, async (req, res) => {
   try {
     const { patientId, appointmentId, medicines, specialInstructions, followUpDate, handwrittenImage } = req.body;
     const hasMedicines = Array.isArray(medicines) && medicines.length > 0;

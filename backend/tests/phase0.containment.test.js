@@ -7,21 +7,19 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { mockModule, load } = require('./helpers/cjsMock.cjs');
-process.env.JWT_SECRET = 'unit-test-secret-0123456789abcdef0123456789';
-process.env.JWT_EXPIRES_IN = '15m';
+const { installSessionStore } = await import('./helpers/sessions.mjs');
+process.env.MV_KEK = Buffer.alloc(32, 3).toString('base64');
+delete process.env.REDIS_URL; // session cache off: every lookup goes to the (mocked) table
 
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-mockModule('src/config/redis', ({
-  getRedisClient: () => ({ get: vi.fn(async () => null), set: vi.fn(), incr: vi.fn(async () => 1), expire: vi.fn() }),
-}));
-
 const mockPrisma = {
   hospital: { findMany: vi.fn(), findUnique: vi.fn() },
   doctor: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
   hospitalStaff: { findMany: vi.fn() },
+  hospitalMembership: { findMany: vi.fn(async () => []) },
   patient: { findFirst: vi.fn(), create: vi.fn() },
   ward: { findMany: vi.fn() },
   user: { findFirst: vi.fn(), findMany: vi.fn(async () => []) },
@@ -30,29 +28,38 @@ const mockPrisma = {
   systemConfig: { findUnique: vi.fn(async () => ({})) },
 };
 mockModule('src/config/prisma', mockPrisma);
+const sessions = installSessionStore(vi, mockPrisma);
 mockModule('src/config/fabric', ({
   submitTransaction: vi.fn(), submitTransactionTo: vi.fn(), registerUser: vi.fn(), enrollUser: vi.fn(),
 }));
-mockModule('src/services/email.service', ({ sendOTPEmail: vi.fn(async () => {}) }));
+const mockNotifications = mockModule('src/services/notification.service', {
+  sendEmail: vi.fn(async () => {}),
+  sendSMS: vi.fn(async () => {}),
+  notify: vi.fn(async () => {}),
+  createNotification: vi.fn(async () => {}),
+});
 
 const request = require('supertest');
 const app = load('src/app');
-const { generateToken } = load('src/utils/jwt.util');
 const { validateEnv } = load('src/platform/config/index.ts');
 const findSecretProblems = (env) => validateEnv(env).problems;
 
-const bearer = (claims) => `Bearer ${generateToken(claims)}`;
+// A real session for this user/role; the cookie is what the browser would send.
+const as = (userId, role) => sessions.headersFor({ userId, role });
 const forgedAdminSession = Buffer.from(JSON.stringify({ role: 'admin', email: 'x@y.z' })).toString('base64');
 
 beforeEach(() => vi.clearAllMocks());
 
 describe('B-01 public registration creates patients only', () => {
-  test.each(['admin', 'hospital_admin', 'hospital', 'pharmacy', 'doctor'])('set-pin with userType=%s → 400', async (userType) => {
+  test.each(['role', 'userType', 'hospitalId'])('registration rejects a %s field (strict schema)', async (field) => {
     const res = await request(app)
-      .post('/api/auth/register/set-pin')
-      .set('Authorization', 'Bearer temp')
-      .send({ pin: '482913', pinLength: 6, userType });
+      .post('/api/v1/auth/register/complete')
+      .send({ ticket: 'registration_1.abc', pin: '482913', firstName: 'X', [field]: 'super_admin' });
     expect(res.status).toBe(400);
+  });
+  test('the old set-pin endpoint is gone', async () => {
+    const res = await request(app).post('/api/auth/register/set-pin').send({ pin: '482913', userType: 'admin' });
+    expect(res.status).toBe(404);
   });
 });
 
@@ -65,10 +72,10 @@ describe('B-02 x-admin-session backdoor removed', () => {
     const res = await request(app).get('/api/admin/stats').set('x-admin-session', forgedAdminSession);
     expect(res.status).toBe(401);
   });
-  test('forged header with a non-admin token → 403', async () => {
+  test('forged header with a non-admin session → 403', async () => {
     const res = await request(app)
       .get('/api/admin/profile')
-      .set('Authorization', bearer({ userId: 'p1', userType: 'patient' }))
+      .set(as('p1', 'patient'))
       .set('x-admin-session', forgedAdminSession);
     expect(res.status).toBe(403);
   });
@@ -94,30 +101,30 @@ describe('B-03 stop-gap authentication + tenant binding', () => {
     expect(res.status).toBe(401);
   });
 
-  test('patient token on a hospital route → 403', async () => {
-    const res = await request(app).get('/api/beds/H1/wards').set('Authorization', bearer({ userId: 'p1', userType: 'patient' }));
+  test('patient session on a hospital route → 403', async () => {
+    const res = await request(app).get('/api/beds/H1/wards').set(as('p1', 'patient'));
     expect(res.status).toBe(403);
   });
 
   test('admin of hospital A asking for hospital B → 404 (existence not leaked)', async () => {
-    mockPrisma.hospital.findMany.mockResolvedValue([{ id: 'HA' }]);
-    const res = await request(app).get('/api/beds/HB/wards').set('Authorization', bearer({ userId: 'ha', userType: 'hospital_admin' }));
+    mockPrisma.hospitalMembership.findMany.mockResolvedValue([{ hospitalId: 'HA' }]);
+    const res = await request(app).get('/api/beds/HB/wards').set(as('ha', 'hospital_admin'));
     expect(res.status).toBe(404);
     expect(mockPrisma.ward.findMany).not.toHaveBeenCalled();
   });
 
   test('admin of hospital A reaches hospital A once approved', async () => {
-    mockPrisma.hospital.findMany.mockResolvedValue([{ id: 'HA' }]);
+    mockPrisma.hospitalMembership.findMany.mockResolvedValue([{ hospitalId: 'HA' }]);
     mockPrisma.hospital.findUnique.mockResolvedValue({ status: 'approved' });
     mockPrisma.ward.findMany.mockResolvedValue([]);
-    const res = await request(app).get('/api/beds/HA/wards').set('Authorization', bearer({ userId: 'ha', userType: 'hospital_admin' }));
+    const res = await request(app).get('/api/beds/HA/wards').set(as('ha', 'hospital_admin'));
     expect(res.status).toBe(200);
   });
 
   test('pending hospital admin cannot manage beds', async () => {
-    mockPrisma.hospital.findMany.mockResolvedValue([{ id: 'HA' }]);
+    mockPrisma.hospitalMembership.findMany.mockResolvedValue([{ hospitalId: 'HA' }]);
     mockPrisma.hospital.findUnique.mockResolvedValue({ status: 'pending' });
-    const res = await request(app).get('/api/beds/HA/wards').set('Authorization', bearer({ userId: 'ha', userType: 'hospital_admin' }));
+    const res = await request(app).get('/api/beds/HA/wards').set(as('ha', 'hospital_admin'));
     expect(res.status).toBe(403);
   });
 
@@ -132,18 +139,18 @@ describe('N-01 profile registration binds to the authenticated user', () => {
     const res = await request(app).post('/api/patient/register').send({ userId: 'victim', fullName: 'X', phone: '+919876543210' });
     expect(res.status).toBe(401);
   });
-  test('body userId is ignored; the token user is used', async () => {
+  test('body userId is ignored; the session user is used', async () => {
     mockPrisma.patient.findFirst.mockResolvedValue(null);
     mockPrisma.patient.create.mockResolvedValue({ id: 'pt1', uniquePatientId: 'MV1' });
     const res = await request(app)
       .post('/api/patient/register')
-      .set('Authorization', bearer({ userId: 'me', userType: 'patient' }))
+      .set(as('me', 'patient'))
       .send({ userId: 'victim', fullName: 'X', phone: '+919876543210' });
     expect(res.status).toBe(201);
     expect(mockPrisma.patient.create.mock.calls[0][0].data.userId).toBe('me');
   });
   test('a patient account cannot create a doctor profile', async () => {
-    const res = await request(app).post('/api/doctor/register').set('Authorization', bearer({ userId: 'me', userType: 'patient' })).send({});
+    const res = await request(app).post('/api/doctor/register').set(as('me', 'patient')).send({});
     expect(res.status).toBe(403);
   });
 });
@@ -156,29 +163,31 @@ describe('B-11 / D-10 OTPs never reach logs', () => {
       vi.spyOn(console, 'log').mockImplementation((...a) => logged.push(a.join(' '))),
       ...['info', 'warn', 'error', 'debug'].map((lvl) => vi.spyOn(logger, lvl).mockImplementation((...a) => { logged.push(a.join(' ')); return logger; })),
     ];
-    const { sendOTPEmail } = load('src/services/email.service');
-    const res = await request(app).post('/api/auth/register/initiate').send({ contactMethod: 'email', contactValue: 'new@example.org' });
+    const res = await request(app).post('/api/v1/auth/register/initiate').send({ contactMethod: 'email', contactValue: 'new@example.org' });
     spies.forEach((s) => s.mockRestore());
-    expect(res.status).toBeLessThan(300);
-    const otp = sendOTPEmail.mock.calls[0][1];
-    expect(otp).toMatch(/^\d{6}$/);
+    expect(res.status).toBe(200);
+    const body = mockNotifications.sendEmail.mock.calls[0][2];
+    const otp = body.match(/>(\d{6})</)[1];
     expect(logged.join('\n')).not.toContain(otp);
+    // stored hashed, never in clear
+    expect(JSON.stringify(mockPrisma.otpLog.create.mock.calls[0][0])).not.toContain(otp);
   });
 });
 
 describe('B-09 / B-10 secrets', () => {
   const strongDb = 'postgresql://u:Zx9-long-random-value@localhost:5432/db';
   const valkey = 'redis://:Zx9-long-random-value@localhost:6379';
-  test('missing JWT_SECRET is reported', () => {
-    expect(findSecretProblems({ DATABASE_URL: strongDb, REDIS_URL: valkey })).toEqual(['JWT_SECRET: missing']);
+  const kek = Buffer.alloc(32, 5).toString('base64');
+  test('missing MV_KEK is reported', () => {
+    expect(findSecretProblems({ DATABASE_URL: strongDb, REDIS_URL: valkey })).toEqual(['MV_KEK: missing']);
   });
-  test('the old hardcoded fallback is rejected', () => {
-    expect(findSecretProblems({ JWT_SECRET: 'change_this_secret_in_production', DATABASE_URL: strongDb, REDIS_URL: valkey })[0]).toMatch(/known-weak/);
+  test('a KEK that is not 32 bytes is rejected', () => {
+    expect(findSecretProblems({ MV_KEK: 'change_this_secret_in_production', DATABASE_URL: strongDb, REDIS_URL: valkey })[0]).toMatch(/^MV_KEK: /);
   });
   test('the old compose DB password is rejected', () => {
-    expect(findSecretProblems({ JWT_SECRET: 'x'.repeat(40), DATABASE_URL: 'postgresql://medivault:medivault123@h/db', REDIS_URL: valkey })[0]).toMatch(/database password/);
+    expect(findSecretProblems({ MV_KEK: kek, DATABASE_URL: 'postgresql://medivault:medivault123@h/db', REDIS_URL: valkey })[0]).toMatch(/database password/);
   });
-  test('server.js refuses to boot with JWT_SECRET unset', () => {
+  test('server.js refuses to boot with MV_KEK unset', () => {
     // cwd = OS temp dir so dotenv cannot pick up a developer's backend/.env
     const out = spawnSync(process.execPath, [path.join(__dirname, '..', 'server.js')], {
       cwd: os.tmpdir(),
@@ -187,6 +196,6 @@ describe('B-09 / B-10 secrets', () => {
       timeout: 20000,
     });
     expect(out.status).toBe(1);
-    expect(out.stderr).toMatch(/JWT_SECRET: missing/);
+    expect(out.stderr).toMatch(/MV_KEK: missing/);
   });
 });

@@ -80,7 +80,7 @@ const submitFabric = async ({ functionName, args = [], initiatedById, initiatedB
 const alertAdminsOfFinalFailure = async (item, lastError) => {
   try {
     const { notify } = require('./notification.service');
-    const admins = await prisma.user.findMany({ where: { userType: 'admin', isActive: true } });
+    const admins = await prisma.user.findMany({ where: { role: { in: ['platform_admin', 'super_admin'] }, isActive: true } });
     for (const admin of admins) {
       await notify({
         userId: admin.userId, userType: 'admin', type: 'fabric_failure',

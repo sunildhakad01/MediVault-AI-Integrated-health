@@ -27,6 +27,7 @@
     "prepare": "husky",
     "lint:prune": "eslint . --prune-suppressions",
     "knip:exports": "knip --include exports,types",
+    "admin:bootstrap": "npm run admin:bootstrap -w backend",
     "seed:dev": "npm run seed:dev -w backend",
     "seed:load": "npm run seed:load -w backend"
   },

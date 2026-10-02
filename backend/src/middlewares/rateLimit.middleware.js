@@ -1,5 +1,4 @@
 const rateLimit = require('express-rate-limit');
-const { getRedisClient } = require('../config/redis');
 
 // Generic API rate limiter
 const apiLimiter = rateLimit({

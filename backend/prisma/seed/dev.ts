@@ -1,13 +1,20 @@
 // npm run seed:dev -w backend — synthetic development data (brief §6 Phase 2.7).
 // Idempotent. Every person is synthetic (names combined from a fixed list; no real
-// people). User PINs come from SEED_USER_PIN and are never printed.
-import bcrypt from 'bcryptjs';
-import { PrismaClient } from '@prisma/client';
+// people). Patient PINs come from SEED_USER_PIN, staff/clinician/admin passwords
+// from SEED_USER_PASSWORD; neither is ever printed. Clinicians and admins enrol
+// TOTP at first sign-in (mandatory, brief §3.3) — the seed creates no factors.
+import { PrismaClient, type Role } from '@prisma/client';
+import { hashSecret, passwordProblem, pinProblem } from '../../src/platform/auth/credentials.ts';
 
 const prisma = new PrismaClient();
 const PIN = process.env.SEED_USER_PIN ?? '';
-if (!/^\d{6}$/.test(PIN) || /^(\d)\1{5}$/.test(PIN) || '0123456789876543210'.includes(PIN)) {
+const PASSWORD = process.env.SEED_USER_PASSWORD ?? '';
+if (pinProblem(PIN)) {
   console.error('Set SEED_USER_PIN to a 6-digit PIN without repeats or sequences.');
+  process.exit(1);
+}
+if (passwordProblem(PASSWORD)) {
+  console.error('Set SEED_USER_PASSWORD to at least 10 characters, not in the breached-password list.');
   process.exit(1);
 }
 
@@ -46,21 +53,31 @@ const STAFF_ROLES = ['receptionist', 'nurse', 'lab_technician', 'billing_staff',
 
 const name = (i: number) => `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / FIRST.length) % LAST.length]}`;
 
-async function user(
-  email: string,
-  userType: 'patient' | 'doctor' | 'hospital_admin' | 'staff',
-  pinHash: string,
-  extra = {},
-) {
+const secrets = { pinHash: '', passwordHash: '' };
+
+async function user(email: string, role: Role, extra = {}) {
+  const credential =
+    role === 'patient'
+      ? { pinHash: secrets.pinHash, pinLength: '6' }
+      : { passwordHash: secrets.passwordHash, passwordChangedAt: new Date() };
   return prisma.user.upsert({
     where: { email },
     update: {},
-    create: { email, isEmailVerified: true, pinHash, pinSalt: 'bcrypt', pinLength: '6', userType, ...extra },
+    create: { email, isEmailVerified: true, role, ...credential, ...extra },
+  });
+}
+
+async function member(userId: string, hospitalId: string, role: Role) {
+  await prisma.hospitalMembership.upsert({
+    where: { userId_hospitalId: { userId, hospitalId } },
+    update: {},
+    create: { userId, hospitalId, role },
   });
 }
 
 async function main() {
-  const pinHash = await bcrypt.hash(PIN, 12);
+  secrets.pinHash = await hashSecret(PIN);
+  secrets.passwordHash = await hashSecret(PASSWORD);
   for (const s of [...CLINICIANS.map((c) => c.specialization)]) {
     await prisma.specialization.upsert({ where: { name: s }, update: {}, create: { name: s } });
   }
@@ -68,7 +85,7 @@ async function main() {
   const hospitals = [];
   for (const [i, city] of ['Indore', 'Pune'].entries()) {
     const code = `SEED-H${i + 1}`;
-    const admin = await user(`admin.h${i + 1}@seed.medivault.test`, 'hospital_admin', pinHash, {
+    const admin = await user(`admin.h${i + 1}@seed.medivault.test`, 'hospital_admin', {
       firstName: 'Seed',
       lastName: `Admin H${i + 1}`,
     });
@@ -90,9 +107,11 @@ async function main() {
       },
     });
     hospitals.push(h);
+    await member(admin.userId, h.id, 'hospital_admin');
 
     for (const [r, role] of STAFF_ROLES.entries()) {
-      const u = await user(`${role}.h${i + 1}@seed.medivault.test`, 'staff', pinHash);
+      const u = await user(`${role}.h${i + 1}@seed.medivault.test`, role);
+      await member(u.userId, h.id, role);
       const exists = await prisma.hospitalStaff.findFirst({ where: { userId: u.userId, hospitalId: h.id } });
       if (!exists) {
         await prisma.hospitalStaff.create({
@@ -112,7 +131,8 @@ async function main() {
 
     for (const [c, clin] of CLINICIANS.entries()) {
       const email = `${(clin.specialization.split(' ')[0] ?? 'clinician').toLowerCase()}.h${i + 1}@seed.medivault.test`;
-      const u = await user(email, 'doctor', pinHash);
+      const u = await user(email, 'doctor');
+      await member(u.userId, h.id, 'doctor');
       const exists = await prisma.doctor.findFirst({ where: { userId: u.userId } });
       if (!exists) {
         const d = await prisma.doctor.create({
@@ -155,7 +175,7 @@ async function main() {
   });
   for (let p = 0; p < 20; p++) {
     const email = `patient${p + 1}@seed.medivault.test`;
-    const u = await user(email, 'patient', pinHash);
+    const u = await user(email, 'patient');
     let patient = await prisma.patient.findFirst({ where: { userId: u.userId } });
     if (patient) continue;
     patient = await prisma.patient.create({

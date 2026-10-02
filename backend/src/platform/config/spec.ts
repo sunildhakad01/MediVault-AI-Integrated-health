@@ -84,39 +84,60 @@ export const ENV: Record<string, EnvVar> = {
   },
   REDIS_URL: { group: 'core', secret: true, description: 'Valkey URL including the password', schema: redisUrl },
 
-  JWT_SECRET: {
+  MV_KEK: {
     group: 'auth',
     secret: true,
-    description: 'Token signing key (>= 32 chars, random)',
-    schema: strongSecret(32),
+    description: 'Key-encryption key: 32 random bytes, base64 (wraps MFA secrets now, file keys in Phase 6)',
+    schema: strongSecret(44).refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded'),
   },
-  JWT_EXPIRES_IN: {
+  MV_KEK_ID: {
     group: 'auth',
-    description: 'Access-token lifetime',
-    schema: z.string().default('15m'),
-    example: '15m',
+    description: 'Identifier of the current KEK (stored with every wrapped key)',
+    schema: z
+      .string()
+      .regex(/^[a-z0-9-]{1,32}$/)
+      .default('kek-1'),
+    example: 'kek-1',
   },
-  REFRESH_TOKEN_EXPIRES_IN: {
+  AUTH_STAFF_LOCK_MINUTES: {
     group: 'auth',
-    description: 'Refresh-token lifetime',
-    schema: z.string().default('7d'),
-    example: '7d',
+    description: 'Staff idle-lock overlay after (minutes)',
+    schema: z.coerce.number().int().min(1).max(60).default(5),
+    example: '5',
   },
-  ACCESS_TOKEN_TTL_SECONDS: {
+  AUTH_STAFF_IDLE_MINUTES: {
     group: 'auth',
-    description: 'Access-token lifetime reported to clients',
-    schema: z.coerce.number().int().positive().default(900),
-    example: '900',
+    description: 'Staff session idle expiry (minutes)',
+    schema: z.coerce.number().int().min(5).max(120).default(15),
+    example: '15',
   },
-  BCRYPT_ROUNDS: {
+  AUTH_STAFF_ABSOLUTE_HOURS: {
     group: 'auth',
-    description: 'bcrypt cost for PIN hashes',
-    schema: z.coerce.number().int().min(10).max(15).default(12),
+    description: 'Staff session absolute lifetime (hours)',
+    schema: z.coerce.number().int().min(1).max(24).default(12),
     example: '12',
+  },
+  AUTH_PATIENT_IDLE_MINUTES: {
+    group: 'auth',
+    description: 'Patient session idle expiry (minutes)',
+    schema: z.coerce.number().int().min(5).max(240).default(30),
+    example: '30',
+  },
+  AUTH_PATIENT_ABSOLUTE_DAYS: {
+    group: 'auth',
+    description: 'Patient session absolute lifetime (days)',
+    schema: z.coerce.number().int().min(1).max(30).default(7),
+    example: '7',
+  },
+  AUTH_STEP_UP_MINUTES: {
+    group: 'auth',
+    description: 'Step-up re-authentication validity (minutes)',
+    schema: z.coerce.number().int().min(1).max(15).default(5),
+    example: '5',
   },
   RATE_LIMIT_LOGIN_ATTEMPTS: {
     group: 'auth',
-    description: 'Failed logins before lockout',
+    description: 'Failed logins before the account starts locking (exponential back-off)',
     schema: z.coerce.number().int().min(1).default(5),
     example: '5',
   },
@@ -150,21 +171,6 @@ export const ENV: Record<string, EnvVar> = {
   ABDM_CLIENT_SECRET: { group: 'abdm', secret: true, description: 'ABDM sandbox client secret', schema: optional },
   ABDM_BASE_URL: { group: 'abdm', description: 'ABDM gateway base URL', schema: z.url().optional() },
 
-  ADMIN_EMAIL: {
-    group: 'seed',
-    description: 'prisma/seed.js: first admin email (seeded only with a strong ADMIN_PIN)',
-    schema: z.email().optional(),
-  },
-  ADMIN_PIN: {
-    group: 'seed',
-    secret: true,
-    description: 'prisma/seed.js: first admin PIN (6 digits, no repeats/sequences)',
-    schema: z
-      .string()
-      .regex(/^\d{6}$/)
-      .optional(),
-  },
-
   SEED_USER_PIN: {
     group: 'seed',
     secret: true,
@@ -173,6 +179,13 @@ export const ENV: Record<string, EnvVar> = {
       .string()
       .regex(/^\d{6}$/)
       .optional(),
+  },
+  SEED_USER_PASSWORD: {
+    group: 'seed',
+    secret: true,
+    description:
+      'prisma/seed/dev.ts: password for every synthetic seeded staff/clinician/admin (≥ 10 chars, not breached)',
+    schema: z.string().min(10).max(128).optional(),
   },
 
   // Retired Hyperledger Fabric integration — removed with the code in Phase 6.

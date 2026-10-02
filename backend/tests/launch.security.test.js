@@ -1,26 +1,18 @@
 /**
- * Launch-readiness security tests. All external services (Postgres, Redis,
- * Fabric) are mocked — these verify the LOGIC of the security controls.
+ * Launch-readiness security tests. External services (Postgres, Fabric) are
+ * mocked — these verify the LOGIC of the security controls. Authentication runs
+ * through the real session authenticator against a mocked auth_sessions table.
  */
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { createRequire } from 'node:module';
+import { installSessionStore } from './helpers/sessions.mjs';
 
 const require = createRequire(import.meta.url);
 const { mockModule, load } = require('./helpers/cjsMock.cjs');
-process.env.JWT_SECRET = 'unit-test-secret-0123456789abcdef0123456789';
-process.env.JWT_EXPIRES_IN = '15m';
+process.env.MV_KEK = Buffer.alloc(32, 3).toString('base64');
+delete process.env.REDIS_URL; // no cache: every lookup reads the (mocked) auth_sessions table
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
-const mockRedisStore = new Map();
-mockModule('src/config/redis', ({
-  getRedisClient: () => ({
-    set: vi.fn(async (k, v) => { mockRedisStore.set(k, v); }),
-    get: vi.fn(async (k) => mockRedisStore.get(k) ?? null),
-    incr: vi.fn(async () => 1),
-    expire: vi.fn(async () => 1),
-  }),
-}));
-
 const mockPrisma = {
   patient: { findFirst: vi.fn() },
   doctor: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
@@ -33,6 +25,7 @@ const mockPrisma = {
   $transaction: vi.fn(),
 };
 mockModule('src/config/prisma', mockPrisma);
+const sessions = installSessionStore(vi, mockPrisma);
 mockModule('src/config/fabric', ({
   submitTransaction: vi.fn(),
   submitTransactionTo: vi.fn(),
@@ -40,60 +33,146 @@ mockModule('src/config/fabric', ({
   enrollUser: vi.fn(),
 }));
 
-const { generateToken } = load('src/utils/jwt.util');
-const { blacklistToken, isTokenBlacklisted } = load('src/utils/tokenBlacklist.util');
 const { authenticate, authorize } = load('src/middlewares/auth.middleware');
+const { requireStepUp } = load('src/platform/auth/http.ts');
 const { requireConsent } = load('src/middlewares/consent.middleware');
-
-const jwt = require('jsonwebtoken');
 
 const mockRes = () => {
   const res = {};
   res.status = vi.fn(() => res);
   res.json = vi.fn(() => res);
+  res.clearCookie = vi.fn(() => res);
   return res;
+};
+const mockReq = (headers = {}) => {
+  const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+  return { headers: lower, get: (h) => lower[h.toLowerCase()] };
+};
+const run = async (headers) => {
+  const req = mockReq(headers);
+  const res = mockRes();
+  const next = vi.fn();
+  await authenticate(req, res, next);
+  return { req, res, next, code: res.json.mock.calls[0]?.[0]?.error?.code };
 };
 
 beforeEach(() => {
-  mockRedisStore.clear();
+  vi.useRealTimers();
   vi.clearAllMocks();
 });
 
-// ── JWT + revocation ─────────────────────────────────────────────────────────
+// ── Sessions (brief §3.3, Phase 3 gate) ──────────────────────────────────────
 
-describe('JWT access tokens', () => {
-  test('are issued with a jti and 15-minute expiry', () => {
-    const token = generateToken({ userId: 'U1', userType: 'patient' });
-    const decoded = jwt.decode(token);
-    expect(decoded.jti).toBeDefined();
-    expect(decoded.exp - decoded.iat).toBe(15 * 60);
+describe('session authentication', () => {
+  test('a live session authenticates; role comes from the session row', async () => {
+    const { cookie } = sessions.cookieFor({ userId: 'U1', role: 'nurse' });
+    const { req, next } = await run({ cookie });
+    expect(next).toHaveBeenCalled();
+    expect(req.actor).toMatchObject({ userId: 'U1', role: 'nurse' });
+    expect(req.user).toMatchObject({ userId: 'U1', userType: 'staff', role: 'nurse' });
   });
 
-  test('authenticate rejects a blacklisted (logged-out) token', async () => {
-    const token = generateToken({ userId: 'U1', userType: 'patient' });
-    const decoded = jwt.decode(token);
-    await blacklistToken(decoded, token);
-    expect(await isTokenBlacklisted(decoded, token)).toBe(true);
-
-    const req = { headers: { authorization: `Bearer ${token}` } };
-    const res = mockRes();
-    const next = vi.fn();
-    await authenticate(req, res, next);
+  test('no cookie → 401; a Bearer token is not an alternative', async () => {
+    const { res, next, code } = await run({ authorization: 'Bearer anything' });
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Token has been revoked' })
-    );
+    expect(code).toBe('UNAUTHENTICATED');
   });
 
-  test('authenticate accepts a valid, non-revoked token', async () => {
-    const token = generateToken({ userId: 'U1', userType: 'patient' });
-    const req = { headers: { authorization: `Bearer ${token}` } };
+  test('a revoked (logged-out) session → 401', async () => {
+    const { cookie } = sessions.cookieFor({ userId: 'U1', role: 'patient', revoked: true });
+    const { res, next } = await run({ cookie });
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(401);
+  });
+
+  test('staff: locked at 5 min, server idle expiry at 15 min (fake timers)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-03T08:00:00Z'));
+    const { cookie, tokenHash } = sessions.cookieFor({ userId: 'S1', role: 'doctor', lastSeenAt: new Date() });
+
+    vi.setSystemTime(new Date('2026-10-03T08:04:59Z'));
+    expect((await run({ cookie, 'x-activity': 'background' })).next).toHaveBeenCalled();
+
+    vi.setSystemTime(new Date('2026-10-03T08:05:00Z'));
+    let r = await run({ cookie });
+    expect(r.res.status).toHaveBeenCalledWith(423);
+    expect(r.code).toBe('SESSION_LOCKED');
+
+    vi.setSystemTime(new Date('2026-10-03T08:14:59Z'));
+    expect((await run({ cookie })).code).toBe('SESSION_LOCKED');
+
+    vi.setSystemTime(new Date('2026-10-03T08:15:00Z'));
+    r = await run({ cookie });
+    expect(r.res.status).toHaveBeenCalledWith(401);
+    expect(r.code).toBe('SESSION_EXPIRED');
+    expect(sessions.rows.get(tokenHash).revokedAt).toBeInstanceOf(Date);
+    expect(sessions.rows.get(tokenHash).revokedReason).toBe('idle_timeout');
+  });
+
+  test('patients have no lock and a 30-minute idle expiry', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-03T08:00:00Z'));
+    const { cookie } = sessions.cookieFor({ userId: 'P1', role: 'patient', idleMs: 30 * 60_000, lastSeenAt: new Date() });
+    vi.setSystemTime(new Date('2026-10-03T08:20:00Z'));
+    expect((await run({ cookie, 'x-activity': 'background' })).next).toHaveBeenCalled();
+    vi.setSystemTime(new Date('2026-10-03T08:30:00Z'));
+    expect((await run({ cookie })).code).toBe('SESSION_EXPIRED');
+  });
+
+  test('background polling never extends a session; real activity does', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-03T08:00:00Z'));
+    const { cookie, tokenHash } = sessions.cookieFor({ userId: 'S2', role: 'receptionist', lastSeenAt: new Date() });
+    vi.setSystemTime(new Date('2026-10-03T08:01:00Z'));
+    await run({ cookie, 'x-activity': 'background' });
+    expect(mockPrisma.authSession.update).not.toHaveBeenCalled();
+    await run({ cookie });
+    expect(mockPrisma.authSession.update).toHaveBeenCalledTimes(1);
+    expect(sessions.rows.get(tokenHash).idleExpiresAt.toISOString()).toBe('2026-10-03T08:16:00.000Z');
+  });
+
+  test('a session that has not finished MFA cannot call the API', async () => {
+    const { cookie } = sessions.cookieFor({ userId: 'A1', role: 'super_admin', stage: 'MFA_PENDING' });
+    const r = await run({ cookie });
+    expect(r.next).not.toHaveBeenCalled();
+    expect(r.code).toBe('SIGN_IN_INCOMPLETE');
+  });
+
+  test('a deactivated account is refused and its session revoked', async () => {
+    const { cookie, tokenHash } = sessions.cookieFor({ userId: 'GONE', role: 'pharmacist' });
+    sessions.users.set('GONE', { email: null, isActive: false, isBlocked: false, deletedAt: null });
+    const r = await run({ cookie });
+    expect(r.res.status).toHaveBeenCalledWith(401);
+    expect(sessions.rows.get(tokenHash).revokedReason).toBe('account_disabled');
+  });
+
+  test('database failure fails closed (error to the handler, never a plain next())', async () => {
+    const { cookie } = sessions.cookieFor({ userId: 'U9', role: 'doctor' });
+    mockPrisma.authSession.findUnique.mockRejectedValueOnce(new Error('db down'));
+    const req = mockReq({ cookie });
+    const next = vi.fn();
+    await authenticate(req, mockRes(), next);
+    expect(next).toHaveBeenCalledWith(expect.any(Error));
+    expect(req.actor).toBeUndefined();
+  });
+});
+
+describe('step-up (signing, prescribing, account changes)', () => {
+  const stepUp = (stepUpAt) => {
     const res = mockRes();
     const next = vi.fn();
-    await authenticate(req, res, next);
-    expect(next).toHaveBeenCalled();
-    expect(req.user.userId).toBe('U1');
+    requireStepUp({ actor: { session: { stepUpAt } } }, res, next);
+    return { res, next };
+  };
+  test('required when never stepped up', () => {
+    const { res, next } = stepUp(null);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(403);
+  });
+  test('valid for 5 minutes only', () => {
+    expect(stepUp(Date.now() - 4 * 60_000).next).toHaveBeenCalled();
+    expect(stepUp(Date.now() - 5 * 60_000 - 1).next).not.toHaveBeenCalled();
   });
 });
 
@@ -209,9 +288,9 @@ describe('Fabric queue retry with backoff', () => {
     expect(mockPrisma.fabricPendingQueue.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'failed', retryCount: 5 }) })
     );
-    // Admin alert queried active admins
+    // Admin alert queried active platform admins
     expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userType: 'admin', isActive: true } })
+      expect.objectContaining({ where: { role: { in: ['platform_admin', 'super_admin'] }, isActive: true } })
     );
   });
 });

@@ -6,20 +6,10 @@ const logger = require('../utils/logger.util');
 // from the database — never from client input. Replaced by the central policy
 // engine in Phase 4.
 
-const memberHospitalIds = async ({ userId, userType }) => {
-  if (userType === 'hospital_admin') {
-    const rows = await prisma.hospital.findMany({ where: { adminUserId: userId }, select: { id: true } });
-    return rows.map((r) => r.id);
-  }
-  if (userType === 'doctor') {
-    const rows = await prisma.doctor.findMany({ where: { userId, hospitalId: { not: null } }, select: { hospitalId: true } });
-    return rows.map((r) => r.hospitalId);
-  }
-  if (userType === 'staff') {
-    const rows = await prisma.hospitalStaff.findMany({ where: { userId }, select: { hospitalId: true } });
-    return rows.map((r) => r.hospitalId);
-  }
-  return [];
+// Hospital memberships are rows (Phase 3), resolved from the session's user.
+const memberHospitalIds = async ({ userId }) => {
+  const rows = await prisma.hospitalMembership.findMany({ where: { userId, status: 'ACTIVE' }, select: { hospitalId: true } });
+  return rows.map((r) => r.hospitalId);
 };
 
 /**

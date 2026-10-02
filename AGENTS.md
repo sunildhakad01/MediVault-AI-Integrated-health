@@ -13,7 +13,7 @@ State: [docs/status/PROGRESS.md](docs/status/PROGRESS.md) · findings: [docs/sta
 
 ## Run
 ```
-cp .env.example .env              # POSTGRES_PASSWORD, VALKEY_PASSWORD; backend/.env needs JWT_SECRET ≥ 32 chars
+cp .env.example .env              # POSTGRES_PASSWORD, VALKEY_PASSWORD; backend/.env needs MV_KEK (32 random bytes, base64)
 docker compose -f compose.yml -f compose.dev.yml up -d   # postgres 17, valkey 8, mailpit, api, web
 #   + --profile ai for the embedding service (add -f compose.gpu.yml for CUDA)
 npm run verify:quick              # lint + typecheck + tests (all workspaces)

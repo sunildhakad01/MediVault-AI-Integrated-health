@@ -1,10 +1,13 @@
 const router  = require('express').Router();
-const bcrypt  = require('bcryptjs');
 const multer  = require('multer');
 const prisma  = require('../config/prisma');
 const { authenticate }   = require('../middlewares/auth.middleware');
 const { authLimiter }    = require('../middlewares/rateLimit.middleware');
 const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
+const { createInvite } = require('../platform/auth/invites.ts');
+const { requireStepUp } = require('../platform/auth/http.ts');
+const { PLATFORM_ROLES } = require('../platform/auth/policy.ts');
+const { deliverInvite } = require('../modules/invites/routes.ts');
 
 // Stop-gap tenant binding (Phase 0): every /:id route is limited to members of that hospital.
 const adminOf        = requireHospitalScope('id', { roles: ['hospital_admin'] });
@@ -41,17 +44,16 @@ router.post('/register', authLimiter, async (req, res) => {
       phone, altPhone, emergencyPhone, email, registrationNumber, licenseNumber, gstin, website,
       specialisations, workingHours, emergencyAvailable, documents,
       yearEstablished, numberOfBeds, landmark, googleMapsLink,
-      adminName, adminEmail, adminPhone, adminPin, adminPassword,
+      adminName, adminEmail, adminPhone,
     } = req.body;
 
-    const adminCredential = adminPin || adminPassword;
     if (!name || !hospitalType || !addressLine1 || !city || !state || !pincode || !phone || !email || !registrationNumber)
       return res.status(400).json({ success: false, error: 'Missing required fields' });
-    if (!adminName || !adminEmail || !adminPhone || !adminCredential)
-      return res.status(400).json({ success: false, error: 'Admin credentials are required' });
+    if (!adminName || !adminEmail || !adminPhone)
+      return res.status(400).json({ success: false, error: 'Administrator name, email and phone are required' });
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail)) return res.status(400).json({ success: false, error: 'Invalid administrator email' });
     if (!/^\d{6}$/.test(pincode)) return res.status(400).json({ success: false, error: 'Invalid pincode' });
     if (!/^\+91[2-9]\d{9}$/.test(phone)) return res.status(400).json({ success: false, error: 'Invalid hospital phone (+91XXXXXXXXXX)' });
-    if (adminCredential.length < 4) return res.status(400).json({ success: false, error: 'PIN must be at least 4 digits' });
 
     const [existingRegNo, existingHospEmail, existingAdminEmail, existingAdminPhone] = await Promise.all([
       prisma.hospital.findFirst({ where: { registrationNumber } }),
@@ -64,49 +66,42 @@ router.post('/register', authLimiter, async (req, res) => {
     if (existingAdminEmail) return res.status(409).json({ success: false, error: 'An account with this admin email already exists' });
     if (existingAdminPhone) return res.status(409).json({ success: false, error: 'An account with this admin phone already exists' });
 
-    const hospital = await prisma.hospital.create({
-      data: {
-        name, hospitalType, addressLine1, addressLine2, city, state, pincode,
-        phone, altPhone, emergencyPhone, email, website,
-        registrationNumber, licenseNumber, gstin,
-        yearEstablished: yearEstablished ? parseInt(yearEstablished) : null,
-        numberOfBeds: numberOfBeds ? parseInt(numberOfBeds) : null,
-        landmark, googleMapsLink,
-        workingHours: workingHours || {},
-        emergencyAvailable: !!emergencyAvailable,
-        specialisations: Array.isArray(specialisations) ? specialisations : specialisations ? String(specialisations).split(',').map(s => s.trim()).filter(Boolean) : [],
-        documents: documents || [],
-        status: 'pending', submittedAt: new Date(),
-        adminName, adminEmail, adminPhone,
-      },
+    // The applicant becomes the hospital's administrator through an emailed
+    // invite (password + mandatory TOTP). The role is only effective once a
+    // platform admin approves the hospital: until then every hospital route
+    // except status/resubmit refuses (requireHospitalScope).
+    const { hospital, invite } = await prisma.$transaction(async (tx) => {
+      const created = await tx.hospital.create({
+        data: {
+          name, hospitalType, addressLine1, addressLine2, city, state, pincode,
+          phone, altPhone, emergencyPhone, email, website,
+          registrationNumber, licenseNumber, gstin,
+          yearEstablished: yearEstablished ? parseInt(yearEstablished) : null,
+          numberOfBeds: numberOfBeds ? parseInt(numberOfBeds) : null,
+          landmark, googleMapsLink,
+          workingHours: workingHours || {},
+          emergencyAvailable: !!emergencyAvailable,
+          specialisations: Array.isArray(specialisations) ? specialisations : specialisations ? String(specialisations).split(',').map(s => s.trim()).filter(Boolean) : [],
+          documents: documents || [],
+          status: 'pending', submittedAt: new Date(),
+          adminName, adminEmail, adminPhone,
+        },
+      });
+      const inv = await createInvite(tx, { email: adminEmail, role: 'hospital_admin', hospitalId: created.id, invitedBy: null, source: 'hospital_application', fullName: adminName });
+      return { hospital: created, invite: inv };
     });
-
-    const salt   = await bcrypt.genSalt(12);
-    const pinHash = await bcrypt.hash(adminCredential, salt);
-    const adminUser = await prisma.user.create({
-      data: {
-        email: adminEmail, mobile: adminPhone,
-        pinHash, pinSalt: '', pinLength: String(adminCredential.length),
-        userType: 'hospital_admin', role: 'hospital_admin',
-        hospital: hospital.id,
-        firstName: adminName.split(' ')[0] || adminName,
-        lastName:  adminName.split(' ').slice(1).join(' ') || '',
-        isActive: true, isMobileVerified: true,
-      },
-    });
-
-    await prisma.hospital.update({ where: { id: hospital.id }, data: { adminUserId: adminUser.userId } });
+    await deliverInvite(invite.token, adminEmail.trim().toLowerCase(), 'hospital_admin', hospital.id);
 
     // Async notifications (non-blocking)
     Promise.allSettled([
       sendSMS(phone, `Your hospital ${name} registration has been submitted on MediVault. Ref ID: ${hospital.id}.`),
-      sendEmail(adminEmail, 'Hospital Registration Submitted – MediVault', `<p>Dear ${adminName},</p><p>Your hospital <strong>${name}</strong> (Ref: ${hospital.id}) has been submitted and is pending verification. Expected: 2–3 working days.</p>`),
-      prisma.user.findMany({ where: { userType: 'admin' } }).then(admins =>
+      sendEmail(adminEmail, 'Hospital Registration Submitted – MediVault', `<p>Your hospital application (Ref: ${hospital.id}) has been submitted and is pending verification. Use the separate invitation email to set up your administrator sign-in.</p>`),
+      prisma.user.findMany({ where: { role: { in: PLATFORM_ROLES }, isActive: true } }).then(admins =>
         Promise.all(admins.map(a => createNotification({ userId: a.userId, userType: 'admin', type: 'verification', title: 'New Hospital Registration', message: `${name} submitted registration. Ref: ${hospital.id}`, metadata: { hospitalId: hospital.id } })))
       ),
     ]).catch(e => logger.error('Post-registration notifications failed: ' + e.message));
 
-    res.status(201).json({ success: true, data: { id: hospital.id, name: hospital.name, status: hospital.status }, message: 'Hospital registered. Awaiting admin verification.' });
+    res.status(201).json({ success: true, data: { id: hospital.id, name: hospital.name, status: hospital.status }, message: 'Application submitted. Check your email to set up your administrator sign-in.' });
   } catch (err) {
     logger.error('Hospital registration failed: ' + err.message);
     res.status(500).json({ success: false, error: 'Registration failed. Please try again.' });
@@ -137,7 +132,7 @@ router.put('/:id/resubmit', authenticate, adminOfPending, async (req, res) => {
 
     const updated = await prisma.hospital.update({ where: { id: req.params.id }, data });
 
-    prisma.user.findMany({ where: { userType: 'admin' } }).then(admins =>
+    prisma.user.findMany({ where: { role: { in: PLATFORM_ROLES }, isActive: true } }).then(admins =>
       Promise.all(admins.map(a => createNotification({ userId: a.userId, userType: 'admin', type: 'verification', title: 'Hospital Resubmitted', message: `${hospital.name} resubmitted their application. Ref: ${hospital.id}`, metadata: { hospitalId: hospital.id } })))
     ).catch(() => {});
 
@@ -240,7 +235,7 @@ router.get('/:id/appointments', authenticate, memberOf, async (req, res) => {
 });
 
 // POST /api/hospital/:id/doctors/register
-router.post('/:id/doctors/register', authenticate, adminOf, async (req, res) => {
+router.post('/:id/doctors/register', authenticate, adminOf, requireStepUp, async (req, res) => {
   try {
     const hospitalId = req.params.id;
     const hospital   = await prisma.hospital.findUnique({ where: { id: hospitalId } });
@@ -266,40 +261,31 @@ router.post('/:id/doctors/register', authenticate, adminOf, async (req, res) => 
     if (pUser) return res.status(409).json({ success: false, error: 'Phone already registered.' });
     if (regNo) return res.status(409).json({ success: false, error: 'Council registration number already registered.' });
 
-    const tempPin = Math.floor(100000 + Math.random() * 900000).toString();
-    const pinHash = await bcrypt.hash(tempPin, 10);
-    const tempPinExpiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
-
-    const user = await prisma.user.create({
-      data: {
-        email, mobile: phone, pinHash, pinSalt: '', pinLength: '6',
-        userType: 'doctor', role: 'hospital_doctor', hospital: hospitalId,
-        firstName: fullName.split(' ')[0], lastName: fullName.split(' ').slice(1).join(' ') || '',
-        isActive: true,
-        metadata: { tempPinExpiresAt: tempPinExpiresAt.toISOString(), firstLoginCompleted: false },
-      },
+    // The profile is created now; the doctor's account is provisioned by an
+    // invite (password + mandatory TOTP) and linked to it on acceptance.
+    const { doctor, invite } = await prisma.$transaction(async (tx) => {
+      const created = await tx.doctor.create({
+        data: {
+          userId: null, fullName, email, phone,
+          gender: gender || null, dateOfBirth: toDateOnly(dateOfBirth),
+          medicalCouncilRegNo, medicalCouncil, degree, specialization,
+          experienceYears: parseInt(experienceYears) || 0,
+          consultationFeePaise,
+          doctorType: 'hospital', hospitalId, department: department || null,
+          designation: designation || 'Consultant', joiningDate: toDateOnly(joiningDate),
+          bio: bio || null, languagesSpoken: languagesSpoken || [],
+          documents: documents || [], status: 'approved',
+          verifiedBy: 'hospital', verifiedById: hospitalId, verifiedAt: new Date(),
+          accountCreatedBy: 'hospital_direct',
+        },
+      });
+      const inv = await createInvite(tx, { email, role: 'doctor', hospitalId, invitedBy: req.user.userId, fullName });
+      return { doctor: created, invite: inv };
     });
-
-    const doctor = await prisma.doctor.create({
-      data: {
-        userId: user.userId, fullName, email, phone,
-        gender: gender || null, dateOfBirth: toDateOnly(dateOfBirth),
-        medicalCouncilRegNo, medicalCouncil, degree, specialization,
-        experienceYears: parseInt(experienceYears) || 0,
-        consultationFeePaise,
-        doctorType: 'hospital', hospitalId, department: department || null,
-        designation: designation || 'Consultant', joiningDate: toDateOnly(joiningDate),
-        bio: bio || null, languagesSpoken: languagesSpoken || [],
-        documents: documents || [], status: 'approved',
-        verifiedBy: 'hospital', verifiedById: hospitalId, verifiedAt: new Date(),
-        accountCreatedBy: 'hospital_direct',
-      },
-    });
-
-    notify({ userId: user.userId, userType: 'doctor', type: 'registration', title: 'Doctor Account Created', message: `Your account has been created at ${hospital.name}`, sendSmsFlag: true, phone, sendEmailFlag: true, email, emailSubject: `Your doctor account at ${hospital.name} — MediVault`, emailBody: `<p>Dear Dr. ${fullName},</p><p><strong>${hospital.name}</strong> created your MediVault account.<br/><strong>Temp PIN:</strong> ${tempPin} (expires in 48 hours)</p>` }).catch(() => {});
+    await deliverInvite(invite.token, email.trim().toLowerCase(), 'doctor', hospitalId);
     submitFabric({ channel: 'hospital-doctor', functionName: 'registerAndApproveDoctor', args: [doctor.id, hospitalId, 'hospital_direct', new Date().toISOString()], initiatedById: hospitalId, initiatedByRole: 'hospital' }).catch(() => {});
 
-    res.status(201).json({ success: true, data: { doctorId: doctor.id, fullName, email, phone }, message: `Dr. ${fullName} registered. Credentials sent.` });
+    res.status(201).json({ success: true, data: { doctorId: doctor.id, fullName, email, phone, inviteExpiresAt: invite.expiresAt }, message: `Dr. ${fullName} registered. An invitation to set up sign-in was sent.` });
   } catch (err) {
     logger.error(err);
     res.status(500).json({ success: false, error: 'Doctor registration failed' });
@@ -307,7 +293,7 @@ router.post('/:id/doctors/register', authenticate, adminOf, async (req, res) => 
 });
 
 // POST /api/hospital/:id/invite-doctor
-router.post('/:id/invite-doctor', authenticate, adminOf, async (req, res) => {
+router.post('/:id/invite-doctor', authenticate, adminOf, requireStepUp, async (req, res) => {
   try {
     const hospitalId = req.params.id;
     const hospital   = await prisma.hospital.findUnique({ where: { id: hospitalId } });
@@ -325,12 +311,17 @@ router.post('/:id/invite-doctor', authenticate, adminOf, async (req, res) => {
 
     await prisma.doctorInvite.updateMany({ where: { hospitalId, email, status: 'pending' }, data: { status: 'cancelled' } });
 
-    const invite = await prisma.doctorInvite.create({
-      data: { hospitalId, fullName, email, phone, department, designation, consultationFeePaise: rupeesToPaise(consultationFee), message: message || null, expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000) },
+    // DoctorInvite keeps the hospital's offer details; the account itself comes
+    // from the single-use user invite (72 h, bound to email + hospital + role).
+    const { invite, userInvite } = await prisma.$transaction(async (tx) => {
+      const offer = await tx.doctorInvite.create({
+        data: { hospitalId, fullName, email, phone, department, designation, consultationFeePaise: rupeesToPaise(consultationFee), message: message || null, expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000) },
+      });
+      const inv = await createInvite(tx, { email, role: 'doctor', hospitalId, invitedBy: req.user.userId, fullName });
+      return { invite: offer, userInvite: inv };
     });
-
-    const inviteLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/hospital/join/${invite.token}`;
-    notify({ userId: null, userType: 'doctor', type: 'invite', title: `Invitation from ${hospital.name}`, message: `You've been invited to join ${hospital.name}`, sendSmsFlag: true, phone, sendEmailFlag: true, email, emailSubject: `Invitation to join ${hospital.name} — MediVault`, emailBody: `<p>Dear Dr. ${fullName},</p><p><strong>${hospital.name}</strong> invited you as ${designation} in ${department}.</p><p><a href="${inviteLink}">Accept Invitation</a> (valid 48 hours)</p>` }).catch(() => {});
+    // Doctors who already have an account accept from inside their session (/invites/accept-existing).
+    await deliverInvite(userInvite.token, email.trim().toLowerCase(), 'doctor', hospitalId);
 
     res.status(201).json({ success: true, data: { inviteId: invite.id, expiresAt: invite.expiresAt }, message: `Invitation sent to Dr. ${fullName}` });
   } catch (err) {

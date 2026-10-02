@@ -18,6 +18,8 @@ async function startServer() {
   try {
     await prisma.$connect();
     logger.info('PostgreSQL connected via Prisma');
+    // Connect the session cache now so the first requests can use it.
+    require('./src/platform/cache/valkey.ts').valkey();
 
     // Start medication reminder cron jobs
     try {

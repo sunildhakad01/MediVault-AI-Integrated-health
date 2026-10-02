@@ -1,7 +1,8 @@
 const { Server } = require('socket.io');
 const prisma = require('../config/prisma');
-const { verifyToken } = require('../utils/jwt.util');
-const { isTokenBlacklisted } = require('../utils/tokenBlacklist.util');
+const { SESSION_COOKIE, readCookie } = require('../platform/auth/http.ts');
+const { legacyUserType } = require('../platform/auth/policy.ts');
+const { resolveSession } = require('../platform/auth/sessions.ts');
 const { submitFabric } = require('./fabricQueue.service');
 const logger = require('../utils/logger.util');
 
@@ -39,23 +40,34 @@ const auditSession = (appointmentId, appointment, action, userId) => {
   }).catch(() => {});
 };
 
+const sessionUser = async (socket) => {
+  const token = readCookie({ headers: socket.handshake.headers }, SESSION_COOKIE);
+  const result = await resolveSession(prisma, token, true);
+  if (!result.ok || result.session.stage !== 'ACTIVE' || result.locked) return null;
+  const { userId, role, id } = result.session;
+  return { userId, role, userType: legacyUserType(role), sessionId: id };
+};
+
 const initTelemedicine = (httpServer) => {
   const io = new Server(httpServer, {
     path: '/telemed',
     cors: { origin: process.env.FRONTEND_URL || 'http://localhost:3000', credentials: true },
   });
 
-  // JWT handshake auth (same revocation rules as HTTP routes)
+  // Same session cookie as HTTP (brief §3.3), checked at the handshake and
+  // again on every room join so a revoked or expired session cannot keep using
+  // an open socket.
   io.use(async (socket, next) => {
     try {
-      const token = socket.handshake.auth?.token;
-      if (!token) return next(new Error('Authentication required'));
-      const decoded = verifyToken(token);
-      if (await isTokenBlacklisted(decoded, token)) return next(new Error('Token revoked'));
-      socket.user = decoded;
+      const allowed = process.env.FRONTEND_URL || 'http://localhost:3000';
+      if (socket.handshake.headers.origin && socket.handshake.headers.origin !== allowed) return next(new Error('Origin not allowed'));
+      const user = await sessionUser(socket);
+      if (!user) return next(new Error('Authentication required'));
+      socket.user = user;
       next();
-    } catch (_) {
-      next(new Error('Invalid token'));
+    } catch (err) {
+      logger.error(`telemed handshake failed: ${err.message}`);
+      next(new Error('Authentication unavailable'));
     }
   });
 
@@ -65,6 +77,11 @@ const initTelemedicine = (httpServer) => {
 
     socket.on('join', async ({ appointmentId }, ack) => {
       try {
+        const current = await sessionUser(socket);
+        if (!current || current.sessionId !== socket.user.sessionId) {
+          ack?.({ error: 'Session expired' });
+          return socket.disconnect(true);
+        }
         const { appointment, role } = await resolveParticipant(socket.user, appointmentId);
         if (!appointment) return ack?.({ error: 'Appointment not found' });
         if (!role) return ack?.({ error: 'You are not a participant of this consultation' });

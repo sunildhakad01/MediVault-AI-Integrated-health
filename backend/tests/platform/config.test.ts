@@ -6,7 +6,7 @@ import { validateEnv, loadConfig } from '../../src/platform/config/index.ts';
 import { ENV } from '../../src/platform/config/spec.ts';
 
 const base = {
-  JWT_SECRET: 'k'.repeat(48),
+  MV_KEK: Buffer.alloc(32, 7).toString('base64'),
   DATABASE_URL: 'postgresql://medivault:Zx9-long-random-value@localhost:5432/medivault',
   REDIS_URL: 'redis://:Zx9-long-random-value@localhost:6379',
 };
@@ -26,34 +26,35 @@ describe('platform/config', () => {
       expect.arrayContaining([
         'DATABASE_URL: missing',
         'REDIS_URL: missing',
-        'JWT_SECRET: missing',
+        'MV_KEK: missing',
         expect.stringMatching(/^PORT: /),
       ]),
     );
   });
 
   test('empty strings count as unset', () => {
-    expect(validateEnv({ ...base, JWT_SECRET: '' }).problems).toEqual(['JWT_SECRET: missing']);
+    expect(validateEnv({ ...base, MV_KEK: '' }).problems).toEqual(['MV_KEK: missing']);
   });
 
   test('messages never contain the secret value', () => {
-    const { problems } = validateEnv({ ...base, JWT_SECRET: 'short-but-secret-value' });
+    const { problems } = validateEnv({ ...base, MV_KEK: 'short-but-secret-value' });
     expect(problems.join()).not.toContain('short-but-secret-value');
   });
 
   test('KEY_FILE supplies a secret (Docker secrets)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mvcfg-'));
-    const file = join(dir, 'jwt');
-    writeFileSync(file, `${'f'.repeat(40)}\n`);
-    const env: NodeJS.ProcessEnv = { ...base, JWT_SECRET: undefined, JWT_SECRET_FILE: file };
+    const file = join(dir, 'kek');
+    const kek = Buffer.alloc(32, 9).toString('base64');
+    writeFileSync(file, `${kek}\n`);
+    const env: NodeJS.ProcessEnv = { ...base, MV_KEK: undefined, MV_KEK_FILE: file };
     expect(validateEnv(env).problems).toEqual([]);
     loadConfig(env);
-    expect(env.JWT_SECRET).toBe('f'.repeat(40));
+    expect(env.MV_KEK).toBe(kek);
   });
 
   test('KEY and KEY_FILE together is rejected; unreadable files are reported', () => {
-    expect(validateEnv({ ...base, JWT_SECRET_FILE: '/x' }).problems[0]).toMatch(/not both/);
-    expect(validateEnv({ ...base, JWT_SECRET: undefined, JWT_SECRET_FILE: '/nonexistent/x' }).problems[0]).toMatch(
+    expect(validateEnv({ ...base, MV_KEK_FILE: '/x' }).problems[0]).toMatch(/not both/);
+    expect(validateEnv({ ...base, MV_KEK: undefined, MV_KEK_FILE: '/nonexistent/x' }).problems[0]).toMatch(
       /cannot read/,
     );
   });
@@ -69,7 +70,7 @@ describe('platform/config', () => {
   });
 
   test('loadConfig throws listing problems', () => {
-    expect(() => loadConfig({})).toThrow(/Refusing to start[\s\S]*JWT_SECRET: missing/);
+    expect(() => loadConfig({})).toThrow(/Refusing to start[\s\S]*MV_KEK: missing/);
   });
 
   test('every variable is documented and grouped', () => {

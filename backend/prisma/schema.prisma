@@ -9,45 +9,46 @@ datasource db {
 }
 
 model User {
-  userId                String              @id @default(cuid())
-  mobile                String?             @unique @db.VarChar(20)
-  email                 String?             @unique @db.VarChar(254)
-  isMobileVerified      Boolean             @default(false)
-  isEmailVerified       Boolean             @default(false)
-  pinHash               String
-  pinSalt               String
-  pinLength             String              @default("6")
-  userType              UserType            @default(patient)
-  role                  String?
-  hospital              String?
+  userId                String               @id @default(cuid())
+  mobile                String?              @unique @db.VarChar(20)
+  email                 String?              @unique @db.VarChar(254)
+  isMobileVerified      Boolean              @default(false)
+  isEmailVerified       Boolean              @default(false)
+  pinHash               String?
+  pinLength             String               @default("6")
   department            String?
-  firstName             String?             @db.VarChar(100)
-  lastName              String?             @db.VarChar(100)
-  licenseNumber         String?             @db.VarChar(64)
+  firstName             String?              @db.VarChar(100)
+  lastName              String?              @db.VarChar(100)
+  licenseNumber         String?              @db.VarChar(64)
   fabricCertPath        String?
   fabricMSPID           String?
   fabricUserId          String?
-  abhaId                String?             @unique
-  abhaVerified          Boolean             @default(false)
-  failedLoginAttempts   Int                 @default(0)
-  lockedUntil           DateTime?           @db.Timestamptz(3)
-  lastLoginAt           DateTime?           @db.Timestamptz(3)
-  lastLoginIP           String?             @db.VarChar(45)
-  registeredDevices     Json?
-  isActive              Boolean             @default(true)
-  isBlocked             Boolean             @default(false)
+  abhaId                String?              @unique
+  abhaVerified          Boolean              @default(false)
+  failedLoginAttempts   Int                  @default(0)
+  lockedUntil           DateTime?            @db.Timestamptz(3)
+  lastLoginAt           DateTime?            @db.Timestamptz(3)
+  lastLoginIP           String?              @db.VarChar(45)
+  isActive              Boolean              @default(true)
+  isBlocked             Boolean              @default(false)
   metadata              Json?
-  createdAt             DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime            @updatedAt @db.Timestamptz(3)
-  deletedAt             DateTime?           @db.Timestamptz(3)
+  createdAt             DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime             @updatedAt @db.Timestamptz(3)
+  deletedAt             DateTime?            @db.Timestamptz(3)
   deletedBy             String?
-  deleteReason          String?             @db.VarChar(500)
-  version               Int                 @default(1)
+  deleteReason          String?              @db.VarChar(500)
+  version               Int                  @default(1)
+  role                  Role                 @default(patient)
+  passwordHash          String?              @db.VarChar(255)
+  passwordChangedAt     DateTime?            @db.Timestamptz(3)
+  sessionPinHash        String?              @db.VarChar(255)
+  mustResetPin          Boolean              @default(false)
   auditLogs             AdminAuditLog[]
   authSessions          AuthSession[]
   breakGlassSessions    BreakGlassSession[]
   consentGrantsReceived ConsentGrant[]
   doctor                Doctor?
+  hospitalMemberships   HospitalMembership[]
   hospitalStaff         HospitalStaff[]
   loginHistory          LoginHistory[]
   mfaFactors            MfaFactor[]
@@ -55,7 +56,10 @@ model User {
   otpLogs               OtpLog[]
   patient               Patient?
   recoveryCodes         RecoveryCode[]
+  userDevices           UserDevice[]
+  invitesSent           UserInvite[]
 
+  @@index([role])
   @@map("users")
 }
 
@@ -71,6 +75,7 @@ model OtpLog {
   expiresAt  DateTime  @db.Timestamptz(3)
   createdAt  DateTime  @default(now()) @db.Timestamptz(3)
   userId     String?
+  redeemedAt DateTime? @db.Timestamptz(3)
   user       User?     @relation(fields: [userId], references: [userId])
 
   @@index([identifier, type, expiresAt])
@@ -151,6 +156,7 @@ model Hospital {
   doctors                Doctor[]
   fileObjects            FileObject[]
   departments            HospitalDepartment[]
+  hospitalMemberships    HospitalMembership[]
   staff                  HospitalStaff[]
   insuranceClaims        InsuranceClaim[]
   invoicePayments        InvoicePayment[]
@@ -161,6 +167,7 @@ model Hospital {
   pharmacyItems          PharmacyItem[]
   prescriptions          Prescription[]
   ratings                Rating[]
+  userInvites            UserInvite[]
   wards                  Ward[]
 
   @@map("hospitals")
@@ -991,24 +998,30 @@ model AiAudit {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model AuthSession {
-  id                String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
-  tokenHash         String    @unique @db.Char(64)
+  id                String       @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  tokenHash         String       @unique @db.Char(64)
   userId            String
-  role              String    @db.VarChar(30)
+  role              Role
   activeHospitalId  String?
-  ip                String?   @db.Inet
-  userAgentHash     String?   @db.Char(64)
-  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
-  lastSeenAt        DateTime  @default(now()) @db.Timestamptz(3)
-  idleExpiresAt     DateTime  @db.Timestamptz(3)
-  absoluteExpiresAt DateTime  @db.Timestamptz(3)
-  stepUpAt          DateTime? @db.Timestamptz(3)
-  revokedAt         DateTime? @db.Timestamptz(3)
-  revokedReason     String?   @db.VarChar(100)
-  hospital          Hospital? @relation(fields: [activeHospitalId], references: [id], onDelete: Restrict)
-  user              User      @relation(fields: [userId], references: [userId])
+  ip                String?      @db.Inet
+  userAgentHash     String?      @db.Char(64)
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  lastSeenAt        DateTime     @default(now()) @db.Timestamptz(3)
+  idleExpiresAt     DateTime     @db.Timestamptz(3)
+  absoluteExpiresAt DateTime     @db.Timestamptz(3)
+  stepUpAt          DateTime?    @db.Timestamptz(3)
+  revokedAt         DateTime?    @db.Timestamptz(3)
+  revokedReason     String?      @db.VarChar(100)
+  stage             SessionStage @default(ACTIVE)
+  deviceId          String?      @db.Uuid
+  mfaVerifiedAt     DateTime?    @db.Timestamptz(3)
+  unlockedAt        DateTime?    @db.Timestamptz(3)
+  hospital          Hospital?    @relation(fields: [activeHospitalId], references: [id], onDelete: Restrict)
+  device            UserDevice?  @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  user              User         @relation(fields: [userId], references: [userId])
 
   @@index([userId])
+  @@index([deviceId])
   @@map("auth_sessions")
 }
 
@@ -1380,12 +1393,59 @@ model TerminologyValueSet {
   @@map("terminology_value_sets")
 }
 
-enum UserType {
-  patient
-  doctor
-  hospital_admin
-  admin
-  staff
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model HospitalMembership {
+  id         String           @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  userId     String
+  hospitalId String
+  role       Role
+  status     MembershipStatus @default(ACTIVE)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  endedAt    DateTime?        @db.Timestamptz(3)
+  hospital   Hospital         @relation(fields: [hospitalId], references: [id])
+  user       User             @relation(fields: [userId], references: [userId])
+
+  @@unique([userId, hospitalId])
+  @@index([hospitalId, role])
+  @@map("hospital_memberships")
+}
+
+model UserDevice {
+  id          String        @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  userId      String
+  deviceHash  String        @db.Char(64)
+  label       String?       @db.VarChar(200)
+  firstSeenAt DateTime      @default(now()) @db.Timestamptz(3)
+  lastSeenAt  DateTime      @default(now()) @db.Timestamptz(3)
+  verifiedAt  DateTime?     @db.Timestamptz(3)
+  revokedAt   DateTime?     @db.Timestamptz(3)
+  sessions    AuthSession[]
+  user        User          @relation(fields: [userId], references: [userId])
+
+  @@unique([userId, deviceHash])
+  @@map("user_devices")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model UserInvite {
+  id             String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  tokenHash      String    @unique @db.Char(64)
+  email          String    @db.VarChar(254)
+  hospitalId     String?
+  role           Role
+  invitedBy      String?
+  expiresAt      DateTime  @db.Timestamptz(3)
+  acceptedAt     DateTime? @db.Timestamptz(3)
+  acceptedUserId String?
+  revokedAt      DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  source         String    @default("admin") @db.VarChar(32)
+  fullName       String?   @db.VarChar(200)
+  hospital       Hospital? @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  invitedByUser  User?     @relation(fields: [invitedBy], references: [userId], onDelete: Restrict)
+
+  @@index([email])
+  @@map("user_invites")
 }
 
 enum PinLength {
@@ -1596,6 +1656,8 @@ enum OtpType {
   admin_2fa
   forgot_pin
   secondary_verification
+  new_device
+  password_reset
 }
 
 enum PaymentMethod {
@@ -1646,4 +1708,30 @@ enum TerminologySystem {
   LOINC
   ATC
   LOCAL
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  ENDED
+}
+
+enum Role {
+  patient
+  doctor
+  nurse
+  receptionist
+  billing_staff
+  pharmacist
+  lab_technician
+  hospital_admin
+  platform_admin
+  super_admin
+}
+
+enum SessionStage {
+  ACTIVE
+  MFA_PENDING
+  OTP_PENDING
+  PASSWORD_SETUP
 }
