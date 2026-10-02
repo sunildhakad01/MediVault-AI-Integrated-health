@@ -8,13 +8,23 @@ const logger = require('../utils/logger.util');
 // POST /api/consultations
 router.post('/', authenticate, async (req, res) => {
   try {
-    const { appointmentId, patientId, chiefComplaint, examinationFindings, diagnosis, treatmentPlan, followUpDate, referral } = req.body;
-    if (!appointmentId || !patientId) return res.status(400).json({ success: false, error: 'appointmentId and patientId required' });
+    let { appointmentId, patientId, chiefComplaint, examinationFindings, diagnosis, treatmentPlan, followUpDate, referral, note } = req.body;
+    if (!appointmentId) return res.status(400).json({ success: false, error: 'appointmentId required' });
 
     const doctor = await prisma.doctor.findFirst({ where: { userId: req.user.userId } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
 
-    const note = await prisma.consultationNote.create({
+    // Resolve patientId from the appointment when not supplied (e.g. in-call notes)
+    if (!patientId) {
+      const appt = await prisma.appointment.findUnique({ where: { id: appointmentId }, select: { patientId: true, doctorId: true } });
+      if (!appt) return res.status(404).json({ success: false, error: 'Appointment not found' });
+      if (appt.doctorId !== doctor.id) return res.status(403).json({ success: false, error: 'Not your appointment' });
+      patientId = appt.patientId;
+    }
+    // Plain in-call note maps onto examination findings unless provided explicitly
+    if (note && !examinationFindings) examinationFindings = String(note);
+
+    const consultationNote = await prisma.consultationNote.create({
       data: { appointmentId, patientId, doctorId: doctor.id, chiefComplaint, examinationFindings, diagnosis, treatmentPlan, followUpDate, referral },
     });
 
@@ -24,10 +34,10 @@ router.post('/', authenticate, async (req, res) => {
       initiatedById: req.user.userId, initiatedByRole: 'doctor',
     });
     if (fabricResult.txId) {
-      await prisma.consultationNote.update({ where: { id: note.id }, data: { fabricTxId: fabricResult.txId } });
+      await prisma.consultationNote.update({ where: { id: consultationNote.id }, data: { fabricTxId: fabricResult.txId } });
     }
 
-    res.status(201).json({ success: true, data: note });
+    res.status(201).json({ success: true, data: consultationNote });
   } catch (err) {
     logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to save consultation notes' });

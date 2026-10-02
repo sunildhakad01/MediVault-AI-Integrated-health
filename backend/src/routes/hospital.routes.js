@@ -437,4 +437,37 @@ router.put('/:id/doctors/:doctorId/hospital-settings', async (req, res) => {
   }
 });
 
+// GET /api/hospital/:id/compliance — DPDP/HIPAA-aligned readiness dashboard
+router.get('/:id/compliance', async (req, res) => {
+  try {
+    const prisma = require('../config/prisma');
+    const hospitalId = req.params.id;
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+
+    const [doctors, activeConsents, revokedConsents, failedFabric, pendingFabric, recentAudit] = await Promise.all([
+      prisma.doctor.count({ where: { hospitalId } }),
+      prisma.consent.count({ where: { status: 'active' } }),
+      prisma.consent.count({ where: { status: 'revoked' } }),
+      prisma.fabricPendingQueue.count({ where: { status: 'failed' } }),
+      prisma.fabricPendingQueue.count({ where: { status: 'pending' } }),
+      prisma.adminAuditLog.count({ where: { createdAt: { gte: thirtyDaysAgo } } }).catch(() => 0),
+    ]);
+
+    const controls = [
+      { id: 'consent_gating', label: 'Consent-gated PHI access (DPDP Act 2023)', status: 'active', detail: `${activeConsents} active / ${revokedConsents} revoked consents, enforced by middleware` },
+      { id: 'phi_offchain', label: 'PHI stored only on IPFS (CIDs + hashes on-chain)', status: 'active', detail: 'No document bytes touch PostgreSQL or Fabric' },
+      { id: 'jwt_policy', label: 'JWT dual-token: 15-min access / 7-day refresh, Redis revocation', status: 'active', detail: 'Tokens blacklisted on logout' },
+      { id: 'rate_limiting', label: 'Redis rate-limiting on auth endpoints', status: 'active', detail: 'Login/OTP endpoints throttled' },
+      { id: 'audit_trail', label: 'Access audit trail (blockchain-anchored)', status: recentAudit > 0 ? 'active' : 'attention', detail: `${recentAudit} audit entries in last 30 days` },
+      { id: 'fabric_anchoring', label: 'Blockchain anchoring (Hyperledger Fabric)', status: failedFabric === 0 ? 'active' : 'attention', detail: `${pendingFabric} pending, ${failedFabric} permanently failed writes` },
+      { id: 'abha_ready', label: 'ABDM/ABHA identity linkage', status: 'partial', detail: 'Linkage live; sandbox verification in Phase 2' },
+      { id: 'breach_readiness', label: 'CERT-In breach readiness', status: 'partial', detail: 'Audit trail in place; incident-response runbook pending' },
+    ];
+
+    res.json({ success: true, data: { hospitalId, doctors, controls, generatedAt: new Date().toISOString() } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Failed to build compliance report' });
+  }
+});
+
 module.exports = router;

@@ -324,6 +324,17 @@ const AppointmentCard = ({
 
         {/* Actions */}
         <div className="flex flex-wrap gap-3">
+          {appointment.consultationType === "online" &&
+            (status === "scheduled" || status === "confirmed" || status === "in_progress") && (
+            <Button
+              size="small"
+              onClick={() => window.open(`/consult/${appointment.id || appointment._id}`, "_blank")}
+              className="flex-1 bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600"
+            >
+              📹 Join Video Consultation
+            </Button>
+          )}
+
           {(status === "scheduled" || status === "confirmed" || status === "in_progress") && (
             <Button
               size="small"

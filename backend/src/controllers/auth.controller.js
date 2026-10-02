@@ -65,7 +65,25 @@ exports.refreshToken = async (req, res, next) => {
 };
 
 exports.logout = async (req, res) => {
-  res.status(200).json({ success: true, message: 'Logged out successfully' });
+  try {
+    const { blacklistToken } = require('../utils/tokenBlacklist.util');
+    const { verifyToken } = require('../utils/jwt.util');
+
+    // Access token (already verified by authenticate middleware)
+    if (req.token && req.user) await blacklistToken(req.user, req.token);
+
+    // Refresh token, if the client sent it for revocation
+    const { refreshToken } = req.body || {};
+    if (refreshToken) {
+      try {
+        await blacklistToken(verifyToken(refreshToken), refreshToken);
+      } catch (_) { /* invalid/expired refresh token — nothing to revoke */ }
+    }
+    res.status(200).json({ success: true, message: 'Logged out successfully' });
+  } catch (err) {
+    // Redis down: still log the user out client-side; revocation is best-effort
+    res.status(200).json({ success: true, message: 'Logged out (revocation deferred)' });
+  }
 };
 
 exports.initiateForgotPin = async (req, res, next) => {

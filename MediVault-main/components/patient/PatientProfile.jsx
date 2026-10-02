@@ -898,10 +898,150 @@ const PatientProfile = () => {
               </Field>
             </div>
           </SectionCard>
+
+          <AbhaHealthCard />
         </div>
       </div>
     </div>
   );
 };
+
+// ── ABHA linkage + optional health info (self-contained section) ──────────────
+
+function AbhaHealthCard() {
+  const [abhaId, setAbhaId] = useState("");
+  const [linkedAbha, setLinkedAbha] = useState(null);
+  const [health, setHealth] = useState({ height: "", weight: "", allergies: "", chronicConditions: "", currentMedications: "", familyHistory: "" });
+  const [saving, setSaving] = useState(false);
+  const [linking, setLinking] = useState(false);
+
+  useEffect(() => {
+    apiClient.get("/patient/profile").then(({ data }) => {
+      const p = data?.data || data || {};
+      const h = p.healthInfo || {};
+      const asStr = (v) => (Array.isArray(v) ? v.join(", ") : v || "");
+      setHealth({
+        height: h.height || "", weight: h.weight || "",
+        allergies: asStr(h.allergies), chronicConditions: asStr(h.chronicConditions),
+        currentMedications: asStr(h.currentMedications), familyHistory: h.familyHistory || "",
+      });
+      if (p.abhaId || p.user?.abhaId) setLinkedAbha(p.abhaId || p.user.abhaId);
+    }).catch(() => {});
+  }, []);
+
+  const linkAbha = async () => {
+    if (!/^\d{14}$/.test(abhaId.replace(/-/g, ""))) return toast.error("ABHA ID must be 14 digits");
+    setLinking(true);
+    try {
+      const { data } = await apiClient.post("/patient/abha/link", { abhaId });
+      setLinkedAbha(data.data.abhaId);
+      toast.success("ABHA ID linked — ABDM verification completes in Phase 2");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "ABHA linkage failed");
+    } finally {
+      setLinking(false);
+    }
+  };
+
+  const saveHealth = async () => {
+    setSaving(true);
+    try {
+      const toList = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
+      await apiClient.put("/patient/profile", {
+        healthInfo: {
+          height: health.height, weight: health.weight,
+          allergies: toList(health.allergies),
+          chronicConditions: toList(health.chronicConditions),
+          currentMedications: toList(health.currentMedications),
+          familyHistory: health.familyHistory,
+        },
+      });
+      toast.success("Health information saved — doctors will see these as clinical flags");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to save health info");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const hField = (key, label, placeholder) => (
+    <div>
+      <p className="text-xs font-semibold text-gray-500 mb-1">{label}</p>
+      <input
+        type="text" value={health[key]} placeholder={placeholder}
+        onChange={(e) => setHealth((h) => ({ ...h, [key]: e.target.value }))}
+        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-1 focus:ring-teal-500"
+      />
+    </div>
+  );
+
+  return (
+    <>
+      {/* ABHA linkage */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">ABHA / Aadhaar Linkage</p>
+        {linkedAbha ? (
+          <div className="flex items-center gap-2 text-sm flex-wrap">
+            <span className="text-emerald-600">✓</span>
+            <span className="font-mono text-gray-800">{linkedAbha.replace(/(\d{2})(\d{4})(\d{4})(\d{4})/, "$1-$2-$3-$4")}</span>
+            <span className="text-xs px-2 py-0.5 bg-amber-50 text-amber-600 rounded-full">Verification pending</span>
+            <button
+              onClick={async () => {
+                try {
+                  const { data } = await apiClient.post("/patient/abha/verify");
+                  toast[data.data?.abhaVerified ? "success" : "error"](data.message);
+                } catch (err) {
+                  const d = err.response?.data;
+                  toast.error(d?.code === "ABDM_NOT_CONFIGURED"
+                    ? "ABDM credentials not configured yet — verification available once the platform registers with the ABDM sandbox."
+                    : d?.error || "Verification failed");
+                }
+              }}
+              className="text-xs px-3 py-1 bg-teal-600 text-white rounded-lg font-medium"
+            >
+              Verify now
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="text" value={abhaId} onChange={(e) => setAbhaId(e.target.value)}
+              placeholder="14-digit ABHA number (e.g. 12-3456-7890-1234)"
+              className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:ring-1 focus:ring-teal-500"
+            />
+            <button
+              onClick={linkAbha} disabled={linking}
+              className="px-5 py-2 bg-teal-600 text-white rounded-xl text-sm font-medium disabled:opacity-50"
+            >
+              {linking ? "Linking…" : "Link ABHA"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Optional health info */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Health Information (optional)</p>
+        <p className="text-xs text-gray-400 mb-4">
+          Shared with doctors you consent to — allergies and current medicines power prescription safety checks.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {hField("height", "Height", "e.g. 172 cm")}
+          {hField("weight", "Weight", "e.g. 68 kg")}
+          {hField("allergies", "Allergies (comma-separated)", "e.g. penicillin, sulfa")}
+          {hField("chronicConditions", "Chronic conditions", "e.g. diabetes, hypertension")}
+          {hField("currentMedications", "Current medications", "e.g. metformin, atorvastatin")}
+          {hField("familyHistory", "Family history", "e.g. cardiac disease (father)")}
+        </div>
+        <button
+          onClick={saveHealth} disabled={saving}
+          className="mt-4 px-5 py-2 bg-teal-600 text-white rounded-xl text-sm font-medium disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Save health info"}
+        </button>
+      </div>
+    </>
+  );
+}
 
 export default PatientProfile;

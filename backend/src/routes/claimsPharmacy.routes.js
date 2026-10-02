@@ -1,0 +1,156 @@
+const router = require('express').Router();
+const prisma = require('../config/prisma');
+const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const logger = require('../utils/logger.util');
+
+const CLAIM_STATUSES = ['draft', 'submitted', 'in_review', 'approved', 'partially_approved', 'rejected', 'settled'];
+const hospitalScope = authorize('hospital_admin', 'admin', 'staff');
+
+// ── Insurance / TPA claims ────────────────────────────────────────────────────
+
+// GET /api/claims/:hospitalId
+router.get('/claims/:hospitalId', authenticate, hospitalScope, async (req, res) => {
+  try {
+    const where = { hospitalId: req.params.hospitalId };
+    if (req.query.status && CLAIM_STATUSES.includes(req.query.status)) where.status = req.query.status;
+    const claims = await prisma.insuranceClaim.findMany({ where, orderBy: { createdAt: 'desc' }, take: 200 });
+    res.json({ success: true, data: claims });
+  } catch (err) {
+    logger.error(err);
+    res.status(500).json({ success: false, error: 'Failed to fetch claims' });
+  }
+});
+
+// POST /api/claims/:hospitalId
+router.post('/claims/:hospitalId', authenticate, hospitalScope, async (req, res) => {
+  try {
+    const { tpaName, policyNumber, claimAmount, patientId, invoiceId, remarks } = req.body;
+    if (!tpaName || !policyNumber || !claimAmount || claimAmount <= 0)
+      return res.status(400).json({ success: false, error: 'tpaName, policyNumber and a positive claimAmount are required' });
+
+    const claim = await prisma.insuranceClaim.create({
+      data: {
+        hospitalId: req.params.hospitalId,
+        tpaName: String(tpaName).slice(0, 120), policyNumber: String(policyNumber).slice(0, 60),
+        claimAmount: parseFloat(claimAmount),
+        patientId: patientId || null, invoiceId: invoiceId || null,
+        remarks: remarks ? String(remarks).slice(0, 1000) : null,
+      },
+    });
+    res.status(201).json({ success: true, data: claim });
+  } catch (err) {
+    logger.error(err);
+    const msg = err.code === 'P2002' ? 'A claim already exists for this invoice' : 'Failed to create claim';
+    res.status(err.code === 'P2002' ? 409 : 500).json({ success: false, error: msg });
+  }
+});
+
+// PUT /api/claims/:hospitalId/:id — status transitions + amounts
+router.put('/claims/:hospitalId/:id', authenticate, hospitalScope, async (req, res) => {
+  try {
+    const claim = await prisma.insuranceClaim.findUnique({ where: { id: req.params.id } });
+    if (!claim || claim.hospitalId !== req.params.hospitalId)
+      return res.status(404).json({ success: false, error: 'Claim not found' });
+
+    const { status, approvedAmount, remarks } = req.body;
+    if (status && !CLAIM_STATUSES.includes(status))
+      return res.status(400).json({ success: false, error: `status must be one of: ${CLAIM_STATUSES.join(', ')}` });
+
+    const data = {};
+    if (status) {
+      data.status = status;
+      if (status === 'submitted' && !claim.submittedAt) data.submittedAt = new Date();
+      if (status === 'settled') data.settledAt = new Date();
+    }
+    if (approvedAmount !== undefined) data.approvedAmount = parseFloat(approvedAmount);
+    if (remarks !== undefined) data.remarks = String(remarks).slice(0, 1000);
+
+    const updated = await prisma.insuranceClaim.update({ where: { id: claim.id }, data });
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    logger.error(err);
+    res.status(500).json({ success: false, error: 'Failed to update claim' });
+  }
+});
+
+// ── Pharmacy inventory ────────────────────────────────────────────────────────
+
+// GET /api/pharmacy/:hospitalId — list, low-stock flag included
+router.get('/pharmacy/:hospitalId', authenticate, hospitalScope, async (req, res) => {
+  try {
+    const items = await prisma.pharmacyItem.findMany({
+      where: { hospitalId: req.params.hospitalId }, orderBy: { name: 'asc' }, take: 500,
+    });
+    const data = items.map((i) => ({
+      ...i,
+      lowStock: i.quantity <= i.reorderLevel,
+      expiringSoon: i.expiryDate ? new Date(i.expiryDate) < new Date(Date.now() + 60 * 24 * 3600 * 1000) : false,
+    }));
+    res.json({ success: true, data });
+  } catch (err) {
+    logger.error(err);
+    res.status(500).json({ success: false, error: 'Failed to fetch inventory' });
+  }
+});
+
+// POST /api/pharmacy/:hospitalId
+router.post('/pharmacy/:hospitalId', authenticate, hospitalScope, async (req, res) => {
+  try {
+    const { name, category, batchNumber, expiryDate, quantity, reorderLevel, unitPrice } = req.body;
+    if (!name) return res.status(400).json({ success: false, error: 'name is required' });
+    const item = await prisma.pharmacyItem.create({
+      data: {
+        hospitalId: req.params.hospitalId, name: String(name).slice(0, 200),
+        category: ['medicine', 'consumable', 'equipment'].includes(category) ? category : 'medicine',
+        batchNumber: batchNumber || null,
+        expiryDate: expiryDate ? new Date(expiryDate) : null,
+        quantity: parseInt(quantity) || 0,
+        reorderLevel: parseInt(reorderLevel) || 10,
+        unitPrice: parseFloat(unitPrice) || 0,
+      },
+    });
+    res.status(201).json({ success: true, data: item });
+  } catch (err) {
+    logger.error(err);
+    res.status(500).json({ success: false, error: 'Failed to add item' });
+  }
+});
+
+// PUT /api/pharmacy/:hospitalId/:id — update stock/details
+router.put('/pharmacy/:hospitalId/:id', authenticate, hospitalScope, async (req, res) => {
+  try {
+    const item = await prisma.pharmacyItem.findUnique({ where: { id: req.params.id } });
+    if (!item || item.hospitalId !== req.params.hospitalId)
+      return res.status(404).json({ success: false, error: 'Item not found' });
+
+    const allowed = ['name', 'category', 'batchNumber', 'quantity', 'reorderLevel', 'unitPrice'];
+    const data = {};
+    for (const f of allowed) if (req.body[f] !== undefined) data[f] = req.body[f];
+    if (data.quantity !== undefined) data.quantity = parseInt(data.quantity) || 0;
+    if (data.reorderLevel !== undefined) data.reorderLevel = parseInt(data.reorderLevel) || 0;
+    if (data.unitPrice !== undefined) data.unitPrice = parseFloat(data.unitPrice) || 0;
+    if (req.body.expiryDate !== undefined) data.expiryDate = req.body.expiryDate ? new Date(req.body.expiryDate) : null;
+
+    const updated = await prisma.pharmacyItem.update({ where: { id: item.id }, data });
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    logger.error(err);
+    res.status(500).json({ success: false, error: 'Failed to update item' });
+  }
+});
+
+// DELETE /api/pharmacy/:hospitalId/:id
+router.delete('/pharmacy/:hospitalId/:id', authenticate, hospitalScope, async (req, res) => {
+  try {
+    const item = await prisma.pharmacyItem.findUnique({ where: { id: req.params.id } });
+    if (!item || item.hospitalId !== req.params.hospitalId)
+      return res.status(404).json({ success: false, error: 'Item not found' });
+    await prisma.pharmacyItem.delete({ where: { id: item.id } });
+    res.json({ success: true, message: 'Item removed' });
+  } catch (err) {
+    logger.error(err);
+    res.status(500).json({ success: false, error: 'Failed to delete item' });
+  }
+});
+
+module.exports = router;

@@ -79,6 +79,90 @@ const StatusBadge = ({ status, config }) => {
   );
 };
 
+// ── RateDoctor (shown on completed, unrated consultations) ───────────────────
+
+const RateDoctor = ({ appointmentId }) => {
+  const [open, setOpen] = useState(false);
+  const [stars, setStars] = useState(0);
+  const [hover, setHover] = useState(0);
+  const [review, setReview] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const submit = async () => {
+    if (!stars) return toast.error("Pick a star rating first");
+    setSubmitting(true);
+    try {
+      await apiClient.post("/ratings", { appointmentId, stars, review });
+      toast.success("Thanks for your feedback!");
+      setDone(true);
+    } catch (err) {
+      const msg = err.response?.data?.error || "Could not submit rating";
+      if (err.response?.status === 409) setDone(true);
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (done) return <p className="mt-3 text-xs text-teal-600 font-medium">✓ Rated — thank you!</p>;
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="mt-3 text-xs font-medium text-teal-600 hover:text-teal-700 underline underline-offset-2"
+      >
+        ★ Rate this doctor
+      </button>
+    );
+  }
+
+  return (
+    <div className="mt-3 border-t border-gray-100 pt-3">
+      <div className="flex items-center gap-1 mb-2">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            onClick={() => setStars(n)}
+            onMouseEnter={() => setHover(n)}
+            onMouseLeave={() => setHover(0)}
+            className={`text-2xl leading-none transition-colors ${
+              (hover || stars) >= n ? "text-amber-400" : "text-gray-300"
+            }`}
+            aria-label={`${n} star${n > 1 ? "s" : ""}`}
+          >
+            ★
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={review}
+        onChange={(e) => setReview(e.target.value)}
+        placeholder="Share your experience (optional)"
+        rows={2}
+        maxLength={2000}
+        className="w-full text-sm border border-gray-200 rounded-lg p-2 focus:ring-1 focus:ring-teal-500 focus:border-teal-500"
+      />
+      <div className="flex gap-2 mt-2">
+        <button
+          onClick={submit}
+          disabled={submitting}
+          className="px-3 py-1.5 text-xs font-medium bg-teal-600 text-white rounded-lg hover:bg-teal-700 disabled:opacity-50"
+        >
+          {submitting ? "Submitting…" : "Submit rating"}
+        </button>
+        <button
+          onClick={() => setOpen(false)}
+          className="px-3 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-700"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+};
+
 // ── ConsultationCard ──────────────────────────────────────────────────────────
 
 const ConsultationCard = ({ appt }) => {
@@ -126,6 +210,20 @@ const ConsultationCard = ({ appt }) => {
               <p className="mt-1.5 text-xs text-gray-500 italic line-clamp-2">
                 {appt.reason}
               </p>
+            )}
+            {appt.consultationType === "online" &&
+              ["scheduled", "confirmed", "in_progress"].includes(status) && (
+              <button
+                onClick={() =>
+                  window.open(`/consult/${appt.id || appt._id || appt.appointmentId}`, "_blank")
+                }
+                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+              >
+                📹 Join Video Consultation
+              </button>
+            )}
+            {status === "completed" && !appt.rating && (
+              <RateDoctor appointmentId={appt.id || appt._id || appt.appointmentId} />
             )}
           </div>
         </div>

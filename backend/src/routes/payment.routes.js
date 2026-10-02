@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { v4: uuidv4 } = require('uuid');
 const prisma = require('../config/prisma');
-const { authenticate } = require('../middlewares/auth.middleware');
+const { authenticate, authorize } = require('../middlewares/auth.middleware');
 const logger = require('../utils/logger.util');
 
 // Razorpay initialization (graceful — no crash if key missing)
@@ -50,17 +50,29 @@ router.post('/create-order', authenticate, async (req, res) => {
 // POST /api/payments/verify
 router.post('/verify', authenticate, async (req, res) => {
   try {
-    const { invoiceId, razorpayOrderId, razorpayPaymentId, razorpaySignature, paymentMethod, upiRef, mockMode } = req.body;
+    const { invoiceId, razorpayOrderId, razorpayPaymentId, razorpaySignature, paymentMethod, upiRef } = req.body;
     if (!invoiceId || !razorpayPaymentId) return res.status(400).json({ success: false, error: 'invoiceId and razorpayPaymentId required' });
 
     const invoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
+    if (invoice.status === 'paid') return res.status(400).json({ success: false, error: 'Invoice already paid' });
 
-    if (!mockMode && razorpay && razorpaySignature) {
+    // Mock acceptance is a SERVER-side decision: only when the gateway is not
+    // configured. A client-supplied flag must never bypass signature checks.
+    if (razorpay) {
+      if (!razorpayOrderId || !razorpaySignature) {
+        return res.status(400).json({ success: false, error: 'razorpayOrderId and razorpaySignature required' });
+      }
       const crypto = require('crypto');
       const expectedSig = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
         .update(`${razorpayOrderId}|${razorpayPaymentId}`).digest('hex');
-      if (expectedSig !== razorpaySignature) return res.status(400).json({ success: false, error: 'Invalid payment signature' });
+      const sigBuf = Buffer.from(String(razorpaySignature));
+      const expBuf = Buffer.from(expectedSig);
+      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(expBuf, sigBuf)) {
+        return res.status(400).json({ success: false, error: 'Invalid payment signature' });
+      }
+    } else if (process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, error: 'Payment gateway not configured' });
     }
 
     const paidAt = new Date();
@@ -78,7 +90,7 @@ router.post('/verify', authenticate, async (req, res) => {
 });
 
 // POST /api/payments/:id/retry-payment
-router.post('/:id/retry-payment', async (req, res) => {
+router.post('/:id/retry-payment', authenticate, authorize('admin'), async (req, res) => {
   try {
     const invoice = await prisma.invoice.findUnique({ where: { id: req.params.id } });
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });

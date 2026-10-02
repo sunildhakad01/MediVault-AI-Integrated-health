@@ -50,15 +50,29 @@ router.post('/register', async (req, res) => {
 // GET /api/doctor/search/available
 router.get('/search/available', async (req, res) => {
   try {
-    const { specialization, name, city, page = 1, limit = 20 } = req.query;
+    const { specialization, name, city, state, language, minRating, consultationType, page = 1, limit = 20 } = req.query;
     const where = { status: 'approved' };
     if (specialization) where.specialization = { contains: specialization, mode: 'insensitive' };
     if (name) where.fullName = { contains: name, mode: 'insensitive' };
+    // City/state: match the doctor's clinic OR their hospital's location
+    if (city) where.OR = [
+      { clinicCity: { contains: city, mode: 'insensitive' } },
+      { hospital: { city: { contains: city, mode: 'insensitive' } } },
+    ];
+    if (state) where.AND = [...(where.AND || []), {
+      OR: [
+        { clinicState: { contains: state, mode: 'insensitive' } },
+        { hospital: { state: { contains: state, mode: 'insensitive' } } },
+      ],
+    }];
+    if (language) where.languagesSpoken = { has: language };
+    if (minRating) where.averageRating = { gte: parseFloat(minRating) };
+    if (consultationType === 'online') where.offersOnlineConsult = true;
 
     const doctors = await prisma.doctor.findMany({
       where,
       include: { hospital: { select: { id: true, name: true, city: true, state: true, status: true } } },
-      orderBy: { fullName: 'asc' },
+      orderBy: [{ averageRating: 'desc' }, { fullName: 'asc' }],
       take: parseInt(limit),
       skip: (parseInt(page) - 1) * parseInt(limit),
     });
@@ -130,6 +144,32 @@ router.get('/:id/appointments', authenticate, async (req, res) => {
     res.json({ success: true, data: appointments });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to fetch appointments' });
+  }
+});
+
+// GET /api/doctor/:id/patients — distinct patients this doctor has appointments with,
+// including their human-readable uniquePatientId so the UI can auto-fill prescriptions.
+router.get('/:id/patients', authenticate, async (req, res) => {
+  try {
+    const appts = await prisma.appointment.findMany({
+      where: { doctorId: req.params.id },
+      select: { patientId: true },
+      distinct: ['patientId'],
+    });
+    const ids = appts.map((a) => a.patientId).filter(Boolean);
+    const patients = ids.length
+      ? await prisma.patient.findMany({
+          where: { id: { in: ids } },
+          select: {
+            id: true, uniquePatientId: true, fullName: true,
+            gender: true, bloodGroup: true, dob: true, phone: true,
+          },
+          orderBy: { fullName: 'asc' },
+        })
+      : [];
+    res.json({ success: true, data: patients });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Failed to fetch patients' });
   }
 });
 

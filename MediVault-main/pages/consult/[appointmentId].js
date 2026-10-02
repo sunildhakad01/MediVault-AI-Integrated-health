@@ -1,0 +1,331 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useRouter } from "next/router";
+import Head from "next/head";
+import toast from "react-hot-toast";
+import { io } from "socket.io-client";
+import apiClient from "../../utils/api";
+import {
+  FiMic, FiMicOff, FiVideo, FiVideoOff, FiPhoneOff, FiSend, FiUserCheck,
+} from "react-icons/fi";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002";
+const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+
+export default function ConsultRoomPage() {
+  const router = useRouter();
+  const { appointmentId } = router.query;
+
+  const [phase, setPhase] = useState("connecting"); // connecting | waiting | in_call | ended | error
+  const [error, setError] = useState(null);
+  const [role, setRole] = useState(null);
+  const [patientWaiting, setPatientWaiting] = useState(false);
+  const [micOn, setMicOn] = useState(true);
+  const [camOn, setCamOn] = useState(true);
+  const [messages, setMessages] = useState([]);
+  const [chatInput, setChatInput] = useState("");
+  const [notes, setNotes] = useState("");
+  const [savingNotes, setSavingNotes] = useState(false);
+
+  const socketRef = useRef(null);
+  const pcRef = useRef(null);
+  const localStreamRef = useRef(null);
+  const localVideoRef = useRef(null);
+  const remoteVideoRef = useRef(null);
+  const chatEndRef = useRef(null);
+
+  const cleanup = useCallback(() => {
+    pcRef.current?.close();
+    pcRef.current = null;
+    localStreamRef.current?.getTracks().forEach((t) => t.stop());
+    localStreamRef.current = null;
+    socketRef.current?.disconnect();
+    socketRef.current = null;
+  }, []);
+
+  const startWebRTC = useCallback(async (socket, isInitiator) => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      localStreamRef.current = stream;
+      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+
+      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+      pcRef.current = pc;
+      stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+
+      pc.ontrack = (e) => {
+        if (remoteVideoRef.current) remoteVideoRef.current.srcObject = e.streams[0];
+      };
+      pc.onicecandidate = (e) => {
+        if (e.candidate) socket.emit("webrtc-ice", e.candidate);
+      };
+
+      socket.on("webrtc-ice", async (candidate) => {
+        try { await pc.addIceCandidate(candidate); } catch (_) {}
+      });
+
+      if (isInitiator) {
+        socket.on("webrtc-answer", async (answer) => {
+          await pc.setRemoteDescription(answer);
+        });
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        socket.emit("webrtc-offer", offer);
+      } else {
+        socket.on("webrtc-offer", async (offer) => {
+          await pc.setRemoteDescription(offer);
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          socket.emit("webrtc-answer", answer);
+        });
+      }
+    } catch (err) {
+      toast.error("Camera/microphone access is required for the consultation");
+      setError("Could not access camera or microphone. Check browser permissions.");
+      setPhase("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!appointmentId) return;
+    const token = typeof window !== "undefined" ? localStorage.getItem("mv_token") : null;
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    const socket = io(API_URL, { path: "/telemed", auth: { token } });
+    socketRef.current = socket;
+
+    socket.on("connect_error", (err) => {
+      setError(err.message || "Could not connect to the consultation server");
+      setPhase("error");
+    });
+
+    socket.on("connect", () => {
+      socket.emit("join", { appointmentId }, (res) => {
+        if (res?.error) {
+          setError(res.error);
+          setPhase("error");
+          return;
+        }
+        setRole(res.role);
+        if (res.role === "doctor") {
+          setPatientWaiting(!!res.patientWaiting);
+          setPhase(res.admitted ? "in_call" : "waiting");
+          if (res.admitted) startWebRTC(socket, true);
+        } else {
+          setPhase(res.admitted ? "in_call" : "waiting");
+          if (res.admitted) startWebRTC(socket, false);
+        }
+      });
+    });
+
+    socket.on("patient-waiting", ({ patientName }) => {
+      setPatientWaiting(true);
+      toast(`${patientName} is in the waiting room`, { icon: "🪑" });
+    });
+
+    socket.on("admitted", () => {
+      setPhase("in_call");
+      // Doctor initiates the offer; patient answers
+      startWebRTC(socket, socket._role === "doctor");
+    });
+
+    socket.on("chat-message", (msg) => setMessages((m) => [...m, msg]));
+    socket.on("call-ended", () => {
+      toast("The consultation has ended");
+      setPhase("ended");
+      cleanup();
+    });
+    socket.on("peer-left", () => toast("The other participant left the call"));
+
+    return cleanup;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appointmentId]);
+
+  // socket._role mirror so the 'admitted' handler knows which side initiates
+  useEffect(() => {
+    if (socketRef.current) socketRef.current._role = role;
+  }, [role]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const toggleMic = () => {
+    const track = localStreamRef.current?.getAudioTracks()[0];
+    if (track) { track.enabled = !track.enabled; setMicOn(track.enabled); }
+  };
+  const toggleCam = () => {
+    const track = localStreamRef.current?.getVideoTracks()[0];
+    if (track) { track.enabled = !track.enabled; setCamOn(track.enabled); }
+  };
+
+  const sendChat = (e) => {
+    e.preventDefault();
+    const text = chatInput.trim();
+    if (!text) return;
+    socketRef.current?.emit("chat-message", { text });
+    setMessages((m) => [...m, { from: role, text, at: new Date().toISOString(), self: true }]);
+    setChatInput("");
+  };
+
+  const endCall = () => {
+    socketRef.current?.emit("end-call");
+    setPhase("ended");
+    cleanup();
+  };
+
+  const saveNotes = async () => {
+    if (!notes.trim()) return;
+    setSavingNotes(true);
+    try {
+      await apiClient.post("/consultations", { appointmentId, note: notes.trim() });
+      toast.success("Consultation note saved");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to save note");
+    } finally {
+      setSavingNotes(false);
+    }
+  };
+
+  return (
+    <>
+      <Head><title>Online Consultation — MediVault</title></Head>
+      <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+        {/* Header */}
+        <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
+          <p className="font-semibold">MediVault Teleconsultation</p>
+          <p className="text-xs text-gray-400">Appointment: {appointmentId}</p>
+        </div>
+
+        {phase === "connecting" && (
+          <div className="flex-1 flex items-center justify-center text-gray-400">Connecting…</div>
+        )}
+
+        {phase === "error" && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 px-4 text-center">
+            <p className="text-red-400 font-medium">{error}</p>
+            <button onClick={() => router.back()} className="px-4 py-2 bg-gray-800 rounded-lg text-sm">
+              Go back
+            </button>
+          </div>
+        )}
+
+        {phase === "waiting" && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 px-4 text-center">
+            {role === "doctor" ? (
+              <>
+                <p className="text-lg">
+                  {patientWaiting ? "Your patient is in the waiting room." : "Waiting for the patient to arrive…"}
+                </p>
+                <button
+                  onClick={() => socketRef.current?.emit("admit")}
+                  disabled={!patientWaiting}
+                  className="flex items-center gap-2 px-6 py-3 bg-teal-600 hover:bg-teal-500 disabled:opacity-40 rounded-xl font-medium"
+                >
+                  <FiUserCheck /> Admit patient & start consultation
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="animate-pulse text-5xl">🪑</div>
+                <p className="text-lg">You're in the waiting room.</p>
+                <p className="text-sm text-gray-400">The doctor will admit you shortly. Keep this page open.</p>
+              </>
+            )}
+          </div>
+        )}
+
+        {phase === "ended" && (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3">
+            <p className="text-lg">Consultation ended.</p>
+            <button
+              onClick={() => router.push(role === "doctor" ? "/doctor/appointments" : "/patient/appointments")}
+              className="px-4 py-2 bg-teal-600 rounded-lg text-sm"
+            >
+              Back to appointments
+            </button>
+          </div>
+        )}
+
+        {phase === "in_call" && (
+          <div className="flex-1 flex flex-col lg:flex-row gap-3 p-3 min-h-0">
+            {/* Video area */}
+            <div className="flex-1 relative rounded-2xl overflow-hidden bg-black min-h-[300px]">
+              <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-cover" />
+              <video
+                ref={localVideoRef} autoPlay playsInline muted
+                className="absolute bottom-3 right-3 w-32 sm:w-44 rounded-xl border border-gray-700 shadow-lg"
+              />
+              {/* Controls */}
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-3">
+                <button onClick={toggleMic} className={`p-3 rounded-full ${micOn ? "bg-gray-700" : "bg-red-600"}`}>
+                  {micOn ? <FiMic /> : <FiMicOff />}
+                </button>
+                <button onClick={toggleCam} className={`p-3 rounded-full ${camOn ? "bg-gray-700" : "bg-red-600"}`}>
+                  {camOn ? <FiVideo /> : <FiVideoOff />}
+                </button>
+                <button onClick={endCall} className="p-3 rounded-full bg-red-600">
+                  <FiPhoneOff />
+                </button>
+              </div>
+            </div>
+
+            {/* Side panel: chat + doctor notes */}
+            <div className="w-full lg:w-80 flex flex-col gap-3 min-h-0">
+              <div className="flex-1 flex flex-col bg-gray-900 rounded-2xl p-3 min-h-[200px]">
+                <p className="text-xs font-semibold text-gray-400 mb-2">IN-CALL CHAT</p>
+                <div className="flex-1 overflow-y-auto space-y-2 text-sm">
+                  {messages.map((m, i) => (
+                    <div key={i} className={`max-w-[85%] px-3 py-1.5 rounded-xl ${m.self ? "ml-auto bg-teal-700" : "bg-gray-800"}`}>
+                      {m.text}
+                    </div>
+                  ))}
+                  <div ref={chatEndRef} />
+                </div>
+                <form onSubmit={sendChat} className="mt-2 flex gap-2">
+                  <input
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Type a message…"
+                    className="flex-1 bg-gray-800 rounded-lg px-3 py-2 text-sm outline-none"
+                  />
+                  <button type="submit" className="p-2 bg-teal-600 rounded-lg"><FiSend /></button>
+                </form>
+              </div>
+
+              {role === "doctor" && (
+                <div className="bg-gray-900 rounded-2xl p-3">
+                  <p className="text-xs font-semibold text-gray-400 mb-2">CONSULTATION NOTES</p>
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    rows={4}
+                    placeholder="Clinical notes for this consultation…"
+                    className="w-full bg-gray-800 rounded-lg p-2 text-sm outline-none resize-none"
+                  />
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      onClick={saveNotes}
+                      disabled={savingNotes || !notes.trim()}
+                      className="flex-1 px-3 py-2 bg-teal-600 disabled:opacity-40 rounded-lg text-sm font-medium"
+                    >
+                      {savingNotes ? "Saving…" : "Save note"}
+                    </button>
+                    <button
+                      onClick={() => window.open(`/doctor/prescribe?appointmentId=${appointmentId}`, "_blank")}
+                      className="flex-1 px-3 py-2 bg-indigo-600 rounded-lg text-sm font-medium"
+                    >
+                      Prescribe
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

@@ -65,6 +65,18 @@ const getStatusBadgeClass = (status) => {
   }
 };
 
+const formatWorkingHours = (wh) => {
+  if (!wh || typeof wh !== "object") return null;
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const open = days.filter(d => wh[d] && wh[d].open);
+  if (!open.length) return "Closed";
+  const first = wh[open[0]];
+  const sameRange = open.every(d => wh[d].start === first.start && wh[d].end === first.end);
+  return sameRange
+    ? `${open.join(", ")} · ${first.start}–${first.end}`
+    : open.map(d => `${d} ${wh[d].start}–${wh[d].end}`).join(", ");
+};
+
 const getStatusIcon = (status) => {
   switch (status) {
     case "approved":
@@ -282,7 +294,7 @@ const HospitalDetailModal = ({
                     {[
                       ["Email", hospital.email],
                       ["Phone", hospital.phone ? `+91 ${hospital.phone}` : "—"],
-                      ["Working Hours", hospital.workingHours],
+                      ["Working Hours", formatWorkingHours(hospital.workingHours)],
                     ].map(([label, value]) => (
                       <div key={label} className="flex justify-between items-center p-3 bg-white rounded-xl border border-blue-200 shadow-sm">
                         <span className="text-gray-600 font-medium text-sm">{label}:</span>

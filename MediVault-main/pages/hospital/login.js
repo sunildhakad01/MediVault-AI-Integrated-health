@@ -35,16 +35,19 @@ export default function HospitalLoginPage() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/hospital/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), pin }),
-      });
+      const apiClient = (await import('../../utils/api')).default;
+      let data;
+      try {
+        const res = await apiClient.post('/auth/login', { identifier: email.trim(), pin });
+        data = res.data;
+      } catch (err) {
+        toast.error(err.response?.data?.message || 'Login failed. Check your credentials.');
+        setPin('');
+        return;
+      }
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        toast.error(data.message || 'Login failed. Check your credentials.');
+      if (data.user?.userType !== 'hospital_admin' && data.user?.userType !== 'hospital') {
+        toast.error('This login is for hospital administrators only');
         setPin('');
         return;
       }

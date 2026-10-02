@@ -308,6 +308,7 @@ export default function PatientBookAppointment() {
   const [selectedDoctor, setSelectedDoctor] = useState(null);
   const [appointmentDate, setAppointmentDate] = useState("");
   const [selectedSlot, setSelectedSlot] = useState("");
+  const [consultationType, setConsultationType] = useState("in_person");
   const [reason, setReason] = useState("");
   const [booking, setBooking] = useState(false);
   const [bookingError, setBookingError] = useState(null);
@@ -387,6 +388,7 @@ export default function PatientBookAppointment() {
         slotStart: selectedSlot,
         slotEnd: addMinutes(selectedSlot, 30),
         reason: reason.trim(),
+        consultationType,
       };
       if (selectedDoctor.hospitalId) payload.hospitalId = selectedDoctor.hospitalId;
 
@@ -572,6 +574,41 @@ export default function PatientBookAppointment() {
             <FiCalendar className="h-5 w-5 text-cyan-500" />
             Book Appointment
           </h2>
+
+          {/* Consultation mode */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Consultation Mode <span className="text-red-500">*</span>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setConsultationType("in_person")}
+                className={`px-4 py-3 rounded-xl border text-sm font-medium transition-colors ${
+                  consultationType === "in_person"
+                    ? "border-cyan-500 bg-cyan-50 text-cyan-700"
+                    : "border-gray-200 text-gray-600 hover:border-gray-300"
+                }`}
+              >
+                🏥 In-person visit
+              </button>
+              <button
+                type="button"
+                onClick={() => setConsultationType("online")}
+                disabled={selectedDoctor?.offersOnlineConsult === false}
+                className={`px-4 py-3 rounded-xl border text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                  consultationType === "online"
+                    ? "border-cyan-500 bg-cyan-50 text-cyan-700"
+                    : "border-gray-200 text-gray-600 hover:border-gray-300"
+                }`}
+              >
+                💻 Online consultation
+              </button>
+            </div>
+            {selectedDoctor?.offersOnlineConsult === false && (
+              <p className="mt-1 text-xs text-gray-400">This doctor offers in-person visits only.</p>
+            )}
+          </div>
 
           {/* Date picker */}
           <div>

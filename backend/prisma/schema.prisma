@@ -19,8 +19,8 @@ enum UserType {
 }
 
 enum PinLength {
-  FOUR  @map("4")
-  SIX   @map("6")
+  FOUR @map("4")
+  SIX  @map("6")
 }
 
 enum DoctorStatus {
@@ -88,62 +88,62 @@ enum BedStatus {
 // ── Core Auth Models ──────────────────────────────────────────────────────────
 
 model User {
-  userId               String    @id @default(cuid())
-  mobile               String?   @unique
-  email                String?   @unique
-  isMobileVerified     Boolean   @default(false)
-  isEmailVerified      Boolean   @default(false)
-  pinHash              String
-  pinSalt              String
-  pinLength            String    @default("6")
-  userType             UserType  @default(patient)
-  role                 String?
-  hospital             String?
-  department           String?
-  firstName            String?
-  lastName             String?
-  licenseNumber        String?
-  fabricCertPath       String?
-  fabricMSPID          String?
-  fabricUserId         String?
-  abhaId               String?   @unique
-  abhaVerified         Boolean   @default(false)
-  failedLoginAttempts  Int       @default(0)
-  lockedUntil          DateTime?
-  lastLoginAt          DateTime?
-  lastLoginIP          String?
-  registeredDevices    Json?
-  isActive             Boolean   @default(true)
-  isBlocked            Boolean   @default(false)
-  metadata             Json?
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  userId              String    @id @default(cuid())
+  mobile              String?   @unique
+  email               String?   @unique
+  isMobileVerified    Boolean   @default(false)
+  isEmailVerified     Boolean   @default(false)
+  pinHash             String
+  pinSalt             String
+  pinLength           String    @default("6")
+  userType            UserType  @default(patient)
+  role                String?
+  hospital            String?
+  department          String?
+  firstName           String?
+  lastName            String?
+  licenseNumber       String?
+  fabricCertPath      String?
+  fabricMSPID         String?
+  fabricUserId        String?
+  abhaId              String?   @unique
+  abhaVerified        Boolean   @default(false)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  lastLoginIP         String?
+  registeredDevices   Json?
+  isActive            Boolean   @default(true)
+  isBlocked           Boolean   @default(false)
+  metadata            Json?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
-  otpLogs          OtpLog[]
-  loginHistory     LoginHistory[]
-  notifications    Notification[]
-  patient          Patient?
-  doctor           Doctor?
-  hospitalStaff    HospitalStaff[]
-  auditLogs        AdminAuditLog[]
+  otpLogs       OtpLog[]
+  loginHistory  LoginHistory[]
+  notifications Notification[]
+  patient       Patient?
+  doctor        Doctor?
+  hospitalStaff HospitalStaff[]
+  auditLogs     AdminAuditLog[]
 
   @@map("users")
 }
 
 model OtpLog {
-  id           Int       @id @default(autoincrement())
-  identifier   String
-  sessionId    String    @unique @default(cuid())
-  otpHash      String
-  type         String
-  attempts     Int       @default(0)
-  isUsed       Boolean   @default(false)
-  verifiedAt   DateTime?
-  expiresAt    DateTime
-  createdAt    DateTime  @default(now())
+  id         Int       @id @default(autoincrement())
+  identifier String
+  sessionId  String    @unique @default(cuid())
+  otpHash    String
+  type       String
+  attempts   Int       @default(0)
+  isUsed     Boolean   @default(false)
+  verifiedAt DateTime?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
 
-  user         User?     @relation(fields: [userId], references: [userId], onDelete: SetNull)
-  userId       String?
+  user   User?   @relation(fields: [userId], references: [userId], onDelete: SetNull)
+  userId String?
 
   @@map("otp_logs")
 }
@@ -159,7 +159,7 @@ model LoginHistory {
   failureReason     String?
   createdAt         DateTime @default(now())
 
-  user              User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
   @@map("login_history")
 }
@@ -167,51 +167,51 @@ model LoginHistory {
 // ── Hospital ──────────────────────────────────────────────────────────────────
 
 model Hospital {
-  id                  String         @id @default(cuid())
-  name                String
-  hospitalType        String?
-  addressLine1        String         @default("")
-  addressLine2        String?
-  city                String         @default("")
-  state               String         @default("")
-  pincode             String         @default("")
-  phone               String         @default("")
-  altPhone            String?
-  emergencyPhone      String?
-  email               String         @unique
-  website             String?
-  registrationNumber  String         @unique
-  licenseNumber       String?
-  gstin               String?
-  yearEstablished     Int?
-  numberOfBeds        Int?
-  landmark            String?
-  googleMapsLink      String?
-  workingHours        Json?
-  emergencyAvailable  Boolean        @default(false)
-  specialisations     String[]
-  documents           Json?
-  status              HospitalStatus @default(pending)
-  logoUrl             String?
-  adminUserId         String?
-  adminName           String?
-  adminEmail          String?
-  adminPhone          String?
-  rejectionReason     String?
-  suspensionReason    String?
-  verifiedAt          DateTime?
-  submittedAt         DateTime?
-  verifiedByAdminId   String?
-  isActive            Boolean        @default(true)
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  id                 String         @id @default(cuid())
+  name               String
+  hospitalType       String?
+  addressLine1       String         @default("")
+  addressLine2       String?
+  city               String         @default("")
+  state              String         @default("")
+  pincode            String         @default("")
+  phone              String         @default("")
+  altPhone           String?
+  emergencyPhone     String?
+  email              String         @unique
+  website            String?
+  registrationNumber String         @unique
+  licenseNumber      String?
+  gstin              String?
+  yearEstablished    Int?
+  numberOfBeds       Int?
+  landmark           String?
+  googleMapsLink     String?
+  workingHours       Json?
+  emergencyAvailable Boolean        @default(false)
+  specialisations    String[]
+  documents          Json?
+  status             HospitalStatus @default(pending)
+  logoUrl            String?
+  adminUserId        String?
+  adminName          String?
+  adminEmail         String?
+  adminPhone         String?
+  rejectionReason    String?
+  suspensionReason   String?
+  verifiedAt         DateTime?
+  submittedAt        DateTime?
+  verifiedByAdminId  String?
+  isActive           Boolean        @default(true)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
-  doctors       Doctor[]
-  appointments  Appointment[]
-  departments   HospitalDepartment[]
-  invites       DoctorInvite[]
-  staff         HospitalStaff[]
-  wards         Ward[]
+  doctors      Doctor[]
+  appointments Appointment[]
+  departments  HospitalDepartment[]
+  invites      DoctorInvite[]
+  staff        HospitalStaff[]
+  wards        Ward[]
 
   @@map("hospitals")
 }
@@ -219,59 +219,63 @@ model Hospital {
 // ── Doctor ────────────────────────────────────────────────────────────────────
 
 model Doctor {
-  id                      String       @id @default(cuid())
-  userId                  String?      @unique
-  fullName                String
-  email                   String
-  phone                   String       @default("")
-  gender                  String?
-  dateOfBirth             String?
-  specialization          String?
-  degree                  String?
-  medicalCouncilRegNo     String?
-  medicalCouncil          String?
-  experienceYears         Int          @default(0)
-  consultationFee         Float        @default(0)
-  doctorType              String?
-  hospitalId              String?
-  department              String?
-  designation             String?
-  joiningDate             String?
-  clinicName              String?
-  clinicAddress           String?
-  clinicCity              String?
-  clinicState             String?
-  clinicPincode           String?
-  clinicPhone             String?
-  serviceAreas            String[]
-  availableForHomeVisits  Boolean      @default(false)
-  languagesSpoken         String[]
-  bio                     String?
-  documents               Json?
-  profilePhotoUrl         String?
-  digitalSignatureUrl     String?
-  status                  DoctorStatus @default(pending_hospital)
-  isApproved              Boolean      @default(false)
-  isActive                Boolean      @default(true)
-  verifiedBy              String?
-  verifiedById            String?
-  verifiedAt              DateTime?
-  rejectionReason         String?
-  suspensionReason        String?
-  forceSuspendedByAdmin   Boolean      @default(false)
-  accountCreatedBy        String?
-  fabricTxId              String?
-  appointmentCount        Int          @default(0)
-  successfulTreatmentCount Int         @default(0)
-  source                  String?      @default("self")
-  createdAt               DateTime     @default(now())
-  updatedAt               DateTime     @updatedAt
+  id                       String       @id @default(cuid())
+  userId                   String?      @unique
+  fullName                 String
+  email                    String
+  phone                    String       @default("")
+  gender                   String?
+  dateOfBirth              String?
+  specialization           String?
+  degree                   String?
+  medicalCouncilRegNo      String?
+  medicalCouncil           String?
+  experienceYears          Int          @default(0)
+  consultationFee          Float        @default(0)
+  doctorType               String?
+  hospitalId               String?
+  department               String?
+  designation              String?
+  joiningDate              String?
+  clinicName               String?
+  clinicAddress            String?
+  clinicCity               String?
+  clinicState              String?
+  clinicPincode            String?
+  clinicPhone              String?
+  serviceAreas             String[]
+  availableForHomeVisits   Boolean      @default(false)
+  languagesSpoken          String[]
+  bio                      String?
+  documents                Json?
+  profilePhotoUrl          String?
+  digitalSignatureUrl      String?
+  status                   DoctorStatus @default(pending_hospital)
+  isApproved               Boolean      @default(false)
+  isActive                 Boolean      @default(true)
+  verifiedBy               String?
+  verifiedById             String?
+  verifiedAt               DateTime?
+  rejectionReason          String?
+  suspensionReason         String?
+  forceSuspendedByAdmin    Boolean      @default(false)
+  accountCreatedBy         String?
+  fabricTxId               String?
+  appointmentCount         Int          @default(0)
+  successfulTreatmentCount Int          @default(0)
+  averageRating            Float        @default(0)
+  ratingCount              Int          @default(0)
+  offersOnlineConsult      Boolean      @default(true)
+  source                   String?      @default("self")
+  createdAt                DateTime     @default(now())
+  updatedAt                DateTime     @updatedAt
 
-  user         User?         @relation(fields: [userId], references: [userId], onDelete: SetNull)
-  hospital     Hospital?     @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+  user         User?                @relation(fields: [userId], references: [userId], onDelete: SetNull)
+  hospital     Hospital?            @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
   appointments Appointment[]
   availability DoctorAvailability[]
   leaves       DoctorLeave[]
+  ratings      Rating[]
 
   @@map("doctors")
 }
@@ -279,11 +283,11 @@ model Doctor {
 // ── Patient ───────────────────────────────────────────────────────────────────
 
 model Patient {
-  id               String  @id @default(cuid())
-  userId           String? @unique
-  uniquePatientId  String? @unique
+  id               String   @id @default(cuid())
+  userId           String?  @unique
+  uniquePatientId  String?  @unique
   fullName         String
-  phone            String  @default("")
+  phone            String   @default("")
   alternatePhone   String?
   email            String?
   dob              String?
@@ -295,18 +299,24 @@ model Patient {
   pincode          String?
   aadhaarLast4     String?
   emergencyContact Json?
+  // Optional health info: height, weight, allergies[], chronicConditions[],
+  // currentMedications[], familyHistory, lifestyle{smoking,alcohol}, insurance{}
+  healthInfo       Json?
   profilePhotoUrl  String?
   isActive         Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  user              User?               @relation(fields: [userId], references: [userId], onDelete: SetNull)
-  appointments      Appointment[]
-  prescriptions     Prescription[]
-  labOrders         LabOrder[]
-  labReports        LabReport[]
-  invoices          Invoice[]
+  user                User?                @relation(fields: [userId], references: [userId], onDelete: SetNull)
+  appointments        Appointment[]
+  prescriptions       Prescription[]
+  labOrders           LabOrder[]
+  labReports          LabReport[]
+  invoices            Invoice[]
   medicationReminders MedicationReminder[]
+  consents            Consent[]
+  ratings             Rating[]
+  MedicalRecord       MedicalRecord[]
 
   @@map("patients")
 }
@@ -314,36 +324,38 @@ model Patient {
 // ── Appointment ───────────────────────────────────────────────────────────────
 
 model Appointment {
-  id                  String            @id @default(cuid())
-  patientId           String
-  doctorId            String
-  hospitalId          String?
-  appointmentDate     String
-  slotStart           String?
-  slotEnd             String?
-  tokenNumber         Int               @default(0)
-  reason              String?
-  condition           String?
-  message             String?
-  patientName         String?
-  patientPhone        String?
-  patientEmail        String?
-  status              AppointmentStatus @default(scheduled)
-  notes               Json?
-  cancelledBy         String?
-  cancellationReason  String?
-  consultationNote    String?
-  fabricTxId          String?
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
+  id                 String            @id @default(cuid())
+  patientId          String
+  doctorId           String
+  hospitalId         String?
+  appointmentDate    String
+  slotStart          String?
+  slotEnd            String?
+  tokenNumber        Int               @default(0)
+  consultationType   String            @default("in_person") // in_person | online
+  reason             String?
+  condition          String?
+  message            String?
+  patientName        String?
+  patientPhone       String?
+  patientEmail       String?
+  status             AppointmentStatus @default(scheduled)
+  notes              Json?
+  cancelledBy        String?
+  cancellationReason String?
+  consultationNote   String?
+  fabricTxId         String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
-  patient          Patient?          @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  doctor           Doctor?           @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  hospital         Hospital?         @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
-  prescription     Prescription?
-  labOrder         LabOrder?
+  patient           Patient?          @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor            Doctor?           @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  hospital          Hospital?         @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+  prescription      Prescription?
+  labOrder          LabOrder?
   consultationNote_ ConsultationNote?
-  invoice          Invoice?
+  invoice           Invoice?
+  rating            Rating?
 
   @@map("appointments")
 }
@@ -359,6 +371,8 @@ model Prescription {
   medicines           Json?
   specialInstructions String?
   followUpDate        String?
+  handwrittenCid      String? // IPFS CID of e-pen/stylus handwritten prescription image
+  handwrittenUrl      String?
   fabricTxId          String?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
@@ -370,18 +384,18 @@ model Prescription {
 }
 
 model LabOrder {
-  id             String   @id @default(cuid())
-  patientId      String
-  doctorId       String?
-  appointmentId  String?  @unique
-  hospitalId     String?
-  tests          Json?
-  urgency        String?
-  clinicalNotes  String?
-  fastingRequired Boolean @default(false)
-  status         String   @default("pending")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              String   @id @default(cuid())
+  patientId       String
+  doctorId        String?
+  appointmentId   String?  @unique
+  hospitalId      String?
+  tests           Json?
+  urgency         String?
+  clinicalNotes   String?
+  fastingRequired Boolean  @default(false)
+  status          String   @default("pending")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   patient     Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
   appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
@@ -391,39 +405,39 @@ model LabOrder {
 }
 
 model LabReport {
-  id           String   @id @default(cuid())
-  labOrderId   String?
-  patientId    String
-  uploadedBy   String?
-  hospitalId   String?
-  ipfsCid      String?
-  pinataUrl    String?
-  reportDate   String?
-  testName     String?
-  fabricTxId   String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id         String   @id @default(cuid())
+  labOrderId String?
+  patientId  String
+  uploadedBy String?
+  hospitalId String?
+  ipfsCid    String?
+  pinataUrl  String?
+  reportDate String?
+  testName   String?
+  fabricTxId String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  labOrder  LabOrder? @relation(fields: [labOrderId], references: [id], onDelete: SetNull)
-  patient   Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  labOrder LabOrder? @relation(fields: [labOrderId], references: [id], onDelete: SetNull)
+  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
   @@map("lab_reports")
 }
 
 model ConsultationNote {
-  id                   String   @id @default(uuid())
-  appointmentId        String   @unique
-  patientId            String
-  doctorId             String
-  chiefComplaint       String?
-  examinationFindings  String?
-  diagnosis            String?
-  treatmentPlan        String?
-  followUpDate         String?
-  referral             String?
-  fabricTxId           String?
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id                  String   @id @default(uuid())
+  appointmentId       String   @unique
+  patientId           String
+  doctorId            String
+  chiefComplaint      String?
+  examinationFindings String?
+  diagnosis           String?
+  treatmentPlan       String?
+  followUpDate        String?
+  referral            String?
+  fabricTxId          String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
 
@@ -500,19 +514,19 @@ model MedicationReminder {
 // ── Fabric / Audit ────────────────────────────────────────────────────────────
 
 model FabricPendingQueue {
-  id               String            @id @default(uuid())
-  channel          String?
-  chaincode        String?
-  functionName     String
-  args             Json?
-  initiatedById    String?
-  initiatedByRole  String?
-  status           FabricQueueStatus @default(pending)
-  retryCount       Int               @default(0)
-  lastError        String?
-  lastAttemptedAt  DateTime?
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id              String            @id @default(uuid())
+  channel         String?
+  chaincode       String?
+  functionName    String
+  args            Json?
+  initiatedById   String?
+  initiatedByRole String?
+  status          FabricQueueStatus @default(pending)
+  retryCount      Int               @default(0)
+  lastError       String?
+  lastAttemptedAt DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   @@map("fabric_pending_queue")
 }
@@ -599,14 +613,14 @@ model HospitalStaff {
 // ── Availability ──────────────────────────────────────────────────────────────
 
 model DoctorAvailability {
-  id                  String  @id @default(uuid())
+  id                  String   @id @default(uuid())
   doctorId            String
   dayOfWeek           Int
-  isActive            Boolean @default(true)
+  isActive            Boolean  @default(true)
   startTime           String
   endTime             String
-  slotDurationMinutes Int     @default(30)
-  maxPatients         Int     @default(20)
+  slotDurationMinutes Int      @default(30)
+  maxPatients         Int      @default(20)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
@@ -721,4 +735,114 @@ model Bed {
 
   @@unique([wardId, bedNumber])
   @@map("beds")
+}
+
+// ── Consent (DB mirror; Fabric consent channel is the audit source of truth) ──
+
+enum ConsentStatus {
+  active
+  revoked
+}
+
+model Consent {
+  id            String        @id @default(cuid())
+  patientId     String
+  grantedTo     String // userId of the doctor (or entity) receiving access
+  grantedToType String        @default("doctor")
+  consentType   String        @default("data_sharing")
+  status        ConsentStatus @default(active)
+  grantedAt     DateTime      @default(now())
+  revokedAt     DateTime?
+  expiresAt     DateTime?
+  fabricTxId    String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, grantedTo, consentType])
+  @@index([grantedTo, status])
+  @@map("consents")
+}
+
+// ── Records Vault (patient self-uploaded documents) ──────────────────────────
+
+model MedicalRecord {
+  id         String   @id @default(cuid())
+  patientId  String
+  title      String
+  category   String   @default("other") // report | prescription | scan | insurance | other
+  cid        String // IPFS CID (PHI lives only on IPFS)
+  url        String
+  sha256     String // integrity hash, anchored to Fabric
+  size       Int      @default(0)
+  mimeType   String?
+  uploadedBy String? // userId of uploader
+  fabricTxId String?
+  createdAt  DateTime @default(now())
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@map("medical_records")
+}
+
+// ── Ratings ───────────────────────────────────────────────────────────────────
+
+model Rating {
+  id            String   @id @default(cuid())
+  patientId     String
+  doctorId      String
+  appointmentId String   @unique
+  stars         Int // 1..5, validated in route
+  review        String?
+  createdAt     DateTime @default(now())
+
+  patient     Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor      Doctor      @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([doctorId])
+  @@map("ratings")
+}
+
+// ── Insurance / TPA claims (hospital billing) ────────────────────────────────
+
+model InsuranceClaim {
+  id             String    @id @default(cuid())
+  hospitalId     String
+  patientId      String?
+  invoiceId      String?   @unique
+  tpaName        String
+  policyNumber   String
+  claimAmount    Float
+  approvedAmount Float?
+  status         String    @default("draft") // draft|submitted|in_review|approved|partially_approved|rejected|settled
+  remarks        String?
+  submittedAt    DateTime?
+  settledAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([hospitalId, status])
+  @@map("insurance_claims")
+}
+
+// ── Pharmacy inventory (hospital basics) ─────────────────────────────────────
+
+model PharmacyItem {
+  id           String    @id @default(cuid())
+  hospitalId   String
+  name         String
+  category     String    @default("medicine") // medicine|consumable|equipment
+  batchNumber  String?
+  expiryDate   DateTime?
+  quantity     Int       @default(0)
+  reorderLevel Int       @default(10)
+  unitPrice    Float     @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([hospitalId])
+  @@map("pharmacy_items")
 }

@@ -73,6 +73,88 @@ const StatusBadge = ({ status }) => {
   );
 };
 
+// ─── Clinical Summary (consent-gated, with flags) ────────────────────────────
+
+const ClinicalSummaryPanel = ({ patientId }) => {
+  const [state, setState] = useState({ loading: false, data: null, error: null, needsConsent: false });
+
+  const fetchSummary = async () => {
+    setState({ loading: true, data: null, error: null, needsConsent: false });
+    try {
+      const { data } = await apiClient.get(`/consents/summary/${patientId}`);
+      setState({ loading: false, data: data.data, error: null, needsConsent: false });
+    } catch (err) {
+      const needsConsent = err.response?.data?.code === "CONSENT_REQUIRED";
+      setState({
+        loading: false, data: null, needsConsent,
+        error: needsConsent ? null : (err.response?.data?.error || "Failed to load summary"),
+      });
+    }
+  };
+
+  const flagCls = {
+    critical: "bg-red-50 text-red-700 border-red-200",
+    warning: "bg-amber-50 text-amber-700 border-amber-200",
+    info: "bg-blue-50 text-blue-700 border-blue-200",
+  };
+
+  return (
+    <div className="px-6 py-4 border-b border-gray-100">
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Clinical Summary</p>
+        <button
+          onClick={fetchSummary}
+          disabled={state.loading}
+          className="px-3 py-1.5 text-xs font-medium bg-teal-600 text-white rounded-lg disabled:opacity-50"
+        >
+          {state.loading ? "Loading…" : state.data ? "Refresh" : "🧠 Load summary"}
+        </button>
+      </div>
+
+      {state.needsConsent && (
+        <p className="text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+          🔒 Patient consent required. Ask the patient to grant you access from their Consent Control page.
+        </p>
+      )}
+      {state.error && <p className="text-sm text-red-500">{state.error}</p>}
+
+      {state.data && (
+        <div className="space-y-3 text-sm">
+          {state.data.flags?.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {state.data.flags.map((f, i) => (
+                <span key={i} className={`text-xs font-medium px-2.5 py-1 rounded-full border ${flagCls[f.level] || flagCls.info}`}>
+                  {f.level === "critical" ? "⚠️ " : ""}{f.label}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-gray-400">No clinical flags on record.</p>
+          )}
+          <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
+            <p>Blood group: <span className="font-semibold">{state.data.patient?.bloodGroup || "—"}</span></p>
+            <p>Height/Weight: <span className="font-semibold">{state.data.patient?.height || "—"} / {state.data.patient?.weight || "—"}</span></p>
+            <p>Recent visits: <span className="font-semibold">{state.data.recentAppointments?.length || 0}</span></p>
+            <p>Vault records: <span className="font-semibold">{state.data.vaultRecords?.length || 0}</span></p>
+          </div>
+          {state.data.recentPrescriptions?.length > 0 && (
+            <div>
+              <p className="text-xs font-semibold text-gray-500 mb-1">Recent prescriptions</p>
+              <ul className="text-xs text-gray-600 space-y-0.5">
+                {state.data.recentPrescriptions.slice(0, 3).map((p) => (
+                  <li key={p.id} className="truncate">
+                    {p.id} — {Array.isArray(p.medicines) ? p.medicines.map((m) => m.name).join(", ") : "handwritten"}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 // ─── Patient Detail Panel ────────────────────────────────────────────────────
 
 const PatientDetailPanel = ({ patient, onClose }) => {
@@ -137,6 +219,9 @@ const PatientDetailPanel = ({ patient, onClose }) => {
             <FiX className="h-5 w-5" />
           </button>
         </div>
+
+        {/* Clinical summary (consent-gated) */}
+        <ClinicalSummaryPanel patientId={patient.patientId} />
 
         {/* Contact info strip */}
         {(patientPhone || patientEmail) && (

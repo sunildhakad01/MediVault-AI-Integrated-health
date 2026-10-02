@@ -1,9 +1,10 @@
 const { verifyToken } = require('../utils/jwt.util');
+const { isTokenBlacklisted } = require('../utils/tokenBlacklist.util');
 
 /**
- * Verify JWT and attach decoded payload to req.user.
+ * Verify JWT (signature + Redis revocation list) and attach payload to req.user.
  */
-const authenticate = (req, res, next) => {
+const authenticate = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, message: 'Authorization header missing' });
@@ -11,7 +12,12 @@ const authenticate = (req, res, next) => {
 
   const token = authHeader.replace('Bearer ', '').trim();
   try {
-    req.user = verifyToken(token);
+    const decoded = verifyToken(token);
+    if (await isTokenBlacklisted(decoded, token)) {
+      return res.status(401).json({ success: false, message: 'Token has been revoked' });
+    }
+    req.user = decoded;
+    req.token = token;
     next();
   } catch (err) {
     const message = err.name === 'TokenExpiredError' ? 'Token has expired' : 'Invalid token';

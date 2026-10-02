@@ -1,0 +1,17 @@
+diff --git a/node_modules/next/dist/lib/flat-readdir.js b/node_modules/next/dist/lib/flat-readdir.js
+index 0bbe00f..8031ad8 100644
+--- a/node_modules/next/dist/lib/flat-readdir.js
++++ b/node_modules/next/dist/lib/flat-readdir.js
+@@ -21,8 +21,11 @@ async function flatReaddir(dir, includes) {
+     for await (const part of dirents){
+         let shouldOmit = part.isDirectory() || !includes.some((include)=>include.test(part.name));
+         if (part.isSymbolicLink()) {
++            // PATCHED: keep the name filter for symlinks. OneDrive cloud-placeholder
++            // files report as symlinks on Windows; the original code included every
++            // root-level placeholder (.gitignore, configs) as a page, breaking builds.
+             const stats = await _promises.default.stat((0, _path.join)(dir, part.name));
+-            shouldOmit = stats.isDirectory();
++            shouldOmit = stats.isDirectory() || !includes.some((include)=>include.test(part.name));
+         }
+         if (!shouldOmit) {
+             result.push((0, _path.join)(dir, part.name));

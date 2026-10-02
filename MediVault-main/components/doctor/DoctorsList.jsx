@@ -109,6 +109,8 @@ const DoctorCard = ({
           ? doctor.languagesSpoken.join(', ')
           : (doctor.languagesSpoken || ''),
         availableHours: '9:00 AM – 5:00 PM',
+        averageRating: doctor.averageRating ?? 0,
+        ratingCount: doctor.ratingCount ?? 0,
       });
       return;
     }
@@ -357,6 +359,20 @@ const DoctorCard = ({
               </div>
             )}
 
+            {doctorData?.ratingCount > 0 && (
+              <div className="flex items-center p-3 bg-gradient-to-r from-amber-50 to-yellow-50 rounded-lg border border-amber-200">
+                <span className="text-lg text-amber-400 mr-3">★</span>
+                <div>
+                  <span className="text-sm font-bold text-amber-800">
+                    {Number(doctorData.averageRating).toFixed(1)} / 5
+                  </span>
+                  <p className="text-xs text-amber-600">
+                    {doctorData.ratingCount} patient rating{doctorData.ratingCount !== 1 ? "s" : ""}
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center p-3 bg-gradient-to-r from-gray-50 to-slate-50 rounded-lg border border-gray-200">
               <div className="p-2 bg-gradient-to-r from-gray-500 to-slate-500 rounded-lg mr-3">
                 <MdBiotech className="h-4 w-4 text-white" />
@@ -454,6 +470,8 @@ const DoctorProfileModal = ({ doctor, isOpen, onClose }) => {
           ? doctor.languagesSpoken.join(', ')
           : (doctor.languagesSpoken || ''),
         availableHours: '9:00 AM – 5:00 PM',
+        averageRating: doctor.averageRating ?? 0,
+        ratingCount: doctor.ratingCount ?? 0,
       });
       return;
     }

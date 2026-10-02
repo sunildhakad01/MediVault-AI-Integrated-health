@@ -2,6 +2,7 @@ const router = require('express').Router();
 const { v4: uuidv4 } = require('uuid');
 const prisma = require('../config/prisma');
 const { authenticate } = require('../middlewares/auth.middleware');
+const { requireConsent } = require('../middlewares/consent.middleware');
 const { submitFabric } = require('../services/fabricQueue.service');
 const { notify } = require('../services/notification.service');
 const logger = require('../utils/logger.util');
@@ -87,7 +88,7 @@ router.post('/reports', authenticate, async (req, res) => {
 });
 
 // GET /api/lab/orders/patient/:patientId — must be before /orders/:id
-router.get('/orders/patient/:patientId', authenticate, async (req, res) => {
+router.get('/orders/patient/:patientId', authenticate, requireConsent('patientId'), async (req, res) => {
   try {
     const orders = await prisma.labOrder.findMany({
       where: { patientId: req.params.patientId },
@@ -127,7 +128,7 @@ router.put('/orders/:id/status', authenticate, async (req, res) => {
 });
 
 // GET /api/lab/reports/patient/:patientId — must be before /reports/:id
-router.get('/reports/patient/:patientId', authenticate, async (req, res) => {
+router.get('/reports/patient/:patientId', authenticate, requireConsent('patientId'), async (req, res) => {
   try {
     const reports = await prisma.labReport.findMany({
       where: { patientId: req.params.patientId },

@@ -8,6 +8,7 @@ import { MdMedicalServices } from "react-icons/md";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";
 import DoctorSignaturePad from "./DoctorSignaturePad";
+import HandwrittenRxPad from "./HandwrittenRxPad";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const COMMON_DRUGS = [
@@ -294,9 +295,49 @@ export default function DoctorPrescribeMedicine() {
     if (q.patientGender) setPatientGender(q.patientGender);
     if (q.patientBlood) setPatientBlood(q.patientBlood);
   }, [router.isReady, router.query]);
+
+  // Patients this doctor has seen — used to auto-fetch the patient ID by name
+  const [patients, setPatients] = useState([]);
+  useEffect(() => {
+    if (!doctor.id) return;
+    apiClient
+      .get(`/doctor/${doctor.id}/patients`)
+      .then((res) => setPatients(res?.data?.data || []))
+      .catch(() => {});
+  }, [doctor.id]);
+
+  function ageFromDob(dob) {
+    if (!dob) return "";
+    const d = new Date(dob);
+    if (isNaN(d.getTime())) return "";
+    const age = Math.floor((Date.now() - d.getTime()) / (365.25 * 24 * 3600 * 1000));
+    return age > 0 && age < 150 ? String(age) : "";
+  }
+
+  // Auto-fill the patient ID + demographics when a known patient name is selected
+  function handlePatientNameChange(value) {
+    setPatientName(value);
+    const match = patients.find(
+      (p) => (p.fullName || "").toLowerCase() === value.trim().toLowerCase(),
+    );
+    if (match) {
+      setPatientId(match.uniquePatientId || match.id || "");
+      if (match.gender) setPatientGender(match.gender);
+      if (match.bloodGroup) setPatientBlood(match.bloodGroup);
+      const age = ageFromDob(match.dob);
+      if (age) setPatientAge(age);
+      setPrefilled(true);
+    }
+  }
+
   const [medicines, setMedicines] = useState([EMPTY_MEDICINE()]);
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [followUpDate, setFollowUpDate] = useState("");
+
+  // e-pen handwritten mode
+  const [rxMode, setRxMode] = useState("typed"); // typed | handwritten
+  const [handwrittenImage, setHandwrittenImage] = useState(null);
+  const [showRxPad, setShowRxPad] = useState(false);
 
   // UI state
   const [loading, setLoading] = useState(false);
@@ -326,8 +367,13 @@ export default function DoctorPrescribeMedicine() {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!patientId.trim()) { toast.error("Patient ID is required."); return; }
-    const filledMedicines = medicines.filter((m) => m.name.trim());
-    if (filledMedicines.length === 0) { toast.error("Add at least one medicine with a name."); return; }
+    const filledMedicines = rxMode === "typed" ? medicines.filter((m) => m.name.trim()) : [];
+    if (rxMode === "typed" && filledMedicines.length === 0) {
+      toast.error("Add at least one medicine with a name."); return;
+    }
+    if (rxMode === "handwritten" && !handwrittenImage) {
+      toast.error("Write the prescription with the e-pen first."); return;
+    }
 
     const payload = {
       patientId: patientId.trim(),
@@ -341,11 +387,28 @@ export default function DoctorPrescribeMedicine() {
       })),
       specialInstructions: specialInstructions.trim() || undefined,
       followUpDate: followUpDate ? formatFollowUp(followUpDate) : undefined,
+      handwrittenImage: rxMode === "handwritten" ? handwrittenImage : undefined,
     };
 
     try {
       setLoading(true);
-      const res = await apiClient.post("/prescriptions", payload);
+      let res;
+      try {
+        res = await apiClient.post("/prescriptions", payload);
+      } catch (err) {
+        // Drug-safety gate: surface warnings, let the doctor explicitly override
+        if (err?.response?.status === 409 && err.response.data?.code === "SAFETY_WARNINGS") {
+          const warnings = err.response.data.warnings || [];
+          const text = warnings.map((w) => `• [${w.severity.toUpperCase()}] ${w.message}`).join("\n");
+          const proceed = window.confirm(
+            `⚠️ DRUG SAFETY WARNINGS\n\n${text}\n\nPrescribe anyway? This override will be recorded.`
+          );
+          if (!proceed) { toast("Prescription cancelled — review the warnings.", { icon: "⚠️" }); return; }
+          res = await apiClient.post("/prescriptions", { ...payload, overrideSafetyWarnings: true });
+        } else {
+          throw err;
+        }
+      }
       // Response: { success, data: { id, ... } }
       const rxData = res?.data?.data || res?.data || {};
       const id = rxData.id || rxData.prescriptionId || null;
@@ -537,9 +600,18 @@ export default function DoctorPrescribeMedicine() {
                 <label className="block text-xs font-medium text-gray-700 mb-1">
                   Patient Name
                 </label>
-                <input type="text" className={`${inputCls} ${prefilled && patientName ? 'bg-teal-50 border-teal-300 font-medium' : ''}`}
-                  placeholder="Patient full name"
-                  value={patientName} onChange={(e) => setPatientName(e.target.value)} />
+                <input type="text" list="mv-patient-list" autoComplete="off"
+                  className={`${inputCls} ${prefilled && patientName ? 'bg-teal-50 border-teal-300 font-medium' : ''}`}
+                  placeholder="Start typing to find patient…"
+                  value={patientName} onChange={(e) => handlePatientNameChange(e.target.value)} />
+                <datalist id="mv-patient-list">
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.fullName}>{p.uniquePatientId || ''}</option>
+                  ))}
+                </datalist>
+                {patients.length > 0 && (
+                  <p className="text-xs text-gray-400 mt-1">Pick a patient to auto-fill the Patient ID</p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">
@@ -552,33 +624,110 @@ export default function DoctorPrescribeMedicine() {
             </div>
           </div>
 
-          {/* SECTION 3 – Medicines */}
+          {/* SECTION 3 – Medicines (typed or handwritten e-pen mode) */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-5">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <MdMedicalServices className="text-cyan-500 text-lg" />
-                <h2 className="text-base font-semibold text-gray-800">Medicines</h2>
-                <span className="text-xs bg-cyan-100 text-cyan-700 font-semibold px-2 py-0.5 rounded-full">
-                  {medicines.length} / 11
-                </span>
-              </div>
+            {/* Mode toggle */}
+            <div className="grid grid-cols-2 gap-2 mb-5">
               <button
                 type="button"
-                onClick={addMedicine}
-                disabled={medicines.length >= 11}
-                className="flex items-center gap-1.5 bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-sm hover:from-cyan-600 hover:to-teal-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                onClick={() => setRxMode("typed")}
+                className={`px-4 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
+                  rxMode === "typed"
+                    ? "border-cyan-500 bg-cyan-50 text-cyan-700"
+                    : "border-gray-200 text-gray-600 hover:border-gray-300"
+                }`}
               >
-                <FiPlus size={14} /> Add Medicine
+                ⌨️ Type medicines
+              </button>
+              <button
+                type="button"
+                onClick={() => setRxMode("handwritten")}
+                className={`px-4 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
+                  rxMode === "handwritten"
+                    ? "border-cyan-500 bg-cyan-50 text-cyan-700"
+                    : "border-gray-200 text-gray-600 hover:border-gray-300"
+                }`}
+              >
+                ✍️ Write with e-pen
               </button>
             </div>
-            <div className="space-y-3">
-              {medicines.map((row, index) => (
-                <MedicineRow key={row.id} row={row} index={index}
-                  onChange={handleMedicineChange} onRemove={removeMedicine}
-                  showRemove={medicines.length > 1} />
-              ))}
-            </div>
+
+            {rxMode === "typed" ? (
+              <>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <MdMedicalServices className="text-cyan-500 text-lg" />
+                    <h2 className="text-base font-semibold text-gray-800">Medicines</h2>
+                    <span className="text-xs bg-cyan-100 text-cyan-700 font-semibold px-2 py-0.5 rounded-full">
+                      {medicines.length} / 11
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addMedicine}
+                    disabled={medicines.length >= 11}
+                    className="flex items-center gap-1.5 bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-sm hover:from-cyan-600 hover:to-teal-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <FiPlus size={14} /> Add Medicine
+                  </button>
+                </div>
+                <div className="space-y-3">
+                  {medicines.map((row, index) => (
+                    <MedicineRow key={row.id} row={row} index={index}
+                      onChange={handleMedicineChange} onRemove={removeMedicine}
+                      showRemove={medicines.length > 1} />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div>
+                {handwrittenImage ? (
+                  <div className="space-y-3">
+                    <img
+                      src={handwrittenImage}
+                      alt="Handwritten prescription"
+                      className="w-full border border-gray-200 rounded-xl"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowRxPad(true)}
+                        className="px-4 py-2 text-sm border border-gray-200 rounded-xl text-gray-600"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHandwrittenImage(null)}
+                        className="px-4 py-2 text-sm border border-red-200 rounded-xl text-red-500"
+                      >
+                        Discard
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowRxPad(true)}
+                    className="w-full py-10 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 hover:border-cyan-400 hover:text-cyan-600 transition-colors"
+                  >
+                    ✍️ Open the e-pen writing pad
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+
+          {/* Handwritten pad modal */}
+          {showRxPad && (
+            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <HandwrittenRxPad
+                initialImage={handwrittenImage}
+                onSaved={(dataUrl) => { setHandwrittenImage(dataUrl); setShowRxPad(false); }}
+                onClose={() => setShowRxPad(false)}
+              />
+            </div>
+          )}
 
           {/* SECTION 4 – Additional details */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-6">

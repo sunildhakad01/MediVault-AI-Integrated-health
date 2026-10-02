@@ -219,6 +219,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "pink",
       },
       {
+        name: "Imaging (Soon)",
+        href: "/doctor/imaging",
+        icon: FiActivity,
+        color: "gray",
+      },
+      {
         name: "Profile",
         href: "/doctor/profile",
         icon: FiSettings,
@@ -275,6 +281,24 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "orange",
       },
       {
+        name: "Pharmacy",
+        href: "/hospital/pharmacy",
+        icon: MdLocalPharmacy,
+        color: "cyan",
+      },
+      {
+        name: "Claims (TPA)",
+        href: "/hospital/claims",
+        icon: FiFileText,
+        color: "indigo",
+      },
+      {
+        name: "Compliance",
+        href: "/hospital/compliance",
+        icon: FiShield,
+        color: "green",
+      },
+      {
         name: "Profile",
         href: "/hospital/profile",
         icon: FiSettings,
@@ -319,6 +343,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "blue",
       },
       {
+        name: "Records Vault",
+        href: "/patient/records",
+        icon: FaNotesMedical,
+        color: "emerald",
+      },
+      {
         name: "My Prescriptions",
         href: "/patient/prescriptions",
         icon: FaSyringe,
@@ -341,6 +371,18 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         href: "/patient/notifications",
         icon: FiBell,
         color: "purple",
+      },
+      {
+        name: "Consent Control",
+        href: "/patient/consents",
+        icon: FiShield,
+        color: "green",
+      },
+      {
+        name: "IoT Devices (Soon)",
+        href: "/patient/devices",
+        icon: FiActivity,
+        color: "gray",
       },
       {
         name: "Profile",

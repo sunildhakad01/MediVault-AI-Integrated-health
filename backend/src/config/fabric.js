@@ -79,9 +79,16 @@ const wrapFabricError = (err) => {
 /**
  * Submit a transaction to the chaincode.
  */
-const submitTransaction = async (userId, functionName, ...args) => {
+const submitTransaction = async (userId, functionName, ...args) =>
+  submitTransactionTo(userId, process.env.FABRIC_CHAINCODE_NAME || 'healthcare', functionName, ...args);
+
+/**
+ * Submit a transaction to a SPECIFIC chaincode on the channel.
+ * All three MediVault chaincodes (healthcare, consent, audit) share
+ * medicalrecords-channel.
+ */
+const submitTransactionTo = async (userId, chaincodeName, functionName, ...args) => {
   const channelName = process.env.FABRIC_CHANNEL_NAME || 'medicalrecords-channel';
-  const chaincodeName = process.env.FABRIC_CHAINCODE_NAME || 'healthcare';
 
   let gw;
   try {
@@ -185,6 +192,7 @@ module.exports = {
   getWallet,
   getGateway,
   submitTransaction,
+  submitTransactionTo,
   evaluateTransaction,
   enrollUser,
   registerUser,

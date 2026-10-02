@@ -375,6 +375,18 @@ export default function HospitalBeds() {
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
         {/* Ward Cards */}
         <div>
+          {/* IoT bed sensors — COMING SOON placeholder */}
+          <div className="mb-4 flex items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-amber-800">🛏️ IoT bed-occupancy sensors</p>
+              <p className="text-xs text-amber-600">Real-time occupancy from smart bed sensors is coming soon.</p>
+            </div>
+            <button disabled title="Coming soon"
+              className="px-3 py-1.5 text-xs font-medium bg-amber-100 text-amber-400 rounded-lg cursor-not-allowed whitespace-nowrap">
+              Connect sensors — Coming soon
+            </button>
+          </div>
+
           <h2 className="text-sm font-semibold text-gray-700 mb-3">All Wards</h2>
           {loading ? (
             <div className="flex items-center justify-center py-12">

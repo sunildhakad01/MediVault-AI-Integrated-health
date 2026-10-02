@@ -1,0 +1,188 @@
+import { useState, useEffect, useCallback } from "react";
+import apiClient from "../../utils/api";
+import toast from "react-hot-toast";
+import { FiShield, FiUserCheck, FiUserX, FiClock } from "react-icons/fi";
+import { Card, Button, Badge, Select } from "../common";
+import LoadingSpinner from "../common/LoadingSpinner";
+
+const formatIST = (dateStr) => {
+  if (!dateStr) return "—";
+  return new Date(dateStr).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hour12: true,
+  });
+};
+
+export default function PatientConsents() {
+  const [consents, setConsents] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [selectedDoctor, setSelectedDoctor] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [granting, setGranting] = useState(false);
+  const [revokingId, setRevokingId] = useState(null);
+
+  const loadConsents = useCallback(async () => {
+    try {
+      const { data } = await apiClient.get("/consents");
+      setConsents(data.data || []);
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to load consents");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadDoctors = useCallback(async () => {
+    try {
+      const { data } = await apiClient.get("/doctor/search/available");
+      setDoctors(data.data || []);
+    } catch (_) {
+      /* doctor list is optional for the grant form */
+    }
+  }, []);
+
+  useEffect(() => {
+    loadConsents();
+    loadDoctors();
+  }, [loadConsents, loadDoctors]);
+
+  const handleGrant = async (e) => {
+    e.preventDefault();
+    if (!selectedDoctor) return toast.error("Select a doctor first");
+    setGranting(true);
+    try {
+      await apiClient.post("/consents", { doctorId: selectedDoctor });
+      toast.success("Access granted. This is recorded on the blockchain.");
+      setSelectedDoctor("");
+      await loadConsents();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to grant access");
+    } finally {
+      setGranting(false);
+    }
+  };
+
+  const handleRevoke = async (consent) => {
+    setRevokingId(consent.id);
+    try {
+      await apiClient.put(`/consents/${consent.id}/revoke`);
+      toast.success("Access revoked. The doctor can no longer view your records.");
+      await loadConsents();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to revoke access");
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  if (loading) return <LoadingSpinner />;
+
+  const active = consents.filter((c) => c.status === "active");
+  const revoked = consents.filter((c) => c.status === "revoked");
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+      <div className="flex items-center gap-3">
+        <FiShield className="text-3xl text-teal-600" />
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Consent Control</h1>
+          <p className="text-sm text-gray-500">
+            You decide which doctors can see your medical records. Every grant and
+            revoke is anchored to the blockchain for a tamper-proof audit trail.
+          </p>
+        </div>
+      </div>
+
+      {/* Grant access */}
+      <Card>
+        <h2 className="font-semibold text-gray-800 mb-3 flex items-center gap-2">
+          <FiUserCheck className="text-teal-600" /> Grant access to a doctor
+        </h2>
+        <form onSubmit={handleGrant} className="flex flex-col sm:flex-row gap-3">
+          <div className="flex-1">
+            <Select
+              value={selectedDoctor}
+              onChange={(e) => setSelectedDoctor(e.target.value)}
+              options={[
+                { value: "", label: "Select a doctor…" },
+                ...doctors.map((d) => ({
+                  value: d.id,
+                  label: `${d.fullName}${d.specialization ? ` — ${d.specialization}` : ""}`,
+                })),
+              ]}
+            />
+          </div>
+          <Button type="submit" disabled={granting || !selectedDoctor}>
+            {granting ? "Granting…" : "Grant access"}
+          </Button>
+        </form>
+      </Card>
+
+      {/* Active consents */}
+      <Card>
+        <h2 className="font-semibold text-gray-800 mb-3">
+          Active permissions ({active.length})
+        </h2>
+        {active.length === 0 ? (
+          <p className="text-sm text-gray-500 py-4 text-center">
+            No doctor currently has access to your records.
+          </p>
+        ) : (
+          <ul className="divide-y divide-gray-100">
+            {active.map((c) => (
+              <li key={c.id} className="py-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-medium text-gray-900">
+                    {c.doctor?.fullName || c.grantedTo}
+                  </p>
+                  <p className="text-xs text-gray-500 flex items-center gap-1">
+                    <FiClock />
+                    Granted {formatIST(c.grantedAt)}
+                    {c.doctor?.specialization ? ` · ${c.doctor.specialization}` : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="success">Active</Badge>
+                  <Button
+                    variant="danger"
+                    size="small"
+                    onClick={() => handleRevoke(c)}
+                    disabled={revokingId === c.id}
+                  >
+                    <FiUserX className="mr-1" />
+                    {revokingId === c.id ? "Revoking…" : "Revoke"}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {/* Revoked history */}
+      {revoked.length > 0 && (
+        <Card>
+          <h2 className="font-semibold text-gray-800 mb-3">
+            Revoked ({revoked.length})
+          </h2>
+          <ul className="divide-y divide-gray-100">
+            {revoked.map((c) => (
+              <li key={c.id} className="py-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-medium text-gray-700">
+                    {c.doctor?.fullName || c.grantedTo}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Granted {formatIST(c.grantedAt)} · Revoked {formatIST(c.revokedAt)}
+                  </p>
+                </div>
+                <Badge variant="default">Revoked</Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}

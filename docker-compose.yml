@@ -2,6 +2,7 @@ services:
 
   # ── PostgreSQL ────────────────────────────────────────────────────────────────
   postgres:
+    restart: unless-stopped
     image: postgres:15-alpine
     container_name: medivault-postgres
     environment:
@@ -46,6 +47,7 @@ services:
 
   # ── Redis ─────────────────────────────────────────────────────────────────────
   redis:
+    restart: unless-stopped
     image: redis:7-alpine
     container_name: medivault-redis
     ports:
@@ -77,6 +79,7 @@ services:
 
   # ── CouchDB (Fabric state DB) ─────────────────────────────────────────────────
   couchdb_hospital1:
+    restart: unless-stopped
     image: couchdb:3.2
     container_name: couchdb-hospital1
     environment:
@@ -95,6 +98,7 @@ services:
       retries: 5
 
   couchdb_hospital2:
+    restart: unless-stopped
     image: couchdb:3.2
     container_name: couchdb-hospital2
     environment:
@@ -116,6 +120,7 @@ services:
   # CAs use cryptogen-generated root CA keys so their issued certs are trusted
   # by the peers/orderer. The CA key is found dynamically at startup.
   ca-hospital1:
+    restart: unless-stopped
     image: hyperledger/fabric-ca:1.5
     container_name: ca-hospital1
     environment:
@@ -153,6 +158,7 @@ services:
       retries: 10
 
   ca-hospital2:
+    restart: unless-stopped
     image: hyperledger/fabric-ca:1.5
     container_name: ca-hospital2
     environment:
@@ -185,6 +191,7 @@ services:
       - medivault-network
 
   ca-orderer:
+    restart: unless-stopped
     image: hyperledger/fabric-ca:1.5
     container_name: ca-orderer
     environment:
@@ -216,6 +223,7 @@ services:
 
   # ── Fabric Orderer ────────────────────────────────────────────────────────────
   orderer.medivault.local:
+    restart: unless-stopped
     image: hyperledger/fabric-orderer:2.5
     container_name: orderer.medivault.local
     environment:
@@ -252,6 +260,7 @@ services:
 
   # ── Fabric Peers ──────────────────────────────────────────────────────────────
   peer0.hospital1.medivault.local:
+    restart: unless-stopped
     image: hyperledger/fabric-peer:2.5
     container_name: peer0.hospital1.medivault.local
     environment:
@@ -302,6 +311,7 @@ services:
         condition: service_started
 
   peer0.hospital2.medivault.local:
+    restart: unless-stopped
     image: hyperledger/fabric-peer:2.5
     container_name: peer0.hospital2.medivault.local
     environment:

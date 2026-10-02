@@ -45,7 +45,11 @@ router.get('/profile', authenticate, async (req, res) => {
   try {
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient profile not found' });
-    res.json({ success: true, data: patient });
+    const user = await prisma.user.findUnique({
+      where: { userId: req.user.userId },
+      select: { abhaId: true, abhaVerified: true },
+    });
+    res.json({ success: true, data: { ...patient, abhaId: user?.abhaId || null, abhaVerified: user?.abhaVerified || false } });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to fetch profile' });
   }
@@ -56,13 +60,89 @@ router.put('/profile', authenticate, async (req, res) => {
   try {
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient profile not found' });
-    const allowed = ['fullName', 'dob', 'gender', 'bloodGroup', 'alternatePhone', 'email', 'address', 'city', 'state', 'pincode', 'profilePhotoUrl', 'emergencyContact'];
+    const allowed = ['fullName', 'dob', 'gender', 'bloodGroup', 'alternatePhone', 'email', 'address', 'city', 'state', 'pincode', 'profilePhotoUrl', 'emergencyContact', 'healthInfo'];
     const data = {};
     for (const f of allowed) { if (req.body[f] !== undefined) data[f] = req.body[f]; }
     const updated = await prisma.patient.update({ where: { id: patient.id }, data });
     res.json({ success: true, data: updated });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Update failed' });
+  }
+});
+
+// POST /api/patient/abha/link — ABHA/Aadhaar linkage (verification via ABDM sandbox in Phase 2)
+router.post('/abha/link', authenticate, async (req, res) => {
+  try {
+    const { abhaId, aadhaarLast4 } = req.body;
+    if (!abhaId || !/^\d{14}$/.test(String(abhaId).replace(/-/g, '')))
+      return res.status(400).json({ success: false, error: 'ABHA ID must be 14 digits' });
+    if (aadhaarLast4 && !/^\d{4}$/.test(String(aadhaarLast4)))
+      return res.status(400).json({ success: false, error: 'aadhaarLast4 must be exactly 4 digits' });
+
+    const cleanAbha = String(abhaId).replace(/-/g, '');
+    const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
+    if (!patient) return res.status(404).json({ success: false, error: 'Patient profile not found' });
+
+    const existing = await prisma.user.findFirst({ where: { abhaId: cleanAbha, NOT: { userId: req.user.userId } } });
+    if (existing) return res.status(409).json({ success: false, error: 'This ABHA ID is already linked to another account' });
+
+    // abhaVerified stays false until the ABDM sandbox verification flow (Phase 2)
+    await prisma.user.update({ where: { userId: req.user.userId }, data: { abhaId: cleanAbha, abhaVerified: false } });
+    if (aadhaarLast4) await prisma.patient.update({ where: { id: patient.id }, data: { aadhaarLast4 } });
+
+    res.json({
+      success: true,
+      data: { abhaId: cleanAbha, abhaVerified: false },
+      message: 'ABHA ID linked. Verification with ABDM will complete in the next phase.',
+    });
+  } catch (err) {
+    logger.error(err);
+    res.status(500).json({ success: false, error: 'ABHA linkage failed' });
+  }
+});
+
+// POST /api/patient/abha/verify — verify the linked ABHA against the ABDM sandbox.
+// Requires ABDM_CLIENT_ID/SECRET in env; returns 501 with guidance otherwise.
+router.post('/abha/verify', authenticate, async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { userId: req.user.userId }, select: { abhaId: true, abhaVerified: true } });
+    if (!user?.abhaId) return res.status(400).json({ success: false, error: 'Link an ABHA ID first' });
+    if (user.abhaVerified) return res.json({ success: true, data: { abhaVerified: true }, message: 'Already verified' });
+
+    if (!process.env.ABDM_CLIENT_ID || !process.env.ABDM_CLIENT_SECRET) {
+      return res.status(501).json({
+        success: false, code: 'ABDM_NOT_CONFIGURED',
+        error: 'ABDM sandbox credentials not configured. Set ABDM_CLIENT_ID and ABDM_CLIENT_SECRET (register at https://sandbox.abdm.gov.in).',
+      });
+    }
+
+    const axios = require('axios');
+    const base = process.env.ABDM_BASE_URL || 'https://dev.abdm.gov.in';
+    // Step 1: gateway session (proves credentials + connectivity)
+    const session = await axios.post(`${base}/gateway/v0.5/sessions`, {
+      clientId: process.env.ABDM_CLIENT_ID,
+      clientSecret: process.env.ABDM_CLIENT_SECRET,
+    }, { timeout: 15000 });
+    const accessToken = session.data?.accessToken;
+    if (!accessToken) throw new Error('ABDM session did not return an access token');
+
+    // Step 2: verify the ABHA number exists via account search
+    const search = await axios.post(`${base}/gateway/v1/registration/aadhaar/searchByHealthId`, {
+      healthId: user.abhaId,
+    }, { headers: { Authorization: `Bearer ${accessToken}` }, timeout: 15000, validateStatus: () => true });
+
+    const found = search.status === 200;
+    if (found) {
+      await prisma.user.update({ where: { userId: req.user.userId }, data: { abhaVerified: true } });
+    }
+    res.json({
+      success: true,
+      data: { abhaVerified: found },
+      message: found ? 'ABHA verified with ABDM' : 'ABHA number not found in ABDM records',
+    });
+  } catch (err) {
+    logger.error(`ABDM verify failed: ${err.message}`);
+    res.status(502).json({ success: false, error: 'ABDM verification failed: ' + err.message });
   }
 });
 
@@ -74,6 +154,10 @@ router.get('/appointments', authenticate, async (req, res) => {
     const appointments = await prisma.appointment.findMany({
       where: { patientId: patient.id },
       orderBy: [{ appointmentDate: 'desc' }, { slotStart: 'desc' }],
+      include: {
+        doctor: { select: { id: true, fullName: true, specialization: true } },
+        rating: { select: { id: true, stars: true } },
+      },
     });
     res.json({ success: true, data: appointments });
   } catch (err) {
@@ -84,20 +168,29 @@ router.get('/appointments', authenticate, async (req, res) => {
 // POST /api/patient/appointments
 router.post('/appointments', authenticate, async (req, res) => {
   try {
-    const { doctorId, hospitalId, appointmentDate, slotStart, slotEnd, reason } = req.body;
+    const { doctorId, hospitalId, appointmentDate, slotStart, slotEnd, reason, consultationType = 'in_person' } = req.body;
     if (!doctorId || !appointmentDate || !slotStart || !slotEnd)
       return res.status(400).json({ success: false, error: 'Missing required fields' });
+    if (!['in_person', 'online'].includes(consultationType))
+      return res.status(400).json({ success: false, error: 'consultationType must be in_person or online' });
 
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient profile not found. Please complete profile first.' });
 
+    if (consultationType === 'online') {
+      const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { offersOnlineConsult: true } });
+      if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
+      if (!doctor.offersOnlineConsult)
+        return res.status(400).json({ success: false, error: 'This doctor does not offer online consultations' });
+    }
+
     const appointment = await prisma.appointment.create({
-      data: { patientId: patient.id, doctorId, hospitalId, appointmentDate, slotStart, slotEnd, reason, status: 'scheduled' },
+      data: { patientId: patient.id, doctorId, hospitalId, appointmentDate, slotStart, slotEnd, reason, consultationType, status: 'scheduled' },
     });
 
     submitFabric({
-      channel: 'appointments', functionName: 'logAppointmentEvent',
-      args: [appointment.id, patient.id, doctorId, hospitalId || '', 'scheduled', req.user.userId, new Date().toISOString()],
+      chaincode: 'healthcare', functionName: 'BookAppointment',
+      args: [appointment.id, doctorId, patient.id, appointmentDate, `${slotStart}-${slotEnd}`, reason || ''],
       initiatedById: req.user.userId, initiatedByRole: 'patient',
     }).catch(() => {});
 

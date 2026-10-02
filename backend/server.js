@@ -18,10 +18,26 @@ async function startServer() {
       logger.warn('Reminder cron not started:', cronErr.message);
     }
 
+    // Start Fabric pending-queue retry worker (30→480s backoff, admin alert on final failure)
+    try {
+      const { startFabricQueueWorker } = require('./src/services/fabricQueue.service');
+      startFabricQueueWorker();
+    } catch (queueErr) {
+      logger.warn('Fabric queue worker not started:', queueErr.message);
+    }
+
     const server = app.listen(PORT, () => {
       logger.info(`MediVault API Server running on port ${PORT}`);
       logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
     });
+
+    // Telemedicine WebRTC signaling (Socket.IO on the same HTTP server)
+    try {
+      const { initTelemedicine } = require('./src/services/telemedicine.service');
+      initTelemedicine(server);
+    } catch (telemedErr) {
+      logger.warn('Telemedicine signaling not started:', telemedErr.message);
+    }
 
     server.on('error', (err) => {
       if (err.code === 'EADDRINUSE') {

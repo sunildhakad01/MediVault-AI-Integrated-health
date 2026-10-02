@@ -1,0 +1,66 @@
+/* Seeds deterministic E2E test users/data directly via Prisma. Idempotent. */
+process.chdir('C:/Users/Sunil Dhakad/Desktop/MediVault-main/backend');
+require('dotenv').config({ path: __dirname + '/../.env' });
+const prisma = require('../src/config/prisma');
+const { hashPin } = require('../src/utils/hash.util');
+
+(async () => {
+  const pinHash = await hashPin('123456');
+
+  const upsertUser = (email, userType, extra = {}) =>
+    prisma.user.upsert({
+      where: { email },
+      update: { pinHash, isActive: true, isBlocked: false },
+      create: { email, isEmailVerified: true, pinHash, pinSalt: 'bcrypt', pinLength: '6', userType, ...extra },
+    });
+
+  const pUser = await upsertUser('e2e.patient@test.mv', 'patient');
+  const dUser = await upsertUser('e2e.doctor@test.mv', 'doctor');
+  const aUser = await upsertUser('e2e.admin@test.mv', 'admin', { firstName: 'E2E', lastName: 'Admin' });
+
+  let patient = await prisma.patient.findFirst({ where: { userId: pUser.userId } });
+  if (!patient) {
+    patient = await prisma.patient.create({
+      data: {
+        userId: pUser.userId, uniquePatientId: 'PAT-E2E-0001', fullName: 'E2E Patient',
+        phone: '+919812345670', gender: 'female', bloodGroup: 'B+', city: 'Indore', state: 'MP',
+        healthInfo: { allergies: ['penicillin'], currentMedications: ['warfarin'], chronicConditions: ['hypertension'] },
+      },
+    });
+  } else {
+    patient = await prisma.patient.update({
+      where: { id: patient.id },
+      data: { healthInfo: { allergies: ['penicillin'], currentMedications: ['warfarin'], chronicConditions: ['hypertension'] } },
+    });
+  }
+
+  let doctor = await prisma.doctor.findFirst({ where: { userId: dUser.userId } });
+  if (!doctor) {
+    doctor = await prisma.doctor.create({
+      data: {
+        userId: dUser.userId, fullName: 'E2E Doctor', email: 'e2e.doctor@test.mv',
+        specialization: 'cardiology', status: 'approved', isApproved: true,
+        consultationFee: 500, clinicCity: 'Indore', clinicState: 'MP',
+        languagesSpoken: ['hindi', 'english'], offersOnlineConsult: true,
+      },
+    });
+  }
+
+  let appt = await prisma.appointment.findFirst({ where: { patientId: patient.id, doctorId: doctor.id } });
+  if (!appt) {
+    appt = await prisma.appointment.create({
+      data: {
+        patientId: patient.id, doctorId: doctor.id, appointmentDate: '2026-07-17',
+        slotStart: '10:00', slotEnd: '10:30', status: 'completed', consultationType: 'online',
+        reason: 'E2E checkup',
+      },
+    });
+  }
+
+  console.log(JSON.stringify({
+    patientUserId: pUser.userId, patientId: patient.id,
+    doctorUserId: dUser.userId, doctorId: doctor.id,
+    adminUserId: aUser.userId, appointmentId: appt.id,
+  }));
+  await prisma.$disconnect();
+})().catch((e) => { console.error(e.message); process.exit(1); });

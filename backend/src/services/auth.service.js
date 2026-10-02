@@ -12,6 +12,8 @@ const logger = require('../utils/logger.util');
 const MAX_LOGIN_ATTEMPTS    = parseInt(process.env.RATE_LIMIT_LOGIN_ATTEMPTS) || 5;
 const LOCK_DURATION_MINUTES = 15;
 const OTP_EXPIRY_SECONDS    = 300;
+// Must mirror JWT_EXPIRES_IN in jwt.util.js (access tokens are 15 min per security spec)
+const ACCESS_TOKEN_TTL_SECONDS = parseInt(process.env.ACCESS_TOKEN_TTL_SECONDS) || 900;
 
 const validatePin = (pin) => {
   if (!/^\d{4}$|^\d{6}$/.test(pin)) return 'PIN must be 4 or 6 digits';
@@ -144,7 +146,7 @@ const setPin = async ({ tempToken, pin, pinLength, userType, additionalData }) =
 
   const jwt          = generateToken({ userId: user.userId, userType: user.userType, email: user.email });
   const refreshToken = generateRefreshToken({ userId: user.userId });
-  return { userId: user.userId, jwt, refreshToken, expiresIn: 3600 };
+  return { userId: user.userId, jwt, refreshToken, expiresIn: ACCESS_TOKEN_TTL_SECONDS };
 };
 
 // ─── Login ────────────────────────────────────────────────────────────────────
@@ -225,7 +227,7 @@ const login = async ({ identifier, pin, deviceInfo, ipAddress, userAgent }) => {
   const jwt          = generateToken({ userId: user.userId, userType: user.userType, email: user.email, mobile: user.mobile });
   const refreshToken = generateRefreshToken({ userId: user.userId });
   return {
-    jwt, refreshToken, expiresIn: 3600,
+    jwt, refreshToken, expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     user: { userId: user.userId, userType: user.userType, email: user.email, hospital: user.hospital, firstName: user.firstName, lastName: user.lastName },
   };
 };
@@ -321,10 +323,14 @@ const refreshToken = async (token) => {
   try { decoded = verifyToken(token); } catch {
     const err = new Error('Invalid refresh token'); err.statusCode = 401; throw err;
   }
+  const { isTokenBlacklisted } = require('../utils/tokenBlacklist.util');
+  if (await isTokenBlacklisted(decoded, token)) {
+    const err = new Error('Refresh token has been revoked'); err.statusCode = 401; throw err;
+  }
   const user = await prisma.user.findFirst({ where: { userId: decoded.userId } });
   if (!user || !user.isActive) { const err = new Error('User not found'); err.statusCode = 404; throw err; }
   const jwt = generateToken({ userId: user.userId, userType: user.userType, email: user.email });
-  return { jwt, expiresIn: 3600 };
+  return { jwt, expiresIn: ACCESS_TOKEN_TTL_SECONDS };
 };
 
 // ─── Secondary Contact Verification ──────────────────────────────────────────
@@ -414,7 +420,7 @@ const verify2FAAdminOTP = async ({ sessionId, otp, tempToken }) => {
   const jwt          = generateToken({ userId: user.userId, userType: user.userType, email: user.email, mobile: user.mobile });
   const refreshToken = generateRefreshToken({ userId: user.userId });
   return {
-    jwt, refreshToken, expiresIn: 3600,
+    jwt, refreshToken, expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     user: { userId: user.userId, userType: user.userType, email: user.email, firstName: user.firstName, lastName: user.lastName, role: user.role },
   };
 };

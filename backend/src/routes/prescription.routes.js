@@ -11,38 +11,98 @@ const crypto = require('crypto');
 // POST /api/prescriptions
 router.post('/', authenticate, async (req, res) => {
   try {
-    const { patientId, appointmentId, medicines, specialInstructions, followUpDate } = req.body;
-    if (!patientId || !medicines || !Array.isArray(medicines) || medicines.length === 0) {
-      return res.status(400).json({ success: false, error: 'patientId and at least one medicine are required' });
+    const { patientId, appointmentId, medicines, specialInstructions, followUpDate, handwrittenImage } = req.body;
+    const hasMedicines = Array.isArray(medicines) && medicines.length > 0;
+    if (!patientId || (!hasMedicines && !handwrittenImage)) {
+      return res.status(400).json({ success: false, error: 'patientId and either medicines or a handwritten prescription are required' });
     }
 
     const doctor = await prisma.doctor.findFirst({ where: { userId: req.user.userId } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor profile not found' });
     if (doctor.status !== 'approved') return res.status(403).json({ success: false, error: 'Doctor must be approved to issue prescriptions' });
 
+    // The form sends the human-readable uniquePatientId (e.g. PAT-20260612-WVJFH),
+    // but the prescription FK references the patient's internal CUID id. Resolve
+    // either form automatically so the FK is satisfied; fail clearly (404) if the
+    // patient doesn't exist instead of crashing with a 500 foreign-key error.
+    const patient = await prisma.patient.findFirst({
+      where: { OR: [{ id: patientId }, { uniquePatientId: patientId }] },
+    });
+    if (!patient) {
+      return res.status(404).json({ success: false, error: `Patient not found: ${patientId}` });
+    }
+
+    // Prescribe-time safety: allergy + known-interaction check against the
+    // patient's declared health info. Doctor can override explicitly.
+    if (hasMedicines && !req.body.overrideSafetyWarnings) {
+      const { checkPrescriptionSafety } = require('../utils/drugSafety.util');
+      const health = patient.healthInfo || {};
+      const asList = (v) => Array.isArray(v) ? v : (typeof v === 'string' && v.trim() ? v.split(',').map(s => s.trim()) : []);
+      const { warnings } = checkPrescriptionSafety(medicines, asList(health.allergies), asList(health.currentMedications));
+      if (warnings.length > 0) {
+        return res.status(409).json({
+          success: false, code: 'SAFETY_WARNINGS', warnings,
+          error: 'Safety warnings found. Review and resubmit with overrideSafetyWarnings:true to proceed.',
+        });
+      }
+    }
+
     const id = 'RX-' + uuidv4().substring(0, 8).toUpperCase();
-    const medicineHash = crypto.createHash('sha256').update(JSON.stringify(medicines)).digest('hex');
+
+    // Handwritten (e-pen) prescription: upload the PNG to IPFS, keep CID + hash
+    let handwrittenCid = null, handwrittenUrl = null;
+    if (handwrittenImage) {
+      const m = /^data:image\/(png|jpeg);base64,(.+)$/.exec(String(handwrittenImage));
+      if (!m) return res.status(400).json({ success: false, error: 'handwrittenImage must be a base64 PNG/JPEG data URL' });
+      const buffer = Buffer.from(m[2], 'base64');
+      if (buffer.length > 5 * 1024 * 1024)
+        return res.status(400).json({ success: false, error: 'Handwritten image too large (max 5MB)' });
+      try {
+        const { uploadMedicalDocument } = require('../services/fileUpload.service');
+        const up = await uploadMedicalDocument(buffer, `${id}-handwritten.${m[1]}`, `image/${m[1]}`, { type: 'handwritten_prescription', prescriptionId: id });
+        handwrittenCid = up.cid; handwrittenUrl = up.url;
+      } catch (upErr) {
+        logger.error(`Handwritten Rx IPFS upload failed: ${upErr.message}`);
+        return res.status(502).json({ success: false, error: 'Failed to store handwritten prescription. Try again or use typed mode.' });
+      }
+    }
+
+    const medicineHash = crypto.createHash('sha256')
+      .update(handwrittenCid || JSON.stringify(medicines)).digest('hex');
+
+    // Guard against an unparseable followUpDate (e.g. empty string or bad format)
+    // which would otherwise produce an Invalid Date and make Prisma reject the create.
+    let parsedFollowUpDate = null;
+    if (followUpDate) {
+      const d = new Date(followUpDate);
+      if (!isNaN(d.getTime())) parsedFollowUpDate = d;
+    }
 
     const prescription = await prisma.prescription.create({
       data: {
-        id, appointmentId: appointmentId || null, patientId,
+        id, appointmentId: appointmentId || null, patientId: patient.id,
         doctorId: doctor.id, hospitalId: doctor.hospitalId || null,
-        medicines, specialInstructions: specialInstructions || null,
-        followUpDate: followUpDate ? new Date(followUpDate) : null,
+        medicines: hasMedicines ? medicines : null,
+        specialInstructions: specialInstructions || null,
+        followUpDate: parsedFollowUpDate,
+        handwrittenCid, handwrittenUrl,
       },
     });
 
     const fabricResult = await submitFabric({
-      functionName: 'createPrescription',
-      args: [id, patientId, doctor.id, doctor.hospitalId || doctor.clinicName || '', medicineHash, new Date().toISOString()],
+      chaincode: 'healthcare', functionName: 'IssuePrescription',
+      args: [
+        id, doctor.id, patient.id,
+        JSON.stringify(hasMedicines ? medicines : { handwrittenCid, sha256: medicineHash }),
+        specialInstructions || '', '365',
+      ],
       initiatedById: req.user.userId, initiatedByRole: 'doctor',
     });
     if (fabricResult?.txId) {
       await prisma.prescription.update({ where: { id }, data: { fabricTxId: fabricResult.txId } });
     }
 
-    const patient = await prisma.patient.findUnique({ where: { id: patientId } });
-    if (patient) {
+    {
       notify({
         userId: patient.userId, userType: 'patient', type: 'prescription',
         title: 'New Prescription',

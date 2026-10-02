@@ -60,6 +60,10 @@ app.use('/api/hospital/staff', staffRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/beds', bedRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/consents', require('./routes/consent.routes'));
+app.use('/api/ratings', require('./routes/rating.routes'));
+app.use('/api/records', require('./routes/record.routes'));
+app.use('/api', require('./routes/claimsPharmacy.routes'));
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((_req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
