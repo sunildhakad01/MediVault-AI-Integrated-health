@@ -26,7 +26,8 @@ const verifyOTPSchema = Joi.object({
 const setPinSchema = Joi.object({
   pin:       Joi.string().pattern(/^\d{4}$|^\d{6}$/).required(),
   pinLength: Joi.number().valid(4, 6).required(),
-  userType:  Joi.string().valid('patient', 'doctor', 'admin', 'pharmacy', 'hospital', 'hospital_admin').required(),
+  // Public registration creates patients only (B-01); staff and admins are provisioned internally.
+  userType:  Joi.string().valid('patient').optional(),
   additionalData: Joi.object({
     firstName:     Joi.string().optional(),
     lastName:      Joi.string().optional(),

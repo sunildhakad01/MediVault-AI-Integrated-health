@@ -30,7 +30,7 @@ const sendOTPEmail = async (to, otp, type = 'registration') => {
   `;
 
   await getTransporter().sendMail({ from: FROM, to, subject, html });
-  logger.info(`OTP email sent to ${to}`);
+  logger.info(`OTP email sent to ***@${String(to).split('@')[1] || '?'}`);
 };
 
 /**

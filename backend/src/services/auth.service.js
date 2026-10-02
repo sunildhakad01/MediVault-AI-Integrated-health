@@ -61,8 +61,6 @@ const initiateRegistration = async ({ contactMethod, contactValue }) => {
   const otpHash   = await hashOTP(otp);
   const expiresAt = new Date(Date.now() + OTP_EXPIRY_SECONDS * 1000);
 
-  const line = '='.repeat(60);
-  console.log(`\n${line}\n🔐 REGISTRATION OTP\n${line}\n📧 Contact : ${contactValue}\n🔑 OTP     : ${otp}\n⏱️  Expires : 5 min\n${line}\n`);
 
   await prisma.otpLog.create({ data: { identifier: contactValue, sessionId, otpHash, type: 'registration', expiresAt } });
 
@@ -93,7 +91,7 @@ const verifyRegistrationOTP = async ({ sessionId, otp }) => {
   return { tempToken };
 };
 
-const setPin = async ({ tempToken, pin, pinLength, userType, additionalData }) => {
+const setPin = async ({ tempToken, pin, pinLength, additionalData }) => {
   let decoded;
   try { decoded = verifyToken(tempToken); } catch {
     const err = new Error('Token expired or invalid'); err.statusCode = 401; throw err;
@@ -118,7 +116,7 @@ const setPin = async ({ tempToken, pin, pinLength, userType, additionalData }) =
       pinHash,
       pinSalt: '',
       pinLength: String(pinLength || pin.length),
-      userType:  userType || 'patient',
+      userType:  'patient', // public registration creates patients only (B-01)
       ...(isEmail ? { email: identifier, isEmailVerified: true } : { mobile: identifier, isMobileVerified: true }),
       firstName:     additionalData?.firstName   || null,
       lastName:      additionalData?.lastName    || null,
@@ -133,7 +131,7 @@ const setPin = async ({ tempToken, pin, pinLength, userType, additionalData }) =
     const fabricUserId = `${userId}@hospital1.medivault.local`;
     const secret = await registerUser(
       process.env.FABRIC_USER_ID || 'admin@hospital1.medivault.local',
-      fabricUserId, 'client', `hospital1.${userType || 'patient'}`
+      fabricUserId, 'client', 'hospital1.patient'
     );
     await enrollUser(fabricUserId, secret, process.env.FABRIC_MSP_ID || 'Hospital1MSP');
     await prisma.user.update({
@@ -217,7 +215,6 @@ const login = async ({ identifier, pin, deviceInfo, ipAddress, userAgent }) => {
     await prisma.otpLog.create({
       data: { identifier: user.email || user.mobile, sessionId, otpHash, type: 'admin_2fa', expiresAt: new Date(Date.now() + OTP_EXPIRY_SECONDS * 1000) },
     });
-    console.log(`🔑 Admin 2FA OTP for ${user.email || user.mobile}: ${otp}`);
     if (user.email)  sendOTPEmail(user.email, otp, 'admin_2fa').catch(() => {});
     if (user.mobile) sendSMS(user.mobile, `Your MediVault Admin OTP is ${otp}. Valid for 5 minutes.`).catch(() => {});
     const tempToken = generateTempToken({ userId: user.userId, isTempToken: true });
@@ -254,8 +251,6 @@ const initiateForgotPin = async ({ identifier }) => {
   const otpHash   = await hashOTP(otp);
   const contact   = user.email || user.mobile;
 
-  const line = '='.repeat(60);
-  console.log(`\n${line}\n🔐 FORGOT PIN OTP\n${line}\n📧 Contact : ${contact}\n🔑 OTP     : ${otp}\n⏱️  Expires : 5 min\n${line}\n`);
 
   await prisma.otpLog.create({
     data: { identifier: contact, sessionId, otpHash, type: 'forgot_pin', expiresAt: new Date(Date.now() + OTP_EXPIRY_SECONDS * 1000) },
@@ -353,8 +348,6 @@ const initiateSecondaryVerification = async (userId, contactValue) => {
   const otp       = generateOTP(6);
   const sessionId = generateSessionId('sec');
   const otpHash   = await hashOTP(otp);
-  const line = '='.repeat(60);
-  console.log(`\n${line}\n🔐 SECONDARY CONTACT OTP\n${line}\n📧 Contact : ${contactValue}\n🔑 OTP     : ${otp}\n${line}\n`);
 
   await prisma.otpLog.create({
     data: { identifier: contactValue, sessionId, otpHash, type: 'secondary_verification', expiresAt: new Date(Date.now() + OTP_EXPIRY_SECONDS * 1000) },

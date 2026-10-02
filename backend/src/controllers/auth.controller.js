@@ -22,8 +22,8 @@ exports.setPin = async (req, res, next) => {
   try {
     const tempToken = req.headers.authorization?.replace('Bearer ', '');
     if (!tempToken) return res.status(401).json({ success: false, message: 'Token required' });
-    const { pin, pinLength, userType, additionalData } = req.body;
-    const result = await authService.setPin({ tempToken, pin, pinLength, userType, additionalData });
+    const { pin, pinLength, additionalData } = req.body;
+    const result = await authService.setPin({ tempToken, pin, pinLength, additionalData });
     res.status(201).json({ success: true, message: 'Account created successfully', ...result });
   } catch (err) { next(err); }
 };
