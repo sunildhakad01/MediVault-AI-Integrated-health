@@ -179,18 +179,16 @@ function SuspendedScreen({ hospital, onLogout }) {
 
 export default function HospitalStatusPage() {
   const router = useRouter();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const [hospital, setHospital] = useState(null);
   const [loading,  setLoading]  = useState(true);
-  const [error,    setError]    = useState('');
+  const [fetchError, setError]  = useState('');
+  // Without an active hospital there is nothing to load.
+  const error = user?.hospitalId ? fetchError : 'No hospital is linked to this account.';
 
   useEffect(() => {
-    const hospitalId = localStorage.getItem('mv_hospital_id');
-    if (!hospitalId) {
-      // No hospital ID — could be a fresh session; redirect to login
-      router.replace('/login');
-      return;
-    }
+    const hospitalId = user?.hospitalId;
+    if (!hospitalId) return;
 
     apiClient.get(`/hospital/${hospitalId}/status`)
       .then(res => {
@@ -206,7 +204,7 @@ export default function HospitalStatusPage() {
       })
       .catch(() => setError('Failed to load hospital status. Please try again.'))
       .finally(() => setLoading(false));
-  }, [router]);
+  }, [router, user?.hospitalId]);
 
   const handleLogout = async () => {
     await logout();
@@ -235,7 +233,7 @@ export default function HospitalStatusPage() {
             <p className="text-gray-500 text-sm mt-1">Hospital Verification Status</p>
           </div>
 
-          {loading && (
+          {loading && !!user?.hospitalId && (
             <div className="flex flex-col items-center py-12 gap-4">
               <svg className="h-8 w-8 animate-spin text-cyan-500" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -245,7 +243,7 @@ export default function HospitalStatusPage() {
             </div>
           )}
 
-          {!loading && error && (
+          {(!loading || !user?.hospitalId) && error && (
             <div className="text-center py-8">
               <FiAlertCircle className="h-12 w-12 text-red-400 mx-auto mb-4" />
               <p className="text-gray-700 mb-4">{error}</p>

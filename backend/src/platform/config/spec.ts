@@ -129,6 +129,12 @@ export const ENV: Record<string, EnvVar> = {
     schema: z.coerce.number().int().min(1).max(30).default(7),
     example: '7',
   },
+  AUTH_OTP_MAX_PER_HOUR: {
+    group: 'auth',
+    description: 'One-time codes sent to one phone/email per hour (abuse and SMS-cost limit)',
+    schema: z.coerce.number().int().min(1).max(100).default(5),
+    example: '5',
+  },
   AUTH_STEP_UP_MINUTES: {
     group: 'auth',
     description: 'Step-up re-authentication validity (minutes)',

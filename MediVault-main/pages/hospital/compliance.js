@@ -3,6 +3,7 @@ import Head from "next/head";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiShield, FiCheckCircle, FiAlertTriangle, FiClock } from "react-icons/fi";
+import { useAuth } from "../../context/AuthContext";
 
 const STATUS_STYLE = {
   active: { icon: FiCheckCircle, cls: "text-emerald-600 bg-emerald-50 border-emerald-200", label: "Active" },
@@ -13,15 +14,17 @@ const STATUS_STYLE = {
 export default function HospitalCompliancePage() {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+  const sessionHospitalId = user?.hospitalId ?? null;
 
   useEffect(() => {
-    const hospitalId = typeof window !== "undefined" ? localStorage.getItem("mv_hospital_id") : null;
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) { setLoading(false); return; }
     apiClient.get(`/hospital/${hospitalId}/compliance`)
       .then(({ data }) => setReport(data.data))
       .catch((err) => toast.error(err.response?.data?.error || "Failed to load compliance report"))
       .finally(() => setLoading(false));
-  }, []);
+  }, [sessionHospitalId]);
 
   return (
     <>

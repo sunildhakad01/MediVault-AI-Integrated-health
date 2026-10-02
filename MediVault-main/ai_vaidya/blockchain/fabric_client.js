@@ -7,9 +7,7 @@
 //   - medicalrecords-channel  → healthcare chaincode  (records, prescriptions)
 //   - (audit/consent via backend /api/contracts and /api/admin routes)
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL
-  || process.env.BACKEND_URL
-  || 'http://localhost:3002';
+const { BACKEND_URL: API_URL, sessionHeaders } = require('../api/backend_auth');
 
 // ── Simple HTTP helper (uses Node 18+ built-in fetch — no external deps) ────────
 
@@ -22,7 +20,7 @@ async function _post(path, body, token) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...sessionHeaders(token),
       },
       body: JSON.stringify(body),
     });
@@ -37,7 +35,7 @@ async function _post(path, body, token) {
 async function _get(path, token) {
   try {
     const res = await _fetch(`${API_URL}/api${path}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: sessionHeaders(token),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
     return await res.json();

@@ -11,7 +11,9 @@ const telemetry = require('../../../ai_vaidya/core/telemetry');
 
 function isInternalRequest(req) {
   const host = req.headers.host || '';
-  if (req.headers['x-internal-request'] === process.env.AIVAIDYA_INTERNAL_SECRET) return true;
+  const secret = process.env.AIVAIDYA_INTERNAL_SECRET;
+  // An unset secret must not match a missing header (undefined === undefined).
+  if (secret && req.headers['x-internal-request'] === secret) return true;
   if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) return true;
   return false;
 }

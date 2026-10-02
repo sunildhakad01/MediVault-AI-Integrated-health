@@ -301,6 +301,34 @@ describe('factors and policy', () => {
     expect((await b.call(B, 'POST', '/api/v1/invites', invite)).status).toBe(201);
   });
 
+  test('issuing a prescription requires a fresh step-up (signing-class action)', async () => {
+    const nurse = await db.su.user.create({
+      data: {
+        userId: 'MV-IND-NRS001',
+        email: 'nurse.stepup@test.invalid',
+        role: 'nurse',
+        passwordHash: await hashSecret(PASSWORD),
+      },
+    });
+    const b = new Browser();
+    expect(
+      (await b.call(A, 'POST', '/api/v1/auth/login', { identifier: 'nurse.stepup@test.invalid', secret: PASSWORD }))
+        .data.next,
+    ).toBe('DONE');
+    // Fresh sign-in counts as a step-up: the request reaches the handler (which then refuses on its own rules).
+    expect((await b.call(B, 'POST', '/api/prescriptions', { patientId: 'none', medicines: [] })).code).not.toBe(
+      'STEP_UP_REQUIRED',
+    );
+    await db.su.authSession.updateMany({
+      where: { userId: nurse.userId },
+      data: { stepUpAt: new Date(Date.now() - 6 * 60_000) },
+    });
+    await redis.flushall();
+    const stale = await b.call(B, 'POST', '/api/prescriptions', { patientId: 'none', medicines: [] });
+    expect(stale.status).toBe(403);
+    expect(stale.code).toBe('STEP_UP_REQUIRED');
+  });
+
   test('invites are single-use and provision the invited role with mandatory TOTP for doctors', async () => {
     const inviter = await db.su.user.create({
       data: {

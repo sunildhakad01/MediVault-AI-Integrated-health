@@ -141,12 +141,15 @@ const useFabricAPI = () => {
 
   // ── User type resolution (replaces on-chain getUserType) ──────────────────
   const getUserType = useCallback(async (userId) => {
-    // In Fabric mode the user type comes from the JWT via AuthContext.
-    // This helper exists for backward-compat with components that call it.
+    // The signed-in user comes from the server session (AuthContext); this
+    // helper exists for backward-compat with components that call it.
     try {
-      const res = await apiClient.get('/auth/verify');
-      return res.data?.user ?? null;
-    } catch { return null; }
+      const res = await apiClient.get('/v1/auth/me');
+      return res.data?.data?.user ?? null;
+    } catch (err) {
+      console.warn('Session lookup failed:', err.message);
+      return null;
+    }
   }, []);
 
   // ── Generic Fabric query (fallback) ───────────────────────────────────────

@@ -4,6 +4,7 @@ import apiClient from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import { MdLocalPharmacy } from "react-icons/md";
+import { useAuth } from "../../context/AuthContext";
 
 export default function HospitalPharmacyPage() {
   const [hospitalId, setHospitalId] = useState(null);
@@ -13,7 +14,8 @@ export default function HospitalPharmacyPage() {
   const [form, setForm] = useState({ name: "", category: "medicine", batchNumber: "", expiryDate: "", quantity: "", reorderLevel: "10", unitPrice: "" });
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { setHospitalId(localStorage.getItem("mv_hospital_id")); }, []);
+  const { user } = useAuth();
+  useEffect(() => { setHospitalId(user?.hospitalId ?? null); }, [user?.hospitalId]);
 
   const load = useCallback(async (hid) => {
     if (!hid) { setLoading(false); return; }

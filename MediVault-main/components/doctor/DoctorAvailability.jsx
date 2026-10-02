@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import apiClient from '../../utils/api';
+import { useAuth } from "../../context/AuthContext";
 import toast from 'react-hot-toast';
 import {
   FiCalendar,
@@ -36,13 +37,11 @@ export default function DoctorAvailability() {
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [addingLeave, setAddingLeave] = useState(false);
 
-  // ── Bootstrap doctor ID from localStorage ──────────────────────────────────
+  // ── Doctor ID from the signed-in session ──────────────────────────────────
+  const { user } = useAuth();
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const id = localStorage.getItem('mv_doctor_id');
-      setDoctorId(id);
-    }
-  }, []);
+    setDoctorId(user?.doctorId ?? null);
+  }, [user?.doctorId]);
 
   // ── Fetch existing schedule & leaves ───────────────────────────────────────
   useEffect(() => {

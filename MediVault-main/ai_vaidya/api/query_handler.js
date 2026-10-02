@@ -5,7 +5,7 @@
 
 const { orchestrate } = require('../core/orchestrator');
 const { ROUTE_TO_PORTAL } = require('../config/portal_policies');
-const { verifyWithBackend } = require('./backend_auth');
+const { verifyWithBackend, sessionCredential, csrfOk } = require('./backend_auth');
 
 // ─── Rate limiter (in-memory) ─────────────────────────────────────────────────
 
@@ -71,16 +71,16 @@ function detectPromptInjection(text) {
   return PROMPT_INJECTION_PATTERNS.some(p => p.test(text));
 }
 
-// ─── JWT verification ─────────────────────────────────────────────────────────
+// ─── Session verification ─────────────────────────────────────────────────────
 
 /**
- * Verify the bearer token against the Express API. Returns the user or throws 401.
+ * Resolve the caller's session cookie through the Express API. Returns the user or throws 401.
  */
-async function verifyToken(token) {
-  if (!token) throw Object.assign(new Error('No token'), { status: 401 });
-  const user = await verifyWithBackend(token);
+async function verifySession(cred) {
+  if (!cred) throw Object.assign(new Error('No session'), { status: 401 });
+  const user = await verifyWithBackend(cred);
   if (user) return user;
-  throw Object.assign(new Error('Invalid or expired token'), { status: 401 });
+  throw Object.assign(new Error('Invalid or expired session'), { status: 401 });
 }
 
 /**
@@ -139,14 +139,16 @@ async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  // 1. Extract JWT
-  const authHeader = req.headers.authorization || req.headers.Authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : authHeader;
+  // 1. Session cookie (same-origin) + double-submit CSRF
+  const cred = sessionCredential(req);
+  if (cred && !csrfOk(req)) {
+    return res.status(403).json({ error: 'Missing or invalid CSRF token.' });
+  }
 
-  // 2. Verify JWT
+  // 2. Verify the session with the API (the single auth system)
   let user;
   try {
-    user = await verifyToken(token);
+    user = await verifySession(cred);
   } catch (err) {
     return res.status(401).json({ error: 'Authentication required. Please log in again.' });
   }
@@ -204,7 +206,8 @@ async function handler(req, res) {
     user_id: userId,
     patient_id: resolvedPatientId,
     user_name: user.name || user.firstName || user.fullName || 'User',
-    auth_token: token,
+    // The user's session credential: server-side calls to the API act as this user.
+    auth_token: cred,
     doctor_speciality: user.speciality || user.specialty || null,
     ward: body.ward || null,
     session_id: body.session_id || null,

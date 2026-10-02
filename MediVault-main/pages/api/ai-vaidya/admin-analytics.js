@@ -11,20 +11,15 @@
 
 import { answer } from '../../../ai_vaidya/rag/structured/text_to_sql';
 import { callLLM } from '../../../ai_vaidya/core/llm_client';
-import { verifyWithBackend } from '../../../ai_vaidya/api/backend_auth';
-
-function getToken(req) {
-  const a = req.headers.authorization || req.headers.Authorization || '';
-  return a.startsWith('Bearer ') ? a.slice(7) : a;
-}
+import { verifyWithBackend, sessionCredential, csrfOk } from '../../../ai_vaidya/api/backend_auth';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   // Admin / hospital only — this is operational analytics, not clinical or PHI.
-  const user = await verifyWithBackend(getToken(req));
-  const role = user?.userType || user?.role;
-  if (!user || !['admin', 'hospital', 'hospital_admin'].includes(role)) {
+  if (!csrfOk(req)) return res.status(403).json({ error: 'Missing or invalid CSRF token.' });
+  const user = await verifyWithBackend(sessionCredential(req));
+  if (!user || !['platform_admin', 'super_admin', 'hospital_admin'].includes(user.role)) {
     return res.status(403).json({ error: 'Admin or hospital access required.' });
   }
 

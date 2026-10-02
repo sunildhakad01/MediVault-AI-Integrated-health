@@ -43,6 +43,7 @@ import { Card, Badge, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { useRouter } from "next/router";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 
 // Shown until /admin/stats answers; zeros, never invented figures (brief §2.5).
@@ -73,7 +74,7 @@ const hospitalTypeLabel = (type) => {
 const AdminDashboard = () => {
   const router = useRouter();
 
-  const [adminSession, setAdminSession] = useState(null);
+  const { user: adminUser, logout } = useAuth();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(EMPTY_STATS);
   const [hospitals, setHospitals] = useState([]);
@@ -81,18 +82,6 @@ const AdminDashboard = () => {
   const [actionLoading, setActionLoading] = useState(null); // hospitalId being processed
   const [reasonModal, setReasonModal] = useState(null); // { hospitalId, action } | null
   const [reasonText, setReasonText] = useState('');
-
-  // ── Load admin session ──────────────────────────────────────────────────────
-  useEffect(() => {
-    const session = JSON.parse(
-      localStorage.getItem("mv_admin_session") || "null"
-    );
-    if (!session) {
-      router.replace("/admin/login");
-      return;
-    }
-    setAdminSession(session);
-  }, [router]);
 
   // ── Fetch data ─────────────────────────────────────────────────────────────
   const fetchData = useCallback(async () => {
@@ -113,14 +102,6 @@ const AdminDashboard = () => {
           ? hospitalsRes.data.hospitals
           : [];
 
-      // Append any locally-cached pending registration not yet in the list
-      try {
-        const pending = JSON.parse(localStorage.getItem('hospital_registration_pending') || 'null');
-        if (pending?.tempId && !list.some((h) => h.id === pending.tempId)) {
-          list = [...list, pending];
-        }
-      } catch (err) { console.warn('Pending-hospital lookup failed:', err.message); }
-
       setHospitals(list);
     } catch (err) {
       console.error("Failed to load hospitals:", err);
@@ -132,8 +113,8 @@ const AdminDashboard = () => {
   }, []);
 
   useEffect(() => {
-    if (adminSession) { fetchData(); }
-  }, [adminSession, fetchData]);
+    if (adminUser) { fetchData(); }
+  }, [adminUser, fetchData]);
 
   // ── Hospital verification actions ──────────────────────────────────────────
   const openReasonModal = (hospitalId, action) => {
@@ -157,19 +138,7 @@ const AdminDashboard = () => {
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await apiClient.post('/admin/auth/logout');
-    } catch (_) {
-      // API failure must NOT block sign out
-    } finally {
-      [
-        'mv_admin_session', 'mv_token', 'mv_refresh',
-        'mv_user_id', 'mv_user_type',
-      ].forEach((k) => localStorage.removeItem(k));
-      window.location.href = '/admin/login';
-    }
-  };
+  const handleLogout = () => logout();
 
   // ── Derived hospital stats ──────────────────────────────────────────────────
   const hospitalStats = {
@@ -232,7 +201,7 @@ const AdminDashboard = () => {
   }
 
   // ── Guard: no session ───────────────────────────────────────────────────────
-  if (!adminSession) return null;
+  if (!adminUser) return null;
 
   // ─────────────────────────────────────────────────────────────────────────────
   return (
@@ -270,7 +239,7 @@ const AdminDashboard = () => {
                 </div>
                 <div className="flex items-center space-x-2 bg-white bg-opacity-10 rounded-lg px-3 py-1">
                   <FiShield className="h-4 w-4" />
-                  <span>{adminSession.name}</span>
+                  <span>{[adminUser.firstName, adminUser.lastName].filter(Boolean).join(' ') || adminUser.email}</span>
                 </div>
               </div>
             </div>

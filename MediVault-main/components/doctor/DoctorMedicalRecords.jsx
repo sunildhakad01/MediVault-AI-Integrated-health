@@ -29,34 +29,29 @@ import {
 import LoadingSpinner from "../common/LoadingSpinner";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
+import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-
+// Same-origin API client: session cookie + CSRF, re-auth/step-up handled centrally.
 const apiFetch = async (path, options = {}) => {
-  // Use mv_token (set at login), fall back to legacy "token"
-  const token = typeof window !== "undefined"
-    ? (localStorage.getItem("mv_token") || localStorage.getItem("token"))
-    : null;
-  const res = await fetch(`${API_BASE}/api${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
-  });
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw Object.assign(new Error(errData.error || `Request failed: ${res.status}`), { status: res.status });
+  try {
+    const res = await apiClient.request({
+      url: path,
+      method: options.method || "GET",
+      data: options.body ? JSON.parse(options.body) : undefined,
+    });
+    return res.data;
+  } catch (err) {
+    const status = err.response?.status;
+    throw Object.assign(new Error(err.response?.data?.error || `Request failed: ${status}`), { status });
   }
-  return res.json();
 };
 
 /** Non-blocking Fabric access log */
 const logFabricAccess = (patientId, recordId, recordType) => {
-  apiFetch("/api/consultations/log-access", {
+  apiFetch("/consultations/log-access", {
     method: "POST",
     body: JSON.stringify({ patientId, recordId, recordType }),
   }).catch(() => {});
@@ -152,6 +147,8 @@ const PastRecordRow = ({ appt, onViewFabric }) => {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 const DoctorMedicalRecords = () => {
+  const { user } = useAuth();
+  const sessionDoctorId = user?.doctorId;
   const router = useRouter();
 
   // Doctor profile
@@ -188,24 +185,11 @@ const DoctorMedicalRecords = () => {
       try {
         setProfileLoading(true);
 
-        // Try cached doctor ID first (set during login in AuthContext)
-        const cachedId = typeof window !== "undefined" ? localStorage.getItem("mv_doctor_id") : null;
-
-        const res = await apiFetch("/doctor/me");
-        if (res.success && res.data) {
+        // The doctor profile id comes from the signed-in session.
+        const res = sessionDoctorId ? await apiFetch(`/doctor/${sessionDoctorId}`) : null;
+        if (res?.success && res.data) {
           setDoctorProfile(res.data);
           setDoctorId(res.data.id);
-          // Cache for other components
-          if (typeof window !== "undefined") {
-            localStorage.setItem("mv_doctor_id", res.data.id);
-          }
-        } else if (cachedId) {
-          // Fall back to cached profile (profile not in devDataStore yet — show partial UI)
-          setDoctorId(cachedId);
-          const cachedData = localStorage.getItem("mv_doctor_data");
-          if (cachedData) {
-            try { setDoctorProfile(JSON.parse(cachedData)); } catch (err) { console.warn('Cached doctor profile unreadable:', err.message); }
-          }
         } else {
           toast.error(
             "Doctor profile not found. Please complete your registration first.",
@@ -225,7 +209,7 @@ const DoctorMedicalRecords = () => {
       }
     };
     init();
-  }, []);
+  }, [sessionDoctorId]);
 
   // ── Load past records whenever doctorId is known ─────────────────────────
   const loadPastRecords = useCallback(async () => {
@@ -356,7 +340,7 @@ const DoctorMedicalRecords = () => {
         patientId: activeAppointment.patientId,
         ...consultationForm,
       };
-      const res = await apiFetch("/api/consultations", {
+      const res = await apiFetch("/consultations", {
         method: "POST",
         body: JSON.stringify(payload),
       });

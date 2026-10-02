@@ -27,6 +27,7 @@ import {
 import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 
 // ─── Indian States ────────────────────────────────────────────────────────────
@@ -149,6 +150,7 @@ const Section = ({ title, icon: Icon, children, editKey, editSection, onEdit, on
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 const DoctorProfile = () => {
+  const { user, logout } = useAuth();
   const router = useRouter();
   const sigInputRef = useRef(null);
 
@@ -165,8 +167,8 @@ const DoctorProfile = () => {
     const load = async () => {
       try {
         setLoading(true);
-        const doctorId = localStorage.getItem("mv_doctor_id");
-        const userId = localStorage.getItem("mv_user_id");
+        const doctorId = user?.doctorId;
+        const userId = user?.userId;
 
         let data = null;
 
@@ -200,7 +202,7 @@ const DoctorProfile = () => {
       }
     };
     load();
-  }, []);
+  }, [user?.doctorId, user?.userId]);
 
   const buildForm = (d) => ({
     // Personal
@@ -245,7 +247,7 @@ const DoctorProfile = () => {
     try {
       setSaving(true);
       const doctorId =
-        profile?._id || profile?.id || localStorage.getItem("mv_doctor_id");
+        profile?._id || profile?.id || user?.doctorId;
       if (!doctorId) throw new Error("No doctor ID");
 
       const payload = buildPayload(section);
@@ -317,17 +319,7 @@ const DoctorProfile = () => {
   };
 
   // ── Sign out ──────────────────────────────────────────────────────────────
-  const handleSignOut = () => {
-    [
-      "mv_token",
-      "mv_refresh",
-      "mv_user_id",
-      "mv_user_type",
-      "mv_doctor_id",
-      "mv_doctor_data",
-    ].forEach((key) => localStorage.removeItem(key));
-    router.push("/login");
-  };
+  const handleSignOut = () => logout();
 
   // ── Render guards ─────────────────────────────────────────────────────────
   if (loading) {

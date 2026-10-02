@@ -1,12 +1,14 @@
 import { useState, useEffect } from "react";
 import {
   FiUser, FiMail, FiLock, FiCamera,
-  FiSave, FiEye, FiEyeOff, FiShield,
+  FiSave,
 } from "react-icons/fi";
 import { MdAdminPanelSettings } from "react-icons/md";
 import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
+import SecuritySettings from "../auth/SecuritySettings";
 import toast from "react-hot-toast";
 
 const ROLE_LABELS = {
@@ -18,14 +20,12 @@ const ROLE_LABELS = {
 const PHONE_RE = /^[6-9]\d{9}$/;
 
 export default function AdminProfile() {
+  const { refresh } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [passwordSaving, setPasswordSaving] = useState(false);
 
   const [form, setForm] = useState({ firstName: "", lastName: "", mobile: "" });
-  const [pwForm, setPwForm] = useState({ currentPin: "", newPin: "", confirmPin: "" });
-  const [showPins, setShowPins] = useState({ current: false, new: false, confirm: false });
   const [photoUploading, setPhotoUploading] = useState(false);
 
   useEffect(() => {
@@ -42,13 +42,8 @@ export default function AdminProfile() {
             mobile: p.mobile || "",
           });
         }
-      } catch (_) {
-        // Fallback to localStorage admin session
-        try {
-          const session = JSON.parse(localStorage.getItem("mv_admin_session") || "{}");
-          setProfile({ email: session.email, role: session.role, firstName: session.name });
-          setForm({ firstName: session.name || "", lastName: "", mobile: "" });
-        } catch (err) { console.warn('Cached admin session unreadable:', err.message); }
+      } catch (err) {
+        toast.error(err?.response?.data?.error || "Could not load your profile");
       } finally {
         setLoading(false);
       }
@@ -94,37 +89,12 @@ export default function AdminProfile() {
         lastName: form.lastName.trim(),
         mobile: form.mobile.trim(),
       });
-      // Update localStorage session name
-      try {
-        const session = JSON.parse(localStorage.getItem("mv_admin_session") || "{}");
-        session.name = `${form.firstName} ${form.lastName}`.trim() || session.name;
-        localStorage.setItem("mv_admin_session", JSON.stringify(session));
-      } catch (err) { console.warn('Could not update cached admin session:', err.message); }
+      await refresh();
       toast.success("Profile updated successfully");
     } catch (err) {
       toast.error(err?.response?.data?.error || "Failed to save profile");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleChangePassword = async (e) => {
-    e.preventDefault();
-    if (!pwForm.currentPin) return toast.error("Enter your current PIN");
-    if (pwForm.newPin.length < 4) return toast.error("New PIN must be at least 4 digits");
-    if (pwForm.newPin !== pwForm.confirmPin) return toast.error("PINs do not match");
-    setPasswordSaving(true);
-    try {
-      await apiClient.put("/admin/profile/password", {
-        currentPin: pwForm.currentPin,
-        newPin: pwForm.newPin,
-      });
-      setPwForm({ currentPin: "", newPin: "", confirmPin: "" });
-      toast.success("PIN updated successfully");
-    } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to update PIN");
-    } finally {
-      setPasswordSaving(false);
     }
   };
 
@@ -266,58 +236,15 @@ export default function AdminProfile() {
         </form>
       </Card>
 
-      {/* Section B — Change PIN */}
+      {/* Section B — Security (password, recovery codes, sessions) */}
       <Card className="border-2 border-amber-100 bg-gradient-to-br from-white to-amber-50">
-        <form onSubmit={handleChangePassword} className="p-6 space-y-5">
+        <div className="p-6 space-y-5">
           <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
             <FiLock className="h-5 w-5 text-amber-600" />
-            Change PIN
+            Security
           </h2>
-
-          {[
-            { key: "currentPin", label: "Current PIN", ph: "Enter current PIN" },
-            { key: "newPin", label: "New PIN (min 4 digits)", ph: "Enter new PIN" },
-            { key: "confirmPin", label: "Confirm New PIN", ph: "Re-enter new PIN" },
-          ].map(({ key, label, ph }) => (
-            <div key={key}>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>
-              <div className="relative">
-                <input
-                  type={showPins[key.replace("Pin", "").replace("confirm", "confirm")] ? "text" : "password"}
-                  value={pwForm[key]}
-                  onChange={(e) => setPwForm((f) => ({ ...f, [key]: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
-                  placeholder={ph}
-                  className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-12 tracking-widest text-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition-colors"
-                  maxLength={6}
-                />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => setShowPins((s) => ({
-                    ...s,
-                    [key === "currentPin" ? "current" : key === "newPin" ? "new" : "confirm"]:
-                      !s[key === "currentPin" ? "current" : key === "newPin" ? "new" : "confirm"],
-                  }))}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showPins[key === "currentPin" ? "current" : key === "newPin" ? "new" : "confirm"]
-                    ? <FiEyeOff className="h-5 w-5" />
-                    : <FiEye className="h-5 w-5" />}
-                </button>
-              </div>
-            </div>
-          ))}
-
-          <Button
-            type="submit"
-            loading={passwordSaving}
-            disabled={passwordSaving}
-            className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-semibold px-6 py-3 rounded-xl flex items-center gap-2"
-          >
-            <FiShield className="h-4 w-4" />
-            {passwordSaving ? "Updating…" : "Update PIN"}
-          </Button>
-        </form>
+          <SecuritySettings />
+        </div>
       </Card>
     </div>
   );

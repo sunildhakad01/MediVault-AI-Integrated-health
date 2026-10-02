@@ -20,8 +20,10 @@ function isInternalRequest(req) {
   const referer = req.headers.referer || '';
   const xInternal = req.headers['x-internal-request'];
 
-  // Internal service call (from audit_logger within the same Next.js process)
-  if (xInternal === process.env.AIVAIDYA_INTERNAL_SECRET) return true;
+  // Internal service call (from audit_logger within the same Next.js process).
+  // An unset secret must not match a missing header (undefined === undefined).
+  const secret = process.env.AIVAIDYA_INTERNAL_SECRET;
+  if (secret && xInternal === secret) return true;
 
   // Same-origin (localhost development)
   if (host.startsWith('localhost') || host.startsWith('127.0.0.1')) return true;

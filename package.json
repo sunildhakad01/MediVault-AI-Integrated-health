@@ -1,7 +1,7 @@
 {
   "name": "medivault",
   "private": true,
-  "description": "MediVault monorepo \u2014 API (backend), web app (MediVault-main), shared packages",
+  "description": "MediVault monorepo — API (backend), web app (MediVault-main), shared packages",
   "workspaces": [
     "backend",
     "MediVault-main",
@@ -28,6 +28,7 @@
     "lint:prune": "eslint . --prune-suppressions",
     "knip:exports": "knip --include exports,types",
     "admin:bootstrap": "npm run admin:bootstrap -w backend",
+    "test:e2e": "playwright test -c e2e/playwright.config.mjs",
     "seed:dev": "npm run seed:dev -w backend",
     "seed:load": "npm run seed:load -w backend"
   },
@@ -36,7 +37,9 @@
     "@commitlint/config-conventional": "^21.2.3",
     "@eslint/js": "^9.39.5",
     "@next/eslint-plugin-next": "^15.5.27",
+    "@playwright/test": "^1.63.0",
     "@types/node": "^24.19.1",
+    "dotenv": "^16.6.1",
     "eslint": "^9.39.5",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react": "^7.37.5",
@@ -46,6 +49,7 @@
     "husky": "^9.1.7",
     "knip": "^6.39.0",
     "lint-staged": "^17.6.0",
+    "otplib": "^13.5.0",
     "prettier": "^3.9.9",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.71.0",

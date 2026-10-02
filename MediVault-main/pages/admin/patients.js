@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useRouter } from "next/router";
+import { PLATFORM_ROLES, useRequireRole } from "../../hooks/useRequireRole";
 import { useState } from "react";
 import {
   FiSearch, FiRefreshCw, FiUser, FiCheck, FiX, FiFlag,
@@ -21,7 +21,6 @@ const STATUS_BADGE = {
 const STATUS_TABS = ["all", "active", "inactive", "flagged"];
 
 export default function AdminPatientsPage() {
-  const router = useRouter();
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -31,10 +30,7 @@ export default function AdminPatientsPage() {
   const [actionLoading, setActionLoading] = useState(null);
   const LIMIT = 25;
 
-  useEffect(() => {
-    const session = localStorage.getItem("mv_admin_session");
-    if (!session) { router.replace("/admin/login"); return; }
-  }, [router]);
+  useRequireRole(PLATFORM_ROLES);
 
   const fetchPatients = async (p = 1) => {
     setLoading(true);

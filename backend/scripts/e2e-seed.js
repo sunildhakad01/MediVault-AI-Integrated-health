@@ -13,7 +13,7 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
   const passwordHash = await hashSecret(password);
 
   const upsertUser = (email, role, extra = {}) => {
-    const credential = role === 'patient' ? { pinHash, pinLength: '6', mustResetPin: false } : { passwordHash, passwordChangedAt: new Date() };
+    const credential = role === 'patient' ? { pinHash, pinLength: '6', mustResetPin: false } : { passwordHash, passwordChangedAt: new Date(), sessionPinHash: null };
     return prisma.user.upsert({
       where: { email },
       update: { ...credential, isActive: true, isBlocked: false, failedLoginAttempts: 0, lockedUntil: null },

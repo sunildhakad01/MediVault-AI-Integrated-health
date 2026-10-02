@@ -3,6 +3,7 @@ import Head from "next/head";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiFileText, FiPlus } from "react-icons/fi";
+import { useAuth } from "../../context/AuthContext";
 
 const STATUSES = ["draft", "submitted", "in_review", "approved", "partially_approved", "rejected", "settled"];
 const STATUS_CLS = {
@@ -20,7 +21,8 @@ export default function HospitalClaimsPage() {
   const [form, setForm] = useState({ tpaName: "", policyNumber: "", claimAmount: "", invoiceId: "", remarks: "" });
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { setHospitalId(localStorage.getItem("mv_hospital_id")); }, []);
+  const { user } = useAuth();
+  useEffect(() => { setHospitalId(user?.hospitalId ?? null); }, [user?.hospitalId]);
 
   const load = useCallback(async (hid) => {
     if (!hid) { setLoading(false); return; }

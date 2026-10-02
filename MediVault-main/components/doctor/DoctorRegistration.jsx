@@ -24,6 +24,7 @@ import {
 import { FaUserMd, FaHospital, FaStethoscope } from "react-icons/fa";
 import toast from "react-hot-toast";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 
 // ─── Static data ────────────────────────────────────────────────────────────
 
@@ -163,6 +164,7 @@ function SelectInput({ label, required, children, ...props }) {
 // ─── Main component ──────────────────────────────────────────────────────────
 
 const DoctorRegistration = () => {
+  const { user, refresh } = useAuth();
   const router = useRouter();
 
   // ── Which top-level path?
@@ -331,9 +333,7 @@ const DoctorRegistration = () => {
       return;
     }
 
-    const userId =
-      (typeof window !== "undefined" && localStorage.getItem("mv_user_id")) ||
-      "";
+    const userId = user?.userId || "";
 
     const resolvedDoctorType =
       registrationPath === "hospital" ? "hospital" : doctorType;
@@ -392,9 +392,7 @@ const DoctorRegistration = () => {
       // Backend returns { success, data: { id, status } }
       const refId = data?.data?.id || data?.doctorId || data?.doctorID || data?.id || "PENDING";
       const doctorId = data?.data?.id || data?.doctorId || data?.doctorID;
-      if (doctorId) {
-        localStorage.setItem("mv_doctor_id", doctorId);
-      }
+      if (doctorId) await refresh(); // the session now carries the doctor profile id
       setDoctorRefId(refId);
       setSubmitted(true);
     } catch (error) {

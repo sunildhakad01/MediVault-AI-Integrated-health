@@ -7,19 +7,18 @@ import { MdAdminPanelSettings, MdSupervisedUserCircle } from "react-icons/md";
 import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 import { formatDateDMY } from "../../utils/helpers";
 import toast from "react-hot-toast";
 
 const ROLE_OPTIONS = [
-  { value: "super_admin", label: "Super Admin", desc: "Full access to all features" },
-  { value: "ops_admin", label: "Operations Admin", desc: "Verify hospitals and doctors, manage patients, send announcements" },
-  { value: "billing_admin", label: "Billing Admin", desc: "View billing and revenue data only" },
+  { value: "super_admin", label: "Super Admin", desc: "Everything a platform admin can do, plus managing administrators" },
+  { value: "platform_admin", label: "Platform Admin", desc: "Verify hospitals and doctors, manage patient accounts, send announcements" },
 ];
 
 const ROLE_BADGE = {
   super_admin: "bg-gradient-to-r from-purple-500 to-indigo-500 text-white text-xs",
-  ops_admin: "bg-gradient-to-r from-teal-500 to-cyan-500 text-white text-xs",
-  billing_admin: "bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs",
+  platform_admin: "bg-gradient-to-r from-teal-500 to-cyan-500 text-white text-xs",
 };
 
 const PHONE_RE = /^[6-9]\d{9}$/;
@@ -27,7 +26,7 @@ const PHONE_RE = /^[6-9]\d{9}$/;
 // ── Add/Edit Modal ─────────────────────────────────────────────────────────────
 
 const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
-  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", mobile: "", role: "ops_admin" });
+  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", mobile: "", role: "platform_admin" });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -38,10 +37,10 @@ const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
           lastName: editAdmin.lastName || "",
           email: editAdmin.email || "",
           mobile: editAdmin.mobile || "",
-          role: editAdmin.role || "ops_admin",
+          role: editAdmin.role || "platform_admin",
         });
       } else {
-        setForm({ firstName: "", lastName: "", email: "", mobile: "", role: "ops_admin" });
+        setForm({ firstName: "", lastName: "", email: "", mobile: "", role: "platform_admin" });
       }
     }
   }, [isOpen, editAdmin]);
@@ -188,15 +187,9 @@ export default function AdminTeam() {
   const [editAdmin, setEditAdmin] = useState(null);
   const [deactivating, setDeactivating] = useState(null);
 
-  const currentUserId = typeof window !== "undefined"
-    ? (JSON.parse(localStorage.getItem("mv_admin_session") || "{}")).userId
-    : null;
-
-  const currentRole = typeof window !== "undefined"
-    ? (JSON.parse(localStorage.getItem("mv_admin_session") || "{}")).role
-    : null;
-
-  const isSuperAdmin = currentRole === "super_admin" || !currentRole; // legacy sessions default to super_admin
+  const { user } = useAuth();
+  const currentUserId = user?.userId ?? null;
+  const isSuperAdmin = user?.role === "super_admin";
 
   const fetchAdmins = useCallback(async () => {
     setLoading(true);
@@ -218,8 +211,12 @@ export default function AdminTeam() {
         await apiClient.put(`/admin/team/${id}`, { role: form.role });
         toast.success("Sub-admin updated");
       } else {
-        await apiClient.post("/admin/team", form);
-        toast.success("Sub-admin created. Credentials sent to email.");
+        await apiClient.post("/admin/team", {
+          email: form.email.trim(),
+          role: form.role,
+          fullName: `${form.firstName} ${form.lastName}`.trim(),
+        });
+        toast.success("Invitation sent. The new admin sets a password and an authenticator app.");
       }
       fetchAdmins();
     } catch (err) {

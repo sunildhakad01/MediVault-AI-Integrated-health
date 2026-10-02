@@ -3,12 +3,14 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import toast from 'react-hot-toast';
 import {
-  FiLock, FiEye, FiEyeOff, FiCheck, FiUser, FiCalendar, FiChevronRight,
+  FiCheck, FiUser, FiCalendar, FiChevronRight,
 } from 'react-icons/fi';
 import { MdLocalHospital } from 'react-icons/md';
 import apiClient from '../../utils/api';
+import { useAuth } from '../../context/AuthContext';
 
-const STEP_LABELS = ['Set PIN', 'Complete Profile', 'Set Schedule'];
+// Steps 2 and 3 of onboarding; the password and authenticator app were set when the invitation was accepted.
+const STEP_LABELS = ['Complete Profile', 'Set Schedule'];
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const LANGUAGES = ['Hindi', 'English', 'Marathi', 'Bengali', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Gujarati', 'Punjabi', 'Other'];
 const SLOT_DURATIONS = [15, 20, 30, 45, 60];
@@ -17,16 +19,10 @@ const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm f
 
 export default function DoctorFirstLogin() {
   const router = useRouter();
-  const [step, setStep] = useState(1);
+  const { user } = useAuth();
+  const [step, setStep] = useState(2);
   const [doctorName, setDoctorName] = useState('');
   const [hospitalName, setHospitalName] = useState('');
-
-  // Step 1 — Change PIN
-  const [pin, setPin] = useState('');
-  const [pinConfirm, setPinConfirm] = useState('');
-  const [showPin, setShowPin] = useState(false);
-  const [showPinConfirm, setShowPinConfirm] = useState(false);
-  const [pinSaving, setPinSaving] = useState(false);
 
   // Step 2 — Complete Profile
   const [bio, setBio] = useState('');
@@ -41,10 +37,8 @@ export default function DoctorFirstLogin() {
   const [availSaving, setAvailSaving] = useState(false);
 
   useEffect(() => {
-    const name = localStorage.getItem('mv_doctor_name') || '';
-    const hospName = localStorage.getItem('mv_hospital_name') || '';
-    setDoctorName(name);
-    setHospitalName(hospName);
+    setDoctorName([user?.firstName, user?.lastName].filter(Boolean).join(' '));
+    setHospitalName(user?.hospitals?.find((h) => h.id === user?.hospitalId)?.name || '');
 
     // If firstLoginCompleted is already true, redirect away
     apiClient.get('/doctor/profile').then(res => {
@@ -59,21 +53,6 @@ export default function DoctorFirstLogin() {
 
   const toggleDay = (day) => {
     setAvailDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]);
-  };
-
-  const handleChangePin = async () => {
-    if (!pin || pin.length < 6) { toast.error('PIN must be at least 6 digits'); return; }
-    if (pin !== pinConfirm) { toast.error('PINs do not match'); return; }
-    setPinSaving(true);
-    try {
-      await apiClient.post('/auth/change-pin', { newPin: pin });
-      toast.success('PIN updated successfully');
-      setStep(2);
-    } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to update PIN');
-    } finally {
-      setPinSaving(false);
-    }
   };
 
   const handleCompleteProfile = async () => {
@@ -133,7 +112,7 @@ export default function DoctorFirstLogin() {
           {/* Step indicator */}
           <div className="flex items-center justify-center gap-2 mb-8">
             {STEP_LABELS.map((label, i) => {
-              const n = i + 1;
+              const n = i + 2;
               const done = step > n;
               const active = step === n;
               return (
@@ -147,66 +126,6 @@ export default function DoctorFirstLogin() {
               );
             })}
           </div>
-
-          {/* ── Step 1: Set PIN ── */}
-          {step === 1 && (
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-              <div className="flex items-center gap-3 mb-5">
-                <div className="p-2 bg-cyan-100 rounded-xl">
-                  <FiLock className="h-5 w-5 text-cyan-600" />
-                </div>
-                <div>
-                  <h2 className="font-bold text-gray-900">Set Your PIN</h2>
-                  <p className="text-xs text-gray-400">You must set a new PIN before continuing</p>
-                </div>
-              </div>
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">New PIN (min 6 digits) *</label>
-                  <div className="relative">
-                    <input
-                      type={showPin ? 'text' : 'password'}
-                      inputMode="numeric"
-                      value={pin}
-                      onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                      placeholder="Enter 6-digit PIN"
-                      className={inputCls}
-                    />
-                    <button type="button" onClick={() => setShowPin(v => !v)} className="absolute right-3 top-2.5 text-gray-400">
-                      {showPin ? <FiEyeOff className="h-4 w-4" /> : <FiEye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Confirm PIN *</label>
-                  <div className="relative">
-                    <input
-                      type={showPinConfirm ? 'text' : 'password'}
-                      inputMode="numeric"
-                      value={pinConfirm}
-                      onChange={e => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                      placeholder="Re-enter PIN"
-                      className={inputCls}
-                    />
-                    <button type="button" onClick={() => setShowPinConfirm(v => !v)} className="absolute right-3 top-2.5 text-gray-400">
-                      {showPinConfirm ? <FiEyeOff className="h-4 w-4" /> : <FiEye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-                {pin && pinConfirm && pin !== pinConfirm && (
-                  <p className="text-xs text-red-500">PINs do not match</p>
-                )}
-              </div>
-              <button
-                onClick={handleChangePin}
-                disabled={pinSaving || pin.length < 6 || pin !== pinConfirm}
-                className="w-full mt-5 flex items-center justify-center gap-2 py-3 bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-semibold rounded-xl hover:from-cyan-600 hover:to-teal-600 disabled:opacity-50 transition-all"
-              >
-                {pinSaving ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <FiCheck className="h-5 w-5" />}
-                Set PIN
-              </button>
-            </div>
-          )}
 
           {/* ── Step 2: Complete Profile ── */}
           {step === 2 && (

@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/router";
 import toast from "react-hot-toast";
 import {
   FiUser,
@@ -15,6 +14,7 @@ import {
 } from "react-icons/fi";
 import { MdBloodtype, MdEmergency, MdHealthAndSafety } from "react-icons/md";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -355,10 +355,7 @@ function RegisterForm({ onRegistered }) {
     };
     setSubmitting(true);
     try {
-      const token = localStorage.getItem("mv_token");
-      const res = await apiClient.post("/patient/register", payload, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiClient.post("/patient/register", payload);
       toast.success("Profile created successfully!");
       onRegistered(res.data);
     } catch (err) {
@@ -478,7 +475,7 @@ function RegisterForm({ onRegistered }) {
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 const PatientProfile = () => {
-  const router = useRouter();
+  const { logout } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [profileExists, setProfileExists] = useState(false);
@@ -497,10 +494,7 @@ const PatientProfile = () => {
   const fetchProfile = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem("mv_token");
-      const res = await apiClient.get("/patient/profile", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiClient.get("/patient/profile");
       const normalized = normalizeProfile(res.data);
       setProfile(normalized);
       setPatientId(normalized?.patient_id || null);
@@ -522,12 +516,7 @@ const PatientProfile = () => {
   }, [fetchProfile]);
 
   // ── Sign out ─────────────────────────────────────────────────────────────────
-  const handleSignOut = () => {
-    ["mv_token", "mv_refresh", "mv_user_id", "mv_user_type"].forEach((k) =>
-      localStorage.removeItem(k)
-    );
-    router.push("/login");
-  };
+  const handleSignOut = () => logout();
 
   // ── Registration callback ────────────────────────────────────────────────────
   const handleRegistered = (data) => {
@@ -617,10 +606,7 @@ const PatientProfile = () => {
 
     setSectionSaving(true);
     try {
-      const token = localStorage.getItem("mv_token");
-      const res = await apiClient.put("/patient/profile", toApiPayload(draftWithDob), {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await apiClient.put("/patient/profile", toApiPayload(draftWithDob));
       const normalized = normalizeProfile(res.data);
       setProfile(normalized);
       setPatientId(normalized?.patient_id || null);

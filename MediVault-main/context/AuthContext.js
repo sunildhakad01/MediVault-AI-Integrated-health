@@ -1,154 +1,203 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import apiClient from '../utils/api';
 
+// Auth state comes only from the server session (GET /api/v1/auth/me). The
+// session cookie is HttpOnly; nothing auth-related is kept in web storage.
 const AuthContext = createContext(null);
+
+const PLATFORM_ROLES = ['platform_admin', 'super_admin'];
+
+/** Where each role lands after sign-in. */
+export function homeFor(role) {
+  if (role === 'patient') return '/patient/dashboard';
+  if (role === 'doctor') return '/doctor/dashboard';
+  if (PLATFORM_ROLES.includes(role)) return '/admin/dashboard';
+  return '/hospital/dashboard';
+}
+
+// One-time cleanup of everything the JWT era left in the browser (F-FE-2).
+function purgeLegacyStorage() {
+  for (const store of [globalThis.localStorage, globalThis.sessionStorage]) {
+    if (!store) continue;
+    try {
+      const doomed = [];
+      for (let i = 0; i < store.length; i++) {
+        const key = store.key(i);
+        if (key && (key.startsWith('mv_') || key === 'token' || key === 'hospital_registration_pending')) doomed.push(key);
+      }
+      doomed.forEach((k) => store.removeItem(k));
+    } catch (err) {
+      console.warn('Could not clear legacy browser storage:', err.message);
+    }
+  }
+}
+
+const unwrap = (res) => res.data?.data ?? res.data;
 
 export const AuthProvider = ({ children }) => {
   const router = useRouter();
-  const [user,    setUser]    = useState(null);
+  const [me, setMe] = useState(null);
   const [loading, setLoading] = useState(true);
+  // The last account that was signed in here: lets an expired session be
+  // renewed in place for the same person (AuthPrompts) after `me` is gone.
+  const [lastUser, setLastUser] = useState(null);
 
-  // ── Restore session on mount ───────────────────────────────────────────────
-  useEffect(() => {
-    const token = localStorage.getItem('mv_token');
-    if (!token) { setLoading(false); return; }
-
-    apiClient.get('/auth/verify')
-      .then(({ data }) => {
-        if (data.valid) setUser(data.user);
-        else {
-          ['mv_token', 'mv_user_type', 'mv_user_id'].forEach(k => localStorage.removeItem(k));
-        }
-      })
-      .catch(() => {
-        ['mv_token', 'mv_user_type', 'mv_user_id'].forEach(k => localStorage.removeItem(k));
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  // ── Registration helpers ───────────────────────────────────────────────────
-  const initiateRegistration = useCallback(async (contactMethod, contactValue) => {
-    const { data } = await apiClient.post('/auth/register/initiate', { contactMethod, contactValue });
-    return data; // { sessionId, expiresIn }
-  }, []);
-
-  const verifyOTP = useCallback(async (sessionId, otp) => {
-    const { data } = await apiClient.post('/auth/register/verify-otp', { sessionId, otp });
-    return data; // { tempToken }
-  }, []);
-
-  const setPin = useCallback(async (tempToken, pin, pinLength, userType, additionalData) => {
-    const { data } = await apiClient.post('/auth/register/set-pin',
-      { pin, pinLength, userType, additionalData },
-      { headers: { Authorization: `Bearer ${tempToken}` } }
-    );
-    if (data.jwt) {
-      localStorage.setItem('mv_token', data.jwt);
-      localStorage.setItem('mv_refresh', data.refreshToken);
-      localStorage.setItem('mv_user_id', data.userId || '');
-      localStorage.setItem('mv_user_type', userType || '');
-      setUser({ userId: data.userId, userType });
-    }
-    return data;
-  }, []);
-
-  // ── Fetch & store role-specific profile ID after login ────────────────────
-  const fetchAndStoreProfileId = useCallback(async (user) => {
-    if (!user?.userId || !user?.userType) return;
+  const refresh = useCallback(async ({ background = false } = {}) => {
     try {
-      if (user.userType === 'doctor') {
-        const res = await apiClient.get('/doctor/search/available?limit=1').catch(() => null);
-        // Try to find doctor by userId
-        const docRes = await apiClient.get(`/doctor/by-user/${user.userId}`).catch(() => null);
-        if (docRes?.data?.data?.id) {
-          localStorage.setItem('mv_doctor_id', docRes.data.data.id);
-          localStorage.setItem('mv_user_id', user.userId);
-          if (docRes.data.data) {
-            localStorage.setItem('mv_doctor_data', JSON.stringify({
-              id: docRes.data.data.id,
-              fullName: docRes.data.data.fullName,
-              medicalCouncilRegNo: docRes.data.data.medicalCouncilRegNo,
-              specialization: docRes.data.data.specialization,
-              hospitalId: docRes.data.data.hospitalId,
-              clinicName: docRes.data.data.clinicName,
-              digitalSignatureUrl: docRes.data.data.digitalSignatureUrl || null,
-            }));
-          }
-        }
-      } else if (user.userType === 'patient') {
-        const patRes = await apiClient.get('/patient/profile').catch(() => null);
-        if (patRes?.data?.data?.id) {
-          localStorage.setItem('mv_patient_id', patRes.data.data.id);
-          localStorage.setItem('mv_user_id', user.userId);
-        }
-      } else if (user.userType === 'hospital_admin' || user.userType === 'hospital') {
-        // Store hospital ID from user metadata if available
-        if (user.hospital) localStorage.setItem('mv_hospital_id', user.hospital);
-        localStorage.setItem('mv_user_id', user.userId);
+      const res = await apiClient.get('/v1/auth/me', background ? { headers: { 'X-Activity': 'background' } } : undefined);
+      const data = unwrap(res);
+      setMe(data);
+      if (data?.user && data.session?.stage === 'ACTIVE') {
+        const u = data.user;
+        setLastUser({ userId: u.userId, role: u.role, identifier: u.email || u.mobile || u.userId });
       }
-    } catch (err) { console.warn('Could not cache user identity:', err.message); }
+      return data;
+    } catch (err) {
+      if (err.response?.status === 401) {
+        setMe(null);
+        return null;
+      }
+      throw err;
+    }
   }, []);
 
-  // ── Login ──────────────────────────────────────────────────────────────────
-  const login = useCallback(async (identifier, pin, deviceInfo) => {
-    const { data } = await apiClient.post('/auth/login', { identifier, pin, deviceInfo });
-    if (data.jwt) {
-      localStorage.setItem('mv_token', data.jwt);
-      localStorage.setItem('mv_refresh', data.refreshToken);
-      localStorage.setItem('mv_user_id', data.user?.userId || '');
-      localStorage.setItem('mv_user_type', data.user?.userType || '');
-      setUser(data.user);
-      // Fetch role-specific profile ID asynchronously
-      fetchAndStoreProfileId(data.user);
-    }
-    return data;
-  }, [fetchAndStoreProfileId]);
+  useEffect(() => {
+    purgeLegacyStorage();
+    refresh()
+      .catch((err) => console.warn('Session check failed:', err.message))
+      .finally(() => setLoading(false));
+  }, [refresh]);
 
-  // ── Logout ─────────────────────────────────────────────────────────────────
+  // ── sign-in steps (each returns { next, ... } from the API) ────────────────
+  const afterStep = useCallback(
+    async (data) => {
+      if (data?.next === 'DONE') await refresh();
+      return data;
+    },
+    [refresh],
+  );
+
+  const login = useCallback(
+    async (identifier, secret) => afterStep(unwrap(await apiClient.post('/v1/auth/login', { identifier, secret }))),
+    [afterStep],
+  );
+  const verifyLoginOtp = useCallback(
+    async (otpHandle, code) => afterStep(unwrap(await apiClient.post('/v1/auth/login/otp', { otpHandle, code }))),
+    [afterStep],
+  );
+  const verifyMfa = useCallback(
+    async (factor) => afterStep(unwrap(await apiClient.post('/v1/auth/login/mfa', factor))),
+    [afterStep],
+  );
+  const enrollTotp = useCallback(async () => unwrap(await apiClient.post('/v1/auth/mfa/totp/enroll', {})), []);
+  const confirmTotp = useCallback(
+    async (code) => afterStep(unwrap(await apiClient.post('/v1/auth/mfa/totp/confirm', { code }))),
+    [afterStep],
+  );
+
   const logout = useCallback(async () => {
-    try { await apiClient.post('/auth/logout'); } catch (err) { console.warn('Server logout failed; clearing local session anyway:', err.message); }
-    ['mv_token','mv_refresh','mv_user_id','mv_user_type','mv_doctor_id','mv_doctor_data','mv_patient_id','mv_hospital_id','mv_admin_session'].forEach(k => localStorage.removeItem(k));
-    setUser(null);
+    try {
+      await apiClient.post('/v1/auth/logout', {});
+    } catch (err) {
+      console.warn('Server logout failed:', err.message);
+    }
+    setMe(null);
+    setLastUser(null);
     router.push('/login');
   }, [router]);
 
-  // ── Forgot PIN ─────────────────────────────────────────────────────────────
-  const initiateForgotPin = useCallback(async (identifier) => {
-    const { data } = await apiClient.post('/auth/forgot-pin/initiate', { identifier });
-    return data;
-  }, []);
-
-  const verifyForgotPinOTP = useCallback(async (sessionId, otp) => {
-    const { data } = await apiClient.post('/auth/forgot-pin/verify-otp', { sessionId, otp });
-    return data;
-  }, []);
-
-  const resetPin = useCallback(async (resetToken, newPin, pinLength) => {
-    const { data } = await apiClient.post('/auth/forgot-pin/reset',
-      { newPin, pinLength },
-      { headers: { Authorization: `Bearer ${resetToken}` } }
-    );
-    return data;
-  }, []);
-
-  // ── Manual user injection (used by OTP login flows) ────────────────────────
-  const setAuthUser = useCallback((userData) => {
-    setUser(userData);
-  }, []);
-
-  const isAuthenticated = !!user;
-
-  return (
-    <AuthContext.Provider value={{
-      user, loading, isAuthenticated,
-      initiateRegistration, verifyOTP, setPin,
-      login, logout, setAuthUser,
-      initiateForgotPin, verifyForgotPinOTP, resetPin,
-    }}>
-      {children}
-    </AuthContext.Provider>
+  // ── registration (patients only) ───────────────────────────────────────────
+  const initiateRegistration = useCallback(
+    async (contactMethod, contactValue) => unwrap(await apiClient.post('/v1/auth/register/initiate', { contactMethod, contactValue })),
+    [],
   );
+  const verifyRegistration = useCallback(
+    async (otpHandle, code) => unwrap(await apiClient.post('/v1/auth/register/verify', { otpHandle, code })),
+    [],
+  );
+  const completeRegistration = useCallback(
+    async (ticket, pin, firstName, lastName) =>
+      afterStep(unwrap(await apiClient.post('/v1/auth/register/complete', { ticket, pin, firstName, ...(lastName ? { lastName } : {}) }))),
+    [afterStep],
+  );
+
+  // ── PIN reset (patients) / password reset (staff) ──────────────────────────
+  const pinReset = useMemo(
+    () => ({
+      initiate: async (identifier) => unwrap(await apiClient.post('/v1/auth/pin-reset/initiate', { identifier })),
+      verify: async (otpHandle, code) => unwrap(await apiClient.post('/v1/auth/pin-reset/verify', { otpHandle, code })),
+      complete: async (body) => unwrap(await apiClient.post('/v1/auth/pin-reset/complete', body)),
+    }),
+    [],
+  );
+  const passwordReset = useMemo(
+    () => ({
+      initiate: async (identifier) => unwrap(await apiClient.post('/v1/auth/password-reset/initiate', { identifier })),
+      verify: async (otpHandle, code) => unwrap(await apiClient.post('/v1/auth/password-reset/verify', { otpHandle, code })),
+      complete: async (body) => unwrap(await apiClient.post('/v1/auth/password-reset/complete', body)),
+    }),
+    [],
+  );
+
+  // ── in-session actions ─────────────────────────────────────────────────────
+  const stepUp = useCallback(async (secret, factor = {}) => {
+    const data = unwrap(await apiClient.post('/v1/auth/step-up', { secret, ...factor }));
+    await refresh();
+    return data;
+  }, [refresh]);
+  const unlock = useCallback(async (secret) => {
+    const data = unwrap(await apiClient.post('/v1/auth/unlock', { secret }));
+    await refresh();
+    return data;
+  }, [refresh]);
+  const setSessionPin = useCallback(async (pin) => {
+    const data = unwrap(await apiClient.post('/v1/auth/session-pin', { pin }));
+    await refresh();
+    return data;
+  }, [refresh]);
+  const switchHospital = useCallback(async (hospitalId) => {
+    const data = unwrap(await apiClient.post('/v1/auth/active-hospital', { hospitalId }));
+    await refresh();
+    return data;
+  }, [refresh]);
+
+  // Shape kept compatible with pages written against the old context:
+  // user.userType is the coarse legacy role; ids come from the session.
+  const user = useMemo(() => {
+    if (!me?.user || me.session?.stage !== 'ACTIVE') return null;
+    return {
+      ...me.user,
+      hospitalId: me.session.activeHospitalId,
+      hospitals: me.hospitals,
+    };
+  }, [me]);
+
+  const value = {
+    user,
+    me,
+    lastUser,
+    loading,
+    isAuthenticated: !!user,
+    refresh,
+    login,
+    verifyLoginOtp,
+    verifyMfa,
+    enrollTotp,
+    confirmTotp,
+    logout,
+    initiateRegistration,
+    verifyRegistration,
+    completeRegistration,
+    pinReset,
+    passwordReset,
+    stepUp,
+    unlock,
+    setSessionPin,
+    switchHospital,
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {

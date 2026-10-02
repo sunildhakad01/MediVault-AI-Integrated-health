@@ -1,16 +1,7 @@
-import { useEffect } from "react";
-import { useRouter } from "next/router";
 import AdminDashboard from "../../components/admin/AdminDashboard";
+import { PLATFORM_ROLES, useRequireRole } from "../../hooks/useRequireRole";
 
 export default function AdminDashboardPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    const session = localStorage.getItem("mv_admin_session");
-    if (!session) {
-      router.replace("/admin/login");
-    }
-  }, [router]);
-
-  return <AdminDashboard />;
+  const allowed = useRequireRole(PLATFORM_ROLES);
+  return allowed ? <AdminDashboard /> : null;
 }

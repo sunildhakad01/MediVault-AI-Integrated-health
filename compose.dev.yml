@@ -44,6 +44,9 @@ services:
         required: false
     environment:
       NODE_ENV: development
+      # Docker Desktop on Windows/macOS does not forward file events on bind
+      # mounts; poll so edits are picked up (the API uses nodemon --legacy-watch).
+      WATCHPACK_POLLING: "true"
     ports: ["127.0.0.1:3000:3000"]
     volumes:
       - ./MediVault-main:/repo/MediVault-main

@@ -9,6 +9,7 @@ import {
 import { FaUserMd } from 'react-icons/fa';
 import { MdVerifiedUser, MdBlock } from 'react-icons/md';
 import apiClient from '../../utils/api';
+import { useAuth } from "../../context/AuthContext";
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-300 text-gray-800';
 const DESIGNATIONS = ['Consultant', 'Senior Consultant', 'Head of Department', 'Resident', 'Fellow'];
@@ -49,10 +50,10 @@ export default function HospitalDoctorDetail() {
   // Resend credentials
   const [resendSaving, setResendSaving] = useState(false);
 
+  const { user } = useAuth();
   useEffect(() => {
-    const hid = localStorage.getItem('mv_hospital_id') || '';
-    setHospitalId(hid);
-  }, []);
+    setHospitalId(user?.hospitalId || '');
+  }, [user?.hospitalId]);
 
   useEffect(() => {
     if (!doctorId || !hospitalId) return;

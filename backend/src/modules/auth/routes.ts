@@ -469,6 +469,34 @@ authRouter.post('/session-pin', auth(), async (req, res) => {
   return ok(res, { sessionPinSet: true });
 });
 
+// Change your own password (staff) or PIN (patients). The step-up already
+// proved the current secret (+ TOTP); every other session is signed out.
+const SecretChangeBody = z.strictObject({ secret: z.string().max(128) });
+
+authRouter.post('/secret/change', auth(), requireStepUp, async (req, res) => {
+  const body = parse(SecretChangeBody, req, res);
+  if (!body) return;
+  const actor = actorOf(req);
+  const user = await db.user.findUniqueOrThrow({ where: { userId: actor.userId }, select: { email: true } });
+  const staff = usesPassword(actor.role);
+  const problem = staff ? passwordProblem(body.secret, user.email) : pinProblem(body.secret);
+  if (problem) return fail(res, 400, staff ? 'WEAK_PASSWORD' : 'WEAK_PIN', problem);
+  const hash = await hashSecret(body.secret);
+  await db.user.update({
+    where: { userId: actor.userId },
+    data: staff
+      ? { passwordHash: hash, passwordChangedAt: new Date() }
+      : { pinHash: hash, pinLength: '6', mustResetPin: false },
+  });
+  const revoked = await revokeAllForUser(db, actor.userId, staff ? 'password_changed' : 'pin_changed', actor.sessionId);
+  await sendNotice(
+    user.email,
+    staff ? 'password changed' : 'PIN changed',
+    `Your MediVault ${staff ? 'password' : 'PIN'} was changed. If this was not you, contact support immediately.`,
+  );
+  return ok(res, { changed: true, otherSessionsSignedOut: revoked });
+});
+
 // ── sessions ─────────────────────────────────────────────────────────────────
 
 authRouter.get('/sessions', auth(), async (req, res) => {
@@ -575,6 +603,57 @@ authRouter.post('/users/:userId/sessions/revoke', auth(), requireStepUp, async (
   const target = String(req.params.userId);
   if (!(await mayManageUser(db, actor, target))) return fail(res, 404, 'NOT_FOUND', 'User not found');
   return ok(res, { revoked: await revokeAllForUser(db, target, 'revoked_by_admin') });
+});
+
+// ── second contact (verify the phone if you registered by email, or vice versa) ─
+
+const ContactBody = z.strictObject({ contactValue: z.string().trim().min(5).max(254) });
+
+authRouter.post('/contact/initiate', auth(), async (req, res) => {
+  const body = parse(ContactBody, req, res);
+  if (!body) return;
+  const actor = actorOf(req);
+  const id = normaliseIdentifier(body.contactValue);
+  if (!id || 'userId' in id) return fail(res, 400, 'VALIDATION_FAILED', 'Enter a valid email address or mobile number');
+  const contact = 'email' in id ? id.email : id.mobile;
+  if (!(await attemptAllowed('contact', actor.userId, 10))) return tooMany(res);
+  const taken = await db.user.findFirst({
+    where: {
+      userId: { not: actor.userId },
+      ...('email' in id ? { email: { equals: contact, mode: 'insensitive' as const } } : { mobile: contact }),
+    },
+    select: { userId: true },
+  });
+  if (taken) return fail(res, 409, 'CONTACT_IN_USE', 'This contact is already used by another account');
+  const otp = await issueOtp(db, 'secondary_verification', contact, actor.userId);
+  if (!otp) return tooMany(res);
+  await deliverOtp(contact, otp.code, 'registration');
+  return ok(res, { otpHandle: otp.handle, sentTo: maskContact(contact) });
+});
+
+authRouter.post('/contact/verify', auth(), async (req, res) => {
+  const body = parse(OtpBody, req, res);
+  if (!body) return;
+  const actor = actorOf(req);
+  const result = await consumeOtp(db, 'secondary_verification', body.otpHandle, body.code);
+  if (!result.ok || result.userId !== actor.userId) {
+    if (!result.ok && result.reason === 'locked') return tooMany(res);
+    return fail(res, 401, 'INVALID_CODE', 'That code is not valid');
+  }
+  const isEmail = result.identifier.includes('@');
+  try {
+    await db.user.update({
+      where: { userId: actor.userId },
+      data: isEmail
+        ? { email: result.identifier, isEmailVerified: true }
+        : { mobile: result.identifier, isMobileVerified: true },
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === 'P2002')
+      return fail(res, 409, 'CONTACT_IN_USE', 'This contact is already used by another account');
+    throw err;
+  }
+  return ok(res, { verified: isEmail ? 'email' : 'mobile' });
 });
 
 // ── patient registration ─────────────────────────────────────────────────────

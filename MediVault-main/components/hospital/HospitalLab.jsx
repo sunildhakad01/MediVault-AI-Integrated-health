@@ -15,6 +15,7 @@ import { MdScience, MdOutlineCloudUpload } from 'react-icons/md';
 import apiClient from '../../utils/api';
 import { Button, Card, Modal, Badge, Input } from '../common';
 import { formatDateDMY } from '../../utils/helpers';
+import { useAuth } from "../../context/AuthContext";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -529,9 +530,9 @@ const TABS = [
 export default function HospitalLab() {
   const [activeTab, setActiveTab] = useState('catalog');
 
-  // Derive hospitalId from localStorage (set during login)
-  const hospitalId =
-    typeof window !== 'undefined' ? localStorage.getItem('mv_hospital_id') ?? '1' : '1';
+  // Active hospital from the signed-in session
+  const { user } = useAuth();
+  const hospitalId = user?.hospitalId ?? '';
 
   return (
     <div className="min-h-screen bg-gray-50">

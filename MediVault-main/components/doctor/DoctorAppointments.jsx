@@ -36,6 +36,7 @@ import { Card, Button, Input, Select, Badge, Modal } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import toast from "react-hot-toast";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 
 // Mask a patient ID: show first 3 and last 2 chars, star the rest
 const maskPatientId = (id) => {
@@ -492,11 +493,14 @@ const DoctorAppointments = () => {
     return `${yyyy}-${mm}-${dd}`;
   };
 
+  const { user } = useAuth();
+  const currentDoctorId = user?.doctorId;
+
   const fetchAppointments = useCallback(async () => {
-    const doctorId = localStorage.getItem("mv_doctor_id");
+    const doctorId = currentDoctorId;
     if (!doctorId) {
       setLoading(false);
-      setError("No doctor ID found. Please log in again.");
+      setError("No doctor profile is linked to this account yet. Complete your profile first.");
       return;
     }
 
@@ -536,7 +540,7 @@ const DoctorAppointments = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentDoctorId]);
 
   useEffect(() => {
     fetchAppointments();

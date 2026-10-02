@@ -1,14 +1,7 @@
-import { useEffect } from "react";
-import { useRouter } from "next/router";
 import AdminProfile from "../../components/admin/AdminProfile";
+import { PLATFORM_ROLES, useRequireRole } from "../../hooks/useRequireRole";
 
 export default function AdminProfilePage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    const session = localStorage.getItem("mv_admin_session");
-    if (!session) router.replace("/admin/login");
-  }, [router]);
-
-  return <AdminProfile />;
+  const allowed = useRequireRole(PLATFORM_ROLES);
+  return allowed ? <AdminProfile /> : null;
 }

@@ -39,28 +39,23 @@ function _invalidate(patientId, accessorId) {
 // ─── Database consent check ───────────────────────────────────────────────────
 
 /**
- * Check the backend consent API for a patient-accessor pair.
- * Falls back to "allowed=true" if the API endpoint is not available
- * (safe default for development — override via AIVAIDYA_CONSENT_STRICT=true).
+ * Check the backend consent API for a patient-accessor pair, as the signed-in user.
+ * Fails CLOSED: a missing endpoint, an error or a non-200 answer means "no consent"
+ * (the old 404 → allowed=true development default was fail-open; N-19).
  */
-async function _checkFromDatabase(patientId, accessorId, authToken) {
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-  const strict = process.env.AIVAIDYA_CONSENT_STRICT === 'true';
+async function _checkFromDatabase(patientId, accessorId, cred) {
+  const { BACKEND_URL, sessionHeaders } = require('../api/backend_auth');
 
   try {
-    const url = `${API_URL}/api/consent/check?patientId=${encodeURIComponent(patientId)}&accessorId=${encodeURIComponent(accessorId)}`;
+    const url = `${BACKEND_URL}/api/consent/check?patientId=${encodeURIComponent(patientId)}&accessorId=${encodeURIComponent(accessorId)}`;
     const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${authToken}` },
+      headers: sessionHeaders(cred),
       signal: AbortSignal.timeout(5000),
     });
 
     if (!res.ok) {
-      // If consent endpoint returns 404, the endpoint doesn't exist yet
-      if (res.status === 404) {
-        console.warn('[consent_cache] Consent endpoint not found — defaulting to allowed=true for development');
-        return { allowed: true, scope: ['read'], expiresAt: null };
-      }
-      throw new Error(`Consent API responded with ${res.status}`);
+      if (res.status === 404) console.warn('[consent_cache] consent check endpoint unavailable — denying');
+      return { allowed: false, scope: [], expiresAt: null };
     }
 
     const data = await res.json();
@@ -70,13 +65,8 @@ async function _checkFromDatabase(patientId, accessorId, authToken) {
       expiresAt: data?.expiresAt || null,
     };
   } catch (err) {
-    if (strict) {
-      console.error('[consent_cache] Strict mode: consent check failed, denying access:', err.message);
-      return { allowed: false, scope: [], expiresAt: null };
-    }
-    // Non-strict (dev) mode: default to allowed
-    console.warn('[consent_cache] Consent check failed, defaulting to allowed (set AIVAIDYA_CONSENT_STRICT=true in prod):', err.message);
-    return { allowed: true, scope: ['read'], expiresAt: null };
+    console.error('[consent_cache] consent check failed, denying access:', err.message);
+    return { allowed: false, scope: [], expiresAt: null };
   }
 }
 
@@ -88,7 +78,7 @@ async function _checkFromDatabase(patientId, accessorId, authToken) {
  *
  * @param {string} patientId   - The patient whose records are being accessed
  * @param {string} accessorId  - The doctor/hospital user requesting access
- * @param {string} [authToken] - JWT for the backend API call
+ * @param {object} [cred]      - the user's session credential (sessionCredential())
  * @param {string} [dataType]  - Optional data type scope ('read' | 'write' | 'full')
  * @returns {Promise<{ allowed: boolean, scope: string[], expiresAt: Date|null }>}
  */

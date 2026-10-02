@@ -115,13 +115,11 @@ export function usePortalContext() {
     const policy = UI_PORTAL_POLICIES[portalId] || UI_PORTAL_POLICIES.patient;
 
     // Resolve patient ID:
-    // - Patient portal: own ID from localStorage
+    // - Patient portal: own ID from the signed-in session
     // - Doctor/Hospital viewing a patient: URL query param ?patientId= or ?id=
     let patientId = null;
     if (portalId === 'patient') {
-      patientId = typeof window !== 'undefined'
-        ? localStorage.getItem('mv_patient_id')
-        : null;
+      patientId = user?.patientId ?? null;
     } else {
       patientId = router.query.patientId || router.query.id || null;
     }

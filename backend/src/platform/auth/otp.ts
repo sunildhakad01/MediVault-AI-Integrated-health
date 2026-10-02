@@ -7,7 +7,8 @@ import { keyedHash } from '../crypto/secretbox.ts';
 
 export const OTP_TTL_MS = 5 * 60_000;
 export const OTP_MAX_ATTEMPTS = 5;
-const MAX_ISSUED_PER_HOUR = 5;
+/** Codes one identifier may be sent per hour (AUTH_OTP_MAX_PER_HOUR, default 5). */
+const maxIssuedPerHour = () => Number(process.env.AUTH_OTP_MAX_PER_HOUR) || 5;
 
 const codeHash = (handle: string, code: string) => keyedHash('otp-v1', `${handle}:${code}`);
 
@@ -24,7 +25,7 @@ export async function issueOtp(
   userId: string | null,
 ): Promise<IssuedOtp | null> {
   const recent = await db.otpLog.count({ where: { identifier, createdAt: { gte: new Date(Date.now() - 3_600_000) } } });
-  if (recent >= MAX_ISSUED_PER_HOUR) return null;
+  if (recent >= maxIssuedPerHour()) return null;
   const handle = `${type}_${randomInt(1e9, 1e10)}${Date.now().toString(36)}`;
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   await db.otpLog.create({

@@ -17,16 +17,10 @@ const STEPS = { CONTACT: 1, OTP: 2, PROFILE: 3 };
 
 const PatientRegistration = () => {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
 
-  // Determine which contact to verify (opposite of what they registered with).
-  // We persist the registration method in localStorage at account creation time
-  // because the user object only contains userId + userType after setPin.
-  const registrationMethod = typeof window !== 'undefined'
-    ? localStorage.getItem('mv_registration_method')
-    : null;
-  const registeredWithEmail = registrationMethod === 'email'
-    || (!registrationMethod && !!user?.email && !user?.mobile);
+  // Verify whichever contact the account does not have yet (from the session).
+  const registeredWithEmail = !!user?.email && !user?.mobile;
   const secondaryLabel = registeredWithEmail ? "Mobile Number" : "Email Address";
   const secondaryType  = registeredWithEmail ? "mobile" : "email";
 
@@ -63,8 +57,8 @@ const PatientRegistration = () => {
     }
     setLoading(true);
     try {
-      const { data } = await apiClient.post("/auth/verify-secondary/initiate", { contactValue });
-      setSessionId(data.sessionId);
+      const { data } = await apiClient.post("/v1/auth/contact/initiate", { contactValue });
+      setSessionId(data.data.otpHandle);
       setContact(contactValue);
       toast.success(`OTP sent to your ${secondaryLabel}`);
       setStep(STEPS.OTP);
@@ -81,7 +75,8 @@ const PatientRegistration = () => {
     if (otp.length !== 6) return toast.error("Enter the 6-digit OTP");
     setLoading(true);
     try {
-      await apiClient.post("/auth/verify-secondary/confirm", { sessionId, otp, contactValue: contact });
+      await apiClient.post("/v1/auth/contact/verify", { otpHandle: sessionId, code: otp });
+      await refresh();
       toast.success(`${secondaryLabel} verified!`);
       setStep(STEPS.PROFILE);
     } catch (err) {
@@ -122,11 +117,7 @@ const PatientRegistration = () => {
           relation: emergencyRelation.trim(),
         } : {},
       });
-      if (data.data?.id) {
-        localStorage.setItem("mv_patient_id", data.data.id);
-      }
-      // Clean up the registration method flag now that profile is complete
-      localStorage.removeItem('mv_registration_method');
+      await refresh(); // the session now carries the patient profile id
       toast.success(`Profile created! Patient ID: ${data.data?.uniquePatientId}`);
       router.push("/patient/dashboard");
     } catch (err) {

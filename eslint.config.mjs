@@ -35,6 +35,8 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node }, sourceType: 'commonjs' },
   },
   { files: ['**/*.mjs'], languageOptions: { sourceType: 'module' } },
+  // Playwright specs run in Node and evaluate code in the page.
+  { files: ['e2e/**'], languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } } },
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } } },
   {
     files: ['backend/tests/**/*.test.js'],

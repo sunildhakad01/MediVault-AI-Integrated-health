@@ -68,7 +68,7 @@ export default function RoleSelectPage() {
 
             {/* Doctor */}
             <button
-              onClick={() => router.push('/register?role=doctor')}
+              onClick={() => router.push('/login?as=staff')}
               className="w-full flex items-center gap-4 p-5 border-2 border-gray-200 rounded-2xl hover:border-teal-400 hover:bg-teal-50 transition-all duration-200 group text-left"
             >
               <div className="p-3 bg-teal-100 rounded-xl group-hover:bg-teal-200 transition shrink-0">
@@ -76,10 +76,10 @@ export default function RoleSelectPage() {
               </div>
               <div className="flex-1">
                 <p className="text-lg font-bold text-gray-800 group-hover:text-teal-700 transition">
-                  Register as Doctor
+                  I&apos;m a Doctor or Hospital Staff
                 </p>
                 <p className="text-sm text-gray-500 mt-0.5">
-                  Manage patients, issue prescriptions, track appointments
+                  Accounts are created by invitation from your hospital — use the link in your invitation email, then sign in here
                 </p>
               </div>
               <FiArrowRight className="h-5 w-5 text-gray-400 group-hover:text-teal-600 transition shrink-0" />
@@ -87,7 +87,7 @@ export default function RoleSelectPage() {
 
             {/* Hospital */}
             <button
-              onClick={() => router.push('/register?role=hospital')}
+              onClick={() => router.push('/hospital/register')}
               className="w-full flex items-center gap-4 p-5 border-2 border-gray-200 rounded-2xl hover:border-cyan-400 hover:bg-cyan-50 transition-all duration-200 group text-left"
             >
               <div className="p-3 bg-cyan-100 rounded-xl group-hover:bg-cyan-200 transition shrink-0">

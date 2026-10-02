@@ -1,14 +1,7 @@
-import { useEffect } from "react";
-import { useRouter } from "next/router";
 import AdminAuditLogs from "../../components/admin/AdminAuditLogs";
+import { PLATFORM_ROLES, useRequireRole } from "../../hooks/useRequireRole";
 
 export default function AdminAuditLogsPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    const session = localStorage.getItem("mv_admin_session");
-    if (!session) router.replace("/admin/login");
-  }, [router]);
-
-  return <AdminAuditLogs />;
+  const allowed = useRequireRole(PLATFORM_ROLES);
+  return allowed ? <AdminAuditLogs /> : null;
 }

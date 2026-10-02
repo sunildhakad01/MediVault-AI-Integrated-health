@@ -8,7 +8,7 @@ import {
 } from 'react-icons/md';
 import {
   FiArrowLeft, FiClock, FiMapPin, FiPhone, FiMail, FiHash, FiUpload,
-  FiCheck, FiX, FiUser, FiLock, FiEye, FiEyeOff, FiAlertCircle, FiGlobe,
+  FiCheck, FiX, FiUser, FiAlertCircle, FiGlobe,
   FiFileText, FiTrash2,
 } from 'react-icons/fi';
 import { FaHospital } from 'react-icons/fa';
@@ -56,9 +56,6 @@ const validatePhone  = (p) => /^\+91[2-9]\d{9}$/.test(p);
 const validatePincode= (p) => /^\d{6}$/.test(p);
 const validateGSTIN  = (g) => !g || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(g);
 const validateEmail  = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
-const validatePassword = (p) =>
-  p.length >= 8 && /[A-Z]/.test(p) && /[0-9]/.test(p) && /[^a-zA-Z0-9]/.test(p);
-
 const defaultHours = DAYS.reduce((acc, d) => ({
   ...acc,
   [d]: { open: d !== 'Sun', start: '09:00', end: '17:00' },
@@ -85,8 +82,6 @@ export default function HospitalRegisterPage() {
   const [step,          setStep]         = useState('form'); // 'form' | 'pending'
   const [loading,       setLoading]      = useState(false);
   const [hospitalId,    setHospitalId]   = useState('');
-  const [showPin,       setShowPin]      = useState(false);
-  const [showPinConf,   setShowPinConf]  = useState(false);
   const [errors,        setErrors]       = useState({});
 
   // ── Form state ──
@@ -104,7 +99,7 @@ export default function HospitalRegisterPage() {
     emergencyAvailable: false,
     // Section 5 — Admin Credentials
     adminName: '', adminEmail: '', adminPhone: '+91',
-    adminPin: '', adminPinConfirm: '', pinLength: '6',
+
   });
 
   // ── Working hours state ──
@@ -113,7 +108,7 @@ export default function HospitalRegisterPage() {
   // ── Document upload state ──
   const [docFiles,     setDocFiles]     = useState({});
   const [docUrls,      setDocUrls]      = useState({});
-  const [docUploading, setDocUploading] = useState({});
+  const [docUploading] = useState({});
   const fileInputRefs = useRef({});
 
   // ── Handlers ──
@@ -190,13 +185,6 @@ export default function HospitalRegisterPage() {
     else if (!validateEmail(form.adminEmail)) e.adminEmail = 'Enter a valid email address';
     if (!form.adminPhone.trim())       e.adminPhone   = 'Admin phone is required';
     else if (!validatePhone(form.adminPhone)) e.adminPhone = 'Enter valid +91XXXXXXXXXX number';
-    const pinLen = parseInt(form.pinLength) || 6;
-    if (!form.adminPin)                e.adminPin     = 'PIN is required';
-    else if (!/^\d+$/.test(form.adminPin))  e.adminPin = 'PIN must be numeric digits only';
-    else if (form.adminPin.length !== pinLen) e.adminPin = `PIN must be exactly ${pinLen} digits`;
-    if (!form.adminPinConfirm)         e.adminPinConfirm = 'Please confirm your PIN';
-    else if (form.adminPin !== form.adminPinConfirm)
-      e.adminPinConfirm = 'PINs do not match';
 
     // Section 6 — documents are collected during verification while uploads are paused.
 
@@ -257,29 +245,11 @@ export default function HospitalRegisterPage() {
         adminName:          form.adminName.trim(),
         adminEmail:         form.adminEmail.trim(),
         adminPhone:         form.adminPhone.trim(),
-        adminPin:           form.adminPin,
-        pinLength:          parseInt(form.pinLength) || 6,
       });
 
       const id = res.data.data?.id || '';
       setHospitalId(id);
 
-      // Write to localStorage so AdminDashboard can show it immediately
-      try {
-        localStorage.setItem('hospital_registration_pending', JSON.stringify({
-          tempId: id,
-          name: form.name.trim(),
-          registrationNumber: form.registrationNumber.trim(),
-          hospitalType: form.hospitalType,
-          city: form.city.trim(),
-          state: form.state,
-          email: form.email.trim(),
-          phone: form.phone.trim(),
-          specialisations: form.specialisations.trim() || undefined,
-          submittedAt: new Date().toISOString(),
-          status: 'pending',
-        }));
-      } catch (err) { console.warn('Could not cache registration status:', err.message); }
 
       toast.success('Registration submitted for verification!');
       setStep('pending');
@@ -339,7 +309,8 @@ export default function HospitalRegisterPage() {
               <p className="text-gray-600 leading-relaxed mb-6 max-w-md mx-auto">
                 Your hospital registration is under review by our team. This usually takes{' '}
                 <strong>2–3 working days</strong>. You will receive an SMS and email once a
-                decision is made at <strong className="text-cyan-700">{form.adminEmail}</strong>.
+                decision is made at <strong className="text-cyan-700">{form.adminEmail}</strong>. Check that inbox now for the
+                invitation to set up the administrator sign-in.
               </p>
 
               <div className="bg-cyan-50 border border-cyan-200 rounded-xl px-6 py-4 mb-6 inline-block text-left">
@@ -862,91 +833,10 @@ export default function HospitalRegisterPage() {
                     </div>
                   </div>
 
-                  {/* PIN Length Selector */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                      PIN Length <span className="text-red-400">*</span>
-                    </label>
-                    <div className="flex gap-3">
-                      {['4', '6'].map(len => (
-                        <button
-                          key={len}
-                          type="button"
-                          onClick={() => { setForm(p => ({ ...p, pinLength: len, adminPin: '', adminPinConfirm: '' })); setErrors(p => ({ ...p, adminPin: '', adminPinConfirm: '' })); }}
-                          className={`flex-1 py-3 rounded-xl border-2 text-sm font-semibold transition-all ${form.pinLength === len ? 'border-cyan-500 bg-cyan-50 text-cyan-700' : 'border-gray-200 text-gray-500 hover:border-gray-300'}`}
-                        >
-                          {len}-digit PIN
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Admin PIN */}
-                  <div id="adminPin">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                      Admin PIN <span className="text-red-400">*</span>
-                    </label>
-                    <div className="relative">
-                      <FiLock className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                      <input
-                        type={showPin ? 'text' : 'password'}
-                        inputMode="numeric"
-                        value={form.adminPin}
-                        onChange={e => { setForm(p => ({ ...p, adminPin: e.target.value.replace(/\D/g, '').slice(0, parseInt(form.pinLength) || 6) })); setErrors(p => ({ ...p, adminPin: '' })); }}
-                        placeholder={`Enter ${form.pinLength}-digit PIN`}
-                        maxLength={parseInt(form.pinLength) || 6}
-                        className={`${inputCls} pl-10 pr-10 tracking-widest text-lg ${errors.adminPin ? 'border-red-400 ring-1 ring-red-300' : ''}`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPin(v => !v)}
-                        className="absolute right-3 top-3.5 text-gray-400 hover:text-gray-600"
-                        tabIndex={-1}
-                      >
-                        {showPin ? <FiEyeOff className="h-4 w-4" /> : <FiEye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                    {errors.adminPin && <p className="text-red-500 text-xs mt-1">{errors.adminPin}</p>}
-                    {form.adminPin && (
-                      <p className={`text-xs mt-1 ${form.adminPin.length === (parseInt(form.pinLength) || 6) ? 'text-emerald-600' : 'text-gray-400'}`}>
-                        {form.adminPin.length} / {form.pinLength} digits entered
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Confirm PIN */}
-                  <div id="adminPinConfirm">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                      Confirm PIN <span className="text-red-400">*</span>
-                    </label>
-                    <div className="relative">
-                      <FiLock className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                      <input
-                        type={showPinConf ? 'text' : 'password'}
-                        inputMode="numeric"
-                        value={form.adminPinConfirm}
-                        onChange={e => { setForm(p => ({ ...p, adminPinConfirm: e.target.value.replace(/\D/g, '').slice(0, parseInt(form.pinLength) || 6) })); setErrors(p => ({ ...p, adminPinConfirm: '' })); }}
-                        placeholder={`Re-enter ${form.pinLength}-digit PIN`}
-                        maxLength={parseInt(form.pinLength) || 6}
-                        className={`${inputCls} pl-10 pr-10 tracking-widest text-lg ${errors.adminPinConfirm ? 'border-red-400 ring-1 ring-red-300' : ''}`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPinConf(v => !v)}
-                        className="absolute right-3 top-3.5 text-gray-400 hover:text-gray-600"
-                        tabIndex={-1}
-                      >
-                        {showPinConf ? <FiEyeOff className="h-4 w-4" /> : <FiEye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                    {errors.adminPinConfirm && <p className="text-red-500 text-xs mt-1">{errors.adminPinConfirm}</p>}
-                    {form.adminPinConfirm && form.adminPin && (
-                      <p className={`text-xs mt-1 flex items-center gap-1 ${form.adminPin === form.adminPinConfirm ? 'text-emerald-600' : 'text-red-500'}`}>
-                        {form.adminPin === form.adminPinConfirm ? <FiCheck className="h-3 w-3" /> : <FiX className="h-3 w-3" />}
-                        {form.adminPin === form.adminPinConfirm ? 'PINs match' : 'PINs do not match'}
-                      </p>
-                    )}
-                  </div>
+                  <p className="text-sm text-gray-600 bg-cyan-50 border border-cyan-200 rounded-xl px-4 py-3">
+                    We will email an invitation to the administrator address above. The administrator sets a password and an
+                    authenticator app from that email; the account becomes active for your hospital once our team approves the application.
+                  </p>
                 </div>
               </div>
 

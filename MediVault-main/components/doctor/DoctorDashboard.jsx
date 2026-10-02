@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 import {
   FiUsers,
   FiFileText,
@@ -208,12 +209,13 @@ const DoctorDashboard = () => {
   });
 
   const router = useRouter();
+  const { user } = useAuth();
+  const doctorId = user?.doctorId;
 
   useEffect(() => {
     const fetchDoctorData = async () => {
       try {
         setLoading(true);
-        const doctorId = localStorage.getItem("mv_doctor_id");
         if (!doctorId) {
           setLoading(false);
           return;
@@ -267,7 +269,7 @@ const DoctorDashboard = () => {
     };
 
     fetchDoctorData();
-  }, []);
+  }, [doctorId]);
 
   const getAppointmentStatus = (appointment) => {
     const status = appointment.status;

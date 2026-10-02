@@ -52,21 +52,28 @@ export function parseBackendRoutes() {
   const requireVars = Object.fromEntries(
     [...appJs.matchAll(/const (\w+)\s*=\s*require\('\.\/routes\/([\w.]+)'\)/g)].map((m) => [m[1], m[2]]),
   );
+  // Phase 3+ modules: `const { authRouter } = require('./modules/auth/routes.ts')`.
+  const moduleVars = Object.fromEntries(
+    [...appJs.matchAll(/const \{ (\w+) \}\s*=\s*require\('\.\/(modules\/[\w/.-]+)'\)/g)].map((m) => [m[1], m[2]]),
+  );
   const mounts = [];
   for (const m of appJs.matchAll(/app\.use\('([^']+)',\s*(?:(\w+)|require\('\.\/routes\/([\w.]+)'\))\)/g)) {
+    if (moduleVars[m[2]]) {
+      mounts.push({ prefix: m[1], path: join(backendSrc, moduleVars[m[2]]), routerVar: m[2] });
+      continue;
+    }
     const file = m[3] || requireVars[m[2]];
-    if (file) mounts.push({ prefix: m[1], file: `${file.replace(/\.js$/, '')}.js` });
+    if (file) mounts.push({ prefix: m[1], path: join(backendSrc, 'routes', `${file.replace(/\.js$/, '')}.js`), routerVar: 'router' });
   }
   const routes = [];
-  for (const { prefix, file } of mounts) {
-    const path = join(backendSrc, 'routes', file);
+  for (const { prefix, path, routerVar } of mounts) {
     const src = readFileSync(path, 'utf8');
     // router.use(...) guards apply to every route in the file (optionally under a sub-path).
-    const routerGuards = [...src.matchAll(/router\.use\(\s*(?:'([^']*)',\s*)?/g)].map((m) => ({
+    const routerGuards = [...src.matchAll(new RegExp(`${routerVar}\\.use\\(\\s*(?:'([^']*)',\\s*)?`, 'g'))].map((m) => ({
       sub: m[1] || '',
       mws: middlewareAt(src, m.index + m[0].length),
     }));
-    for (const m of src.matchAll(/router\.(get|post|put|patch|delete)\s*\(\s*'([^']*)'\s*,?/g)) {
+    for (const m of src.matchAll(new RegExp(`${routerVar}\\.(get|post|put|patch|delete)\\s*\\(\\s*'([^']*)'\\s*,?`, 'g'))) {
       const sub = m[2] === '/' ? '' : m[2];
       const fullPath = (prefix + sub).replace(/\/+$/, '') || '/';
       const own = middlewareAt(src, m.index + m[0].length);
@@ -76,7 +83,7 @@ export function parseBackendRoutes() {
         method: m[1].toUpperCase(),
         path: fullPath,
         middleware: mws,
-        authenticated: mws.some((x) => /^authenticate\b|^\.\.\.platformAdmin$/.test(x)),
+        authenticated: mws.some((x) => /^authenticate\b|^auth\(|^\.\.\.platformAdmin$/.test(x)),
         source: `${rel(path)}:${src.slice(0, m.index).split('\n').length}`,
       });
     }

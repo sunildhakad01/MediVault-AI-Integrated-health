@@ -4,6 +4,7 @@ import Head from "next/head";
 import toast from "react-hot-toast";
 import { io } from "socket.io-client";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 import {
   FiMic, FiMicOff, FiVideo, FiVideoOff, FiPhoneOff, FiSend, FiUserCheck,
 } from "react-icons/fi";
@@ -13,6 +14,7 @@ const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
 
 export default function ConsultRoomPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const { appointmentId } = router.query;
 
   const [phase, setPhase] = useState("connecting"); // connecting | waiting | in_call | ended | error
@@ -87,13 +89,13 @@ export default function ConsultRoomPage() {
 
   useEffect(() => {
     if (!appointmentId) return;
-    const token = typeof window !== "undefined" ? localStorage.getItem("mv_token") : null;
-    if (!token) {
+    if (!user) {
       router.replace("/login");
       return;
     }
 
-    const socket = io(API_URL, { path: "/telemed", auth: { token } });
+    // The session cookie authenticates the socket (checked again on every join).
+    const socket = io(API_URL, { path: "/telemed", withCredentials: true });
     socketRef.current = socket;
 
     socket.on("connect_error", (err) => {
@@ -141,7 +143,7 @@ export default function ConsultRoomPage() {
 
     return cleanup;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appointmentId]);
+  }, [appointmentId, user]);
 
   // socket._role mirror so the 'admitted' handler knows which side initiates
   useEffect(() => {

@@ -39,6 +39,7 @@ import {
 import { Card, Badge, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { useRouter } from "next/router";
+import { useAuth } from "../../context/AuthContext";
 
 const PatientDashboard = () => {
   const [patientData, setPatientData] = useState(null);
@@ -58,27 +59,17 @@ const PatientDashboard = () => {
   });
 
   const router = useRouter();
+  const { user } = useAuth();
+  const sessionPatientId = user?.patientId;
 
   useEffect(() => {
     const fetchPatientData = async () => {
       try {
         setLoading(true);
 
-        // Get patient ID from localStorage.
-        // On first login it may not be cached yet, so fall back to the REST profile endpoint.
-        let patientId = localStorage.getItem("mv_patient_id");
+        // The patient profile id comes from the signed-in session.
+        const patientId = sessionPatientId;
         let restProfile = null;
-
-        if (!patientId) {
-          try {
-            const profileRes = await apiClient.get("/patient/profile");
-            restProfile = profileRes.data?.data;
-            if (restProfile?.id) {
-              localStorage.setItem("mv_patient_id", restProfile.id);
-              patientId = restProfile.id;
-            }
-          } catch (err) { console.warn('Patient profile lookup failed:', err.message); }
-        }
 
         if (!patientId) {
           // Patient is genuinely not registered yet
@@ -178,7 +169,7 @@ const PatientDashboard = () => {
     };
 
     fetchPatientData();
-  }, []);
+  }, [sessionPatientId]);
 
   const formatDate = (timestamp) => {
     // Convert BigInt to Number for date operations

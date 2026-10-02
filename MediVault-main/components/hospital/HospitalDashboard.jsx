@@ -45,6 +45,8 @@ import {
   FiDroplet,
 } from 'react-icons/fi';
 import apiClient from '../../utils/api';
+import { useAuth } from '../../context/AuthContext';
+import SecuritySettings from '../auth/SecuritySettings';
 import {
   FaUserMd,
   FaHospitalUser,
@@ -307,6 +309,9 @@ function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 const HospitalDashboard = ({ defaultTab = 'overview' }) => {
+  const { user, logout } = useAuth();
+  // The active hospital comes from the signed-in session (membership-checked by the API).
+  const sessionHospitalId = user?.hospitalId || '';
   const router = useRouter();
   const [activeSection,  setActiveSection]  = useState(defaultTab);
   const [sidebarOpen,    setSidebarOpen]    = useState(false);
@@ -383,24 +388,23 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   const [profileTab, setProfileTab]         = useState('basic');
   const [profileWorkingHours, setProfileWorkingHours] = useState({});
   const [profileLogoUploading, setProfileLogoUploading] = useState(false);
-  const [adminForm, setAdminForm]           = useState({ adminName:'', currentPassword:'', newPassword:'', confirmPassword:'' });
+  const [adminForm, setAdminForm]           = useState({ adminName:'' });
   const [adminSaving, setAdminSaving]       = useState(false);
-  const [passwordSaving, setPasswordSaving] = useState(false);
   const profileLogoRef = useRef(null);
 
   // ── Fetch unread notification count on mount ──
   useEffect(() => {
-    const hospitalId = localStorage.getItem('mv_hospital_id') || '';
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     apiClient.get(`/hospital/${hospitalId}/notifications`, { params: { limit: 1 } })
       .then(res => setNotifUnread(res.data?.unread || 0))
       .catch(() => {});
-  }, []);
+  }, [sessionHospitalId]);
 
   // ── Fetch appointments when section becomes active ──
   useEffect(() => {
     if (activeSection !== 'appointments') return;
-    const hospitalId = localStorage.getItem('mv_hospital_id') || '';
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setApptLoading(true);
     const params = {};
@@ -409,24 +413,24 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       .then(res => setAppointments(res.data?.data || []))
       .catch(() => setAppointments([]))
       .finally(() => setApptLoading(false));
-  }, [activeSection, apptStatusFilter]);
+  }, [activeSection, apptStatusFilter, sessionHospitalId]);
 
   // ── Fetch staff when section becomes active ──
   useEffect(() => {
     if (activeSection !== 'staff') return;
-    const hospitalId = localStorage.getItem('mv_hospital_id') || '';
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setStaffLoading(true);
     apiClient.get(`/hospital/staff/${hospitalId}`)
       .then(res => setStaff(res.data?.data || []))
       .catch(() => setStaff([]))
       .finally(() => setStaffLoading(false));
-  }, [activeSection]);
+  }, [activeSection, sessionHospitalId]);
 
   // ── Fetch profile when section becomes active ──
   useEffect(() => {
     if (activeSection !== 'profile') return;
-    const hospitalId = localStorage.getItem('mv_hospital_id') || '';
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setProfileLoading(true);
     apiClient.get(`/hospital/${hospitalId}`)
@@ -454,22 +458,15 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       })
       .catch(() => {})
       .finally(() => setProfileLoading(false));
-  }, [activeSection]);
+  }, [activeSection, sessionHospitalId]);
 
-  const getHospitalId = () => localStorage.getItem('mv_hospital_id') || '';
 
   // ── Sign Out ──
-  const handleSignOut = async () => {
-    try { await apiClient.post('/auth/logout'); } catch (err) { console.warn('Server logout failed; clearing local session anyway:', err.message); }
-    finally {
-      ['mv_token','mv_refresh','mv_user_id','mv_user_type','mv_hospital_id'].forEach(k => localStorage.removeItem(k));
-      window.location.href = '/login';
-    }
-  };
+  const handleSignOut = () => logout();
 
   // ── Staff handlers ──
   const handleAddStaff = () => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     if (!staffForm.fullName || !staffForm.phone) { toast.error('Name and phone are required'); return; }
     setStaffSaving(true);
@@ -485,7 +482,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleToggleStaff = (staffId, current) => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     apiClient.put(`/hospital/staff/${hospitalId}/${staffId}`, { isActive: !current })
       .then(() => {
@@ -497,7 +494,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
   // ── Profile handler ──
   const handleSaveProfile = () => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setProfileSaving(true);
     apiClient.put(`/hospital/${hospitalId}`, profileForm)
@@ -511,7 +508,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleSaveWorkingHours = () => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setProfileSaving(true);
     apiClient.put(`/hospital/${hospitalId}`, { workingHours: profileWorkingHours })
@@ -527,7 +524,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) { toast.error('Logo too large (max 2 MB)'); return; }
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setProfileLogoUploading(true);
     try {
@@ -547,7 +544,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleSaveAdminAccount = () => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     if (!adminForm.adminName.trim()) { toast.error('Admin name is required'); return; }
     setAdminSaving(true);
@@ -560,26 +557,9 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       .finally(() => setAdminSaving(false));
   };
 
-  const handleChangePassword = async () => {
-    if (!adminForm.currentPassword) { toast.error('Current password is required'); return; }
-    if (!adminForm.newPassword || adminForm.newPassword.length < 8) { toast.error('New password must be at least 8 characters'); return; }
-    if (adminForm.newPassword !== adminForm.confirmPassword) { toast.error('Passwords do not match'); return; }
-    setPasswordSaving(true);
-    try {
-      await apiClient.put('/auth/change-pin', {
-        currentPin: adminForm.currentPassword,
-        newPin: adminForm.newPassword,
-      });
-      toast.success('Password changed successfully');
-      setAdminForm(p => ({ ...p, currentPassword: '', newPassword: '', confirmPassword: '' }));
-    } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to change password');
-    } finally { setPasswordSaving(false); }
-  };
-
   // ── Doctor handlers ──
   const fetchDoctors = useCallback(() => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setDoctorsLoading(true);
     const params = {};
@@ -589,22 +569,22 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       .then(res => setDoctors(res.data?.data || []))
       .catch(() => setDoctors([]))
       .finally(() => setDoctorsLoading(false));
-  }, [doctorStatusFilter, doctorSearch]);
+  }, [doctorStatusFilter, doctorSearch, sessionHospitalId]);
 
   useEffect(() => {
     if (activeSection === 'doctors') {
       fetchDoctors();
-      const hospitalId = localStorage.getItem('mv_hospital_id') || '';
+      const hospitalId = sessionHospitalId;
       if (hospitalId) {
         apiClient.get(`/hospital/${hospitalId}/invites`)
           .then(r => setInvites(r.data?.data || []))
           .catch(() => {});
       }
     }
-  }, [activeSection, fetchDoctors]);
+  }, [activeSection, fetchDoctors, sessionHospitalId]);
 
   const handleApproveDoctor = async (doctorId, doctorName) => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     try {
       await apiClient.put(`/hospital/${hospitalId}/doctors/${doctorId}/verify`, { action: 'approve' });
@@ -616,7 +596,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleRejectDoctor = async () => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId || !rejectModal.doctorId) return;
     if (!rejectReason.trim() || rejectReason.trim().length < 10) {
       toast.error('Please provide a reason (min 10 characters)');
@@ -637,7 +617,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleRegisterDoctor = async () => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     const f = regDoctorForm;
     const resolvedDept = f.department === '__other__' ? (f._deptOther || '').trim() : f.department;
@@ -669,7 +649,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleInviteDoctor = async () => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     const f = inviteForm;
     if (!f.fullName || !f.email || !f.phone || !f.department || !f.designation || !f.consultationFee) {
@@ -692,7 +672,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleCancelInvite = async (inviteId) => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     try {
       await apiClient.delete(`/hospital/${hospitalId}/invites/${inviteId}`);
@@ -702,7 +682,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleResendInvite = async (inviteId) => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     try {
       await apiClient.post(`/hospital/${hospitalId}/invites/${inviteId}/resend`);
@@ -712,7 +692,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleToggleDoctorStatus = async (doctorId, currentStatus) => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     const goingActive = currentStatus !== 'approved';
     try {
@@ -724,24 +704,24 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
   // ── Department handlers ──
   const fetchDepartments = useCallback(() => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setDeptLoading(true);
     apiClient.get(`/hospital/${hospitalId}/departments`)
       .then(res => setDepartments(res.data?.data || []))
       .catch(() => setDepartments([]))
       .finally(() => setDeptLoading(false));
-  }, []);
+  }, [sessionHospitalId]);
 
   useEffect(() => {
     if (activeSection === 'departments') {
       fetchDepartments();
       if (doctors.length === 0) fetchDoctors();
     }
-  }, [activeSection, fetchDepartments]);
+  }, [activeSection, fetchDepartments, fetchDoctors, doctors.length]);
 
   const handleSaveDept = async () => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId || !deptForm.name.trim()) { toast.error('Department name is required'); return; }
     setDeptSaving(true);
     try {
@@ -764,7 +744,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   const handleDeleteDept = async (deptId) => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     try {
       await apiClient.delete(`/hospital/${hospitalId}/departments/${deptId}`);
@@ -777,7 +757,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
   // ── Appointment status change handler ──
   const handleApptStatusChange = async (apptId, newStatus) => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setApptStatusChanging(apptId);
     try {
@@ -794,7 +774,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
   // ── Walk-in appointment handler ──
   const handleWalkIn = async () => {
-    const hospitalId = getHospitalId();
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     if (!walkIn.patientName || !walkIn.doctorId || !walkIn.date || !walkIn.time) {
       toast.error('Patient name, doctor, date and time are required');
@@ -879,7 +859,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
   // AUDIT FIX [Step 9]: On mount, fetch hospital profile AND seed overview data (doctors + today's appointments).
   useEffect(() => {
-    const hospitalId = localStorage.getItem('mv_hospital_id');
+    const hospitalId = sessionHospitalId;
     if (!hospitalId) { setHospitalStatus('approved'); return; }
 
     // Fetch hospital profile
@@ -904,7 +884,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     apiClient.get(`/hospital/${hospitalId}/appointments`, { params: { date: today } })
       .then(res => setAppointments(res.data?.data || []))
       .catch(() => {});
-  }, []);
+  }, [sessionHospitalId]);
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
@@ -2577,35 +2557,10 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
                         <div className="border-t border-gray-100" />
 
-                        {/* Change password */}
+                        {/* Password, recovery codes, sessions */}
                         <div>
-                          <h3 className="font-semibold text-gray-900 mb-3">Change Password</h3>
-                          <div className="space-y-3">
-                            {[
-                              { label:'Current Password',  key:'currentPassword' },
-                              { label:'New Password',      key:'newPassword',    hint:'Min 8 characters' },
-                              { label:'Confirm New Password', key:'confirmPassword' },
-                            ].map(({ label, key, hint }) => (
-                              <div key={key}>
-                                <label className="block text-xs font-semibold text-gray-500 mb-1">{label}</label>
-                                <input
-                                  type="password"
-                                  value={adminForm[key]}
-                                  onChange={e => setAdminForm(f => ({ ...f, [key]: e.target.value }))}
-                                  placeholder={hint || ''}
-                                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-300"
-                                />
-                              </div>
-                            ))}
-                            <button
-                              onClick={handleChangePassword}
-                              disabled={passwordSaving}
-                              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-sm font-semibold rounded-xl hover:from-cyan-600 hover:to-teal-600 transition-all shadow-sm"
-                            >
-                              {passwordSaving ? <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <FiLock className="h-3.5 w-3.5" />}
-                              {passwordSaving ? 'Changing…' : 'Change Password'}
-                            </button>
-                          </div>
+                          <h3 className="font-semibold text-gray-900 mb-3">Sign-in &amp; security</h3>
+                          <SecuritySettings />
                         </div>
                       </div>
                     )}
@@ -2626,7 +2581,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
           {/* ── Notifications ── */}
           {activeSection === 'notifications' && (
-            <HospitalNotificationsSection hospitalId={getHospitalId()} onUnreadChange={setNotifUnread} />
+            <HospitalNotificationsSection hospitalId={sessionHospitalId} onUnreadChange={setNotifUnread} />
           )}
 
           {/* ── Generic placeholder (uploads, settings) ── */}

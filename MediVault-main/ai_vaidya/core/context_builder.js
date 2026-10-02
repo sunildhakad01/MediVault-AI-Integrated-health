@@ -1,18 +1,18 @@
 // AI-Vaidya — context_builder.js | MediVault Platform
 // =====================================================
 // Assembles patient/doctor context from the backend API.
-// Calls the existing MediVault Express backend at NEXT_PUBLIC_API_URL.
+// Calls the MediVault Express API (BACKEND_URL) as the signed-in user.
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+const { BACKEND_URL, sessionHeaders } = require('../api/backend_auth');
 
 /**
- * Fetch a resource from the MediVault backend.
- * Passes the user's JWT for authentication.
+ * Fetch a resource from the MediVault backend, forwarding the user's session
+ * cookie so the API applies that user's authorization and consent rules.
  */
-async function backendFetch(path, token, options = {}) {
-  const res = await fetch(`${API_URL}/api${path}`, {
+async function backendFetch(path, cred, options = {}) {
+  const res = await fetch(`${BACKEND_URL}/api${path}`, {
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...sessionHeaders(cred),
       'Content-Type': 'application/json',
     },
     signal: AbortSignal.timeout(10000),

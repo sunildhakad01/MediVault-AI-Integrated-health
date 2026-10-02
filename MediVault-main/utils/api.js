@@ -1,45 +1,58 @@
 import axios from 'axios';
+import { authEvents } from './authEvents';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3002';
-
+// Same-origin: Next.js rewrites /api/* to the Express API, so the browser only
+// ever talks to its own origin and the session cookie (__Host-mv_sid, HttpOnly)
+// is sent automatically. Nothing auth-related is ever kept in web storage.
 const apiClient = axios.create({
-  baseURL: `${API_URL}/api`,
+  baseURL: '/api',
   headers: { 'Content-Type': 'application/json' },
+  withCredentials: true,
   timeout: 30000,
 });
 
-// Attach JWT on every request — but never overwrite an explicit Authorization header
-// (e.g. tempToken used during registration PIN step)
+const UNSAFE = new Set(['post', 'put', 'patch', 'delete']);
+
+/** The CSRF token is the readable half of the double-submit pair. */
+export function csrfToken() {
+  if (typeof document === 'undefined') return null;
+  const m = document.cookie.match(/(?:^|;\s*)__Host-mv_csrf=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
 apiClient.interceptors.request.use((config) => {
-  if (typeof window !== 'undefined' && !config.headers.Authorization) {
-    const token = localStorage.getItem('mv_token');
-    if (token) config.headers.Authorization = `Bearer ${token}`;
+  // next.config has trailingSlash: true — add it here so requests are rewritten
+  // straight to the API instead of taking a 308 detour first.
+  if (config.url && !/\/(\?|$)/.test(config.url)) config.url = config.url.replace(/(\?|$)/, '/$1');
+  if (UNSAFE.has(String(config.method).toLowerCase())) {
+    const token = csrfToken();
+    if (token) config.headers['X-CSRF-Token'] = token;
   }
   return config;
 });
 
-// Auto-refresh on 401
+// Requests that must not trigger the re-auth / lock / step-up UI themselves.
+const AUTH_FLOW = /^\/?v1\/(auth\/(login|logout|me|unlock|step-up|register|pin-reset|password-reset|mfa\/totp)|invites\/(lookup|accept))/;
+
 apiClient.interceptors.response.use(
   (res) => res,
   async (error) => {
-    const original = error.config;
-    if (error.response?.status === 401 && !original._retry) {
-      original._retry = true;
-      try {
-        const refresh = localStorage.getItem('mv_refresh');
-        if (!refresh) throw new Error('No refresh token');
-        const { data } = await axios.post(`${API_URL}/api/auth/refresh`, { refreshToken: refresh });
-        localStorage.setItem('mv_token', data.jwt);
-        original.headers.Authorization = `Bearer ${data.jwt}`;
-        return apiClient(original);
-      } catch (_) {
-        localStorage.removeItem('mv_token');
-        localStorage.removeItem('mv_refresh');
-        if (typeof window !== 'undefined') window.location.href = '/login';
-      }
-    }
-    return Promise.reject(error);
-  }
+    const original = error.config || {};
+    const status = error.response?.status;
+    const code = error.response?.data?.error?.code;
+    if (original._retried || AUTH_FLOW.test(original.url || '')) return Promise.reject(error);
+
+    // Single-flight: concurrent failures wait on one modal, then retry once.
+    let resolved = false;
+    if (status === 401) resolved = await authEvents.request('reauth', code);
+    else if (status === 423) resolved = await authEvents.request('unlock');
+    else if (status === 403 && code === 'STEP_UP_REQUIRED') resolved = await authEvents.request('step-up');
+    else return Promise.reject(error);
+
+    if (!resolved) return Promise.reject(error);
+    original._retried = true;
+    return apiClient(original);
+  },
 );
 
 export default apiClient;

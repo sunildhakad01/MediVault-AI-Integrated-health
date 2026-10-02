@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { FiPlus, FiX, FiRefreshCw, FiUser } from 'react-icons/fi';
 import { MdHotelClass, MdLocalHospital } from 'react-icons/md';
 import apiClient from '../../utils/api';
+import { useAuth } from "../../context/AuthContext";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -283,7 +284,8 @@ function BedGrid({ beds, onAdmit, onDischarge, onStatusChange }) {
 // ── Main Component ─────────────────────────────────────────────────────────────
 
 export default function HospitalBeds() {
-  const hospitalId = typeof window !== 'undefined' ? localStorage.getItem('mv_hospital_id') ?? '' : '';
+  const { user } = useAuth();
+  const hospitalId = user?.hospitalId ?? '';
 
   const [wards, setWards] = useState([]);
   const [beds, setBeds] = useState([]);

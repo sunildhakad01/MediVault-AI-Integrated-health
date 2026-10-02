@@ -18,6 +18,7 @@ import {
 import apiClient from '../../utils/api';
 import { Button, Card, Modal, Badge, Input } from '../common';
 import { formatDateDMY } from '../../utils/helpers';
+import { useAuth } from "../../context/AuthContext";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -798,10 +799,17 @@ const TABS = [
 export default function HospitalBilling() {
   const [activeTab, setActiveTab] = useState('invoices');
 
-  const hospitalId =
-    typeof window !== 'undefined' ? localStorage.getItem('mv_hospital_id') ?? '1' : '1';
-  const gstin =
-    typeof window !== 'undefined' ? localStorage.getItem('mv_gstin') ?? '07AAACH7409R1ZZ' : '07AAACH7409R1ZZ';
+  const { user } = useAuth();
+  const hospitalId = user?.hospitalId ?? '';
+  // GSTIN is shown on invoices only when the hospital has one on file — never a placeholder.
+  const [gstin, setGstin] = useState('');
+  useEffect(() => {
+    if (!hospitalId || user?.role !== 'hospital_admin') return;
+    apiClient
+      .get(`/hospital/${hospitalId}`)
+      .then((res) => setGstin(res.data?.data?.gstin || ''))
+      .catch((err) => console.warn('Hospital profile unavailable:', err.message));
+  }, [hospitalId, user?.role]);
 
   return (
     <div className="min-h-screen bg-gray-50">

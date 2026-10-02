@@ -6,6 +6,7 @@ import {
 } from "react-icons/fi";
 import { MdMedicalServices } from "react-icons/md";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 import DoctorSignaturePad from "./DoctorSignaturePad";
 import HandwrittenRxPad from "./HandwrittenRxPad";
@@ -256,24 +257,25 @@ export default function DoctorPrescribeMedicine() {
   const [signatureUrl, setSignatureUrl] = useState(null);
   const [showSignaturePad, setShowSignaturePad] = useState(false);
 
+  // Prescriber details come from the API for the signed-in doctor.
+  const { user } = useAuth();
+  const sessionDoctorId = user?.doctorId;
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("mv_doctor_data");
-      const fallbackId = localStorage.getItem("mv_doctor_id") || "";
-      if (raw) {
-        const data = JSON.parse(raw);
+    if (!sessionDoctorId) return;
+    apiClient
+      .get(`/doctor/${sessionDoctorId}`)
+      .then((res) => {
+        const data = res.data?.data || {};
         setDoctor({
-          name:           data.fullName || data.name || data.doctorName || "",
-          registrationNo: data.medicalCouncilRegNo || data.registrationNo || data.regNo || "",
-          specialization: data.specialization || data.specialty || "",
-          id:             data.id || data.doctorId || fallbackId,
+          name: data.fullName || "",
+          registrationNo: data.medicalCouncilRegNo || "",
+          specialization: data.specialization || "",
+          id: data.id || sessionDoctorId,
         });
         setSignatureUrl(data.digitalSignatureUrl || null);
-      } else if (fallbackId) {
-        setDoctor((prev) => ({ ...prev, id: fallbackId }));
-      }
-    } catch { /* ignore */ }
-  }, []);
+      })
+      .catch((err) => toast.error(err.response?.data?.error || "Could not load your prescriber details"));
+  }, [sessionDoctorId]);
 
   // Form state
   const [patientId, setPatientId] = useState("");
@@ -483,15 +485,6 @@ export default function DoctorPrescribeMedicine() {
               onSaved={(url) => {
                 setSignatureUrl(url);
                 setShowSignaturePad(false);
-                // Persist into localStorage so next session picks it up
-                try {
-                  const raw = localStorage.getItem("mv_doctor_data");
-                  if (raw) {
-                    const d = JSON.parse(raw);
-                    d.digitalSignatureUrl = url;
-                    localStorage.setItem("mv_doctor_data", JSON.stringify(d));
-                  }
-                } catch { /* ignore */ }
               }}
               onClose={() => setShowSignaturePad(false)}
             />

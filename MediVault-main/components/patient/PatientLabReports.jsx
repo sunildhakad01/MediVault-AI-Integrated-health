@@ -8,6 +8,7 @@ import { FiExternalLink, FiRefreshCw, FiFile } from 'react-icons/fi';
 import { MdVerified, MdPendingActions } from 'react-icons/md';
 import toast from 'react-hot-toast';
 import legacyGateway from '../../utils/legacyGateway';
+import { useAuth } from "../../context/AuthContext";
 
 const STATUS_CONFIG = {
   ordered:          { label: 'Ordered',          color: 'bg-gray-100 text-gray-700 border-gray-300' },
@@ -192,11 +193,14 @@ export default function PatientLabReports() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const { user } = useAuth();
+  const sessionPatientId = user?.patientId;
+
   const fetchReports = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const patientId = localStorage.getItem('mv_patient_id');
+      const patientId = sessionPatientId;
       const res = await apiClient.get(
         patientId ? `/lab/reports/patient/${patientId}` : '/patient/lab-reports'
       );
@@ -216,7 +220,7 @@ export default function PatientLabReports() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [sessionPatientId]);
 
   useEffect(() => { fetchReports(); }, [fetchReports]);
 

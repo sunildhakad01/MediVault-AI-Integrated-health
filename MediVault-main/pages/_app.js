@@ -1,14 +1,18 @@
 import "../styles/globals.css";
 import "../ai_vaidya/ui/styles/ai_vaidya.css";
 import Head from "next/head";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Toaster } from "react-hot-toast";
-import { AuthProvider, useAuth } from "../context/AuthContext";
+import { AuthProvider, homeFor, useAuth } from "../context/AuthContext";
+import AuthPrompts from "../components/auth/AuthPrompts";
 import Layout from "../components/layout/Layout";
 
 // Pages that render without the main Layout (Header / Sidebar)
 const NO_LAYOUT_PAGES = [
   "/login",
+  "/forgot-password",
+  "/invite/accept",
+  "/hospital/login",
   "/register",
   "/register/role-select",
   "/forgot-pin",
@@ -17,7 +21,7 @@ const NO_LAYOUT_PAGES = [
   "/hospital/status",
 ];
 
-// Routes that require a valid JWT — unauthenticated users are sent to /login
+// Routes that require a signed-in session — anonymous visitors are sent to /login
 const PROTECTED_PREFIXES = [
   "/patient",
   "/doctor",
@@ -32,6 +36,9 @@ const PROTECTED_PREFIXES = [
 // ── Inner shell (needs to be inside AuthProvider to call useAuth) ─────────────
 function AppShell({ Component, pageProps, router }) {
   const { isAuthenticated, user, loading: authLoading } = useAuth();
+  // Once signed in, losing the session mid-page is handled by the re-auth
+  // modal (AuthPrompts) so the page and its unsaved state survive (F-FE-6).
+  const hadSession = useRef(false);
 
   // All /hospital/* routes use HospitalDashboard's own full layout (sidebar + header)
   const isHospitalDashboardRoute = router.pathname.startsWith('/hospital/')
@@ -43,34 +50,28 @@ function AppShell({ Component, pageProps, router }) {
   const isProtected = PROTECTED_PREFIXES.some(p => router.pathname.startsWith(p));
   const isHomePage  = router.pathname === '/';
 
-  const isHospitalAdmin = user?.userType === 'hospital_admin' || user?.userType === 'hospital';
+  const isHospitalAdmin = user?.role === 'hospital_admin';
   const isHospitalRoute = router.pathname.startsWith('/hospital/');
   const isHospitalStatusRoute = router.pathname === '/hospital/status'
     || router.pathname.startsWith('/hospital/resubmit/');
 
   useEffect(() => {
     if (authLoading) return;
+    if (isAuthenticated) hadSession.current = true;
 
     if (isHomePage && isAuthenticated && user) {
-      const dest =
-        user.userType === 'doctor'    ? '/doctor/dashboard'   :
-        user.userType === 'admin'     ? '/admin/dashboard'    :
-        isHospitalAdmin               ? '/hospital/dashboard' :
-        '/patient/dashboard';
-      router.replace(dest);
+      router.replace(homeFor(user.role));
       return;
     }
 
     const isAdminRoute = router.pathname.startsWith('/admin');
-    const hasAdminSession = !!localStorage.getItem('mv_admin_session');
-    if (isProtected && !isAuthenticated && !isAuthPage) {
-      if (isAdminRoute && hasAdminSession) return;
+    if (isProtected && !isAuthenticated && !isAuthPage && !hadSession.current) {
       router.replace(isAdminRoute ? '/admin/login' : '/login');
       return;
     }
 
     if (isAuthenticated && isHospitalAdmin && isHospitalRoute && !isHospitalStatusRoute) {
-      const hospitalId = localStorage.getItem('mv_hospital_id');
+      const hospitalId = user.hospitalId;
       if (!hospitalId) return;
 
       import('../utils/api').then(({ default: apiClient }) => {
@@ -81,7 +82,7 @@ function AppShell({ Component, pageProps, router }) {
               router.replace('/hospital/status');
             }
           })
-          .catch(() => {});
+          .catch((err) => console.warn('Hospital status check failed:', err.message));
       });
     }
   }, [authLoading, isAuthenticated, user, isProtected, isHomePage, isHospitalAdmin, isHospitalRoute, isHospitalStatusRoute, router]);
@@ -141,6 +142,7 @@ function MyApp({ Component, pageProps, router }) {
           pageProps={pageProps}
           router={router}
         />
+        <AuthPrompts />
 
         <Toaster
           position="top-right"

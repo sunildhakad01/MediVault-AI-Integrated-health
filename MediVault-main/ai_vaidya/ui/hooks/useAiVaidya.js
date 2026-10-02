@@ -1,18 +1,21 @@
 // AI-Vaidya — useAiVaidya.js | MediVault Platform
 
 import { useState, useCallback, useRef } from 'react';
+import { csrfToken } from '../../../utils/api';
 
 // Use a relative fetch so it hits the Next.js API route on the same server,
 // not the external backend URL stored in apiClient's baseURL.
 async function postAiVaidyaQuery(payload) {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('mv_token') : null;
+  // Same-origin: the browser sends the session cookie; the CSRF header is the
+  // readable half of the double-submit pair.
+  const token = csrfToken();
   // Trailing slash matches next.config `trailingSlash: true`, so the POST hits
   // the route directly instead of being 308-redirected (which can drop the body).
   const res = await fetch('/api/ai-vaidya/query/', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(token ? { 'X-CSRF-Token': token } : {}),
     },
     body: JSON.stringify(payload),
   });

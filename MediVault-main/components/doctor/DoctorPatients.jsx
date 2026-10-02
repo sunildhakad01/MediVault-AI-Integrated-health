@@ -24,6 +24,7 @@ import {
 } from "react-icons/md";
 import toast from "react-hot-toast";
 import apiClient from "../../utils/api";
+import { useAuth } from "../../context/AuthContext";
 import { formatDateDMY } from "../../utils/helpers";
 
 const getAptDate = (apt) =>
@@ -481,15 +482,18 @@ const DoctorPatients = () => {
   const [selectedPatient, setSelectedPatient] = useState(null);
 
   // ── Fetch & group ──────────────────────────────────────────────────────────
+  const { user } = useAuth();
+  const currentDoctorId = user?.doctorId;
+
   const fetchPatients = useCallback(async () => {
     setLoading(true);
     setError(null);
 
     try {
-      const doctorId = localStorage.getItem("mv_doctor_id");
+      const doctorId = currentDoctorId;
       if (!doctorId) {
-        toast.error("Doctor session not found. Please log in again.");
-        router.push("/doctor/login");
+        toast.error("No doctor profile is linked to this account yet.");
+        router.push("/doctor/register");
         return;
       }
 
@@ -569,7 +573,7 @@ const DoctorPatients = () => {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [router, currentDoctorId]);
 
   useEffect(() => {
     fetchPatients();
