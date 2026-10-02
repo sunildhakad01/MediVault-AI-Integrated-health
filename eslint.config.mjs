@@ -88,4 +88,15 @@ export default tseslint.config(
       'security/detect-unsafe-regex': 'off',
     },
   },
+  // HTTP code must never reach the RLS-bypassing system context (brief §6 Phase 2.4).
+  {
+    files: ['backend/src/{routes,controllers,middlewares,modules}/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/platform/db/system*'], message: 'System (RLS bypass) context is for worker jobs only.' }] }],
+      'no-restricted-syntax': ['error', {
+        selector: "CallExpression[callee.name='require'][arguments.0.value=/platform.db.system/]",
+        message: 'System (RLS bypass) context is for worker jobs only.',
+      }],
+    },
+  },
 );

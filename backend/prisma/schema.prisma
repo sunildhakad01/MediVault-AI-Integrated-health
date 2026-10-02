@@ -1027,7 +1027,7 @@ model BedAdmission {
   dischargeNotes    String?   @db.VarChar(4000)
   version           Int       @default(1)
   createdAt         DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime  @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
   admittingDoctor   Doctor?   @relation(fields: [admittingDoctorId], references: [id], onDelete: Restrict)
   bed               Bed       @relation(fields: [bedId], references: [id])
   hospital          Hospital  @relation(fields: [hospitalId], references: [id])
@@ -1104,7 +1104,7 @@ model ClinicalRecord {
   currentVersionNo Int                     @default(0)
   createdBy        String
   createdAt        DateTime                @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime                @db.Timestamptz(3)
+  updatedAt        DateTime                @updatedAt @db.Timestamptz(3)
   versions         ClinicalRecordVersion[]
   hospital         Hospital                @relation(fields: [hospitalId], references: [id])
   patient          Patient                 @relation(fields: [patientId], references: [id])
@@ -1249,7 +1249,7 @@ model InstrumentRegistryEntry {
   implementationStatus String            @default("NOT_IMPLEMENTED") @db.VarChar(40)
   reviewedBy           String?
   reviewedAt           DateTime?         @db.Timestamptz(3)
-  updatedAt            DateTime          @db.Timestamptz(3)
+  updatedAt            DateTime          @updatedAt @db.Timestamptz(3)
 
   @@map("instrument_registry")
 }
@@ -1269,7 +1269,7 @@ model InvoicePayment {
   recordedBy       String
   capturedAt       DateTime?     @db.Timestamptz(3)
   createdAt        DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime      @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @db.Timestamptz(3)
   hospital         Hospital      @relation(fields: [hospitalId], references: [id])
   invoice          Invoice       @relation(fields: [invoiceId], references: [id])
 

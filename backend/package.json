@@ -15,7 +15,8 @@
     "setup": "npm run prisma:generate && npm run prisma:migrate && npm run prisma:seed",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json",
-    "env:example": "node scripts/env-example.mts"
+    "env:example": "node scripts/env-example.mts",
+    "test:integration": "vitest run -c vitest.integration.config.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -43,6 +44,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.0",
     "nodemon": "^3.0.2",
     "prisma": "^6.19.3",
     "supertest": "^7.3.0"

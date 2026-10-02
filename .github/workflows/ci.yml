@@ -42,6 +42,15 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Database integration tests (Testcontainers, PostgreSQL 17)
+        run: npm run test:integration -w backend
+
+      - name: Migrations only (prisma db push is banned)
+        run: |
+          if grep -rnE "prisma +db +push|--accept-data-loss" --include=*.json --include=*.yml --include=*.sh --include=*.mjs .                --exclude-dir=node_modules --exclude-dir=docs --exclude-dir=.github; then
+            echo "::error::prisma db push / --accept-data-loss is not allowed (brief §6 Phase 2.1)"; exit 1
+          fi
+
       - name: Build
         run: npm run build
 
