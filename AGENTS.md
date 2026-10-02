@@ -32,4 +32,4 @@ Start: read this file + PROGRESS.md + only the current phase in brief §6. End: 
 - `prisma db push`, `--accept-data-loss`, `migrate reset` outside a throwaway DB; DELETE/cascade clinical, consent, financial or audit rows
 - `window.confirm/prompt`, empty `catch`, success UI before server confirmation
 - reintroduce IPFS, Pinata, Fabric, Sequelize, devAuthStore, node-cron in the API, or a second auth system
-- run the git history purge, force-push, merge your own PR; claim DISHA/HIPAA compliance or "production-ready"
+- never run the git history purge, force-push or merge your own PR; never claim DISHA/HIPAA compliance or production readiness (the product is not certified)

@@ -1,3 +1,5 @@
+> **SUPERSEDED — see [docs/STATUS.md](../../STATUS.md).** Archived 2026-10-02; kept for history only. Claims in this file are not current.
+
 # MEDIVAULT SYSTEM GRAPH
 > Living map generated after full audit. Last updated: 2026-04-15.
 > All fixes tagged AUDIT FIX [Step N] in source files.

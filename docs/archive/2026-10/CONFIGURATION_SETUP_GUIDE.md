@@ -1,3 +1,5 @@
+> **SUPERSEDED — see [docs/STATUS.md](../../STATUS.md).** Archived 2026-10-02; kept for history only. Claims in this file are not current.
+
 # 🔧 MediVault Complete Configuration Setup Guide
 
 ## 📋 Overview

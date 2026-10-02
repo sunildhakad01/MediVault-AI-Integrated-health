@@ -1,3 +1,5 @@
+> **SUPERSEDED — see [docs/STATUS.md](../../STATUS.md).** Archived 2026-10-02; kept for history only. Claims in this file are not current.
+
 # MediVault — Full Project Status & Technical Reference
 
 > Last updated: 2026-08-16

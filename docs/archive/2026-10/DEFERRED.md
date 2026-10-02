@@ -1,3 +1,5 @@
+> **SUPERSEDED — see [docs/STATUS.md](../../STATUS.md).** Archived 2026-10-02; kept for history only. Claims in this file are not current.
+
 # DEFERRED — work deliberately not done, with rationale
 
 Companion to `CHANGELOG_REMEDIATION.md`. Every entry states what was left, why,

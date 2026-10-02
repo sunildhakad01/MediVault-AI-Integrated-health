@@ -1,3 +1,5 @@
+> **SUPERSEDED — see [docs/STATUS.md](../../STATUS.md).** Archived 2026-10-02; kept for history only. Claims in this file are not current.
+
 # CHANGELOG — Full Remediation & Hardening
 
 Branch: `fix/full-remediation-v2` (off `fix/ai-vaidya-rag-pipeline`)
