@@ -3,6 +3,13 @@ const bcrypt  = require('bcryptjs');
 const multer  = require('multer');
 const prisma  = require('../config/prisma');
 const { authenticate }   = require('../middlewares/auth.middleware');
+const { authLimiter }    = require('../middlewares/rateLimit.middleware');
+const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
+
+// Stop-gap tenant binding (Phase 0): every /:id route is limited to members of that hospital.
+const adminOf        = requireHospitalScope('id', { roles: ['hospital_admin'] });
+const adminOfPending = requireHospitalScope('id', { roles: ['hospital_admin'], allowPending: true, allowPlatformAdmin: true });
+const memberOf       = requireHospitalScope('id', { roles: ['hospital_admin', 'staff', 'doctor'], allowPlatformAdmin: true });
 const { submitFabric }   = require('../services/fabricQueue.service');
 const { notify, sendSMS, sendEmail, createNotification } = require('../services/notification.service');
 const { uploadMedicalDocument } = require('../services/fileUpload.service');
@@ -11,7 +18,7 @@ const logger = require('../utils/logger.util');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // POST /api/hospital/document-upload
-router.post('/document-upload', upload.single('file'), async (req, res) => {
+router.post('/document-upload', authLimiter, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, error: 'No file provided' });
     const { buffer, originalname, mimetype, size } = req.file;
@@ -19,12 +26,13 @@ router.post('/document-upload', upload.single('file'), async (req, res) => {
     res.json({ success: true, url, cid, filename: originalname, size });
   } catch (err) {
     logger.error('Document upload failed: ' + err.message);
-    res.status(500).json({ success: false, error: err.message || 'Upload failed' });
+    if (err.code === 'UPLOAD_UNAVAILABLE') return res.status(503).json({ success: false, code: err.code, error: err.message });
+    res.status(500).json({ success: false, error: 'Upload failed' });
   }
 });
 
 // POST /api/hospital/register
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, async (req, res) => {
   try {
     const {
       name, hospitalType, addressLine1, addressLine2, city, state, pincode,
@@ -106,7 +114,7 @@ router.post('/register', async (req, res) => {
 // GET /api/hospital/:id/status
 router.get('/:id/status', async (req, res) => {
   try {
-    const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id }, select: { id: true, name: true, status: true, rejectionReason: true, suspensionReason: true, verifiedAt: true, submittedAt: true, adminEmail: true } });
+    const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id }, select: { id: true, name: true, status: true, rejectionReason: true, suspensionReason: true, verifiedAt: true, submittedAt: true } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
     res.json({ success: true, data: hospital });
   } catch (err) {
@@ -115,7 +123,7 @@ router.get('/:id/status', async (req, res) => {
 });
 
 // PUT /api/hospital/:id/resubmit
-router.put('/:id/resubmit', async (req, res) => {
+router.put('/:id/resubmit', authenticate, adminOfPending, async (req, res) => {
   try {
     const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
@@ -139,7 +147,7 @@ router.put('/:id/resubmit', async (req, res) => {
 });
 
 // GET /api/hospital/:id
-router.get('/:id', async (req, res) => {
+router.get('/:id', authenticate, adminOfPending, async (req, res) => {
   try {
     const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
@@ -150,7 +158,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // PUT /api/hospital/:id
-router.put('/:id', async (req, res) => {
+router.put('/:id', authenticate, adminOf, async (req, res) => {
   try {
     const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
@@ -165,7 +173,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // GET /api/hospital/:id/doctors
-router.get('/:id/doctors', async (req, res) => {
+router.get('/:id/doctors', authenticate, memberOf, async (req, res) => {
   try {
     const { status, department, search, page = 1, limit = 50 } = req.query;
     const where = { hospitalId: req.params.id };
@@ -183,7 +191,7 @@ router.get('/:id/doctors', async (req, res) => {
 });
 
 // PUT /api/hospital/:id/doctors/:doctorId/verify
-router.put('/:id/doctors/:doctorId/verify', async (req, res) => {
+router.put('/:id/doctors/:doctorId/verify', authenticate, adminOf, async (req, res) => {
   try {
     const { id: hospitalId, doctorId } = req.params;
     const { action, reason } = req.body;
@@ -212,7 +220,7 @@ router.put('/:id/doctors/:doctorId/verify', async (req, res) => {
 });
 
 // GET /api/hospital/:id/appointments
-router.get('/:id/appointments', async (req, res) => {
+router.get('/:id/appointments', authenticate, memberOf, async (req, res) => {
   try {
     const { status, date } = req.query;
     const where = { hospitalId: req.params.id };
@@ -226,7 +234,7 @@ router.get('/:id/appointments', async (req, res) => {
 });
 
 // POST /api/hospital/:id/doctors/register
-router.post('/:id/doctors/register', async (req, res) => {
+router.post('/:id/doctors/register', authenticate, adminOf, async (req, res) => {
   try {
     const hospitalId = req.params.id;
     const hospital   = await prisma.hospital.findUnique({ where: { id: hospitalId } });
@@ -291,7 +299,7 @@ router.post('/:id/doctors/register', async (req, res) => {
 });
 
 // POST /api/hospital/:id/invite-doctor
-router.post('/:id/invite-doctor', async (req, res) => {
+router.post('/:id/invite-doctor', authenticate, adminOf, async (req, res) => {
   try {
     const hospitalId = req.params.id;
     const hospital   = await prisma.hospital.findUnique({ where: { id: hospitalId } });
@@ -323,7 +331,7 @@ router.post('/:id/invite-doctor', async (req, res) => {
 });
 
 // GET /api/hospital/:id/invites
-router.get('/:id/invites', async (req, res) => {
+router.get('/:id/invites', authenticate, adminOf, async (req, res) => {
   try {
     await prisma.doctorInvite.updateMany({ where: { hospitalId: req.params.id, status: 'pending', expiresAt: { lt: new Date() } }, data: { status: 'expired' } });
     const invites = await prisma.doctorInvite.findMany({ where: { hospitalId: req.params.id }, orderBy: { createdAt: 'desc' } });
@@ -334,7 +342,7 @@ router.get('/:id/invites', async (req, res) => {
 });
 
 // DELETE /api/hospital/:id/invites/:inviteId
-router.delete('/:id/invites/:inviteId', async (req, res) => {
+router.delete('/:id/invites/:inviteId', authenticate, adminOf, async (req, res) => {
   try {
     const invite = await prisma.doctorInvite.findFirst({ where: { id: req.params.inviteId, hospitalId: req.params.id } });
     if (!invite) return res.status(404).json({ success: false, error: 'Invite not found' });
@@ -346,7 +354,7 @@ router.delete('/:id/invites/:inviteId', async (req, res) => {
 });
 
 // GET /api/hospital/:id/departments
-router.get('/:id/departments', async (req, res) => {
+router.get('/:id/departments', authenticate, async (req, res) => {
   try {
     const depts = await prisma.hospitalDepartment.findMany({ where: { hospitalId: req.params.id, isActive: true }, orderBy: { name: 'asc' } });
     const withCounts = await Promise.all(depts.map(async d => {
@@ -360,7 +368,7 @@ router.get('/:id/departments', async (req, res) => {
 });
 
 // POST /api/hospital/:id/departments
-router.post('/:id/departments', async (req, res) => {
+router.post('/:id/departments', authenticate, adminOf, async (req, res) => {
   try {
     const { name, description, headDoctorId, dailyCapacity, defaultSlotMinutes, workingHours } = req.body;
     if (!name) return res.status(400).json({ success: false, error: 'Department name is required' });
@@ -375,7 +383,7 @@ router.post('/:id/departments', async (req, res) => {
 });
 
 // PUT /api/hospital/:id/departments/:deptId
-router.put('/:id/departments/:deptId', async (req, res) => {
+router.put('/:id/departments/:deptId', authenticate, adminOf, async (req, res) => {
   try {
     const dept = await prisma.hospitalDepartment.findFirst({ where: { id: req.params.deptId, hospitalId: req.params.id } });
     if (!dept) return res.status(404).json({ success: false, error: 'Department not found' });
@@ -390,7 +398,7 @@ router.put('/:id/departments/:deptId', async (req, res) => {
 });
 
 // DELETE /api/hospital/:id/departments/:deptId
-router.delete('/:id/departments/:deptId', async (req, res) => {
+router.delete('/:id/departments/:deptId', authenticate, adminOf, async (req, res) => {
   try {
     const dept = await prisma.hospitalDepartment.findFirst({ where: { id: req.params.deptId, hospitalId: req.params.id } });
     if (!dept) return res.status(404).json({ success: false, error: 'Department not found' });
@@ -405,7 +413,7 @@ router.delete('/:id/departments/:deptId', async (req, res) => {
 });
 
 // GET /api/hospital/:id/doctors/:doctorId
-router.get('/:id/doctors/:doctorId', async (req, res) => {
+router.get('/:id/doctors/:doctorId', authenticate, memberOf, async (req, res) => {
   try {
     const doctor = await prisma.doctor.findFirst({ where: { id: req.params.doctorId, hospitalId: req.params.id } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found for this hospital' });
@@ -421,7 +429,7 @@ router.get('/:id/doctors/:doctorId', async (req, res) => {
 });
 
 // PUT /api/hospital/:id/doctors/:doctorId/hospital-settings
-router.put('/:id/doctors/:doctorId/hospital-settings', async (req, res) => {
+router.put('/:id/doctors/:doctorId/hospital-settings', authenticate, adminOf, async (req, res) => {
   try {
     const doctor = await prisma.doctor.findFirst({ where: { id: req.params.doctorId, hospitalId: req.params.id } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found for this hospital' });
@@ -438,7 +446,7 @@ router.put('/:id/doctors/:doctorId/hospital-settings', async (req, res) => {
 });
 
 // GET /api/hospital/:id/compliance — DPDP/HIPAA-aligned readiness dashboard
-router.get('/:id/compliance', async (req, res) => {
+router.get('/:id/compliance', authenticate, adminOf, async (req, res) => {
   try {
     const prisma = require('../config/prisma');
     const hospitalId = req.params.id;

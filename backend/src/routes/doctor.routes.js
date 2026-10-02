@@ -5,16 +5,18 @@ const { submitFabric }  = require('../services/fabricQueue.service');
 const logger = require('../utils/logger.util');
 
 // POST /api/doctor/register
-router.post('/register', async (req, res) => {
+router.post('/register', authenticate, async (req, res) => {
   try {
+    if (req.user.userType !== 'doctor') return res.status(403).json({ success: false, error: 'Only doctor accounts can create a doctor profile' });
+    const { userId } = req.user;
     const {
-      userId, fullName, email, phone, medicalCouncilRegNo, medicalCouncil, degree,
+      fullName, email, phone, medicalCouncilRegNo, medicalCouncil, degree,
       specialization, experienceYears, consultationFee, doctorType,
       hospitalId, clinicName, clinicAddress, clinicCity, clinicState, clinicPincode, clinicPhone,
       serviceAreas, availableForHomeVisits, languagesSpoken, documents,
     } = req.body;
 
-    if (!userId || !fullName || !email || !phone || !medicalCouncilRegNo || !medicalCouncil || !degree || !specialization || !consultationFee || !doctorType)
+    if (!fullName || !email || !phone || !medicalCouncilRegNo || !medicalCouncil || !degree || !specialization || !consultationFee || !doctorType)
       return res.status(400).json({ success: false, error: 'Missing required fields' });
 
     if (!/^\+91[2-9]\d{9}$/.test(phone))

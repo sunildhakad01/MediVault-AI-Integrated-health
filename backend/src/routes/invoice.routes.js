@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { v4: uuidv4 } = require('uuid');
 const prisma = require('../config/prisma');
-const { authenticate } = require('../middlewares/auth.middleware');
+const { authenticate, authorize } = require('../middlewares/auth.middleware');
 const { notify } = require('../services/notification.service');
 const logger = require('../utils/logger.util');
 
@@ -51,7 +51,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // GET /api/invoices/admin/revenue — must be before /:id
-router.get('/admin/revenue', async (req, res) => {
+router.get('/admin/revenue', authenticate, authorize('admin'), async (req, res) => {
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);

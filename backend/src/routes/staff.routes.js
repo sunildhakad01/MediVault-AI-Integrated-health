@@ -3,6 +3,11 @@ const bcrypt  = require('bcryptjs');
 const prisma  = require('../config/prisma');
 const { notify } = require('../services/notification.service');
 const logger = require('../utils/logger.util');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
+
+// Stop-gap tenant binding (Phase 0): staff management is limited to the hospital's own admin.
+router.use('/:hospitalId', authenticate, requireHospitalScope('hospitalId', { roles: ['hospital_admin'] }));
 
 const STAFF_ROLES = ['receptionist', 'nurse', 'lab_technician', 'billing_staff'];
 

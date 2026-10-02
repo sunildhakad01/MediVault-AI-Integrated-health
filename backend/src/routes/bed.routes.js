@@ -1,6 +1,11 @@
 const router = require('express').Router();
 const prisma  = require('../config/prisma');
 const logger = require('../utils/logger.util');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
+
+// Stop-gap tenant binding (Phase 0): only members of :hospitalId reach these handlers.
+router.use('/:hospitalId', authenticate, requireHospitalScope('hospitalId', { roles: ['hospital_admin', 'staff', 'doctor'] }));
 
 // GET /api/beds/:hospitalId/wards
 router.get('/:hospitalId/wards', async (req, res) => {

@@ -1,6 +1,9 @@
 const router = require('express').Router();
 const prisma  = require('../config/prisma');
 const logger = require('../utils/logger.util');
+const { authenticate, authorize } = require('../middlewares/auth.middleware');
+
+const platformAdmin = [authenticate, authorize('admin')];
 
 // Seed defaults on startup
 (async () => {
@@ -32,7 +35,7 @@ router.get('/specializations', async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to fetch' }); }
 });
 
-router.post('/specializations', async (req, res) => {
+router.post('/specializations', ...platformAdmin, async (req, res) => {
   try {
     const { name } = req.body;
     if (!name?.trim()) return res.status(400).json({ success: false, error: 'Name required' });
@@ -43,7 +46,7 @@ router.post('/specializations', async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to create' }); }
 });
 
-router.put('/specializations/:id', async (req, res) => {
+router.put('/specializations/:id', ...platformAdmin, async (req, res) => {
   try {
     const data = {};
     if (req.body.name !== undefined) data.name = req.body.name;
@@ -53,7 +56,7 @@ router.put('/specializations/:id', async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to update' }); }
 });
 
-router.delete('/specializations/:id', async (req, res) => {
+router.delete('/specializations/:id', ...platformAdmin, async (req, res) => {
   try {
     await prisma.specialization.update({ where: { id: req.params.id }, data: { isActive: false } });
     res.json({ success: true, message: 'Deactivated' });
@@ -71,7 +74,7 @@ router.get('/departments', async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to fetch' }); }
 });
 
-router.post('/departments', async (req, res) => {
+router.post('/departments', ...platformAdmin, async (req, res) => {
   try {
     const { name, hospitalId } = req.body;
     if (!name?.trim()) return res.status(400).json({ success: false, error: 'Name required' });
@@ -80,7 +83,7 @@ router.post('/departments', async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to create' }); }
 });
 
-router.delete('/departments/:id', async (req, res) => {
+router.delete('/departments/:id', ...platformAdmin, async (req, res) => {
   try {
     await prisma.configDepartment.update({ where: { id: req.params.id }, data: { isActive: false } });
     res.json({ success: true });
@@ -95,7 +98,7 @@ router.get('/insurance-providers', async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to fetch' }); }
 });
 
-router.post('/insurance-providers', async (req, res) => {
+router.post('/insurance-providers', ...platformAdmin, async (req, res) => {
   try {
     const { name, contactEmail } = req.body;
     if (!name?.trim()) return res.status(400).json({ success: false, error: 'Name required' });
@@ -104,7 +107,7 @@ router.post('/insurance-providers', async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to create' }); }
 });
 
-router.delete('/insurance-providers/:id', async (req, res) => {
+router.delete('/insurance-providers/:id', ...platformAdmin, async (req, res) => {
   try {
     await prisma.insuranceProvider.update({ where: { id: req.params.id }, data: { isActive: false } });
     res.json({ success: true });
@@ -112,7 +115,7 @@ router.delete('/insurance-providers/:id', async (req, res) => {
 });
 
 // ── System Config ─────────────────────────────────────────────────────────────
-router.get('/system', async (req, res) => {
+router.get('/system', ...platformAdmin, async (req, res) => {
   try {
     const configs = await prisma.systemConfig.findMany();
     const obj = {};
@@ -121,7 +124,7 @@ router.get('/system', async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to fetch' }); }
 });
 
-router.put('/system', async (req, res) => {
+router.put('/system', ...platformAdmin, async (req, res) => {
   try {
     const { key, value, updatedBy } = req.body;
     if (!key || value === undefined) return res.status(400).json({ success: false, error: 'key and value required' });

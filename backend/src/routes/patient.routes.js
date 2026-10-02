@@ -13,11 +13,13 @@ const generatePatientId = () => {
 };
 
 // POST /api/patient/register
-router.post('/register', async (req, res) => {
+router.post('/register', authenticate, async (req, res) => {
   try {
-    const { userId, fullName, phone, dob, gender, bloodGroup, email, address, city, state, pincode, aadhaarLast4, emergencyContact } = req.body;
-    if (!userId || !fullName || !phone)
-      return res.status(400).json({ success: false, error: 'Missing required fields (userId, fullName, phone)' });
+    if (req.user.userType !== 'patient') return res.status(403).json({ success: false, error: 'Only patient accounts can create a patient profile' });
+    const { userId } = req.user;
+    const { fullName, phone, dob, gender, bloodGroup, email, address, city, state, pincode, aadhaarLast4, emergencyContact } = req.body;
+    if (!fullName || !phone)
+      return res.status(400).json({ success: false, error: 'Missing required fields (fullName, phone)' });
     if (!/^\+91[2-9]\d{9}$/.test(phone))
       return res.status(400).json({ success: false, error: 'Invalid phone number' });
 
