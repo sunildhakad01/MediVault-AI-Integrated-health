@@ -7,7 +7,6 @@ import HospitalBilling from './HospitalBilling';
 import {
   MdLocalHospital,
   MdVerifiedUser,
-  MdHealthAndSafety,
   MdAdminPanelSettings,
   MdAnalytics,
   MdNotifications,
@@ -32,7 +31,6 @@ import {
   FiEdit2,
   FiPhone,
   FiMail,
-  FiGlobe,
   FiToggleLeft,
   FiToggleRight,
   FiFilter,
@@ -52,42 +50,11 @@ import {
   FaHospitalUser,
 } from 'react-icons/fa';
 
-// ── Mock Data ──────────────────────────────────────────────────────────────────
+// Feeds below are wired to the API in Phase 5 (B-41). Until then they are empty —
+// never placeholder people or events (brief §2.5).
+const RECENT_PATIENT_VISITS = [];
+const RECENT_ACTIVITY = [];
 
-const MOCK_HOSPITAL = {
-  name: 'Apollo Hospitals',
-  type: 'Private Hospital',
-  city: 'New Delhi',
-  verificationStatus: 'verified',
-  registrationNumber: 'HOS/2024/08321',
-};
-
-const MOCK_STATS = [
-  { label: 'Total Doctors',        value: 48,   icon: FaUserMd,      color: 'teal',   sub: '3 pending approval' },
-  { label: 'Patients Treated',     value: 1240, icon: FaHospitalUser, color: 'emerald',sub: 'This month: 142' },
-  { label: 'Pending Approvals',    value: 3,    icon: FiClock,        color: 'amber',  sub: 'Doctor affiliations' },
-  { label: "Today's Appointments", value: 27,   icon: FiCalendar,     color: 'cyan',   sub: '8 completed' },
-];
-
-const MOCK_DOCTOR_REQUESTS = [
-  { id: 1, name: 'Dr. Priya Sharma', specialisation: 'Cardiologist',  license: 'DL/2023/4521', submittedAt: '2026-03-18', status: 'pending' },
-  { id: 2, name: 'Dr. Rahul Mehta',  specialisation: 'Neurologist',   license: 'DL/2022/8830', submittedAt: '2026-03-17', status: 'pending' },
-  { id: 3, name: 'Dr. Anita Gupta',  specialisation: 'Orthopaedics',  license: 'DL/2021/3317', submittedAt: '2026-03-16', status: 'pending' },
-];
-
-const MOCK_RECENT_PATIENTS = [
-  { id: 'PT-001', visitDate: '2026-03-19', department: 'Cardiology',   status: 'Active',     consentGiven: true },
-  { id: 'PT-002', visitDate: '2026-03-19', department: 'Neurology',    status: 'Discharged', consentGiven: false },
-  { id: 'PT-003', visitDate: '2026-03-18', department: 'Orthopaedics', status: 'Active',     consentGiven: true },
-  { id: 'PT-004', visitDate: '2026-03-18', department: 'General',      status: 'Discharged', consentGiven: false },
-];
-
-const MOCK_NOTIFICATIONS = [
-  { text: 'Dr. Priya Sharma requested affiliation',              time: '2 hours ago', type: 'doctor' },
-  { text: 'Patient PT-001 granted consent for record access',    time: '3 hours ago', type: 'consent' },
-  { text: 'Lab report uploaded for Patient PT-003',              time: 'Yesterday',   type: 'upload' },
-  { text: 'New appointment booked for tomorrow 10:00 AM',        time: 'Yesterday',   type: 'appointment' },
-];
 
 // ── Sidebar Nav Items ──────────────────────────────────────────────────────────
 
@@ -344,7 +311,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   const [activeSection,  setActiveSection]  = useState(defaultTab);
   const [sidebarOpen,    setSidebarOpen]    = useState(false);
   const [hospitalStatus, setHospitalStatus] = useState(null);
-  const [hospitalData,   setHospitalData]   = useState(MOCK_HOSPITAL);
+  const [hospitalData,   setHospitalData]   = useState({ name: '', type: '', city: '', verificationStatus: '', registrationNumber: '' });
   const [rejectionReason,  setRejectionReason]  = useState('');
   const [suspensionReason, setSuspensionReason] = useState('');
 
@@ -493,7 +460,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
   // ── Sign Out ──
   const handleSignOut = async () => {
-    try { await apiClient.post('/auth/logout'); } catch (_) {}
+    try { await apiClient.post('/auth/logout'); } catch (err) { console.warn('Server logout failed; clearing local session anyway:', err.message); }
     finally {
       ['mv_token','mv_refresh','mv_user_id','mv_user_type','mv_hospital_id'].forEach(k => localStorage.removeItem(k));
       window.location.href = '/login';
@@ -911,7 +878,6 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   };
 
   // AUDIT FIX [Step 9]: On mount, fetch hospital profile AND seed overview data (doctors + today's appointments).
-  // MOCK_STATS was hardcoded (48 doctors, 1240 patients, etc.) — now computed from live API data.
   useEffect(() => {
     const hospitalId = localStorage.getItem('mv_hospital_id');
     if (!hospitalId) { setHospitalStatus('approved'); return; }
@@ -950,7 +916,6 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
         } lg:translate-x-0 lg:static lg:inset-0`}
       >
         {/* Header */}
-        {/* AUDIT FIX [Step 9]: Was using MOCK_HOSPITAL — now uses hospitalData from API. */}
         <div className="flex items-center gap-3 px-5 py-5 bg-gradient-to-r from-cyan-600 to-teal-600 flex-shrink-0">
           <div className="p-2 bg-white bg-opacity-20 rounded-xl">
             <MdLocalHospital className="h-7 w-7 text-white" />
@@ -1037,7 +1002,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
               <h1 className="text-lg font-bold text-gray-900">
                 {NAV_ITEMS.find((n) => n.id === activeSection)?.label || 'Dashboard'}
               </h1>
-              <p className="text-xs text-gray-400">{MOCK_HOSPITAL.city} · {MOCK_HOSPITAL.registrationNumber}</p>
+              <p className="text-xs text-gray-400">{[hospitalData.city, hospitalData.registrationNumber].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -1101,7 +1066,6 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
             <div className="space-y-6">
               <div className="bg-gradient-to-r from-cyan-600 to-teal-600 rounded-2xl p-6 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
-                  {/* AUDIT FIX [Step 9]: Was MOCK_HOSPITAL — now uses hospitalData from API. */}
                   <h2 className="text-xl font-bold mb-1">Welcome back, {hospitalData.name}</h2>
                   <p className="text-cyan-100 text-sm">Here's what's happening at your hospital today.</p>
                 </div>
@@ -1111,8 +1075,6 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                 </div>
               </div>
 
-              {/* AUDIT FIX [Step 9]: Was MOCK_STATS (hardcoded 48 doctors, 1240 patients).
-                  Now computed from live doctors + appointments state loaded on mount. */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {(() => {
                 const totalDoctors = doctors.length;
@@ -1186,7 +1148,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                     </div>
                   </div>
                   <div className="divide-y divide-gray-50">
-                    {MOCK_RECENT_PATIENTS.map((p) => (
+                    {RECENT_PATIENT_VISITS.length === 0 && <p className="px-5 py-6 text-sm text-gray-500">Patient visit feed is not connected yet.</p>}
+                    {RECENT_PATIENT_VISITS.map((p) => (
                       <div key={p.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="p-2 bg-emerald-100 rounded-xl flex-shrink-0">
@@ -1229,7 +1192,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                   <h3 className="font-semibold text-gray-900">Notifications</h3>
                 </div>
                 <div className="divide-y divide-gray-50">
-                  {MOCK_NOTIFICATIONS.map((n, i) => (
+                  {RECENT_ACTIVITY.length === 0 && <p className="px-5 py-6 text-sm text-gray-500">Activity feed is not connected yet.</p>}
+                  {RECENT_ACTIVITY.map((n, i) => (
                     <div key={i} className="px-5 py-3.5 flex items-start gap-3">
                       <div className={`p-2 rounded-xl flex-shrink-0 ${n.type === 'doctor' ? 'bg-teal-100' : n.type === 'consent' ? 'bg-emerald-100' : n.type === 'upload' ? 'bg-blue-100' : 'bg-cyan-100'}`}>
                         {n.type === 'doctor'      && <FaUserMd className="h-3.5 w-3.5 text-teal-600" />}
@@ -1809,7 +1773,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                   <h3 className="font-semibold text-gray-900">Patient Visits (Anonymised)</h3>
                 </div>
                 <div className="divide-y divide-gray-50">
-                  {MOCK_RECENT_PATIENTS.map((p) => (
+                  {RECENT_PATIENT_VISITS.length === 0 && <p className="px-5 py-6 text-sm text-gray-500">Patient visit feed is not connected yet.</p>}
+                  {RECENT_PATIENT_VISITS.map((p) => (
                     <div key={p.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-4">
                         <div className="p-3 bg-emerald-100 rounded-xl">

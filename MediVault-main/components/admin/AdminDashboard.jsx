@@ -45,16 +45,16 @@ import { useRouter } from "next/router";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";
 
-// ─── Mock data used when Fabric backend is unavailable ───────────────────────
-const MOCK_STATS = {
-  totalDoctors: 12,
-  approvedDoctors: 9,
-  pendingDoctors: 3,
-  totalPatients: 48,
-  totalMedicines: 31,
-  activeMedicines: 28,
-  totalAppointments: 124,
-  activeAppointments: 7,
+// Shown until /admin/stats answers; zeros, never invented figures (brief §2.5).
+const EMPTY_STATS = {
+  totalDoctors: 0,
+  approvedDoctors: 0,
+  pendingDoctors: 0,
+  totalPatients: 0,
+  totalMedicines: 0,
+  activeMedicines: 0,
+  totalAppointments: 0,
+  activeAppointments: 0,
 };
 
 // ─── Hospital type label helper ───────────────────────────────────────────────
@@ -75,7 +75,7 @@ const AdminDashboard = () => {
 
   const [adminSession, setAdminSession] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState(MOCK_STATS);
+  const [stats, setStats] = useState(EMPTY_STATS);
   const [hospitals, setHospitals] = useState([]);
   const [hospitalTab, setHospitalTab] = useState("pending"); // 'pending' | 'all'
   const [actionLoading, setActionLoading] = useState(null); // hospitalId being processed
@@ -119,7 +119,7 @@ const AdminDashboard = () => {
         if (pending?.tempId && !list.some((h) => h.id === pending.tempId)) {
           list = [...list, pending];
         }
-      } catch (_) {}
+      } catch (err) { console.warn('Pending-hospital lookup failed:', err.message); }
 
       setHospitals(list);
     } catch (err) {

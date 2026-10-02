@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import {
   FiFileText,
@@ -7,8 +7,6 @@ import {
   FiDownload,
   FiEye,
   FiFilter,
-  FiTrash2,
-  FiChevronDown,
   FiCalendar,
   FiX,
 } from 'react-icons/fi';
@@ -18,7 +16,7 @@ import {
   MdOutlineAttachMoney,
 } from 'react-icons/md';
 import apiClient from '../../utils/api';
-import { Button, Card, Modal, Badge, Input, Select } from '../common';
+import { Button, Card, Modal, Badge, Input } from '../common';
 import { formatDateDMY } from '../../utils/helpers';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -42,69 +40,6 @@ const CLAIM_STATUS_META = {
   rejected:     { label: 'Rejected',     cls: 'bg-red-100 text-red-800'     },
 };
 
-// ── Mock Data ────────────────────────────────────────────────────────────────
-
-const MOCK_INVOICES = [
-  {
-    id: 'INV-2026-001', patientName: 'Ramesh Kumar',  date: '2026-03-19',
-    lineItems: [
-      { service: 'Consultation Fee',   qty: 1, rate: 800,  amount: 800  },
-      { service: 'CBC Lab Test',        qty: 1, rate: 350,  amount: 350  },
-      { service: 'ECG',                 qty: 1, rate: 500,  amount: 500  },
-    ],
-    subtotal: 1650, gstPercent: 18, gstAmount: 297, total: 1947,
-    status: 'paid', gstin: '07AAACH7409R1ZZ',
-    payment: { transactionId: 'TXN20260319001', method: 'UPI', paidAt: '2026-03-19T10:30:00+05:30' },
-  },
-  {
-    id: 'INV-2026-002', patientName: 'Sunita Devi',   date: '2026-03-18',
-    lineItems: [
-      { service: 'Consultation Fee',   qty: 1, rate: 600,  amount: 600  },
-      { service: 'Lipid Profile',       qty: 1, rate: 700,  amount: 700  },
-    ],
-    subtotal: 1300, gstPercent: 18, gstAmount: 234, total: 1534,
-    status: 'pending', gstin: '07AAACH7409R1ZZ',
-    payment: null,
-  },
-  {
-    id: 'INV-2026-003', patientName: 'Ankit Singh',   date: '2026-03-17',
-    lineItems: [
-      { service: 'Consultation Fee',   qty: 1, rate: 800,  amount: 800  },
-      { service: 'Room Charges (1d)',   qty: 1, rate: 3000, amount: 3000 },
-    ],
-    subtotal: 3800, gstPercent: 18, gstAmount: 684, total: 4484,
-    status: 'failed', gstin: '07AAACH7409R1ZZ',
-    payment: null,
-  },
-  {
-    id: 'INV-2026-004', patientName: 'Meera Patel',   date: '2026-03-15',
-    lineItems: [
-      { service: 'Consultation Fee',   qty: 1, rate: 500,  amount: 500  },
-    ],
-    subtotal: 500, gstPercent: 18, gstAmount: 90, total: 590,
-    status: 'refunded', gstin: '07AAACH7409R1ZZ',
-    payment: { transactionId: 'TXN20260315002', method: 'Card', paidAt: '2026-03-15T14:15:00+05:30' },
-  },
-];
-
-const MOCK_PATIENTS = [
-  { id: 'PT-001', name: 'Ramesh Kumar',  phone: '+91 98765 43210' },
-  { id: 'PT-002', name: 'Sunita Devi',   phone: '+91 91234 56789' },
-  { id: 'PT-003', name: 'Ankit Singh',   phone: '+91 99887 76655' },
-  { id: 'PT-004', name: 'Meera Patel',   phone: '+91 90011 22334' },
-];
-
-const MOCK_APPOINTMENTS = [
-  { id: 'APT-001', label: 'Cardiology – 19 Mar 2026 – Dr. Priya Sharma', doctorId: 'DR-001', consultFee: 800  },
-  { id: 'APT-002', label: 'Neurology – 18 Mar 2026 – Dr. Rahul Mehta',   doctorId: 'DR-002', consultFee: 600  },
-  { id: 'APT-003', label: 'General – 17 Mar 2026 – Dr. Anita Gupta',     doctorId: 'DR-003', consultFee: 500  },
-];
-
-const MOCK_CLAIMS = [
-  { id: 'CLM-001', patientName: 'Ramesh Kumar',  invoiceId: 'INV-2026-001', amount: 1947, insurer: 'Star Health Insurance',   status: 'approved'     },
-  { id: 'CLM-002', patientName: 'Sunita Devi',   invoiceId: 'INV-2026-002', amount: 1534, insurer: 'HDFC ERGO Health',        status: 'under_review' },
-  { id: 'CLM-003', patientName: 'Ankit Singh',   invoiceId: 'INV-2026-003', amount: 4484, insurer: 'Bajaj Allianz Health',    status: 'submitted'    },
-];
 
 const INSURERS = ['Star Health Insurance', 'HDFC ERGO Health', 'Bajaj Allianz Health', 'ICICI Lombard Health', 'New India Assurance', 'United India Insurance'];
 
@@ -251,9 +186,10 @@ function CreateInvoiceModal({ hospitalId, gstin, onClose, onCreated }) {
   const [step, setStep]             = useState(1);
   const [saving, setSaving]         = useState(false);
   const [patientSearch, setPatientSearch] = useState('');
-  const [patients, setPatients]     = useState(MOCK_PATIENTS);
+  // Patient + appointment lookup is wired to the API in Phase 5 (B-41); until then the lists are empty.
+  const [patients]                  = useState([]);
   const [selectedPatient, setSelectedPatient] = useState(null);
-  const [appointments, setAppointments] = useState(MOCK_APPOINTMENTS);
+  const [appointments]              = useState([]);
   const [selectedApt, setSelectedApt] = useState('');
   const [lineItems, setLineItems]   = useState([]);
 
@@ -309,10 +245,8 @@ function CreateInvoiceModal({ hospitalId, gstin, onClose, onCreated }) {
       toast.success('Invoice created successfully.');
       onCreated();
       onClose();
-    } catch {
-      toast.success('Invoice created successfully (demo).');
-      onCreated();
-      onClose();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Invoice was not created.');
     } finally {
       setSaving(false);
     }
@@ -341,6 +275,11 @@ function CreateInvoiceModal({ hospitalId, gstin, onClose, onCreated }) {
             />
           </div>
           <div className="border border-gray-200 rounded-xl max-h-36 overflow-y-auto divide-y divide-gray-50">
+            {filteredPatients.length === 0 && (
+              <p role="status" className="px-4 py-3 text-sm text-amber-800 bg-amber-50">
+                Patient search is not connected yet, so invoices cannot be created here.
+              </p>
+            )}
             {filteredPatients.map((p) => (
               <button
                 key={p.id}
@@ -475,8 +414,9 @@ function InsuranceClaimsTab({ hospitalId }) {
     try {
       const { data } = await apiClient.get('/invoices/claims', { params: { hospitalId } });
       setClaims(data.data ?? data);
-    } catch {
-      setClaims(MOCK_CLAIMS);
+    } catch (err) {
+      setClaims([]);
+      toast.error(err.response?.data?.error || 'Could not load claims.');
     } finally {
       setLoading(false);
     }
@@ -500,14 +440,8 @@ function InsuranceClaimsTab({ hospitalId }) {
       toast.success('Insurance claim submitted.');
       setShowModal(false);
       fetchClaims();
-    } catch {
-      setClaims((prev) => [...prev, {
-        id: `CLM-${Date.now()}`, patientName: 'New Patient',
-        invoiceId: form.invoiceId, amount: Number(form.claimAmount),
-        insurer: form.insurer, status: 'submitted',
-      }]);
-      toast.success('Claim submitted (demo).');
-      setShowModal(false);
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Claim was not submitted.');
     } finally {
       setSaving(false);
     }
@@ -571,9 +505,8 @@ function InsuranceClaimsTab({ hospitalId }) {
               required
             >
               <option value="">Select invoice…</option>
-              {MOCK_INVOICES.map((inv) => (
-                <option key={inv.id} value={inv.id}>{inv.id} – {inv.patientName} – {fmtINR(inv.total)}</option>
-              ))}
+              {/* Invoice lookup is wired to the API in Phase 5 (B-41). */}
+              <option value="" disabled>Invoice list not connected yet</option>
             </select>
           </div>
           <div>
@@ -645,10 +578,9 @@ function InvoiceListTab({ hospitalId, gstin }) {
       if (dateTo)   params.to   = dateTo;
       const { data } = await apiClient.get('/invoices', { params });
       setInvoices(data.data ?? data);
-    } catch {
-      let list = MOCK_INVOICES;
-      if (statusFilter !== 'all') list = list.filter((i) => i.status === statusFilter);
-      setInvoices(list);
+    } catch (err) {
+      setInvoices([]);
+      toast.error(err.response?.data?.error || 'Could not load invoices.');
     } finally {
       setLoading(false);
     }
