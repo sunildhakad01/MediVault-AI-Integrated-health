@@ -1,0 +1,204 @@
+### Q1 doctor day list: appointments(doctorId, startsAt)
+                                                                                                        QUERY PLAN                                                                                                         
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort (actual time=0.081..0.082 rows=8 loops=1)
+   Sort Key: "startsAt"
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=5 read=3
+   ->  Bitmap Heap Scan on appointments (actual time=0.055..0.060 rows=8 loops=1)
+         Recheck Cond: (("doctorId" = 'cmur3cw4f0014txkg1ek4fh5n'::text) AND ("startsAt" >= '2023-06-01 18:30:00+00'::timestamp with time zone) AND ("startsAt" < '2023-06-02 18:30:00+00'::timestamp with time zone))
+         Heap Blocks: exact=2
+         Buffers: shared hit=2 read=3
+         ->  Bitmap Index Scan on "appointments_doctorId_startsAt_idx" (actual time=0.043..0.043 rows=8 loops=1)
+               Index Cond: (("doctorId" = 'cmur3cw4f0014txkg1ek4fh5n'::text) AND ("startsAt" >= '2023-06-01 18:30:00+00'::timestamp with time zone) AND ("startsAt" < '2023-06-02 18:30:00+00'::timestamp with time zone))
+               Buffers: shared read=3
+ Planning:
+   Buffers: shared hit=86
+ Planning Time: 0.151 ms
+ Execution Time: 0.115 ms
+(15 rows)
+
+### Q2 patient history: appointments(patientId, startsAt)
+                                                       QUERY PLAN                                                        
+-------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.134..0.136 rows=10 loops=1)
+   Buffers: shared hit=5 read=8
+   ->  Sort (actual time=0.133..0.134 rows=10 loops=1)
+         Sort Key: "startsAt" DESC
+         Sort Method: quicksort  Memory: 27kB
+         Buffers: shared hit=5 read=8
+         ->  Bitmap Heap Scan on appointments (actual time=0.036..0.122 rows=10 loops=1)
+               Recheck Cond: ("patientId" = 'load-p-501'::text)
+               Heap Blocks: exact=10
+               Buffers: shared hit=5 read=8
+               ->  Bitmap Index Scan on "appointments_patientId_startsAt_idx" (actual time=0.031..0.032 rows=10 loops=1)
+                     Index Cond: ("patientId" = 'load-p-501'::text)
+                     Buffers: shared read=3
+ Planning:
+   Buffers: shared hit=5
+ Planning Time: 0.070 ms
+ Execution Time: 0.150 ms
+(17 rows)
+
+### Q3 hospital queue: appointments(hospitalId, status, startsAt)
+                                                                                           QUERY PLAN                                                                                            
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.050..0.104 rows=50 loops=1)
+   Buffers: shared hit=15 read=3
+   ->  Index Scan using "appointments_hospitalId_status_startsAt_idx" on appointments (actual time=0.050..0.100 rows=50 loops=1)
+         Index Cond: (("hospitalId" = 'cmur3cw2r000qtxkgf5c52taf'::text) AND (status = 'scheduled'::"AppointmentStatus") AND ("startsAt" >= '2024-01-01 00:00:00+00'::timestamp with time zone))
+         Buffers: shared hit=15 read=3
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.076 ms
+ Execution Time: 0.116 ms
+(9 rows)
+
+### Q4 free-slot check: active slot uniqueness probe
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Index Only Scan using appointments_active_slot_key on appointments (actual time=0.018..0.018 rows=0 loops=1)
+   Index Cond: (("doctorId" = 'cmur3cw4f0014txkg1ek4fh5n'::text) AND ("startsAt" = '2023-06-02 03:30:00+00'::timestamp with time zone))
+   Heap Fetches: 0
+   Buffers: shared read=3
+ Planning:
+   Buffers: shared hit=26
+ Planning Time: 0.088 ms
+ Execution Time: 0.023 ms
+(8 rows)
+
+### Q5 patient lookup by phone / email
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Index Scan using patients_phone_idx on patients (actual time=0.020..0.021 rows=1 loops=1)
+   Index Cond: ((phone)::text = '+919500000077'::text)
+   Buffers: shared hit=1 read=2
+ Planning Time: 0.030 ms
+ Execution Time: 0.028 ms
+(5 rows)
+
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Index Scan using patients_email_idx on patients (actual time=0.037..0.037 rows=1 loops=1)
+   Index Cond: ((email)::text = 'load77@load.medivault.test'::text)
+   Buffers: shared hit=1 read=2
+ Planning Time: 0.028 ms
+ Execution Time: 0.043 ms
+(5 rows)
+
+### Q6 duplicate-patient detection: trigram similarity >= 0.6 on fullName (brief §6 5.13)
+SET
+                                                 QUERY PLAN                                                 
+------------------------------------------------------------------------------------------------------------
+ Limit (actual time=2.342..2.344 rows=5 loops=1)
+   Buffers: shared hit=22 read=132
+   ->  Sort (actual time=2.342..2.342 rows=5 loops=1)
+         Sort Key: (similarity(("fullName")::text, 'Meera Iyer L4421'::text)) DESC
+         Sort Method: top-N heapsort  Memory: 25kB
+         Buffers: shared hit=22 read=132
+         ->  Bitmap Heap Scan on patients (actual time=1.528..2.330 rows=12 loops=1)
+               Recheck Cond: (("fullName")::text % 'Meera Iyer L4421'::text)
+               Rows Removed by Index Recheck: 88
+               Heap Blocks: exact=100
+               Buffers: shared hit=19 read=132
+               ->  Bitmap Index Scan on "patients_fullName_idx" (actual time=1.506..1.506 rows=100 loops=1)
+                     Index Cond: (("fullName")::text % 'Meera Iyer L4421'::text)
+                     Buffers: shared hit=19 read=32
+ Planning:
+   Buffers: shared hit=24
+ Planning Time: 0.643 ms
+ Execution Time: 2.395 ms
+(18 rows)
+
+### Q7 revenue: invoices(hospitalId, status, paidAt)
+                                                                                      QUERY PLAN                                                                                      
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.023..0.023 rows=1 loops=1)
+   Buffers: shared hit=3
+   ->  Index Scan using "invoices_hospitalId_status_paidAt_idx" on invoices (actual time=0.021..0.021 rows=0 loops=1)
+         Index Cond: (("hospitalId" = 'cmur3cw2r000qtxkgf5c52taf'::text) AND (status = 'paid'::"InvoiceStatus") AND ("paidAt" >= '2026-01-01 00:00:00+00'::timestamp with time zone))
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=112 read=1
+ Planning Time: 0.212 ms
+ Execution Time: 0.033 ms
+(9 rows)
+
+### Q8 OTP verification: otp_logs(identifier, type, expiresAt)
+                                                                QUERY PLAN                                                                
+------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.020..0.020 rows=0 loops=1)
+   Buffers: shared hit=3
+   ->  Index Scan Backward using "otp_logs_identifier_type_expiresAt_idx" on otp_logs (actual time=0.019..0.019 rows=0 loops=1)
+         Index Cond: ((identifier = 'load17@load.medivault.test'::text) AND (type = 'registration'::"OtpType") AND ("expiresAt" > now()))
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=106
+ Planning Time: 0.162 ms
+ Execution Time: 0.027 ms
+(9 rows)
+
+### Q9 unread notifications: notifications(userId, read, createdAt)
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.038..0.055 rows=20 loops=1)
+   Buffers: shared hit=22
+   InitPlan 1
+     ->  Limit (actual time=0.014..0.014 rows=1 loops=1)
+           Buffers: shared hit=2
+           ->  Index Only Scan using users_pkey on users (actual time=0.013..0.013 rows=1 loops=1)
+                 Heap Fetches: 1
+                 Buffers: shared hit=2
+   ->  Index Scan Backward using "notifications_userId_read_createdAt_idx" on notifications (actual time=0.037..0.053 rows=20 loops=1)
+         Index Cond: (("userId" = (InitPlan 1).col1) AND (read = false))
+         Buffers: shared hit=22
+ Planning:
+   Buffers: shared hit=133 read=6
+ Planning Time: 0.262 ms
+ Execution Time: 0.067 ms
+(15 rows)
+
+### Q10 doctor directory: doctors(hospitalId, status, specialization, clinicCity)
+                                                                              QUERY PLAN                                                                               
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on doctors (actual time=0.022..0.071 rows=76 loops=1)
+   Recheck Cond: (("hospitalId" = 'cmur3cw2r000qtxkgf5c52taf'::text) AND (status = 'approved'::"DoctorStatus") AND ((specialization)::text = 'Dermatology'::text))
+   Heap Blocks: exact=28
+   Buffers: shared hit=30
+   ->  Bitmap Index Scan on "doctors_hospitalId_status_specialization_clinicCity_idx" (actual time=0.012..0.012 rows=76 loops=1)
+         Index Cond: (("hospitalId" = 'cmur3cw2r000qtxkgf5c52taf'::text) AND (status = 'approved'::"DoctorStatus") AND ((specialization)::text = 'Dermatology'::text))
+         Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=220
+ Planning Time: 0.238 ms
+ Execution Time: 0.083 ms
+(11 rows)
+
+### Q11 bed board: beds(hospitalId, status)
+                                                    QUERY PLAN                                                    
+------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on beds (actual time=0.020..0.072 rows=240 loops=1)
+   Recheck Cond: (("hospitalId" = 'cmur3cw2r000qtxkgf5c52taf'::text) AND (status = 'available'::"BedStatus"))
+   Heap Blocks: exact=30
+   Buffers: shared hit=32
+   ->  Bitmap Index Scan on "beds_hospitalId_status_idx" (actual time=0.013..0.013 rows=240 loops=1)
+         Index Cond: (("hospitalId" = 'cmur3cw2r000qtxkgf5c52taf'::text) AND (status = 'available'::"BedStatus"))
+         Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=112
+ Planning Time: 0.158 ms
+ Execution Time: 0.089 ms
+(11 rows)
+
+### Q12 who opened chart X: access_audit(patientId, occurredAt)
+                                                         QUERY PLAN                                                          
+-----------------------------------------------------------------------------------------------------------------------------
+ Index Scan using "access_audit_patientId_occurredAt_idx" on access_audit (actual time=0.034..0.034 rows=0 loops=1)
+   Index Cond: (("patientId" = 'load-p-501'::text) AND ("occurredAt" >= '2026-01-01 00:00:00+00'::timestamp with time zone))
+   Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=210
+ Planning Time: 0.309 ms
+ Execution Time: 0.047 ms
+(7 rows)
+

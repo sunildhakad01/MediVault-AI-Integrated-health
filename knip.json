@@ -7,7 +7,7 @@
       "ignoreDependencies": ["@prisma/client"]
     },
     "backend": {
-      "entry": ["server.js", "scripts/*.{js,mjs,mts}", "tests/**/*.test.{js,ts}"],
+      "entry": ["server.js", "scripts/*.{js,mjs,mts}", "prisma/seed/*.ts", "tests/**/*.test.{js,ts}"],
       "project": ["**/*.{js,cjs,mjs,ts,mts}"]
     },
     "MediVault-main": {

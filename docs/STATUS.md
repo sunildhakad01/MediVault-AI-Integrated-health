@@ -9,7 +9,8 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 | Area | State | Evidence |
 |---|---|---|
 | Emergency containment (registration, admin backdoor, OTP logs, secrets; IPFS uploads stopped) | ✅ | [phase0-gate](validation/reports/phase0-gate.md) |
-| Toolchain: workspaces, Node 24, TS, ESLint ratchet, Vitest, CI | 🟡 Phase 1 | [PROGRESS](status/PROGRESS.md) |
+| Toolchain: workspaces, Node 24, TS, ESLint ratchet, Vitest, CI | ✅ (CI not yet run on GitHub) | [phase1-gate](validation/reports/phase1-gate.md) |
+| Data foundation: migrations, tenancy, paise, RLS, roles, audit tables, backups | ✅ (runtime role switch in Phase 4) | [phase2-gate](validation/reports/phase2-gate.md) |
 | Platform: Prisma 6, Express 5, PostgreSQL 17, Valkey 8, Next 15 / React 19 | ✅ upgraded | e2e smoke 19/19 |
 | Authentication (JWT in web storage, no MFA, fail-open revocation) | ❌ | Phase 3 |
 | Authorization / tenancy (stop-gap membership checks only) | 🟡 | Phase 4 |
@@ -21,7 +22,7 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 
 ## Validation summary
 
-V1–V13 not yet run; see [validation/TRL4_EVIDENCE.md](validation/) once Phase 13 starts.
+V9 (restore) measured early: [restore drill](validation/reports/restore-drill-2026-10-02.md) PASS on lab data. Others pending Phase 13.
 
 ## Open items (prioritised)
 

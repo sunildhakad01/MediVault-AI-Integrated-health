@@ -7,16 +7,16 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-01 | Anonymous registration as admin | 0, 3 | FIXED | `phase0.containment.test.js` › B-01 (5 cases); Phase 3 adds invite-only provisioning |
 | B-02 | `x-admin-session` header backdoor | 0, 4 | FIXED | `phase0.containment.test.js` › B-02 (4 cases) |
 | B-03 | 44 endpoints unauthenticated | 0, 4 | IN_PROGRESS | stop-gap auth + DB-resolved hospital membership; `phase0.containment.test.js` › B-03 (14 cases). Closes with Phase 4 route registry |
-| B-04 | Payment forgery endpoint | 5 | OPEN | — |
-| B-05 | No tenant binding | 4 | IN_PROGRESS | stop-gap `requireHospitalScope` (backend/src/middlewares/hospitalScope.middleware.js); Phase 4 |
+| B-04 | Payment forgery endpoint | 5 | IN_PROGRESS | invoice_payments with one-captured-payment partial unique index; payment routes in Phase 5 |
+| B-05 | No tenant binding | 4 | IN_PROGRESS | stop-gap middleware + FORCEd RLS (tests/integration/data-foundation.test.ts › tenant A never sees B); runtime switches to mv_app in Phase 4 |
 | B-06 | Consent on 4 of ~30 PHI endpoints / record-id bypass | 4 | OPEN | — |
 | B-07 | Role guards inert (role not in token) | 3 | OPEN | — |
 | B-08 | Pinata credential in browser bundle | 0, 6 | IN_PROGRESS | utils/ipfs.js deleted, env stripped, bundle grep clean (phase0-gate.md); key rotation = human §4.1 |
 | B-09 | Next.js auth secret default literal | 0, 3 | FIXED | devAuthStore + legacy server.js deleted; AI verifies via API (ai_vaidya/api/backend_auth.js) |
 | B-10 | JWT_SECRET hardcoded fallback | 0, 3 | FIXED | `phase0.containment.test.js` › B-09/B-10 (4 cases incl. boot refusal) |
 | B-11 | OTP console.log ×4 | 0 | FIXED | `phase0.containment.test.js` › B-11 OTP log test; SMS fallback no longer logs bodies |
-| B-12 | No backup/restore/DR | 2, 13 | OPEN | — |
-| B-13 | No migrations directory | 2 | IN_PROGRESS | migrations dir exists (init + 3); baseline + drift check in Phase 2 |
+| B-12 | No backup/restore/DR | 2, 13 | FIXED | pgBackRest WAL archiving + scheduled encrypted backups; restore-drill-2026-10-02.md (RTO 15 s, marker present, checksums identical) |
+| B-13 | No migrations directory | 2 | FIXED | tests/integration/data-foundation.test.ts › "an empty database migrated from history matches schema.prisma"; CI bans prisma db push |
 | B-14 | PHI to US LLM endpoints unredacted | 11 | OPEN | — |
 | B-15 | Text-to-SQL reads PHI tables | 11 | OPEN | — |
 | B-16 | AI caches before consent, not user-keyed | 11 | OPEN | — |
@@ -24,25 +24,25 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-18 | Datastore ports published / default creds | 1, 12 | IN_PROGRESS | dev binds 127.0.0.1; prod overlay publishes no datastore ports; Valkey password mandatory (compose.yml); Fabric file retired; TLS in Phase 12 |
 | B-19 | NODE_ENV=development in compose | 1, 7 | IN_PROGRESS | compose.prod.yml sets NODE_ENV=production with prod image targets; Phase 7 hardening |
 | B-20 | Drug safety: 15 pairs, brand-blind, override unrecorded | 9 (+ human §4.5) | OPEN | — |
-| B-21 | No record-access audit log | 2, 4 | OPEN | — |
+| B-21 | No record-access audit log | 2, 4 | IN_PROGRESS | append-only access_audit table + seal guard (tests/integration/data-foundation.test.ts); writes from the policy engine in Phase 4 |
 | B-22 | AI audit persists nothing | 11 | OPEN | — |
-| B-23 | Money stored as Float | 2 | OPEN | — |
-| B-24 | Cascade deletes destroy clinical history | 2 | OPEN | — |
+| B-23 | Money stored as Float | 2 | FIXED | migration 6 (integer paise + CHECKs); tests/integration/data-foundation.test.ts › money columns reject negatives; zoned-paise.test.ts |
+| B-24 | Cascade deletes destroy clinical history | 2 | FIXED | migration 7 (ON DELETE RESTRICT); tests/integration/data-foundation.test.ts › deleting a doctor with history is refused |
 | B-25 | PHI unencrypted on public IPFS | 6 | IN_PROGRESS | new uploads return 503 UPLOAD_UNAVAILABLE; existing CIDs migrate in Phase 6 |
 | B-26 | No idle/session timeout | 3, 8 | OPEN | — |
 | B-27 | Logout doesn't revoke; fail-open revocation | 3 | OPEN | — |
 | B-28 | One transaction in backend | 5 | OPEN | — |
 | B-29 | No idempotency keys | 5 | OPEN | — |
-| B-30 | Appointment double-booking | 2, 5 | OPEN | — |
-| B-31 | Bed admit/discharge race | 2, 5 | OPEN | — |
+| B-30 | Appointment double-booking | 2, 5 | IN_PROGRESS | partial unique index + 409 SLOT_TAKEN + free slots exclude bookings; contention test (k6) in Phase 5/13 |
+| B-31 | Bed admit/discharge race | 2, 5 | IN_PROGRESS | bed_admissions with open-bed / open-patient partial unique indexes; routes in Phase 5 |
 | B-32 | Pharmacy stock absolute write | 5 | OPEN | — |
-| B-33 | Five indexes | 2 | OPEN | — |
+| B-33 | Five indexes | 2 | FIXED | migration 9; reports/raw/phase2-explain.txt — 12 hot queries index-backed on 10k/100k load data |
 | B-34 | Rate limiting on 2/21 modules, in-process | 5 | OPEN | — |
 | B-35 | 3.1 % schema validation | 5 | OPEN | — |
 | B-36 | Cannot run 2 replicas (5 blockers) | 7 | OPEN | — |
 | B-37 | No observability | 12 | OPEN | — |
 | B-38 | No CI/CD, no staging | 1, 12 | IN_PROGRESS | .github/workflows/ci.yml (lint, typecheck, knip, tests, build, docs:check, gitleaks); verify:full passes locally; staging/CD in Phase 12 |
-| B-39 | Consent re-grant erases revocation history | 2, 4 | OPEN | — |
+| B-39 | Consent re-grant erases revocation history | 2, 4 | IN_PROGRESS | consent_grants append-only by trigger (tests/integration/data-foundation.test.ts › consent history); routes switch from legacy consents table in Phase 4 |
 | B-40 | Success toast after failed save | 5, 8 | OPEN | — |
 | B-41 | Six pages call non-existent routes | 5 | OPEN | — |
 | B-42 | No patient identity banner; one-click destructive actions | 8 | OPEN | — |
@@ -72,15 +72,15 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | API-4 | Global 10 MB body limit | 12 | OPEN | — |
 | API-5 | Unbounded / unreachable pagination | 5 | OPEN | — |
 | API-6 | Full-record responses without select | 5 | OPEN | — |
-| DB-1 | Dates as strings, no time zone | 2 | OPEN | — |
-| DB-2 | No VarChar / CHECK constraints | 2 | OPEN | — |
+| DB-1 | Dates as strings, no time zone | 2 | FIXED | migration 5 (timestamptz, date, minutes); booking uses hospital time zone (zoned.ts tests) |
+| DB-2 | No VarChar / CHECK constraints | 2 | FIXED | migration 8 (enums, CHECKs, VARCHAR limits) |
 | DB-3 | Unbounded growth (otp, login, notifications) | 7 | OPEN | — |
-| DB-4 | Sequelize seed script; default admin PIN 123456; role vs userType | 0, 2 | IN_PROGRESS | Sequelize/hardcoded seed scripts deleted; seed.js has no default PIN; role vs userType in Phase 2/3 |
-| DB-5 | Patient identity: nullable unique ID, empty-string phone | 2 | OPEN | — |
-| DB-6 | Mutable clinical records without history | 2, 9 | OPEN | — |
-| DB-7 | No GST invoice serial | 2 | OPEN | — |
-| DB-8 | Legacy PascalCase tables | 2 | OPEN | — |
-| RT-1 | No optimistic concurrency (lost updates) | 2, 5 | OPEN | — |
+| DB-4 | Sequelize seed script; default admin PIN 123456; role vs userType | 0, 2 | IN_PROGRESS | Sequelize seed removed; seed.js/seed:dev without default PINs; User.role duplicate dropped with Phase 3 role model (DECISIONS) |
+| DB-5 | Patient identity: nullable unique ID, empty-string phone | 2 | FIXED | migration 4; tests/integration/data-foundation.test.ts › patient MRN is generated, well-formed and check-digit verified |
+| DB-6 | Mutable clinical records without history | 2, 9 | IN_PROGRESS | clinical_records + immutable clinical_record_versions (tests/integration/data-foundation.test.ts); encounters use them in Phase 9 |
+| DB-7 | No GST invoice serial | 2 | FIXED | migration 6 mv_next_invoice_number; tests/integration/data-foundation.test.ts › invoice serial per hospital per FY |
+| DB-8 | Legacy PascalCase tables | 2 | FIXED | migration 1 dropped legacy PascalCase tables after pg_dump |
+| RT-1 | No optimistic concurrency (lost updates) | 2, 5 | IN_PROGRESS | version columns on mutable tables (migration 7); enforcement (409 CONFLICT_STALE_VERSION) in Phase 5 |
 | RT-2 | WebRTC initiator race, duplicated handlers, no TURN | 7 | OPEN | — |
 | OPS-1 | No health/readiness | 7 | OPEN | — |
 | OPS-2 | Bad graceful shutdown | 7 | OPEN | — |
@@ -112,3 +112,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-12 | Hospital/admin portals render fabricated patients, invoices, claims, lab orders and report fake success on failed writes | 1 | FIXED | mocks removed; failures surface as errors (commit d8202b4); catch-then-success grep = 0 |
 | N-13 | Chat and medicine-marketplace screens call undefined wallet-era functions (HealthcareChat, PatientMedicines) | 1 | OPEN | lint no-undef (suppressed); removed with Fabric in Phase 6 |
 | N-14 | AdminDoctorsManagement rendered an undefined icon component (FiCalendar not imported) | 1 | FIXED | import added; react/jsx-no-undef clean |
+| N-15 | Legacy SUPERUSER role medivault_user (Sequelize era) still in the cluster | 2 | FIXED | migration 1 drops it after reassigning ownership |
+| N-16 | Invoice creation wrote status 'pending' (not in enum) — every invoice creation failed | 2 | FIXED | invoices created as 'sent'; commit 970d9ca |
+| N-17 | Claims/pharmacy routes checked role only — any hospital admin could read/modify any hospital's claims and stock | 2 | FIXED | requireHospitalScope on claimsPharmacy routes |
+| N-18 | Consultation notes: doctor could attach a note to any appointment by sending patientId | 2 | FIXED | appointment ownership always enforced; patient/tenant taken from it |

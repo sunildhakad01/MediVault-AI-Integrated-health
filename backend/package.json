@@ -16,7 +16,9 @@
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json",
     "env:example": "node scripts/env-example.mts",
-    "test:integration": "vitest run -c vitest.integration.config.mjs"
+    "test:integration": "vitest run -c vitest.integration.config.mjs",
+    "seed:dev": "node prisma/seed/dev.ts",
+    "seed:load": "prisma db execute --schema prisma/schema.prisma --file prisma/seed/load.sql"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

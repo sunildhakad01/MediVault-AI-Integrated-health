@@ -26,7 +26,9 @@
     "env:example": "npm run env:example -w backend",
     "prepare": "husky",
     "lint:prune": "eslint . --prune-suppressions",
-    "knip:exports": "knip --include exports,types"
+    "knip:exports": "knip --include exports,types",
+    "seed:dev": "npm run seed:dev -w backend",
+    "seed:load": "npm run seed:load -w backend"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",

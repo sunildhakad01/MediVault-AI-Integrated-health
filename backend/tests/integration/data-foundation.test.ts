@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import { startTestDb, seedTwoTenants, type TestDb } from './helpers/db.ts';
+import { withSystemContext } from '../../src/platform/db/system.ts';
 
 let db: TestDb;
 let fx: Awaited<ReturnType<typeof seedTwoTenants>>;
@@ -81,6 +82,13 @@ describe('row-level security (mv_app)', () => {
       const rows = await tx.appointment.findMany();
       expect(rows.map((r) => r.patientId)).toEqual([fx.inB.patient.id]);
     });
+  });
+
+  test('system context (worker only) sees every tenant, and only inside its transaction', async () => {
+    const n = await withSystemContext(db.app, 'integration-test', (tx) => tx.appointment.count());
+    expect(n).toBeGreaterThanOrEqual(2);
+    expect(await db.app.appointment.count()).toBe(0);
+    expect(() => withSystemContext(db.app, '', async () => 0)).toThrow(/reason/);
   });
 
   test('context does not leak to the next transaction on the pool', async () => {

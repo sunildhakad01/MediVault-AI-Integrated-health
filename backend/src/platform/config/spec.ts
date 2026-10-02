@@ -165,6 +165,16 @@ export const ENV: Record<string, EnvVar> = {
       .optional(),
   },
 
+  SEED_USER_PIN: {
+    group: 'seed',
+    secret: true,
+    description: 'prisma/seed/dev.ts: PIN for every synthetic seeded user (6 digits, no repeats/sequences)',
+    schema: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional(),
+  },
+
   // Retired Hyperledger Fabric integration — removed with the code in Phase 6.
   FABRIC_CA_URL: { group: 'legacy', description: 'Retired Fabric CA URL', schema: optional },
   FABRIC_MSP_ID: { group: 'legacy', description: 'Retired Fabric MSP id', schema: optional },

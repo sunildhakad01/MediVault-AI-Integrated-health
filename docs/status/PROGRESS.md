@@ -1,10 +1,10 @@
-# Progress — current: Phase 2, Task 2.1 ▶
+# Progress — current: Phase 3, Task 3.1 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
 | 0 Recon & containment | ✅ 2026-10-02 | [phase0-gate.md](../validation/reports/phase0-gate.md) |
 | 1 Toolchain, workspaces, upgrades, CI | ✅ 2026-10-02 (CI not yet run on GitHub — see blockers) | [phase1-gate.md](../validation/reports/phase1-gate.md) |
-| 2 Data foundation | ⏳ | — |
+| 2 Data foundation | ✅ 2026-10-02 | [phase2-gate.md](../validation/reports/phase2-gate.md) |
 | 3 Identity, sessions, MFA | ⏳ | — |
 | 4 Authz, tenancy, consent, audit | ⏳ | — |
 | 5 API correctness | ⏳ | — |
@@ -28,17 +28,29 @@
 - [x] 1.7 `verify:quick` / `verify:full`
 
 ## Phase 2 tasks
-- [ ] 2.1 Baseline migration matching the live DB; `migrate resolve --applied`; ban `db push` in CI ▶
-- [ ] 2.2 Schema refactor (tenancy, identity, dates, paise, Restrict/soft-delete/version, CHECKs, indexes, partial uniques, drop legacy, audit tables, versioning, new platform tables)
-- [ ] 2.3 Database roles (`mv_owner`, `mv_app`, `mv_ai_ro`, `mv_backup`, `mv_readonly_reporting`)
-- [ ] 2.4 RLS + Prisma `SET LOCAL` extension
-- [ ] 2.5 Connection pooling and timeouts
-- [ ] 2.6 pgBackRest + MinIO, backup/restore-drill scripts, runbook
-- [ ] 2.7 `seed:dev` and `seed:load`
+- [x] 2.1 Baseline: migration history reproduces the schema (integration test); `db push` banned in CI
+- [x] 2.2 Schema refactor — 15 migrations (tenancy, identity, dates, paise, integrity, constraints, indexes, audit, versioning, platform tables)
+- [x] 2.3 Database roles + login tooling
+- [x] 2.4 RLS + `$withContext` extension + worker-only system context
+- [x] 2.5 Per-role timeouts, connection budget (`docs/modules/platform-db.md`)
+- [x] 2.6 pgBackRest + S3 repository, restore drill PASS (RTO 15 s)
+- [x] 2.7 `seed:dev`, `seed:load`, EXPLAIN plans
+
+## Phase 3 tasks
+- [ ] 3.1 Single `role` enum (§8.1, 10 roles) replacing `userType` + `User.role`; data migration ▶
+- [ ] 3.2 Opaque server sessions (`__Host-mv_sid`, Postgres + Valkey read-through, no fail-open), CSRF double-submit
+- [ ] 3.3 argon2id passwords for staff (breached-list check), 6-digit patient PINs, bcrypt → argon2 rehash
+- [ ] 3.4 TOTP MFA (mandatory admins/doctors), recovery codes, step-up re-auth
+- [ ] 3.5 Timeouts (staff 5 min lock / 15 min idle / 12 h; patients 30 min / 7 d), rotation, revoke-all
+- [ ] 3.6 Login rate limits + lockout, LoginHistory/device rows, `admin:bootstrap` CLI, staff invites
+- [ ] 3.7 Web: AuthContext on `/auth/me`, nothing in web storage, idle-lock overlay, re-auth modal
+
+## Carried into Phase 4 exit criteria
+- API `DATABASE_URL` switches from the bootstrap superuser to `mv_app`; every route runs in `$withContext`
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 2. `npm run verify:quick` (expect lint clean, 53 tests).
-Dev stack: `docker compose -f compose.yml -f compose.dev.yml up -d`. Start 2.1.
+Read AGENTS.md, this file, brief §6 Phase 3. `npm run verify:quick` (62 tests) and
+`npm run test:integration -w backend` (17). Start 3.1.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1
