@@ -6,7 +6,7 @@ import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { mockModule, load } = require('./helpers/cjsMock');
+const { mockModule, load } = require('./helpers/cjsMock.cjs');
 process.env.JWT_SECRET = 'unit-test-secret-0123456789abcdef0123456789';
 process.env.JWT_EXPIRES_IN = '15m';
 
@@ -38,7 +38,8 @@ mockModule('src/services/email.service', ({ sendOTPEmail: vi.fn(async () => {}) 
 const request = require('supertest');
 const app = load('src/app');
 const { generateToken } = load('src/utils/jwt.util');
-const { findSecretProblems } = load('src/config/secrets');
+const { validateEnv } = load('src/platform/config/index.ts');
+const findSecretProblems = (env) => validateEnv(env).problems;
 
 const bearer = (claims) => `Bearer ${generateToken(claims)}`;
 const forgedAdminSession = Buffer.from(JSON.stringify({ role: 'admin', email: 'x@y.z' })).toString('base64');
@@ -167,14 +168,15 @@ describe('B-11 / D-10 OTPs never reach logs', () => {
 
 describe('B-09 / B-10 secrets', () => {
   const strongDb = 'postgresql://u:Zx9-long-random-value@localhost:5432/db';
+  const valkey = 'redis://:Zx9-long-random-value@localhost:6379';
   test('missing JWT_SECRET is reported', () => {
-    expect(findSecretProblems({ DATABASE_URL: strongDb })).toEqual(['JWT_SECRET: missing']);
+    expect(findSecretProblems({ DATABASE_URL: strongDb, REDIS_URL: valkey })).toEqual(['JWT_SECRET: missing']);
   });
   test('the old hardcoded fallback is rejected', () => {
-    expect(findSecretProblems({ JWT_SECRET: 'change_this_secret_in_production', DATABASE_URL: strongDb })[0]).toMatch(/known-weak/);
+    expect(findSecretProblems({ JWT_SECRET: 'change_this_secret_in_production', DATABASE_URL: strongDb, REDIS_URL: valkey })[0]).toMatch(/known-weak/);
   });
   test('the old compose DB password is rejected', () => {
-    expect(findSecretProblems({ JWT_SECRET: 'x'.repeat(40), DATABASE_URL: 'postgresql://medivault:medivault123@h/db' })[0]).toMatch(/database password/);
+    expect(findSecretProblems({ JWT_SECRET: 'x'.repeat(40), DATABASE_URL: 'postgresql://medivault:medivault123@h/db', REDIS_URL: valkey })[0]).toMatch(/database password/);
   });
   test('server.js refuses to boot with JWT_SECRET unset', () => {
     // cwd = OS temp dir so dotenv cannot pick up a developer's backend/.env

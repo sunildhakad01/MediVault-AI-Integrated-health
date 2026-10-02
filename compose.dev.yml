@@ -29,8 +29,8 @@ services:
       EMAIL_PASSWORD: ""
     ports: ["127.0.0.1:3002:3002"]
     volumes:
-      - ./backend/src:/repo/backend/src
-      - ./backend/prisma:/repo/backend/prisma
+      - ./backend:/repo/backend
+      - /repo/backend/node_modules
     depends_on:
       mailpit:
         condition: service_healthy

@@ -1,9 +1,11 @@
 const jwt = require('jsonwebtoken');
 const { randomUUID } = require('crypto');
-const { requireSecret } = require('../config/secrets');
-
-// Read per call so a missing secret fails the request instead of signing with a default.
-const secret = () => requireSecret('JWT_SECRET');
+// Read per call so a missing secret fails the request instead of signing with a
+// default. Strength is enforced at boot by platform/config.
+const secret = () => {
+  if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is not configured');
+  return process.env.JWT_SECRET;
+};
 
 const JWT_EXPIRES_IN  = process.env.JWT_EXPIRES_IN  || '15m';
 const REFRESH_EXPIRES = process.env.REFRESH_TOKEN_EXPIRES_IN || '7d';

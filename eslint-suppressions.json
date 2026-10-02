@@ -105,11 +105,6 @@
       "count": 2
     }
   },
-  "MediVault-main/ai_vaidya/tests/phase1.test.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 1
-    }
-  },
   "MediVault-main/ai_vaidya/ui/components/AiVaidyaChat.jsx": {
     "jsx-a11y/click-events-have-key-events": {
       "count": 1
@@ -826,11 +821,6 @@
   "backend/src/services/fileUpload.service.js": {
     "no-unused-vars": {
       "count": 2
-    }
-  },
-  "backend/tests/helpers/cjsMock.js": {
-    "security/detect-non-literal-require": {
-      "count": 1
     }
   },
   "scripts/docs/route-diff.mjs": {

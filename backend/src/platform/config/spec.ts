@@ -1,0 +1,181 @@
+// Every environment variable the API reads, in one place (brief §6 Phase 1.3).
+// `npm run env:example -w backend` renders backend/.env.example from this file.
+import { z } from 'zod';
+
+/** Values that were published (repo history, docs, defaults) and must never be accepted. */
+export const KNOWN_WEAK = new Set([
+  'change_this_secret_in_production',
+  'mv-dev-hmac-secret-not-for-prod',
+  'medivault123',
+  'secret',
+  'changeme',
+  'password',
+  'test_secret',
+  'admin123',
+  'adminpw',
+  '123456',
+]);
+
+export type Group = 'core' | 'auth' | 'email' | 'sms' | 'payments' | 'abdm' | 'seed' | 'legacy';
+
+export interface EnvVar {
+  schema: z.ZodType;
+  description: string;
+  group: Group;
+  /** Secret values: `KEY_FILE` may point at a Docker secret; never logged. */
+  secret?: boolean;
+  /** Shown in .env.example; secrets always render empty. */
+  example?: string;
+}
+
+const strongSecret = (min: number) =>
+  z
+    .string()
+    .min(min, `must be at least ${min} characters`)
+    .refine((v) => !KNOWN_WEAK.has(v), 'is a known-weak / previously published value');
+
+const postgresUrl = z
+  .string()
+  .regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// URL')
+  .refine((v) => {
+    try {
+      return !KNOWN_WEAK.has(decodeURIComponent(new URL(v).password));
+    } catch {
+      return false;
+    }
+  }, 'database password is missing or a known-weak value');
+
+const redisUrl = z.string().regex(/^rediss?:\/\//, 'must be a redis:// or rediss:// URL');
+const port = z.coerce.number().int().min(1).max(65535);
+const bool = z.stringbool();
+const optional = z.string().min(1).optional();
+
+export const ENV: Record<string, EnvVar> = {
+  NODE_ENV: {
+    group: 'core',
+    description: 'Runtime mode',
+    schema: z.enum(['development', 'test', 'production']).default('development'),
+    example: 'development',
+  },
+  PORT: { group: 'core', description: 'HTTP port', schema: port.default(3002), example: '3002' },
+  LOG_LEVEL: {
+    group: 'core',
+    description: 'Logger level',
+    schema: z.enum(['error', 'warn', 'info', 'http', 'debug']).default('info'),
+    example: 'info',
+  },
+  APP_NAME: {
+    group: 'core',
+    description: 'Product name used in emails',
+    schema: z.string().default('MediVault'),
+    example: 'MediVault',
+  },
+  FRONTEND_URL: {
+    group: 'core',
+    description: 'Public web origin (CORS, links in emails)',
+    schema: z.url().default('http://localhost:3000'),
+    example: 'http://localhost:3000',
+  },
+  DATABASE_URL: {
+    group: 'core',
+    secret: true,
+    description: 'PostgreSQL connection string (app role)',
+    schema: postgresUrl,
+  },
+  REDIS_URL: { group: 'core', secret: true, description: 'Valkey URL including the password', schema: redisUrl },
+
+  JWT_SECRET: {
+    group: 'auth',
+    secret: true,
+    description: 'Token signing key (>= 32 chars, random)',
+    schema: strongSecret(32),
+  },
+  JWT_EXPIRES_IN: {
+    group: 'auth',
+    description: 'Access-token lifetime',
+    schema: z.string().default('15m'),
+    example: '15m',
+  },
+  REFRESH_TOKEN_EXPIRES_IN: {
+    group: 'auth',
+    description: 'Refresh-token lifetime',
+    schema: z.string().default('7d'),
+    example: '7d',
+  },
+  ACCESS_TOKEN_TTL_SECONDS: {
+    group: 'auth',
+    description: 'Access-token lifetime reported to clients',
+    schema: z.coerce.number().int().positive().default(900),
+    example: '900',
+  },
+  BCRYPT_ROUNDS: {
+    group: 'auth',
+    description: 'bcrypt cost for PIN hashes',
+    schema: z.coerce.number().int().min(10).max(15).default(12),
+    example: '12',
+  },
+  RATE_LIMIT_LOGIN_ATTEMPTS: {
+    group: 'auth',
+    description: 'Failed logins before lockout',
+    schema: z.coerce.number().int().min(1).default(5),
+    example: '5',
+  },
+
+  EMAIL_HOST: { group: 'email', description: 'SMTP host (dev: mailpit)', schema: optional, example: 'mailpit' },
+  EMAIL_PORT: { group: 'email', description: 'SMTP port', schema: port.default(587), example: '1025' },
+  EMAIL_SECURE: { group: 'email', description: 'SMTP over TLS', schema: bool.default(false), example: 'false' },
+  EMAIL_USER: { group: 'email', description: 'SMTP user (empty for Mailpit)', schema: z.string().optional() },
+  EMAIL_PASSWORD: { group: 'email', secret: true, description: 'SMTP password', schema: z.string().optional() },
+  EMAIL_FROM: {
+    group: 'email',
+    description: 'From address',
+    schema: z.string().default('noreply@medivault.health'),
+    example: 'noreply@medivault.health',
+  },
+
+  TWILIO_ACCOUNT_SID: { group: 'sms', description: 'Twilio account (SMS provider 1)', schema: optional },
+  TWILIO_AUTH_TOKEN: { group: 'sms', secret: true, description: 'Twilio token', schema: optional },
+  TWILIO_FROM_NUMBER: { group: 'sms', description: 'Twilio sender number', schema: optional },
+  MSG91_API_KEY: { group: 'sms', secret: true, description: 'MSG91 key (SMS provider 2)', schema: optional },
+  MSG91_TEMPLATE_ID: { group: 'sms', description: 'MSG91 flow template', schema: optional },
+
+  RAZORPAY_KEY_ID: {
+    group: 'payments',
+    description: 'Razorpay key id (unset = mock mode, non-production only)',
+    schema: optional,
+  },
+  RAZORPAY_KEY_SECRET: { group: 'payments', secret: true, description: 'Razorpay key secret', schema: optional },
+
+  ABDM_CLIENT_ID: { group: 'abdm', description: 'ABDM sandbox client id', schema: optional },
+  ABDM_CLIENT_SECRET: { group: 'abdm', secret: true, description: 'ABDM sandbox client secret', schema: optional },
+  ABDM_BASE_URL: { group: 'abdm', description: 'ABDM gateway base URL', schema: z.url().optional() },
+
+  ADMIN_EMAIL: {
+    group: 'seed',
+    description: 'prisma/seed.js: first admin email (seeded only with a strong ADMIN_PIN)',
+    schema: z.email().optional(),
+  },
+  ADMIN_PIN: {
+    group: 'seed',
+    secret: true,
+    description: 'prisma/seed.js: first admin PIN (6 digits, no repeats/sequences)',
+    schema: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional(),
+  },
+
+  // Retired Hyperledger Fabric integration — removed with the code in Phase 6.
+  FABRIC_CA_URL: { group: 'legacy', description: 'Retired Fabric CA URL', schema: optional },
+  FABRIC_MSP_ID: { group: 'legacy', description: 'Retired Fabric MSP id', schema: optional },
+  FABRIC_CHANNEL_NAME: { group: 'legacy', description: 'Retired Fabric channel', schema: optional },
+  FABRIC_CHAINCODE_NAME: { group: 'legacy', description: 'Retired Fabric chaincode', schema: optional },
+  FABRIC_USER_ID: { group: 'legacy', description: 'Retired Fabric identity', schema: optional },
+  FABRIC_WALLET_PATH: { group: 'legacy', description: 'Retired Fabric wallet path', schema: optional },
+  FABRIC_CONNECTION_PROFILE: { group: 'legacy', description: 'Retired Fabric connection profile', schema: optional },
+  PINATA_GATEWAY: {
+    group: 'legacy',
+    description: 'Public IPFS gateway for documents uploaded before Phase 6',
+    schema: z.url().optional(),
+  },
+};

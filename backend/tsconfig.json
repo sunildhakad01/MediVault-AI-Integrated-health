@@ -5,8 +5,13 @@
     "moduleResolution": "nodenext",
     "allowJs": true,
     "checkJs": false,
+    // New code is TypeScript run directly by Node 24 (type stripping): explicit
+    // .ts import paths, no enums/namespaces/parameter properties.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
     "types": ["node"]
   },
-  "include": ["src/**/*", "tests/**/*", "server.js", "prisma/seed.js"],
+  "include": ["src/**/*", "tests/**/*", "scripts/**/*", "server.js", "prisma/seed.js"],
   "exclude": ["node_modules", "prisma/migrations"]
 }

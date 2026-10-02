@@ -35,6 +35,7 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node }, sourceType: 'commonjs' },
   },
   { files: ['**/*.mjs'], languageOptions: { sourceType: 'module' } },
+  { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } } },
   {
     files: ['backend/tests/**/*.test.js'],
     languageOptions: { sourceType: 'module', globals: { ...globals.node } },
@@ -72,5 +73,10 @@ export default tseslint.config(
   {
     files: [FRONTEND],
     rules: { 'react-hooks/exhaustive-deps': 'error', '@next/next/no-img-element': 'error' },
+  },
+  // Test code builds paths and loads modules dynamically by design.
+  {
+    files: ['**/tests/**', '**/*.test.{js,ts}'],
+    rules: { 'security/detect-non-literal-fs-filename': 'off', 'security/detect-non-literal-require': 'off' },
   },
 );

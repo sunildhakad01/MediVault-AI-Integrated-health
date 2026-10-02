@@ -6,7 +6,7 @@ import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { mockModule, load } = require('./helpers/cjsMock');
+const { mockModule, load } = require('./helpers/cjsMock.cjs');
 process.env.JWT_SECRET = 'unit-test-secret-0123456789abcdef0123456789';
 process.env.JWT_EXPIRES_IN = '15m';
 

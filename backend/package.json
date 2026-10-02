@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js",
+    "dev": "nodemon --ext js,cjs,mjs,ts,mts,json --ignore tests/ server.js",
     "test": "vitest run",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
@@ -14,7 +14,8 @@
     "prisma:studio": "prisma studio",
     "setup": "npm run prisma:generate && npm run prisma:migrate && npm run prisma:seed",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "env:example": "node scripts/env-example.mts"
   },
   "dependencies": {
     "@hyperledger/fabric-gateway": "^1.4.0",
@@ -42,7 +43,8 @@
     "razorpay": "^2.9.8",
     "socket.io": "^4.8.3",
     "uuid": "^9.0.1",
-    "winston": "^3.11.0"
+    "winston": "^3.11.0",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "nodemon": "^3.0.2",

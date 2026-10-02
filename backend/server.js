@@ -1,8 +1,8 @@
 require('dotenv').config();
-const { assertSecrets } = require('./src/config/secrets');
+const { loadConfig } = require('./src/platform/config/index.ts');
 
 try {
-  assertSecrets();
+  loadConfig();
 } catch (err) {
   console.error(err.message);
   process.exit(1);
