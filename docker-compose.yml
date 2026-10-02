@@ -7,36 +7,13 @@ services:
     container_name: medivault-postgres
     environment:
       POSTGRES_USER: medivault
-      POSTGRES_PASSWORD: medivault123
+      # No default: set POSTGRES_PASSWORD in the root .env (see .env.example).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: medivault
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    networks:
-      - medivault-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U medivault"]
-      interval: 10s
-      timeout: 10s
-      retries: 5
-
-  # ── pgvector (AI-Vaidya RAG vector store, Roadmap A5) ─────────────────────────
-  # Separate from the main `postgres` service so the app DB is untouched. Hosts
-  # the ai_vaidya_chunks table (dense <=> + full-text). Enable in the app via
-  # VECTOR_DB_TYPE=pgvector; DATABASE_URL points here (localhost:5434).
-  # Provision: npm run rag:pg:migrate
-  pgvector:
-    image: pgvector/pgvector:pg16
-    container_name: medivault-pgvector
-    environment:
-      POSTGRES_USER: medivault
-      POSTGRES_PASSWORD: medivault123
-      POSTGRES_DB: medivault
-    ports:
-      - "5434:5432"
-    volumes:
-      - pgvector_data:/var/lib/postgresql/data
     networks:
       - medivault-network
     healthcheck:
@@ -51,7 +28,7 @@ services:
     image: redis:7-alpine
     container_name: medivault-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
@@ -63,19 +40,22 @@ services:
       timeout: 10s
       retries: 5
 
-  # ── pgAdmin (PostgreSQL GUI) ──────────────────────────────────────────────────
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: medivault-pgadmin
-    environment:
-      PGADMIN_DEFAULT_EMAIL: admin@medivault.com
-      PGADMIN_DEFAULT_PASSWORD: admin123
+  # ── Mailpit (dev mail catcher) ────────────────────────────────────────────────
+  # OTPs are never logged. In dev, every email — and every SMS, delivered as
+  # <digits>@sms.mailpit.test — lands here: http://127.0.0.1:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: medivault-mailpit
+    restart: unless-stopped
     ports:
-      - "5050:80"
+      - "127.0.0.1:8025:8025"
     networks:
       - medivault-network
-    depends_on:
-      - postgres
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # ── CouchDB (Fabric state DB) ─────────────────────────────────────────────────
   couchdb_hospital1:
@@ -372,7 +352,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3002
-      DATABASE_URL: postgresql://medivault:medivault123@postgres:5432/medivault
+      DATABASE_URL: postgresql://medivault:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/medivault
       REDIS_URL: redis://redis:6379
       FABRIC_CA_URL: http://ca-hospital1:7054
       FABRIC_ORDERER_URL: orderer.medivault.local:7050
@@ -380,8 +360,14 @@ services:
       FABRIC_CONNECTION_PROFILE: /app/fabric-config/connection-profile.json
       FABRIC_WALLET_PATH: /app/wallet
       FRONTEND_URL: http://localhost:3000
+      # Dev mail goes to Mailpit (no auth); overrides any EMAIL_* in backend/.env
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: 1025
+      EMAIL_SECURE: "false"
+      EMAIL_USER: ""
+      EMAIL_PASSWORD: ""
     ports:
-      - "3002:3002"
+      - "127.0.0.1:3002:3002"
     volumes:
       - ./backend:/app
       - /app/node_modules
@@ -393,6 +379,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      mailpit:
         condition: service_healthy
       peer0.hospital1.medivault.local:
         condition: service_started
@@ -410,8 +398,6 @@ services:
       # NEXT_PUBLIC_ vars are embedded in the browser bundle — browser accesses host:3002
       NEXT_PUBLIC_API_URL: http://localhost:3002
       NEXT_PUBLIC_APP_NAME: MediVault
-      NEXT_PUBLIC_PINATA_JWT: ${NEXT_PUBLIC_PINATA_JWT:-}
-      NEXT_PUBLIC_PINATA_GATEWAY: https://gateway.pinata.cloud
     ports:
       - "3000:3000"
     volumes:
@@ -431,7 +417,6 @@ networks:
 
 volumes:
   postgres_data:
-  pgvector_data:
   redis_data:
   couchdb_hospital1_data:
   couchdb_hospital2_data:

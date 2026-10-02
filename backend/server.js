@@ -1,4 +1,13 @@
 require('dotenv').config();
+const { assertSecrets } = require('./src/config/secrets');
+
+try {
+  assertSecrets();
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
+
 const app    = require('./src/app');
 const prisma = require('./src/config/prisma');
 const logger = require('./src/utils/logger.util');
