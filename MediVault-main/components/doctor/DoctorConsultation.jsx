@@ -3,7 +3,6 @@ import { useRouter } from "next/router";
 import {
   FiUser,
   FiClipboard,
-  FiFileText,
   FiCalendar,
   FiSave,
   FiCheckCircle,
@@ -15,13 +14,10 @@ import {
   FiThermometer,
   FiEye,
   FiInfo,
-  FiLoader,
 } from "react-icons/fi";
 import {
   MdMedicalServices,
   MdLocalHospital,
-  MdBloodtype,
-  MdHealthAndSafety,
   MdNotes,
 } from "react-icons/md";
 import { FaStethoscope, FaAllergies, FaPills, FaHistory } from "react-icons/fa";

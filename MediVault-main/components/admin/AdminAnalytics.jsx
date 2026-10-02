@@ -4,17 +4,14 @@ import {
   FiTrendingUp,
   FiTrendingDown,
   FiBarChart,
-  FiActivity,
   FiUsers,
   FiDollarSign,
   FiCalendar,
   FiArrowLeft,
   FiDownload,
   FiRefreshCw,
-  FiEye,
   FiShield,
   FiClock,
-  FiTarget,
   FiCheckCircle,
   FiAlertCircle,
 } from "react-icons/fi";
@@ -25,7 +22,6 @@ import {
   MdMedicalServices,
   MdSecurity,
   MdEmergency,
-  MdMonitorHeart,
   MdVerifiedUser,
 } from "react-icons/md";
 import {
@@ -35,7 +31,7 @@ import {
   FaHospital,
   FaHeartbeat,
 } from "react-icons/fa";
-import { Card, Button, Select, Badge } from "../common";
+import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";

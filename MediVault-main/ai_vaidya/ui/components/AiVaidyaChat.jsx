@@ -1,6 +1,6 @@
 // AI-Vaidya — AiVaidyaChat.jsx | MediVault Platform
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { FiX, FiRefreshCw, FiSend, FiMoreVertical, FiTrash2, FiFile, FiImage } from 'react-icons/fi';
 

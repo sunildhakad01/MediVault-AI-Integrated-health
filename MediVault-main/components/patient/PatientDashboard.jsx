@@ -1,18 +1,12 @@
 import { useState, useEffect } from "react";
 import apiClient from "../../utils/api";
 import {
-  FiCalendar,
   FiShoppingBag,
-  FiFileText,
   FiActivity,
-  FiHeart,
   FiClock,
   FiUser,
-  FiTrendingUp,
   FiShield,
   FiPhone,
-  FiMail,
-  FiMapPin,
 } from "react-icons/fi";
 import {
   MdHealthAndSafety,
@@ -25,7 +19,6 @@ import {
   MdLocalPharmacy,
   MdFavorite,
   MdOutlineHealthAndSafety,
-  MdBloodtype,
   MdVaccines,
   MdBiotech,
   MdSecurity,
@@ -41,13 +34,7 @@ import {
   FaNotesMedical,
   FaAmbulance,
   FaSyringe,
-  FaUserNurse,
-  FaMicroscope,
   FaXRay,
-  FaThermometerHalf,
-  FaBandAid,
-  FaVials,
-  FaAllergies,
 } from "react-icons/fa";
 import { Card, Badge, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
@@ -90,7 +77,7 @@ const PatientDashboard = () => {
               localStorage.setItem("mv_patient_id", restProfile.id);
               patientId = restProfile.id;
             }
-          } catch (_) {}
+          } catch (err) { console.warn('Patient profile lookup failed:', err.message); }
         }
 
         if (!patientId) {
@@ -114,7 +101,7 @@ const PatientDashboard = () => {
             try {
               const profileRes = await apiClient.get("/patient/profile");
               restProfile = profileRes.data?.data;
-            } catch (_) {}
+            } catch (err) { console.warn('Patient profile lookup failed:', err.message); }
           }
           setPatientData(restProfile || { id: patientId });
         }

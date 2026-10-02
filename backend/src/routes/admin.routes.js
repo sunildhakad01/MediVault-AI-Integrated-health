@@ -46,7 +46,9 @@ router.post('/auth/login', authenticate, (req, res) => {
 router.post('/auth/logout', authenticate, async (req, res) => {
   try {
     if (req.user?.userId) await prisma.user.update({ where: { userId: req.user.userId }, data: { registeredDevices: [] } });
-  } catch (_) {}
+  } catch (err) {
+    logger.warn(`Admin logout device cleanup failed: ${err.message}`);
+  }
   res.json({ success: true });
 });
 

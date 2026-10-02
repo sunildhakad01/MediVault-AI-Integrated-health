@@ -14,7 +14,7 @@ import {
   MdReceiptLong,
   MdAccountBalanceWallet,
 } from "react-icons/md";
-import { Card, Button, Badge } from "../common";
+import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 
 // ─── Formatting helpers ───────────────────────────────────────────────────────

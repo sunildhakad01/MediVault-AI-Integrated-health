@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import apiClient from '../../utils/api';
-import { Card, Badge, Button, LoadingSpinner } from '../common';
+import { LoadingSpinner } from '../common';
 import {
   FaMicroscope, FaDownload, FaShieldAlt, FaCheckCircle, FaTimesCircle,
 } from 'react-icons/fa';
 import { FiExternalLink, FiRefreshCw, FiFile } from 'react-icons/fi';
-import { MdVerified, MdPendingActions, MdUploadFile } from 'react-icons/md';
+import { MdVerified, MdPendingActions } from 'react-icons/md';
 import toast from 'react-hot-toast';
 import legacyGateway from '../../utils/legacyGateway';
 

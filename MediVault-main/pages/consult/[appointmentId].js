@@ -60,7 +60,7 @@ export default function ConsultRoomPage() {
       };
 
       socket.on("webrtc-ice", async (candidate) => {
-        try { await pc.addIceCandidate(candidate); } catch (_) {}
+        try { await pc.addIceCandidate(candidate); } catch (err) { console.warn('Ignoring ICE candidate:', err.message); }
       });
 
       if (isInitiator) {

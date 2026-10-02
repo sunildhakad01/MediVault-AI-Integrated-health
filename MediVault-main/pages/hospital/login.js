@@ -5,7 +5,6 @@ import { useRouter } from 'next/router';
 import toast from 'react-hot-toast';
 import { MdLocalHospital, MdHealthAndSafety } from 'react-icons/md';
 import { FiArrowLeft, FiEye, FiEyeOff, FiMail, FiLock, FiShield } from 'react-icons/fi';
-import { FaHospital } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 
 const STEPS = { EMAIL: 'email', PIN: 'pin' };

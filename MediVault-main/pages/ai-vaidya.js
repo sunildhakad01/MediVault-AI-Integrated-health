@@ -6,7 +6,6 @@ import {
   FiSend, FiTrash2, FiRefreshCw, FiFile, FiImage, FiX,
   FiZap, FiShield, FiCpu,
 } from 'react-icons/fi';
-import { MdLocalHospital } from 'react-icons/md';
 import AiVaidyaAvatar   from '../ai_vaidya/ui/components/AiVaidyaAvatar';
 import MessageBubble    from '../ai_vaidya/ui/components/MessageBubble';
 import SuggestedPrompts from '../ai_vaidya/ui/components/SuggestedPrompts';

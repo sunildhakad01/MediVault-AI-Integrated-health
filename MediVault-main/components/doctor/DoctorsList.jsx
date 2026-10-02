@@ -2,23 +2,14 @@ import { useState, useEffect } from "react";
 
 import { useRouter } from "next/router";
 import {
-  FiActivity,
   FiSearch,
-  FiFilter,
   FiCalendar,
   FiDollarSign,
-  FiUser,
-  FiStar,
-  FiMapPin,
   FiClock,
-  FiInfo,
   FiEye,
-  FiUserCheck,
-  FiAward,
   FiHeart,
   FiShield,
   FiPhone,
-  FiMail,
   FiGlobe,
 } from "react-icons/fi";
 import {
@@ -28,28 +19,20 @@ import {
   MdHealthAndSafety,
   MdBiotech,
   MdSecurity,
-  MdPersonalInjury,
-  MdEmergency,
   MdFavorite,
   MdStars,
   MdSchool,
   MdWorkHistory,
-  MdContactPhone,
   MdEmail,
 } from "react-icons/md";
 import {
   FaUserMd,
   FaStethoscope,
   FaHospitalUser,
-  FaPrescriptionBottleAlt,
   FaHeartbeat,
   FaNotesMedical,
   FaAmbulance,
-  FaSyringe,
-  FaUserNurse,
-  FaMicroscope,
   FaXRay,
-  FaThermometerHalf,
   FaBrain,
   FaEye,
   FaTooth,
@@ -61,7 +44,7 @@ import LoadingSpinner from "../common/LoadingSpinner";
 import { useHealthcareContract } from "../../hooks/useFabricAPI";
 import { useAuth } from "../../context/AuthContext";
 import ipfsService from "../../utils/legacyGateway";
-import { formatDate, truncateAddress } from "../../utils/helpers";
+import { truncateAddress } from "../../utils/helpers";
 import toast from "react-hot-toast";
 
 const getSpecializationIconFn = (specialization) => {
@@ -843,7 +826,7 @@ const DoctorsList = () => {
       switch (sortBy) {
         case "experience":
           return Number(b.appointmentCount) - Number(a.appointmentCount);
-        case "success-rate":
+        case "success-rate": {
           const successRateA =
             Number(a.appointmentCount) > 0
               ? Number(a.successfulTreatmentCount) / Number(a.appointmentCount)
@@ -853,6 +836,7 @@ const DoctorsList = () => {
               ? Number(b.successfulTreatmentCount) / Number(b.appointmentCount)
               : 0;
           return successRateB - successRateA;
+        }
         case "newest":
           return Number(b.id) - Number(a.id);
         case "oldest":

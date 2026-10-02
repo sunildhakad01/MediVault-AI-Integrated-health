@@ -7,7 +7,6 @@ import {
   FiCalendar,
   FiFileText,
   FiActivity,
-  FiClock,
   FiAlertCircle,
   FiArrowLeft,
   FiRefreshCw,
@@ -18,7 +17,6 @@ import {
   FiMail,
 } from "react-icons/fi";
 import {
-  MdLocalHospital,
   MdHealthAndSafety,
   MdMedicalServices,
   MdSchedule,

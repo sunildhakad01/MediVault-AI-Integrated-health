@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/router";
 import {
   FiArrowLeft,
-  FiRefreshCw,
   FiPlus,
   FiEdit2,
   FiTrash2,
@@ -11,7 +10,6 @@ import {
   FiCheck,
   FiSettings,
   FiMail,
-  FiAlertTriangle,
   FiDollarSign,
   FiClock,
 } from "react-icons/fi";
@@ -20,16 +18,14 @@ import {
   MdHealthAndSafety,
   MdSecurity,
   MdMedicalServices,
-  MdLocalHospital,
   MdNotifications,
 } from "react-icons/md";
 import {
-  FaUserMd,
   FaShieldAlt,
   FaBriefcaseMedical,
 } from "react-icons/fa";
 
-import { Card, Button, Badge, Input } from "../common";
+import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";

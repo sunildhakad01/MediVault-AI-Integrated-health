@@ -5,26 +5,20 @@ import {
   FiSearch,
   FiFilter,
   FiShoppingCart,
-  FiHeart,
   FiMapPin,
-  FiDollarSign,
   FiPackage,
-  FiTag,
   FiInfo,
-  FiStar,
   FiUser,
   FiClock,
   FiTruck,
   FiCheck,
   FiX,
   FiRefreshCw,
-  FiAlertCircle,
   FiFileText,
   FiEye,
   FiShield,
   FiArrowLeft,
 } from "react-icons/fi";
-import { CiPill } from "react-icons/ci";
 import {
   MdLocalPharmacy,
   MdVerifiedUser,
@@ -34,9 +28,7 @@ import {
   MdBiotech,
   MdSecurity,
   MdPayment,
-  MdLocalHospital,
   MdEmergency,
-  MdFavorite,
   MdInventory,
 } from "react-icons/md";
 import {
@@ -52,7 +44,7 @@ import LoadingSpinner from "../common/LoadingSpinner";
 import { useHealthcareContract } from "../../hooks/useFabricAPI";
 import { useAuth } from "../../context/AuthContext";
 import ipfsService from "../../utils/legacyGateway";
-import { truncateAddress, safeNumberConversion } from "../../utils/helpers";
+import { safeNumberConversion } from "../../utils/helpers";
 import toast from "react-hot-toast";
 
 const MedicineCard = ({ medicine, onPurchase, onViewDetails, patientId }) => {

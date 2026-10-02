@@ -279,7 +279,7 @@ export default function HospitalRegisterPage() {
           submittedAt: new Date().toISOString(),
           status: 'pending',
         }));
-      } catch (_) {}
+      } catch (err) { console.warn('Could not cache registration status:', err.message); }
 
       toast.success('Registration submitted for verification!');
       setStep('pending');

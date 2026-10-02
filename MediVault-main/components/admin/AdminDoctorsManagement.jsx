@@ -1,19 +1,16 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
 import {
-  FiUser,
   FiSearch,
   FiFilter,
   FiEye,
   FiCheck,
   FiX,
   FiArrowLeft,
-  FiMoreVertical,
   FiShield,
   FiClock,
   FiActivity,
   FiTrendingUp,
-  FiUsers,
   FiRefreshCw,
   FiDownload,
   FiMail,
@@ -21,8 +18,8 @@ import {
   FiCheckCircle,
   FiAlertCircle,
   FiStar,
-  FiHeart,
   FiDatabase,
+  FiCalendar,
 } from "react-icons/fi";
 import {
   MdLocalHospital,
@@ -32,28 +29,11 @@ import {
   MdAdminPanelSettings,
   MdHealthAndSafety,
   MdSecurity,
-  MdBiotech,
-  MdPersonalInjury,
-  MdMonitorHeart,
 } from "react-icons/md";
 import {
   FaUserMd,
   FaStethoscope,
-  FaHospitalUser,
-  FaPrescriptionBottleAlt,
-  FaHeartbeat,
   FaNotesMedical,
-  FaAmbulance,
-  FaSyringe,
-  FaUserNurse,
-  FaMicroscope,
-  FaXRay,
-  FaThermometerHalf,
-  FaBrain,
-  FaEye,
-  FaTooth,
-  FaBone,
-  FaLungs,
   FaUserShield,
   FaCertificate,
 } from "react-icons/fa";
@@ -714,7 +694,7 @@ const AdminDoctorsManagement = () => {
           return Number(a.id) - Number(b.id);
         case "consultations":
           return Number(b.appointmentCount) - Number(a.appointmentCount);
-        case "success_rate":
+        case "success_rate": {
           const aRate =
             a.appointmentCount > 0
               ? Number(a.successfulTreatmentCount) / Number(a.appointmentCount)
@@ -724,6 +704,7 @@ const AdminDoctorsManagement = () => {
               ? Number(b.successfulTreatmentCount) / Number(b.appointmentCount)
               : 0;
           return bRate - aRate;
+        }
         case "recent":
         default:
           return Number(b.id) - Number(a.id);

@@ -3,8 +3,6 @@ import {
   FiFile,
   FiCalendar,
   FiCheck,
-  FiDownload,
-  FiPrinter,
   FiExternalLink,
   FiActivity,
   FiAlertCircle,

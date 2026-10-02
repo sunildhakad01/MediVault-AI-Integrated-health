@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";
-import { FiUpload, FiFile, FiShield, FiCheckCircle, FiAlertTriangle, FiExternalLink } from "react-icons/fi";
+import { FiUpload, FiFile, FiShield, FiCheckCircle, FiExternalLink } from "react-icons/fi";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { UPLOADS_UNAVAILABLE_MESSAGE } from "../../utils/legacyGateway";
 

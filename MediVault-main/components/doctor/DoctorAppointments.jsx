@@ -3,64 +3,37 @@ import { useRouter } from "next/router";
 import {
   FiCalendar,
   FiClock,
-  FiUser,
   FiCheck,
   FiX,
   FiEye,
-  FiFileText,
-  FiActivity,
   FiFilter,
   FiSearch,
   FiAlertCircle,
   FiCheckCircle,
   FiMoreVertical,
-  FiEdit3,
   FiPhone,
-  FiMail,
   FiArrowLeft,
   FiShield,
-  FiInfo,
   FiRefreshCw,
 } from "react-icons/fi";
 import {
-  MdVideoCall,
   MdLocalHospital,
   MdVerifiedUser,
   MdHealthAndSafety,
   MdMedicalServices,
   MdSchedule,
   MdEmergency,
-  MdBiotech,
   MdSecurity,
-  MdPayment,
-  MdInventory,
-  MdMonitorHeart,
-  MdPersonalInjury,
-  MdAccountBalance,
-  MdFavorite,
 } from "react-icons/md";
 import {
   FaUserMd,
   FaStethoscope,
   FaHospitalUser,
   FaPrescriptionBottleAlt,
-  FaHeartbeat,
   FaNotesMedical,
-  FaAmbulance,
-  FaSyringe,
-  FaUserNurse,
-  FaMicroscope,
-  FaXRay,
-  FaThermometerHalf,
-  FaBrain,
-  FaEye,
-  FaTooth,
-  FaBone,
-  FaLungs,
 } from "react-icons/fa";
 import { Card, Button, Input, Select, Badge, Modal } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import { formatDate, formatTime, getRelativeTime } from "../../utils/helpers";
 import toast from "react-hot-toast";
 import apiClient from "../../utils/api";
 

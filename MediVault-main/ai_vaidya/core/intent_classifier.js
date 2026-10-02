@@ -392,7 +392,7 @@ function buildFallbackClassification(query, portalId) {
   const remapped = remapToPermittedIntent(intent, portalId);
   if (remapped) intent = remapped;
 
-  const isHindi = /[^\u0000-\u007F]/.test(query) || /\b(kya|hai|mujhe|mere|paas|jana|chahiye|dard|bukhar|dawa)\b/i.test(query);
+  const isHindi = /[^\x20-\x7E\s]/.test(query) || /\b(kya|hai|mujhe|mere|paas|jana|chahiye|dard|bukhar|dawa)\b/i.test(query);
 
   return {
     intent,

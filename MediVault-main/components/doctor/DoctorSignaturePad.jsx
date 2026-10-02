@@ -12,7 +12,7 @@
  *   onClose     {Function}     – called when the modal/panel should close
  */
 import { useRef, useState, useEffect, useCallback } from "react";
-import { FiSave, FiTrash2, FiUpload, FiEdit3, FiX, FiCheck } from "react-icons/fi";
+import { FiSave, FiTrash2, FiUpload, FiEdit3, FiX } from "react-icons/fi";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";
 

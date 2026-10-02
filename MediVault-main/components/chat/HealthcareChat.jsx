@@ -5,46 +5,31 @@ import {
   FiSend,
   FiUser,
   FiSearch,
-  FiPhone,
-  FiVideo,
   FiMoreVertical,
   FiArrowLeft,
   FiPaperclip,
   FiSmile,
-  FiCheck,
   FiCheckCircle,
   FiClock,
   FiUserPlus,
   FiMessageCircle,
-  FiInfo,
   FiRefreshCw,
   FiArrowRight,
-  FiActivity,
 } from "react-icons/fi";
 import {
   MdLocalHospital,
   MdVerifiedUser,
-  MdPersonAdd,
   MdHealthAndSafety,
-  MdMedicalServices,
   MdSecurity,
   MdChat,
   MdMessage,
-  MdNotifications,
 } from "react-icons/md";
 import {
   FaUserMd,
-  FaStethoscope,
   FaHospitalUser,
-  FaPrescriptionBottleAlt,
   FaHeartbeat,
-  FaNotesMedical,
-  FaAmbulance,
-  FaSyringe,
-  FaUserNurse,
-  FaMicroscope,
 } from "react-icons/fa";
-import { Card, Button, Input, Badge } from "../common";
+import { Button, Input, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { useHealthcareContract } from "../../hooks/useFabricAPI";
 import { useAuth } from "../../context/AuthContext";

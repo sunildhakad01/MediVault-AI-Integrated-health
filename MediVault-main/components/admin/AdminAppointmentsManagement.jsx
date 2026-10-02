@@ -5,20 +5,14 @@ import {
   FiClock,
   FiUser,
   FiSearch,
-  FiFilter,
   FiEye,
-  FiCheck,
   FiX,
   FiArrowLeft,
-  FiMoreVertical,
   FiShield,
   FiActivity,
-  FiTrendingUp,
-  FiUsers,
   FiRefreshCw,
   FiDownload,
   FiMail,
-  FiPhone,
   FiMapPin,
   FiAlertCircle,
   FiCheckCircle,
@@ -27,27 +21,21 @@ import {
 import {
   MdLocalHospital,
   MdVerifiedUser,
-  MdPendingActions,
   MdEventNote,
   MdHealthAndSafety,
   MdMedicalServices,
   MdSecurity,
   MdEmergency,
   MdSchedule,
-  MdBiotech,
   MdMonitorHeart,
 } from "react-icons/md";
 import {
   FaUserMd,
   FaStethoscope,
   FaHospitalUser,
-  FaPrescriptionBottleAlt,
   FaHeartbeat,
   FaNotesMedical,
   FaAmbulance,
-  FaSyringe,
-  FaUserNurse,
-  FaMicroscope,
 } from "react-icons/fa";
 import { Card, Button, Input, Select, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
@@ -649,14 +637,16 @@ const AdminAppointmentsManagement = () => {
         switch (dateFilter) {
           case "today":
             return appointmentDate.toDateString() === today.toDateString();
-          case "week":
+          case "week": {
             const weekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
             return appointmentDate >= weekAgo;
-          case "month":
+          }
+          case "month": {
             const monthAgo = new Date(
               today.getTime() - 30 * 24 * 60 * 60 * 1000
             );
             return appointmentDate >= monthAgo;
+          }
           default:
             return true;
         }
@@ -674,12 +664,13 @@ const AdminAppointmentsManagement = () => {
           return a.patientId - b.patientId;
         case "status":
           return (a.status || "").localeCompare(b.status || "");
-        case "urgency":
+        case "urgency": {
           const urgencyOrder = { emergency: 3, urgent: 2, normal: 1 };
           return (
             urgencyOrder[b.urgency?.toLowerCase() || "normal"] -
             urgencyOrder[a.urgency?.toLowerCase() || "normal"]
           );
+        }
         case "recent":
         default:
           return Number(b.id) - Number(a.id);

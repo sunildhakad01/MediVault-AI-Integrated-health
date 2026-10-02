@@ -8,8 +8,6 @@ import {
   FiMail,
   FiPhone,
   FiMapPin,
-  FiShield,
-  FiCamera,
   FiCheckCircle,
   FiAlertCircle,
   FiClock,
@@ -19,11 +17,6 @@ import {
 import {
   MdLocalHospital,
   MdVerifiedUser,
-  MdMedicalServices,
-  MdSchool,
-  MdHealthAndSafety,
-  MdSecurity,
-  MdBiotech,
 } from "react-icons/md";
 import {
   FaUserMd,
@@ -31,7 +24,7 @@ import {
   FaCertificate,
   FaClinicMedical,
 } from "react-icons/fa";
-import { Card, Button, Badge } from "../common";
+import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";

@@ -6,7 +6,6 @@ import {
   FiPlus,
   FiX,
   FiCheckCircle,
-  FiClock,
   FiList,
 } from "react-icons/fi";
 import { MdScience, MdAssignment } from "react-icons/md";

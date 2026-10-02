@@ -8,9 +8,7 @@ import {
   FiX,
   FiArrowLeft,
   FiRefreshCw,
-  FiDownload,
   FiMail,
-  FiPhone,
   FiCheckCircle,
   FiAlertCircle,
   FiClock,
@@ -29,9 +27,6 @@ import {
 } from "react-icons/md";
 import {
   FaHospital,
-  FaHospitalUser,
-  FaUserShield,
-  FaIdCard,
 } from "react-icons/fa";
 
 import { Card, Button, Badge, Input, Select } from "../common";

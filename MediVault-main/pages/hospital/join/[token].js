@@ -3,8 +3,7 @@ import { useRouter } from 'next/router';
 import Head from 'next/head';
 import toast from 'react-hot-toast';
 import {
-  FiUser, FiMail, FiPhone, FiCheck, FiX, FiAlertCircle,
-  FiLoader, FiUpload, FiEye, FiEyeOff,
+  FiUser, FiMail, FiPhone, FiCheck, FiAlertCircle, FiEye, FiEyeOff,
 } from 'react-icons/fi';
 import { MdLocalHospital, MdVerifiedUser } from 'react-icons/md';
 import apiClient from '../../../utils/api';

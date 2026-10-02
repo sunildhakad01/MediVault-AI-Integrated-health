@@ -5,14 +5,10 @@ import apiClient from "../../utils/api";
 import AiVaidyaAvatar from "../../ai_vaidya/ui/components/AiVaidyaAvatar";
 import {
   FiMenu,
-  FiBell,
   FiUser,
   FiSettings,
   FiLogOut,
-  FiHeart,
-  FiActivity,
   FiShield,
-  FiWifi,
   FiClock,
 } from "react-icons/fi";
 import {
@@ -20,11 +16,8 @@ import {
   MdAdminPanelSettings,
   MdHealthAndSafety,
   MdNotifications,
-  MdMedicalServices,
   MdEmergency,
   MdVerifiedUser,
-  MdMonitorHeart,
-  MdLocalPharmacy,
   MdBiotech,
   MdSecurityUpdate,
 } from "react-icons/md";
@@ -34,9 +27,6 @@ import {
   FaHospitalUser,
   FaHeartbeat,
   FaPrescriptionBottleAlt,
-  FaAmbulance,
-  FaNotesMedical,
-  FaSyringe,
 } from "react-icons/fa";
 const Header = ({ onMenuClick, userType }) => {
   const router = useRouter();

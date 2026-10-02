@@ -1,11 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
-import {
-  FiSearch, FiFilter, FiRefreshCw, FiDownload,
+import { FiFilter, FiRefreshCw, FiDownload,
   FiChevronLeft, FiChevronRight, FiAlertCircle,
   FiClock, FiUser, FiTarget,
 } from "react-icons/fi";
-import { MdSecurity, MdAdminPanelSettings } from "react-icons/md";
-import { Card, Button, Badge, Input, Select } from "../common";
+import { MdSecurity } from "react-icons/md";
+import { Card, Button, Badge, Select } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
 import { formatDateDMY } from "../../utils/helpers";

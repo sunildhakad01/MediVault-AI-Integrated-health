@@ -2,21 +2,13 @@ import { useState, useEffect } from "react";
 
 import { useRouter } from "next/router";
 import {
-  FiShoppingBag,
   FiSearch,
-  FiFilter,
-  FiMapPin,
   FiDollarSign,
-  FiPackage,
-  FiPercent,
   FiShoppingCart,
-  FiInfo,
   FiEye,
   FiHeart,
-  FiStar,
   FiShield,
   FiTruck,
-  FiClock,
 } from "react-icons/fi";
 import {
   MdLocalPharmacy,
@@ -40,15 +32,11 @@ import {
   FaSyringe,
   FaPills,
   FaFlask,
-  FaUserMd,
   FaHospitalUser,
-  FaStethoscope,
-  FaThermometerHalf,
   FaBandAid,
   FaVials,
   FaAllergies,
   FaNotesMedical,
-  FaHeartbeat,
 } from "react-icons/fa";
 import { Card, Button, Input, Select, Badge, Modal } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";

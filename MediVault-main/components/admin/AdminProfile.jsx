@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import {
-  FiUser, FiMail, FiPhone, FiLock, FiCamera,
+  FiUser, FiMail, FiLock, FiCamera,
   FiSave, FiEye, FiEyeOff, FiShield,
 } from "react-icons/fi";
 import { MdAdminPanelSettings } from "react-icons/md";
-import { Card, Button, Input } from "../common";
+import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
 import toast from "react-hot-toast";
@@ -48,7 +48,7 @@ export default function AdminProfile() {
           const session = JSON.parse(localStorage.getItem("mv_admin_session") || "{}");
           setProfile({ email: session.email, role: session.role, firstName: session.name });
           setForm({ firstName: session.name || "", lastName: "", mobile: "" });
-        } catch (__) {}
+        } catch (err) { console.warn('Cached admin session unreadable:', err.message); }
       } finally {
         setLoading(false);
       }
@@ -99,7 +99,7 @@ export default function AdminProfile() {
         const session = JSON.parse(localStorage.getItem("mv_admin_session") || "{}");
         session.name = `${form.firstName} ${form.lastName}`.trim() || session.name;
         localStorage.setItem("mv_admin_session", JSON.stringify(session));
-      } catch (_) {}
+      } catch (err) { console.warn('Could not update cached admin session:', err.message); }
       toast.success("Profile updated successfully");
     } catch (err) {
       toast.error(err?.response?.data?.error || "Failed to save profile");

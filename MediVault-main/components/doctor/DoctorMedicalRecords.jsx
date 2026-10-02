@@ -9,14 +9,11 @@ import {
   FiCalendar,
   FiUser,
   FiActivity,
-  FiAlertCircle,
   FiCheckCircle,
   FiShield,
   FiInfo,
-  FiClock,
 } from "react-icons/fi";
 import {
-  MdLocalHospital,
   MdVerifiedUser,
   MdHistory,
   MdMedicalServices,
@@ -27,7 +24,6 @@ import {
   FaUserMd,
   FaStethoscope,
   FaNotesMedical,
-  FaHospitalUser,
 } from "react-icons/fa";
 
 import LoadingSpinner from "../common/LoadingSpinner";
@@ -208,7 +204,7 @@ const DoctorMedicalRecords = () => {
           setDoctorId(cachedId);
           const cachedData = localStorage.getItem("mv_doctor_data");
           if (cachedData) {
-            try { setDoctorProfile(JSON.parse(cachedData)); } catch (_) {}
+            try { setDoctorProfile(JSON.parse(cachedData)); } catch (err) { console.warn('Cached doctor profile unreadable:', err.message); }
           }
         } else {
           toast.error(

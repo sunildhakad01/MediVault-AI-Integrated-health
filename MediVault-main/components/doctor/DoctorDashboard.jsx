@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import apiClient from "../../utils/api";
 import {
-  FiCalendar,
   FiUsers,
   FiFileText,
   FiActivity,
@@ -9,12 +8,9 @@ import {
   FiCheckCircle,
   FiTrendingUp,
   FiAward,
-  FiUserCheck,
   FiShield,
-  FiInfo,
   FiAlertCircle,
   FiArrowRight,
-  FiHeart,
   FiXCircle,
   FiAlertTriangle,
 } from "react-icons/fi";
@@ -27,12 +23,6 @@ import {
   MdEmergency,
   MdBiotech,
   MdSecurity,
-  MdPayment,
-  MdInventory,
-  MdMonitorHeart,
-  MdPersonalInjury,
-  MdAccountBalance,
-  MdFavorite,
 } from "react-icons/md";
 import {
   FaUserMd,
@@ -41,17 +31,6 @@ import {
   FaPrescriptionBottleAlt,
   FaHeartbeat,
   FaNotesMedical,
-  FaAmbulance,
-  FaSyringe,
-  FaUserNurse,
-  FaMicroscope,
-  FaXRay,
-  FaThermometerHalf,
-  FaBrain,
-  FaEye,
-  FaTooth,
-  FaBone,
-  FaLungs,
 } from "react-icons/fa";
 import { Card, Badge, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";

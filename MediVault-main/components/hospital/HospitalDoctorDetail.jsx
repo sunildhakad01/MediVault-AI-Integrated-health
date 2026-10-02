@@ -3,14 +3,12 @@ import { useRouter } from 'next/router';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import {
-  FiArrowLeft, FiEdit2, FiSave, FiX, FiCheck,
-  FiToggleLeft, FiToggleRight, FiRefreshCw, FiAlertCircle,
-  FiUser, FiPhone, FiMail, FiCalendar, FiActivity,
+  FiArrowLeft, FiEdit2, FiSave,
+  FiToggleLeft, FiToggleRight, FiRefreshCw, FiAlertCircle, FiPhone, FiMail, FiActivity,
 } from 'react-icons/fi';
-import { FaUserMd, FaStethoscope } from 'react-icons/fa';
+import { FaUserMd } from 'react-icons/fa';
 import { MdVerifiedUser, MdBlock } from 'react-icons/md';
 import apiClient from '../../utils/api';
-import toast_ from 'react-hot-toast';
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-300 text-gray-800';
 const DESIGNATIONS = ['Consultant', 'Senior Consultant', 'Head of Department', 'Resident', 'Fellow'];

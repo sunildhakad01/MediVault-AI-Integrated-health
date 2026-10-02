@@ -87,7 +87,7 @@ export const AuthProvider = ({ children }) => {
         if (user.hospital) localStorage.setItem('mv_hospital_id', user.hospital);
         localStorage.setItem('mv_user_id', user.userId);
       }
-    } catch (_) {}
+    } catch (err) { console.warn('Could not cache user identity:', err.message); }
   }, []);
 
   // ── Login ──────────────────────────────────────────────────────────────────
@@ -107,7 +107,7 @@ export const AuthProvider = ({ children }) => {
 
   // ── Logout ─────────────────────────────────────────────────────────────────
   const logout = useCallback(async () => {
-    try { await apiClient.post('/auth/logout'); } catch (_) {}
+    try { await apiClient.post('/auth/logout'); } catch (err) { console.warn('Server logout failed; clearing local session anyway:', err.message); }
     ['mv_token','mv_refresh','mv_user_id','mv_user_type','mv_doctor_id','mv_doctor_data','mv_patient_id','mv_hospital_id','mv_admin_session'].forEach(k => localStorage.removeItem(k));
     setUser(null);
     router.push('/login');

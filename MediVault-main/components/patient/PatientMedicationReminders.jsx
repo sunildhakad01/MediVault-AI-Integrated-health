@@ -17,8 +17,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { GiPill } from "react-icons/gi";
 import {
-  FiBell, FiBellOff, FiPlus, FiTrash2, FiCheck, FiX,
-  FiAlertCircle, FiClock,
+  FiBell, FiBellOff, FiPlus, FiTrash2, FiCheck, FiX, FiClock,
 } from "react-icons/fi";
 import { MdNotifications, MdMedicalServices } from "react-icons/md";
 import apiClient from "../../utils/api";

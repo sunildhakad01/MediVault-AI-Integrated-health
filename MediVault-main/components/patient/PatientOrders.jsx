@@ -2,64 +2,41 @@ import { useState, useEffect } from "react";
 
 import { useRouter } from "next/router";
 import {
-  FiTruck,
-  FiPackage,
   FiShoppingCart,
   FiCalendar,
-  FiClock,
   FiDollarSign,
   FiMapPin,
   FiUser,
-  FiCheck,
   FiX,
   FiEye,
   FiRefreshCw,
   FiSearch,
-  FiFilter,
   FiDownload,
-  FiAlertCircle,
-  FiInfo,
-  FiFileText,
-  FiActivity,
-  FiStar,
-  FiHeart,
   FiArrowLeft,
-  FiArrowRight,
   FiCheckCircle,
 } from "react-icons/fi";
-import { CiPill } from "react-icons/ci";
 import {
   MdLocalShipping,
   MdVerifiedUser,
   MdShoppingBag,
-  MdHistory,
   MdHealthAndSafety,
   MdMedicalServices,
   MdSecurity,
   MdEmergency,
   MdLocalHospital,
-  MdBiotech,
-  MdMonitorHeart,
   MdLocalPharmacy,
 } from "react-icons/md";
 import {
-  FaUserMd,
-  FaStethoscope,
   FaHospitalUser,
   FaPrescriptionBottleAlt,
   FaHeartbeat,
   FaNotesMedical,
-  FaAmbulance,
-  FaSyringe,
-  FaUserNurse,
-  FaMicroscope,
   FaPills,
-  FaPharmacy,
   FaShippingFast,
   FaBoxOpen,
   FaClock,
 } from "react-icons/fa";
-import { Card, Button, Input, Select, Badge } from "../common";
+import { Card, Button, Select, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { useHealthcareContract } from "../../hooks/useFabricAPI";
 import { useAuth } from "../../context/AuthContext";

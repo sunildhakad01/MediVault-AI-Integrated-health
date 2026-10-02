@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
-import { MdLocalHospital, MdHealthAndSafety } from 'react-icons/md';
+import { MdLocalHospital } from 'react-icons/md';
 import { FiCheck } from 'react-icons/fi';
 
 const STEPS = {

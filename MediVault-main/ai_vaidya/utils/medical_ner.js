@@ -222,7 +222,7 @@ function expandQuery(query, opts = {}) {
       if (count >= maxTerms) break;
       const t = term.toLowerCase();
       if (t === surface) continue;
-      if (/[^ -]/.test(term)) continue; // skip non-ASCII (Devanagari)
+      if (/[^\x20-\x7E]/.test(term)) continue; // skip non-ASCII (Devanagari)
       // Only add multi-use clinical vocabulary, not the lay term back again
       if (seen.has(t)) continue;
       addedTerms.push(term);

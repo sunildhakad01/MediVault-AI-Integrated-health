@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useRouter } from "next/router";
 import {
-  FiHeart, FiUser, FiPhone, FiLock, FiCheckCircle, FiMail,
+  FiHeart, FiUser, FiPhone, FiCheckCircle, FiMail,
 } from "react-icons/fi";
-import {
-  MdLocalHospital, MdHealthAndSafety, MdVerifiedUser, MdSecurity,
+import { MdVerifiedUser,
 } from "react-icons/md";
 import { FaHospitalUser, FaHeartbeat, FaStethoscope } from "react-icons/fa";
-import { Card, Button, Input, Select } from "../common";
+import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";

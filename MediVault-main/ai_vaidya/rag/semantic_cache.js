@@ -173,6 +173,6 @@ function stats() {
 }
 
 /** Close the Redis connection (graceful shutdown / tests). */
-function close() { if (_redis) { try { _redis.disconnect(); } catch (_) {} _redis = null; _redisTried = false; } }
+function close() { if (_redis) { try { _redis.disconnect(); } catch (err) { console.warn('[SemanticCache] disconnect failed:', err.message); } _redis = null; _redisTried = false; } }
 
 module.exports = { get, set, clear, stats, close };

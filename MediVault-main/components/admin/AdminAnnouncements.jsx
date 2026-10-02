@@ -12,7 +12,6 @@ import {
 } from "react-icons/fi";
 import {
   MdAnnouncement,
-  MdAdminPanelSettings,
   MdSecurity,
 } from "react-icons/md";
 import { FaHospital, FaUserMd, FaHospitalUser } from "react-icons/fa";

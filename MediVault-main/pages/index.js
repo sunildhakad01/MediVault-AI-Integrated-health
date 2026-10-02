@@ -2,25 +2,19 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/router";
 import { useAuth } from "../context/AuthContext";
 import {
-  FiHeart,
   FiActivity,
   FiShield,
   FiUsers,
   FiCalendar,
-  FiShoppingBag,
   FiFileText,
   FiTrendingUp,
   FiCheckCircle,
-  FiStar,
   FiArrowRight,
-  FiPlay,
-  FiAward,
   FiClock,
   FiGlobe,
   FiLock,
   FiUserCheck,
   FiSmartphone,
-  FiZap,
 } from "react-icons/fi";
 import {
   MdLocalHospital,
@@ -30,15 +24,12 @@ import {
   MdMedicalServices,
   MdVaccines,
   MdBiotech,
-  MdPrecisionManufacturing,
   MdEmergency,
   MdPhoneCallback,
   MdLocalPharmacy,
   MdMonitorHeart,
   MdPsychology,
-  MdBloodtype,
   MdCoronavirus,
-  MdElderly,
 } from "react-icons/md";
 import {
   FaStethoscope,
@@ -54,7 +45,6 @@ import {
   FaThermometerHalf,
 } from "react-icons/fa";
 import { Card, Button, Badge } from "../components/common";
-import LoadingSpinner from "../components/common/LoadingSpinner";
 import apiClient from "../utils/api";
 
 const HomePage = () => {
