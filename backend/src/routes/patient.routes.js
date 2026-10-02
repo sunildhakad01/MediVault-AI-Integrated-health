@@ -5,12 +5,7 @@ const { submitFabric }  = require('../services/fabricQueue.service');
 const { notify }        = require('../services/notification.service');
 const logger = require('../utils/logger.util');
 
-const generatePatientId = () => {
-  const d = new Date();
-  const dateStr = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
-  const rand = Math.random().toString(36).substring(2, 7).toUpperCase();
-  return `PAT-${dateStr}-${rand}`;
-};
+const { hhmmToMinutes, isCalendarDate, toDateOnly, zonedToInstant } = require('../platform/time/zoned.ts');
 
 // POST /api/patient/register
 router.post('/register', authenticate, async (req, res) => {
@@ -28,7 +23,7 @@ router.post('/register', authenticate, async (req, res) => {
 
     const patient = await prisma.patient.create({
       data: {
-        userId, uniquePatientId: generatePatientId(), fullName, phone, dob, gender,
+        userId, fullName, phone, dob: toDateOnly(dob), gender,
         bloodGroup, email, address, city, state, pincode,
         aadhaarLast4: aadhaarLast4 ? String(aadhaarLast4).slice(-4) : null,
         emergencyContact: emergencyContact || {},
@@ -65,6 +60,7 @@ router.put('/profile', authenticate, async (req, res) => {
     const allowed = ['fullName', 'dob', 'gender', 'bloodGroup', 'alternatePhone', 'email', 'address', 'city', 'state', 'pincode', 'profilePhotoUrl', 'emergencyContact', 'healthInfo'];
     const data = {};
     for (const f of allowed) { if (req.body[f] !== undefined) data[f] = req.body[f]; }
+    if (data.dob !== undefined) data.dob = toDateOnly(data.dob);
     const updated = await prisma.patient.update({ where: { id: patient.id }, data });
     res.json({ success: true, data: updated });
   } catch (err) {
@@ -155,7 +151,7 @@ router.get('/appointments', authenticate, async (req, res) => {
     if (!patient) return res.status(404).json({ success: false, error: 'Patient not found' });
     const appointments = await prisma.appointment.findMany({
       where: { patientId: patient.id },
-      orderBy: [{ appointmentDate: 'desc' }, { slotStart: 'desc' }],
+      orderBy: { startsAt: 'desc' },
       include: {
         doctor: { select: { id: true, fullName: true, specialization: true } },
         rating: { select: { id: true, stars: true } },
@@ -170,25 +166,42 @@ router.get('/appointments', authenticate, async (req, res) => {
 // POST /api/patient/appointments
 router.post('/appointments', authenticate, async (req, res) => {
   try {
-    const { doctorId, hospitalId, appointmentDate, slotStart, slotEnd, reason, consultationType = 'in_person' } = req.body;
+    const { doctorId, appointmentDate, slotStart, slotEnd, reason, consultationType = 'in_person' } = req.body;
     if (!doctorId || !appointmentDate || !slotStart || !slotEnd)
       return res.status(400).json({ success: false, error: 'Missing required fields' });
     if (!['in_person', 'online'].includes(consultationType))
       return res.status(400).json({ success: false, error: 'consultationType must be in_person or online' });
+    const startMinute = hhmmToMinutes(slotStart);
+    const endMinute = hhmmToMinutes(slotEnd);
+    if (!isCalendarDate(appointmentDate) || startMinute === null || endMinute === null || endMinute <= startMinute)
+      return res.status(400).json({ success: false, error: 'appointmentDate must be YYYY-MM-DD and slots HH:MM with end after start' });
 
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient profile not found. Please complete profile first.' });
 
-    if (consultationType === 'online') {
-      const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { offersOnlineConsult: true } });
-      if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
-      if (!doctor.offersOnlineConsult)
-        return res.status(400).json({ success: false, error: 'This doctor does not offer online consultations' });
-    }
-
-    const appointment = await prisma.appointment.create({
-      data: { patientId: patient.id, doctorId, hospitalId, appointmentDate, slotStart, slotEnd, reason, consultationType, status: 'scheduled' },
+    // The tenant comes from the doctor, never from the request (brief §3.4).
+    const doctor = await prisma.doctor.findUnique({
+      where: { id: doctorId },
+      select: { offersOnlineConsult: true, hospitalId: true, hospital: { select: { timeZone: true, status: true } } },
     });
+    if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
+    if (!doctor.hospitalId || doctor.hospital?.status !== 'approved')
+      return res.status(409).json({ success: false, code: 'DOCTOR_NOT_BOOKABLE', error: 'This doctor is not yet attached to an approved hospital or clinic' });
+    if (consultationType === 'online' && !doctor.offersOnlineConsult)
+      return res.status(400).json({ success: false, error: 'This doctor does not offer online consultations' });
+
+    const startsAt = zonedToInstant(appointmentDate, startMinute, doctor.hospital.timeZone);
+    const endsAt = zonedToInstant(appointmentDate, endMinute, doctor.hospital.timeZone);
+    let appointment;
+    try {
+      appointment = await prisma.appointment.create({
+        data: { patientId: patient.id, doctorId, hospitalId: doctor.hospitalId, startsAt, endsAt, reason, consultationType, status: 'scheduled' },
+      });
+    } catch (e) {
+      // appointments_active_slot_key: one active booking per doctor per start instant (B-30)
+      if (e.code === 'P2002') return res.status(409).json({ success: false, code: 'SLOT_TAKEN', error: 'This slot has just been booked. Please pick another.' });
+      throw e;
+    }
 
     submitFabric({
       chaincode: 'healthcare', functionName: 'BookAppointment',

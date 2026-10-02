@@ -6,29 +6,42 @@ const { requireConsent } = require('../middlewares/consent.middleware');
 const { submitFabric } = require('../services/fabricQueue.service');
 const { notify } = require('../services/notification.service');
 const logger = require('../utils/logger.util');
+const { toDateOnly } = require('../platform/time/zoned.ts');
 
 // POST /api/lab/orders
 router.post('/orders', authenticate, async (req, res) => {
   try {
-    const { patientId, appointmentId, tests, urgency, clinicalNotes, fastingRequired, hospitalId } = req.body;
+    const { patientId, appointmentId, tests, urgency, clinicalNotes, fastingRequired } = req.body;
     if (!patientId || !tests || !tests.length) return res.status(400).json({ success: false, error: 'patientId and tests are required' });
 
     const doctor = await prisma.doctor.findFirst({ where: { userId: req.user.userId } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
+    const level = String(urgency || 'routine').toLowerCase();
+    if (!['routine', 'urgent', 'stat'].includes(level)) return res.status(400).json({ success: false, error: 'urgency must be routine, urgent or stat' });
+
+    // Tenant from the appointment (must be this doctor's) or the doctor; never from the request.
+    let orderHospitalId = doctor.hospitalId;
+    if (appointmentId) {
+      const appt = await prisma.appointment.findUnique({ where: { id: appointmentId }, select: { doctorId: true, patientId: true, hospitalId: true } });
+      if (!appt || appt.doctorId !== doctor.id || appt.patientId !== patientId)
+        return res.status(404).json({ success: false, error: 'Appointment not found for this doctor and patient' });
+      orderHospitalId = appt.hospitalId;
+    }
+    if (!orderHospitalId) return res.status(409).json({ success: false, error: 'Doctor is not attached to a hospital' });
 
     const id = 'LAB-' + uuidv4().substring(0, 8).toUpperCase();
     const order = await prisma.labOrder.create({
       data: {
         id, patientId, appointmentId: appointmentId || null,
-        doctorId: doctor.id, hospitalId: hospitalId || doctor.hospitalId || null,
-        tests, urgency: urgency || 'routine',
+        doctorId: doctor.id, hospitalId: orderHospitalId,
+        tests, urgency: level,
         clinicalNotes: clinicalNotes || null, fastingRequired: !!fastingRequired,
       },
     });
 
     submitFabric({
       functionName: 'logLabOrder',
-      args: [id, patientId, doctor.id, hospitalId || doctor.hospitalId || '', JSON.stringify(tests), urgency || 'routine', new Date().toISOString()],
+      args: [id, patientId, doctor.id, orderHospitalId, JSON.stringify(tests), level, new Date().toISOString()],
       initiatedById: req.user.userId, initiatedByRole: 'doctor',
     }).catch(() => {});
 
@@ -42,16 +55,28 @@ router.post('/orders', authenticate, async (req, res) => {
 // POST /api/lab/reports
 router.post('/reports', authenticate, async (req, res) => {
   try {
-    const { labOrderId, patientId, ipfsCid, pinataUrl, reportDate, testName, hospitalId } = req.body;
+    const { labOrderId, patientId, ipfsCid, pinataUrl, reportDate, testName } = req.body;
     if (!patientId || !ipfsCid || !testName) return res.status(400).json({ success: false, error: 'patientId, ipfsCid, and testName are required' });
+
+    // Tenant from the lab order, else the uploader's hospital membership.
+    let reportHospitalId = null;
+    if (labOrderId) {
+      const order = await prisma.labOrder.findUnique({ where: { id: labOrderId }, select: { hospitalId: true, patientId: true } });
+      if (!order || order.patientId !== patientId) return res.status(404).json({ success: false, error: 'Lab order not found for this patient' });
+      reportHospitalId = order.hospitalId;
+    } else {
+      const { memberHospitalIds } = require('../middlewares/hospitalScope.middleware');
+      [reportHospitalId] = await memberHospitalIds(req.user);
+    }
+    if (!reportHospitalId) return res.status(403).json({ success: false, error: 'Uploader is not attached to a hospital' });
 
     const id = 'RPT-' + uuidv4().substring(0, 8).toUpperCase();
     const report = await prisma.labReport.create({
       data: {
         id, labOrderId: labOrderId || null, patientId,
-        uploadedBy: req.user.userId, hospitalId: hospitalId || null,
+        uploadedBy: req.user.userId, hospitalId: reportHospitalId,
         ipfsCid, pinataUrl: pinataUrl || null,
-        reportDate: reportDate ? new Date(reportDate) : new Date(),
+        reportDate: toDateOnly(reportDate) || toDateOnly(new Date()),
         testName,
       },
     });
@@ -62,7 +87,7 @@ router.post('/reports', authenticate, async (req, res) => {
 
     const fabricResult = await submitFabric({
       functionName: 'recordLabReport',
-      args: [id, patientId, req.user.userId, hospitalId || '', ipfsCid, testName, new Date().toISOString()],
+      args: [id, patientId, req.user.userId, reportHospitalId, ipfsCid, testName, new Date().toISOString()],
       initiatedById: req.user.userId, initiatedByRole: 'lab',
     });
     if (fabricResult?.txId) {

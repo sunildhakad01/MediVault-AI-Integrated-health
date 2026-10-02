@@ -4,6 +4,7 @@ const { authenticate }  = require('../middlewares/auth.middleware');
 const { submitFabric }  = require('../services/fabricQueue.service');
 const { notify }        = require('../services/notification.service');
 const logger = require('../utils/logger.util');
+const { paiseToRupees } = require('../platform/money/paise.ts');
 
 // Admin = an authenticated user whose verified token says userType 'admin'.
 // The former base64 `x-admin-session` header fallback was forgeable and is gone (B-02).
@@ -219,7 +220,7 @@ router.put('/hospitals/:id/verify', authenticate, adminAuth, async (req, res) =>
 
     if (action === 'suspend') {
       await prisma.doctor.updateMany({ where: { hospitalId: id, status: 'approved' }, data: { isActive: false } });
-      const upcoming = await prisma.appointment.findMany({ where: { hospitalId: id, status: { in: ['scheduled', 'confirmed'] }, appointmentDate: { gt: new Date().toISOString().slice(0, 10) } }, take: 200 });
+      const upcoming = await prisma.appointment.findMany({ where: { hospitalId: id, status: { in: ['scheduled', 'confirmed'] }, startsAt: { gt: new Date() } }, take: 200 });
       const notified = new Set();
       for (const appt of upcoming) {
         if (appt.patientId && !notified.has(appt.patientId)) {
@@ -361,16 +362,16 @@ router.get('/revenue', authenticate, adminAuth, async (req, res) => {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
     const [allPaid, todayPaid, weekPaid, monthPaid, failedPayments, byHospital, byDoctor] = await Promise.all([
-      prisma.invoice.aggregate({ _sum: { totalAmount: true }, where: dateWhere }).then(r => r._sum.totalAmount || 0),
-      prisma.invoice.aggregate({ _sum: { totalAmount: true }, where: { status: 'paid', paidAt: { gte: todayStart } } }).then(r => r._sum.totalAmount || 0),
-      prisma.invoice.aggregate({ _sum: { totalAmount: true }, where: { status: 'paid', paidAt: { gte: weekStart } } }).then(r => r._sum.totalAmount || 0),
-      prisma.invoice.aggregate({ _sum: { totalAmount: true }, where: { status: 'paid', paidAt: { gte: monthStart } } }).then(r => r._sum.totalAmount || 0),
+      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: dateWhere }).then(r => paiseToRupees(r._sum.totalPaise || 0)),
+      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: todayStart } } }).then(r => paiseToRupees(r._sum.totalPaise || 0)),
+      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: weekStart } } }).then(r => paiseToRupees(r._sum.totalPaise || 0)),
+      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: monthStart } } }).then(r => paiseToRupees(r._sum.totalPaise || 0)),
       prisma.invoice.findMany({ where: { status: 'cancelled' }, take: 50, orderBy: { createdAt: 'desc' } }),
-      prisma.invoice.groupBy({ by: ['hospitalId'], _sum: { totalAmount: true }, _count: { id: true }, where: { ...dateWhere, hospitalId: { not: null } }, orderBy: { _sum: { totalAmount: 'desc' } }, take: 20 }),
-      prisma.invoice.groupBy({ by: ['doctorId'], _sum: { totalAmount: true }, _count: { id: true }, where: dateWhere, orderBy: { _sum: { totalAmount: 'desc' } }, take: 20 }),
+      prisma.invoice.groupBy({ by: ['hospitalId'], _sum: { totalPaise: true }, _count: { id: true }, where: { ...dateWhere }, orderBy: { _sum: { totalPaise: 'desc' } }, take: 20 }),
+      prisma.invoice.groupBy({ by: ['doctorId'], _sum: { totalPaise: true }, _count: { id: true }, where: dateWhere, orderBy: { _sum: { totalPaise: 'desc' } }, take: 20 }),
     ]);
 
-    res.json({ success: true, data: { totalRevenue: parseFloat(allPaid).toFixed(2), revenueToday: parseFloat(todayPaid).toFixed(2), revenueWeek: parseFloat(weekPaid).toFixed(2), revenueMonth: parseFloat(monthPaid).toFixed(2), revenueByHospital: byHospital.map(r => ({ hospitalId: r.hospitalId, totalRevenue: r._sum.totalAmount, count: r._count.id })), revenueByDoctor: byDoctor.map(r => ({ doctorId: r.doctorId, totalRevenue: r._sum.totalAmount, count: r._count.id })), failedPayments: failedPayments.map(inv => ({ invoiceId: inv.id, patientId: inv.patientId, amount: inv.totalAmount, date: inv.createdAt, retryCount: inv.retryCount || 0 })) } });
+    res.json({ success: true, data: { totalRevenue: parseFloat(allPaid).toFixed(2), revenueToday: parseFloat(todayPaid).toFixed(2), revenueWeek: parseFloat(weekPaid).toFixed(2), revenueMonth: parseFloat(monthPaid).toFixed(2), revenueByHospital: byHospital.map(r => ({ hospitalId: r.hospitalId, totalRevenue: paiseToRupees(r._sum.totalPaise), count: r._count.id })), revenueByDoctor: byDoctor.map(r => ({ doctorId: r.doctorId, totalRevenue: paiseToRupees(r._sum.totalPaise), count: r._count.id })), failedPayments: failedPayments.map(inv => ({ invoiceId: inv.id, patientId: inv.patientId, amount: inv.totalAmount, date: inv.createdAt, retryCount: inv.retryCount || 0 })) } });
   } catch (err) {
     logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to fetch revenue data' });

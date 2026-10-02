@@ -3,6 +3,7 @@ const bcrypt  = require('bcryptjs');
 const prisma  = require('../config/prisma');
 const { notify } = require('../services/notification.service');
 const logger = require('../utils/logger.util');
+const { hhmmToMinutes } = require('../platform/time/zoned.ts');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
 
@@ -55,7 +56,7 @@ router.post('/:hospitalId', async (req, res) => {
     });
 
     const staff = await prisma.hospitalStaff.create({
-      data: { hospitalId: req.params.hospitalId, userId: user.userId, fullName, role, phone, email, department, shiftStart, shiftEnd, workingDays: workingDays || [] },
+      data: { hospitalId: req.params.hospitalId, userId: user.userId, fullName, role, phone, email, department, shiftStartMinute: hhmmToMinutes(shiftStart), shiftEndMinute: hhmmToMinutes(shiftEnd), workingDays: workingDays || [] },
     });
 
     notify({ userId: user.userId, userType: 'staff', type: 'registration', title: 'Staff Account Created', message: `Your staff account has been created at ${hospital?.name}`, sendSmsFlag: true, phone, sendEmailFlag: true, email, emailSubject: `Your staff account at ${hospital?.name} — MediVault`, emailBody: `<p>Dear ${fullName},</p><p><strong>${hospital?.name}</strong> created your MediVault staff account as ${role.replace('_', ' ')}.<br/><strong>Temp PIN:</strong> ${tempPin} (expires 48 hours)</p>` }).catch(() => {});
@@ -72,9 +73,12 @@ router.put('/:hospitalId/:staffId', async (req, res) => {
   try {
     const staff = await prisma.hospitalStaff.findFirst({ where: { id: req.params.staffId, hospitalId: req.params.hospitalId } });
     if (!staff) return res.status(404).json({ success: false, error: 'Staff member not found' });
-    const allowed = ['fullName', 'role', 'phone', 'email', 'department', 'shiftStart', 'shiftEnd', 'isActive'];
+    const allowed = ['fullName', 'role', 'phone', 'email', 'department', 'isActive'];
     const data = {};
     for (const f of allowed) { if (req.body[f] !== undefined) data[f] = req.body[f]; }
+    if (data.role !== undefined && !STAFF_ROLES.includes(data.role)) return res.status(400).json({ success: false, error: `Role must be one of: ${STAFF_ROLES.join(', ')}` });
+    if (req.body.shiftStart !== undefined) data.shiftStartMinute = hhmmToMinutes(req.body.shiftStart);
+    if (req.body.shiftEnd !== undefined) data.shiftEndMinute = hhmmToMinutes(req.body.shiftEnd);
     const updated = await prisma.hospitalStaff.update({ where: { id: staff.id }, data });
     res.json({ success: true, data: updated });
   } catch (err) {

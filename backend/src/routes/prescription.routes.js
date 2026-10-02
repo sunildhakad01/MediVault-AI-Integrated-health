@@ -6,6 +6,7 @@ const { submitFabric } = require('../services/fabricQueue.service');
 const { notify } = require('../services/notification.service');
 const { generatePrescriptionPDF } = require('../services/pdf.service');
 const logger = require('../utils/logger.util');
+const { toDateOnly } = require('../platform/time/zoned.ts');
 const crypto = require('crypto');
 
 // POST /api/prescriptions
@@ -26,7 +27,7 @@ router.post('/', authenticate, async (req, res) => {
     // either form automatically so the FK is satisfied; fail clearly (404) if the
     // patient doesn't exist instead of crashing with a 500 foreign-key error.
     const patient = await prisma.patient.findFirst({
-      where: { OR: [{ id: patientId }, { uniquePatientId: patientId }] },
+      where: { OR: [{ id: patientId }, { uniquePatientId: patientId }, { legacyPatientId: patientId }] },
     });
     if (!patient) {
       return res.status(404).json({ success: false, error: `Patient not found: ${patientId}` });
@@ -46,6 +47,17 @@ router.post('/', authenticate, async (req, res) => {
         });
       }
     }
+
+    // Tenant: the appointment's hospital (which must be this doctor's appointment with this
+    // patient), otherwise the doctor's own hospital. Never taken from the request.
+    let hospitalId = doctor.hospitalId;
+    if (appointmentId) {
+      const appt = await prisma.appointment.findUnique({ where: { id: appointmentId }, select: { doctorId: true, patientId: true, hospitalId: true } });
+      if (!appt || appt.doctorId !== doctor.id || appt.patientId !== patient.id)
+        return res.status(404).json({ success: false, error: 'Appointment not found for this doctor and patient' });
+      hospitalId = appt.hospitalId;
+    }
+    if (!hospitalId) return res.status(409).json({ success: false, error: 'Doctor is not attached to a hospital' });
 
     const id = 'RX-' + uuidv4().substring(0, 8).toUpperCase();
 
@@ -71,18 +83,12 @@ router.post('/', authenticate, async (req, res) => {
     const medicineHash = crypto.createHash('sha256')
       .update(handwrittenCid || JSON.stringify(medicines)).digest('hex');
 
-    // Guard against an unparseable followUpDate (e.g. empty string or bad format)
-    // which would otherwise produce an Invalid Date and make Prisma reject the create.
-    let parsedFollowUpDate = null;
-    if (followUpDate) {
-      const d = new Date(followUpDate);
-      if (!isNaN(d.getTime())) parsedFollowUpDate = d;
-    }
+    const parsedFollowUpDate = toDateOnly(followUpDate);
 
     const prescription = await prisma.prescription.create({
       data: {
         id, appointmentId: appointmentId || null, patientId: patient.id,
-        doctorId: doctor.id, hospitalId: doctor.hospitalId || null,
+        doctorId: doctor.id, hospitalId,
         medicines: hasMedicines ? medicines : null,
         specialInstructions: specialInstructions || null,
         followUpDate: parsedFollowUpDate,

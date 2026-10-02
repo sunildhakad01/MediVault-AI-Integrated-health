@@ -1,46 +1,55 @@
 const router = require('express').Router();
-const { v4: uuidv4 } = require('uuid');
 const prisma = require('../config/prisma');
 const { authenticate, authorize } = require('../middlewares/auth.middleware');
 const { notify } = require('../services/notification.service');
 const logger = require('../utils/logger.util');
+const { formatInr, gstPaise, paiseToRupees, rupeesToPaise } = require('../platform/money/paise.ts');
 
-// POST /api/invoices
+// POST /api/invoices — totals in integer paise; GST serial per hospital per financial year
 router.post('/', authenticate, async (req, res) => {
   try {
-    const { patientId, doctorId, hospitalId, appointmentId, lineItems, gstPercent } = req.body;
-    if (!patientId || !doctorId || !lineItems || !lineItems.length) {
-      return res.status(400).json({ success: false, error: 'patientId, doctorId, and lineItems are required' });
+    const { patientId, doctorId, appointmentId, lineItems, gstPercent } = req.body;
+    if (!patientId || !doctorId || !Array.isArray(lineItems) || !lineItems.length || lineItems.length > 200) {
+      return res.status(400).json({ success: false, error: 'patientId, doctorId and 1-200 lineItems are required' });
     }
-
-    const gst = parseFloat(gstPercent || 18);
-    const subtotal = lineItems.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
-    const gstAmount = parseFloat((subtotal * gst / 100).toFixed(2));
-    const totalAmount = parseFloat((subtotal + gstAmount).toFixed(2));
-
-    let gstin = null;
-    if (hospitalId) {
-      const hospital = await prisma.hospital.findUnique({ where: { id: hospitalId }, select: { gstin: true } });
-      gstin = hospital?.gstin || null;
+    const gstRateBp = rupeesToPaise(gstPercent ?? 18); // 18 -> 1800 basis points
+    if (gstRateBp === null || gstRateBp > 10000) return res.status(400).json({ success: false, error: 'gstPercent must be 0-100' });
+    const items = [];
+    for (const item of lineItems) {
+      const amountPaise = rupeesToPaise(item?.amount);
+      if (amountPaise === null || typeof item.service !== 'string' || !item.service.trim()) {
+        return res.status(400).json({ success: false, error: 'Each line item needs a service name and a non-negative amount' });
+      }
+      items.push({ service: item.service.trim().slice(0, 200), qty: Number(item.qty) || 1, amountPaise });
     }
+    const subtotalPaise = items.reduce((sum, i) => sum + i.amountPaise, 0);
+    const gstAmountPaise = gstPaise(subtotalPaise, gstRateBp);
+    const totalPaise = subtotalPaise + gstAmountPaise;
 
-    const id = 'INV-' + uuidv4().substring(0, 8).toUpperCase();
-    const invoice = await prisma.invoice.create({
-      data: {
-        id, patientId, doctorId, hospitalId: hospitalId || null,
-        appointmentId: appointmentId || null,
-        lineItems, subtotal, gstPercent: gst, gstAmount, totalAmount,
-        currency: 'INR', status: 'pending', gstin,
-      },
+    // The tenant comes from the doctor, never from the request.
+    const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { hospitalId: true, hospital: { select: { gstin: true } } } });
+    if (!doctor?.hospitalId) return res.status(409).json({ success: false, error: 'Doctor is not attached to a hospital' });
+
+    const invoice = await prisma.$transaction(async (tx) => {
+      const [{ invoiceNumber, financialYear }] = await tx.$queryRaw`
+        SELECT mv_next_invoice_number(${doctor.hospitalId}, now()) AS "invoiceNumber",
+               mv_financial_year(now(), (SELECT "timeZone" FROM "hospitals" WHERE "id" = ${doctor.hospitalId})) AS "financialYear"`;
+      return tx.invoice.create({
+        data: {
+          patientId, doctorId, hospitalId: doctor.hospitalId, appointmentId: appointmentId || null,
+          invoiceNumber, financialYear, lineItems: items, subtotalPaise, gstRateBp, gstAmountPaise, totalPaise,
+          currency: 'INR', status: 'sent', gstin: doctor.hospital?.gstin || null,
+        },
+      });
     });
 
     const patient = await prisma.patient.findUnique({ where: { id: patientId } });
-    if (patient) {
+    if (patient?.userId) {
       notify({
         userId: patient.userId, userType: 'patient', type: 'payment',
         title: 'Invoice Generated',
-        message: `Invoice ${id} for ₹${totalAmount.toLocaleString('en-IN')} is ready. Please complete payment.`,
-      }).catch(() => {});
+        message: `Invoice ${invoice.invoiceNumber} for ${formatInr(totalPaise)} is ready. Please complete payment.`,
+      }).catch((e) => logger.warn(`Invoice notification failed: ${e.message}`));
     }
 
     res.status(201).json({ success: true, data: invoice });
@@ -60,12 +69,12 @@ router.get('/admin/revenue', authenticate, authorize('admin'), async (req, res) 
     const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
     const [todayAgg, weekAgg, monthAgg, failedPayments] = await Promise.all([
-      prisma.invoice.aggregate({ _sum: { totalAmount: true }, where: { status: 'paid', paidAt: { gte: today } } }),
-      prisma.invoice.aggregate({ _sum: { totalAmount: true }, where: { status: 'paid', paidAt: { gte: weekStart } } }),
-      prisma.invoice.aggregate({ _sum: { totalAmount: true }, where: { status: 'paid', paidAt: { gte: monthStart } } }),
+      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: today } } }),
+      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: weekStart } } }),
+      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: monthStart } } }),
       prisma.invoice.findMany({
         where: { status: 'failed' },
-        select: { id: true, patientId: true, totalAmount: true, createdAt: true },
+        select: { id: true, invoiceNumber: true, patientId: true, totalPaise: true, createdAt: true },
         take: 20,
       }),
     ]);
@@ -73,9 +82,9 @@ router.get('/admin/revenue', authenticate, authorize('admin'), async (req, res) 
     res.json({
       success: true,
       data: {
-        todayRevenue:  todayAgg._sum.totalAmount  || 0,
-        weekRevenue:   weekAgg._sum.totalAmount   || 0,
-        monthRevenue:  monthAgg._sum.totalAmount  || 0,
+        todayRevenue:  paiseToRupees(todayAgg._sum.totalPaise || 0),
+        weekRevenue:   paiseToRupees(weekAgg._sum.totalPaise || 0),
+        monthRevenue:  paiseToRupees(monthAgg._sum.totalPaise || 0),
         failedPayments,
       },
     });

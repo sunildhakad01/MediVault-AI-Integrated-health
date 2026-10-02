@@ -28,7 +28,7 @@ router.post('/create-order', authenticate, async (req, res) => {
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
     if (invoice.status === 'paid') return res.status(400).json({ success: false, error: 'Invoice already paid' });
 
-    const amountPaise = Math.round(parseFloat(invoice.totalAmount) * 100);
+    const amountPaise = invoice.totalPaise;
 
     if (!razorpay) {
       const mockOrderId = 'order_mock_' + uuidv4().replace(/-/g, '').substring(0, 16);
@@ -96,7 +96,7 @@ router.post('/:id/retry-payment', authenticate, authorize('admin'), async (req, 
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
     const updated = await prisma.invoice.update({
       where: { id: req.params.id },
-      data: { status: 'pending', paymentReference: null, upiRef: null, paidAt: null },
+      data: { status: 'sent', paymentReference: null, upiRef: null, paidAt: null },
     });
     res.json({ success: true, message: 'Invoice reset to pending. Patient can retry payment.', data: updated });
   } catch (err) {

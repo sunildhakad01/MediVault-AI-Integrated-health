@@ -55,4 +55,4 @@ const requireHospitalScope = (param = 'hospitalId', { roles = ['hospital_admin',
     }
   };
 
-module.exports = { requireHospitalScope };
+module.exports = { requireHospitalScope, memberHospitalIds };

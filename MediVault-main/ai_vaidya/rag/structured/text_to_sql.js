@@ -17,7 +17,8 @@ const { callLLM } = require('../../core/llm_client');
 let _pg = null;
 function client() {
   if (!_pg) _pg = require('pg');
-  return new _pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+  // Only the `aikosh` schema is on the search path (Phase 2); Phase 11 switches to the mv_ai_ro role.
+  return new _pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000, options: '-c search_path=aikosh' });
 }
 
 const FORBIDDEN = /\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|merge|call|do|vacuum)\b/i;
@@ -30,7 +31,7 @@ async function getSchemas() {
     const { rows } = await c.query(
       `SELECT table_name, string_agg(column_name, ', ' ORDER BY ordinal_position) AS cols
          FROM information_schema.columns
-        WHERE table_schema='public' AND table_name LIKE 'aikosh_%' AND table_name <> 'aikosh_catalog'
+        WHERE table_schema='aikosh' AND table_name LIKE 'aikosh_%' AND table_name <> 'aikosh_catalog'
         GROUP BY table_name`
     );
     return rows;

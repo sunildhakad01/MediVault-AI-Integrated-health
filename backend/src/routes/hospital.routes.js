@@ -14,6 +14,8 @@ const { submitFabric }   = require('../services/fabricQueue.service');
 const { notify, sendSMS, sendEmail, createNotification } = require('../services/notification.service');
 const { uploadMedicalDocument } = require('../services/fileUpload.service');
 const logger = require('../utils/logger.util');
+const { rupeesToPaise } = require('../platform/money/paise.ts');
+const { DEFAULT_TIME_ZONE, isCalendarDate, localDayRange, toDateOnly } = require('../platform/time/zoned.ts');
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -225,8 +227,12 @@ router.get('/:id/appointments', authenticate, memberOf, async (req, res) => {
     const { status, date } = req.query;
     const where = { hospitalId: req.params.id };
     if (status) where.status = status;
-    if (date) where.appointmentDate = date;
-    const appointments = await prisma.appointment.findMany({ where, orderBy: [{ appointmentDate: 'desc' }, { slotStart: 'asc' }], take: 100 });
+    if (date) {
+      if (!isCalendarDate(date)) return res.status(400).json({ success: false, error: 'date must be YYYY-MM-DD' });
+      const h = await prisma.hospital.findUnique({ where: { id: req.params.id }, select: { timeZone: true } });
+      where.startsAt = localDayRange(date, h?.timeZone || DEFAULT_TIME_ZONE);
+    }
+    const appointments = await prisma.appointment.findMany({ where, orderBy: { startsAt: 'desc' }, take: 100 });
     res.json({ success: true, data: appointments });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to fetch appointments' });
@@ -244,6 +250,8 @@ router.post('/:id/doctors/register', authenticate, adminOf, async (req, res) => 
     if (!fullName || !email || !phone || !medicalCouncilRegNo || !medicalCouncil || !degree || !specialization || !consultationFee || !department)
       return res.status(400).json({ success: false, error: 'Missing required fields' });
     if (!/^\+91[2-9]\d{9}$/.test(phone)) return res.status(400).json({ success: false, error: 'Invalid phone (+91XXXXXXXXXX)' });
+    const consultationFeePaise = rupeesToPaise(consultationFee);
+    if (consultationFeePaise === null) return res.status(400).json({ success: false, error: 'consultationFee must be a non-negative amount in rupees' });
 
     const [eDoc, pDoc, eUser, pUser, regNo] = await Promise.all([
       prisma.doctor.findFirst({ where: { email } }),
@@ -275,12 +283,12 @@ router.post('/:id/doctors/register', authenticate, adminOf, async (req, res) => 
     const doctor = await prisma.doctor.create({
       data: {
         userId: user.userId, fullName, email, phone,
-        gender: gender || null, dateOfBirth: dateOfBirth || null,
+        gender: gender || null, dateOfBirth: toDateOnly(dateOfBirth),
         medicalCouncilRegNo, medicalCouncil, degree, specialization,
         experienceYears: parseInt(experienceYears) || 0,
-        consultationFee: parseFloat(consultationFee),
+        consultationFeePaise,
         doctorType: 'hospital', hospitalId, department: department || null,
-        designation: designation || 'Consultant', joiningDate: joiningDate || null,
+        designation: designation || 'Consultant', joiningDate: toDateOnly(joiningDate),
         bio: bio || null, languagesSpoken: languagesSpoken || [],
         documents: documents || [], status: 'approved',
         verifiedBy: 'hospital', verifiedById: hospitalId, verifiedAt: new Date(),
@@ -308,6 +316,7 @@ router.post('/:id/invite-doctor', authenticate, adminOf, async (req, res) => {
     const { fullName, email, phone, department, designation, consultationFee, message } = req.body;
     if (!fullName || !email || !phone || !department || !designation || !consultationFee) return res.status(400).json({ success: false, error: 'fullName, email, phone, department, designation and consultationFee are required' });
     if (!/^\+91[2-9]\d{9}$/.test(phone)) return res.status(400).json({ success: false, error: 'Invalid phone (+91XXXXXXXXXX)' });
+    if (rupeesToPaise(consultationFee) === null) return res.status(400).json({ success: false, error: 'consultationFee must be a non-negative amount in rupees' });
 
     const existingDoc = await prisma.doctor.findFirst({ where: { email, hospitalId } });
     if (existingDoc) return res.status(409).json({ success: false, error: 'This doctor is already in your hospital.' });
@@ -317,7 +326,7 @@ router.post('/:id/invite-doctor', authenticate, adminOf, async (req, res) => {
     await prisma.doctorInvite.updateMany({ where: { hospitalId, email, status: 'pending' }, data: { status: 'cancelled' } });
 
     const invite = await prisma.doctorInvite.create({
-      data: { hospitalId, fullName, email, phone, department, designation, consultationFee: parseFloat(consultationFee), message: message || null, expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000) },
+      data: { hospitalId, fullName, email, phone, department, designation, consultationFeePaise: rupeesToPaise(consultationFee), message: message || null, expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000) },
     });
 
     const inviteLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/hospital/join/${invite.token}`;
@@ -437,7 +446,10 @@ router.put('/:id/doctors/:doctorId/hospital-settings', authenticate, adminOf, as
     const data = {};
     if (department     !== undefined) data.department     = department;
     if (designation    !== undefined) data.designation    = designation;
-    if (consultationFee !== undefined) data.consultationFee = parseFloat(consultationFee);
+    if (consultationFee !== undefined) {
+      data.consultationFeePaise = rupeesToPaise(consultationFee);
+      if (data.consultationFeePaise === null) return res.status(400).json({ success: false, error: 'consultationFee must be a non-negative amount in rupees' });
+    }
     const updated = await prisma.doctor.update({ where: { id: doctor.id }, data });
     res.json({ success: true, data: updated });
   } catch (err) {

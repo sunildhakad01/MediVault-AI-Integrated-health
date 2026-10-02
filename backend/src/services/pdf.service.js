@@ -201,7 +201,7 @@ const generatePrescriptionPDF = ({
         doc.roundedRect(MARGIN, y, CONTENT, 30, 5)
           .fillColor(C.amber).strokeColor(C.amberBdr).lineWidth(1).fillAndStroke();
         doc.font('Helvetica-Bold').fontSize(10).fillColor(C.amberText)
-          .text(`Follow-up Date: ${prescription.followUpDate}`, MARGIN + 10, y + 9, { width: CONTENT - 20 });
+          .text(`Follow-up Date: ${new Date(prescription.followUpDate).toLocaleDateString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' })}`, MARGIN + 10, y + 9, { width: CONTENT - 20 });
         y += 42;
       }
 

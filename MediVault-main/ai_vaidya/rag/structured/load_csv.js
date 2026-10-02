@@ -56,7 +56,8 @@ async function loadCsv(file, explicitTable) {
   const cols = header.map(h => { seen[h] = (seen[h] || 0) + 1; return seen[h] > 1 ? `${h}_${seen[h]}` : h; });
   const table = tableNameFrom(file, explicitTable);
 
-  const client = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 });
+  // AIKosh tables live in the `aikosh` schema (Phase 2); unqualified names resolve there.
+  const client = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000, options: '-c search_path=aikosh' });
   await client.connect();
   try {
     await client.query(`DROP TABLE IF EXISTS ${table}`);

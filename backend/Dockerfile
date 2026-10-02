@@ -17,7 +17,8 @@ FROM deps AS dev
 COPY backend backend
 RUN npx --workspace backend prisma generate
 WORKDIR /repo/backend
-CMD ["npm", "run", "dev"]
+# The schema is bind-mounted in dev; regenerate the client so it always matches.
+CMD ["sh", "-c", "npx prisma generate && npm run dev"]
 
 FROM deps AS build
 COPY backend backend

@@ -2,6 +2,11 @@ const router = require('express').Router();
 const prisma  = require('../config/prisma');
 const { authenticate } = require('../middlewares/auth.middleware');
 const logger = require('../utils/logger.util');
+const {
+  DEFAULT_TIME_ZONE, hhmmToMinutes, isCalendarDate, localDayRange, minutesToHhmm, toDateOnly, zonedToInstant, instantToZoned,
+} = require('../platform/time/zoned.ts');
+
+const ACTIVE_STATUSES = ['scheduled', 'confirmed', 'walk_in'];
 
 // GET /api/availability/:doctorId
 router.get('/:doctorId', async (req, res) => {
@@ -12,31 +17,43 @@ router.get('/:doctorId', async (req, res) => {
     ]);
     res.json({ success: true, data: { schedule, leaves } });
   } catch (err) {
+    logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to fetch availability' });
   }
 });
 
-// PUT /api/availability/:doctorId
+// PUT /api/availability/:doctorId — replaces the weekly schedule atomically
 router.put('/:doctorId', authenticate, async (req, res) => {
   try {
     const { doctorId } = req.params;
-    const { schedule } = req.body;
+    const schedule = Array.isArray(req.body.schedule) ? req.body.schedule : [];
     const doctor = await prisma.doctor.findUnique({ where: { id: doctorId } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
     if (doctor.userId !== req.user.userId) return res.status(403).json({ success: false, error: 'Forbidden' });
 
-    await prisma.doctorAvailability.deleteMany({ where: { doctorId } });
-    if (schedule?.length) {
-      await prisma.doctorAvailability.createMany({
-        data: schedule.map(s => ({
-          doctorId, dayOfWeek: s.dayOfWeek, isActive: s.isActive !== false,
-          startTime: s.startTime, endTime: s.endTime,
-          slotDurationMinutes: s.slotDurationMinutes || 30,
-          maxPatients: s.maxPatients || 20,
-        })),
-      });
+    // Validate everything before touching the stored schedule.
+    if (schedule.length > 7) return res.status(400).json({ success: false, error: 'At most one entry per weekday' });
+    const rows = [];
+    for (const s of schedule) {
+      const startMinute = hhmmToMinutes(s.startTime);
+      const endMinute = hhmmToMinutes(s.endTime);
+      const dur = Number(s.slotDurationMinutes || 30);
+      const max = Number(s.maxPatients || 20);
+      if (!Number.isInteger(s.dayOfWeek) || s.dayOfWeek < 0 || s.dayOfWeek > 6 || startMinute === null || endMinute === null
+          || endMinute <= startMinute || !Number.isInteger(dur) || dur < 5 || dur > 240 || !Number.isInteger(max) || max < 1) {
+        return res.status(400).json({ success: false, error: 'Each entry needs dayOfWeek 0-6, HH:MM start before end, 5-240 min slots' });
+      }
+      rows.push({ doctorId, dayOfWeek: s.dayOfWeek, isActive: s.isActive !== false, startMinute, endMinute, slotDurationMinutes: dur, maxPatients: max });
     }
-    const updated = await prisma.doctorAvailability.findMany({ where: { doctorId }, orderBy: { dayOfWeek: 'asc' } });
+    if (new Set(rows.map((r) => r.dayOfWeek)).size !== rows.length) {
+      return res.status(400).json({ success: false, error: 'Duplicate weekday in schedule' });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.doctorAvailability.deleteMany({ where: { doctorId } });
+      if (rows.length) await tx.doctorAvailability.createMany({ data: rows });
+      return tx.doctorAvailability.findMany({ where: { doctorId }, orderBy: { dayOfWeek: 'asc' } });
+    });
     res.json({ success: true, data: updated, message: 'Schedule saved' });
   } catch (err) {
     logger.error(err);
@@ -48,12 +65,15 @@ router.put('/:doctorId', authenticate, async (req, res) => {
 router.post('/:doctorId/leave', authenticate, async (req, res) => {
   try {
     const { leaveDate, reason } = req.body;
-    if (!leaveDate) return res.status(400).json({ success: false, error: 'leaveDate is required' });
+    const day = toDateOnly(leaveDate);
+    if (!day) return res.status(400).json({ success: false, error: 'leaveDate must be YYYY-MM-DD' });
     const doctor = await prisma.doctor.findUnique({ where: { id: req.params.doctorId } });
     if (!doctor || doctor.userId !== req.user.userId) return res.status(403).json({ success: false, error: 'Forbidden' });
-    const leave = await prisma.doctorLeave.create({ data: { doctorId: req.params.doctorId, leaveDate, reason } });
+    const leave = await prisma.doctorLeave.create({ data: { doctorId: req.params.doctorId, leaveDate: day, reason } });
     res.status(201).json({ success: true, data: leave });
   } catch (err) {
+    if (err.code === 'P2002') return res.status(409).json({ success: false, error: 'Leave already recorded for that date' });
+    logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to add leave' });
   }
 });
@@ -61,38 +81,49 @@ router.post('/:doctorId/leave', authenticate, async (req, res) => {
 // DELETE /api/availability/:doctorId/leave/:leaveId
 router.delete('/:doctorId/leave/:leaveId', authenticate, async (req, res) => {
   try {
+    const doctor = await prisma.doctor.findUnique({ where: { id: req.params.doctorId } });
+    if (!doctor || doctor.userId !== req.user.userId) return res.status(403).json({ success: false, error: 'Forbidden' });
     await prisma.doctorLeave.deleteMany({ where: { id: req.params.leaveId, doctorId: req.params.doctorId } });
     res.json({ success: true, message: 'Leave removed' });
   } catch (err) {
+    logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to remove leave' });
   }
 });
 
-// GET /api/availability/:doctorId/slots?date=YYYY-MM-DD
+// GET /api/availability/:doctorId/slots?date=YYYY-MM-DD — free slots in the hospital's time zone
 router.get('/:doctorId/slots', async (req, res) => {
   try {
     const { date } = req.query;
-    if (!date) return res.status(400).json({ success: false, error: 'date query param required' });
-    const dayOfWeek = new Date(date).getDay();
-    const onLeave = await prisma.doctorLeave.findFirst({ where: { doctorId: req.params.doctorId, leaveDate: date } });
+    if (!isCalendarDate(date)) return res.status(400).json({ success: false, error: 'date query param must be YYYY-MM-DD' });
+    const doctor = await prisma.doctor.findUnique({
+      where: { id: req.params.doctorId }, select: { id: true, hospital: { select: { timeZone: true } } },
+    });
+    if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
+    const tz = doctor.hospital?.timeZone || DEFAULT_TIME_ZONE;
+
+    const onLeave = await prisma.doctorLeave.findFirst({ where: { doctorId: doctor.id, leaveDate: toDateOnly(date) } });
     if (onLeave) return res.json({ success: true, data: [], message: 'Doctor on leave' });
-    const daySchedule = await prisma.doctorAvailability.findFirst({ where: { doctorId: req.params.doctorId, dayOfWeek, isActive: true } });
+    const dayOfWeek = new Date(`${date}T00:00:00.000Z`).getUTCDay();
+    const daySchedule = await prisma.doctorAvailability.findFirst({ where: { doctorId: doctor.id, dayOfWeek, isActive: true } });
     if (!daySchedule) return res.json({ success: true, data: [], message: 'Not available' });
+
+    const booked = await prisma.appointment.findMany({
+      where: { doctorId: doctor.id, status: { in: ACTIVE_STATUSES }, deletedAt: null, startsAt: localDayRange(date, tz) },
+      select: { startsAt: true },
+    });
+    const taken = new Set(booked.map((a) => instantToZoned(a.startsAt, tz).minutes));
+    const now = Date.now();
+
     const slots = [];
-    const [startH, startM] = daySchedule.startTime.split(':').map(Number);
-    const [endH, endM] = daySchedule.endTime.split(':').map(Number);
-    let current = startH * 60 + startM;
-    const end  = endH * 60 + endM;
-    const dur  = daySchedule.slotDurationMinutes;
-    while (current + dur <= end) {
-      const h = Math.floor(current / 60); const m = current % 60;
-      const slotStart = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
-      const slotEnd   = `${String(Math.floor((current+dur)/60)).padStart(2,'0')}:${String((current+dur)%60).padStart(2,'0')}`;
-      slots.push({ slotStart, slotEnd });
-      current += dur;
+    const dur = daySchedule.slotDurationMinutes;
+    for (let m = daySchedule.startMinute; m + dur <= daySchedule.endMinute; m += dur) {
+      if (taken.has(m) || zonedToInstant(date, m, tz).getTime() <= now) continue;
+      slots.push({ slotStart: minutesToHhmm(m), slotEnd: minutesToHhmm(m + dur) });
     }
     res.json({ success: true, data: slots });
   } catch (err) {
+    logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to fetch slots' });
   }
 });

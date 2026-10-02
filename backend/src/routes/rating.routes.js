@@ -26,7 +26,7 @@ router.post('/', authenticate, authorize('patient'), async (req, res) => {
     const rating = await prisma.$transaction(async (tx) => {
       const created = await tx.rating.create({
         data: {
-          patientId: me.id, doctorId: appointment.doctorId, appointmentId,
+          patientId: me.id, doctorId: appointment.doctorId, appointmentId, hospitalId: appointment.hospitalId,
           stars: starsNum, review: review ? String(review).slice(0, 2000) : null,
         },
       });

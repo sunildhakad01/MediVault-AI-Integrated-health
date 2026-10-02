@@ -1,10 +1,14 @@
 const router = require('express').Router();
 const prisma = require('../config/prisma');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
 const logger = require('../utils/logger.util');
 
 const CLAIM_STATUSES = ['draft', 'submitted', 'in_review', 'approved', 'partially_approved', 'rejected', 'settled'];
-const hospitalScope = authorize('hospital_admin', 'admin', 'staff');
+const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
+const { rupeesToPaise } = require('../platform/money/paise.ts');
+
+// Tenant-bound: only staff/admins of :hospitalId (was role-only, N-17).
+const hospitalScope = requireHospitalScope('hospitalId', { roles: ['hospital_admin', 'staff'] });
 
 // ── Insurance / TPA claims ────────────────────────────────────────────────────
 
@@ -25,14 +29,15 @@ router.get('/claims/:hospitalId', authenticate, hospitalScope, async (req, res) 
 router.post('/claims/:hospitalId', authenticate, hospitalScope, async (req, res) => {
   try {
     const { tpaName, policyNumber, claimAmount, patientId, invoiceId, remarks } = req.body;
-    if (!tpaName || !policyNumber || !claimAmount || claimAmount <= 0)
+    const claimAmountPaise = rupeesToPaise(claimAmount);
+    if (!tpaName || !policyNumber || !claimAmountPaise)
       return res.status(400).json({ success: false, error: 'tpaName, policyNumber and a positive claimAmount are required' });
 
     const claim = await prisma.insuranceClaim.create({
       data: {
         hospitalId: req.params.hospitalId,
         tpaName: String(tpaName).slice(0, 120), policyNumber: String(policyNumber).slice(0, 60),
-        claimAmount: parseFloat(claimAmount),
+        claimAmountPaise,
         patientId: patientId || null, invoiceId: invoiceId || null,
         remarks: remarks ? String(remarks).slice(0, 1000) : null,
       },
@@ -62,7 +67,10 @@ router.put('/claims/:hospitalId/:id', authenticate, hospitalScope, async (req, r
       if (status === 'submitted' && !claim.submittedAt) data.submittedAt = new Date();
       if (status === 'settled') data.settledAt = new Date();
     }
-    if (approvedAmount !== undefined) data.approvedAmount = parseFloat(approvedAmount);
+    if (approvedAmount !== undefined) {
+      data.approvedAmountPaise = rupeesToPaise(approvedAmount);
+      if (data.approvedAmountPaise === null) return res.status(400).json({ success: false, error: 'approvedAmount must be a non-negative amount' });
+    }
     if (remarks !== undefined) data.remarks = String(remarks).slice(0, 1000);
 
     const updated = await prisma.insuranceClaim.update({ where: { id: claim.id }, data });
@@ -79,7 +87,7 @@ router.put('/claims/:hospitalId/:id', authenticate, hospitalScope, async (req, r
 router.get('/pharmacy/:hospitalId', authenticate, hospitalScope, async (req, res) => {
   try {
     const items = await prisma.pharmacyItem.findMany({
-      where: { hospitalId: req.params.hospitalId }, orderBy: { name: 'asc' }, take: 500,
+      where: { hospitalId: req.params.hospitalId, deletedAt: null }, orderBy: { name: 'asc' }, take: 500,
     });
     const data = items.map((i) => ({
       ...i,
@@ -106,7 +114,7 @@ router.post('/pharmacy/:hospitalId', authenticate, hospitalScope, async (req, re
         expiryDate: expiryDate ? new Date(expiryDate) : null,
         quantity: parseInt(quantity) || 0,
         reorderLevel: parseInt(reorderLevel) || 10,
-        unitPrice: parseFloat(unitPrice) || 0,
+        unitPricePaise: rupeesToPaise(unitPrice ?? 0) ?? 0,
       },
     });
     res.status(201).json({ success: true, data: item });
@@ -123,12 +131,15 @@ router.put('/pharmacy/:hospitalId/:id', authenticate, hospitalScope, async (req,
     if (!item || item.hospitalId !== req.params.hospitalId)
       return res.status(404).json({ success: false, error: 'Item not found' });
 
-    const allowed = ['name', 'category', 'batchNumber', 'quantity', 'reorderLevel', 'unitPrice'];
+    const allowed = ['name', 'category', 'batchNumber', 'quantity', 'reorderLevel'];
     const data = {};
     for (const f of allowed) if (req.body[f] !== undefined) data[f] = req.body[f];
     if (data.quantity !== undefined) data.quantity = parseInt(data.quantity) || 0;
     if (data.reorderLevel !== undefined) data.reorderLevel = parseInt(data.reorderLevel) || 0;
-    if (data.unitPrice !== undefined) data.unitPrice = parseFloat(data.unitPrice) || 0;
+    if (req.body.unitPrice !== undefined) {
+      data.unitPricePaise = rupeesToPaise(req.body.unitPrice);
+      if (data.unitPricePaise === null) return res.status(400).json({ success: false, error: 'unitPrice must be a non-negative amount' });
+    }
     if (req.body.expiryDate !== undefined) data.expiryDate = req.body.expiryDate ? new Date(req.body.expiryDate) : null;
 
     const updated = await prisma.pharmacyItem.update({ where: { id: item.id }, data });
@@ -145,7 +156,11 @@ router.delete('/pharmacy/:hospitalId/:id', authenticate, hospitalScope, async (r
     const item = await prisma.pharmacyItem.findUnique({ where: { id: req.params.id } });
     if (!item || item.hospitalId !== req.params.hospitalId)
       return res.status(404).json({ success: false, error: 'Item not found' });
-    await prisma.pharmacyItem.delete({ where: { id: item.id } });
+    // Inventory history is kept (stock reconciliation): soft delete only.
+    await prisma.pharmacyItem.update({
+      where: { id: item.id },
+      data: { deletedAt: new Date(), deletedBy: req.user.userId, deleteReason: String(req.body?.reason || 'Removed from inventory').slice(0, 500), version: { increment: 1 } },
+    });
     res.json({ success: true, message: 'Item removed' });
   } catch (err) {
     logger.error(err);
