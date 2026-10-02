@@ -1,0 +1,48 @@
+PASS tests/launch.security.test.js
+    √ are issued with a jti and 15-minute expiry (7 ms)
+    √ authenticate rejects a blacklisted (logged-out) token (3 ms)
+    √ authenticate accepts a valid, non-revoked token
+    √ blocks a role not in the allow-list
+    √ allows a listed role
+    √ patient can access their own records (1 ms)
+    √ patient cannot access another patient's records
+    √ doctor without consent is blocked with CONSENT_REQUIRED
+    √ doctor with active consent is allowed and consent attached (1 ms)
+    √ fails CLOSED when the consent lookup errors (2 ms)
+    √ skips items still inside their backoff window
+    √ retries items whose backoff has elapsed and completes on success (1 ms)
+    √ marks failed and alerts admins after the 5th failure (64 ms)
+PASS tests/phase0.containment.test.js
+    √ set-pin with userType=admin → 400 (42 ms)
+    √ set-pin with userType=hospital_admin → 400 (6 ms)
+    √ set-pin with userType=hospital → 400 (4 ms)
+    √ set-pin with userType=pharmacy → 400 (3 ms)
+    √ set-pin with userType=doctor → 400 (3 ms)
+    √ forged header alone on an admin route → 401 (3 ms)
+    √ forged header on /admin/stats (was unauthenticated) → 401 (2 ms)
+    √ forged header with a non-admin token → 403 (6 ms)
+    √ announcement POST requires a real admin (3 ms)
+    √ anonymous get /api/beds/H1/wards → 401 (3 ms)
+    √ anonymous put /api/beds/H1/beds/B1/discharge → 401 (2 ms)
+    √ anonymous get /api/hospital/staff/H1 → 401 (2 ms)
+    √ anonymous put /api/hospital/H1/doctors/D1/verify → 401 (2 ms)
+    √ anonymous get /api/hospital/H1/appointments → 401 (2 ms)
+    √ anonymous get /api/hospital/H1/compliance → 401 (2 ms)
+    √ anonymous post /api/config/specializations → 401 (1 ms)
+    √ anonymous put /api/config/system → 401 (2 ms)
+    √ anonymous get /api/invoices/admin/revenue → 401 (2 ms)
+    √ patient token on a hospital route → 403 (2 ms)
+    √ admin of hospital A asking for hospital B → 404 (existence not leaked) (2 ms)
+    √ admin of hospital A reaches hospital A once approved (2 ms)
+    √ pending hospital admin cannot manage beds (2 ms)
+    √ reference-data reads stay public (2 ms)
+    √ anonymous patient profile creation → 401 (1 ms)
+    √ body userId is ignored; the token user is used (2 ms)
+    √ a patient account cannot create a doctor profile (2 ms)
+    √ registration OTP issuance writes nothing containing the OTP to stdout or the logger (26 ms)
+    √ missing JWT_SECRET is reported
+    √ the old hardcoded fallback is rejected (1 ms)
+    √ the old compose DB password is rejected
+    √ server.js refuses to boot with JWT_SECRET unset (64 ms)
+Test Suites: 2 passed, 2 total
+Tests:       44 passed, 44 total

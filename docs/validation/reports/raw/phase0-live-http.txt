@@ -1,0 +1,8 @@
+health: {"status":"ok","version":"2.0.0"}
+admin/stats + forged x-admin-session: 401
+admin/hospitals + forged x-admin-session: 401
+set-pin userType=admin: 400
+anon GET /beds/:id/wards: 401
+anon PUT /hospital/:id/resubmit: 401
+register/initiate email: {"success":true,"message":"OTP sent to email","sessionId":"reg_401eb3c639a9df7e0
+OTP delivered to Mailpit; occurrences of OTP in api-server logs: 0; recipient address in logs: 0
