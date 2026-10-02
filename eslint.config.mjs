@@ -1,0 +1,76 @@
+// ESLint flat config for the whole monorepo.
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import globals from 'globals';
+import security from 'eslint-plugin-security';
+import react from 'eslint-plugin-react';
+import reactHooks from 'eslint-plugin-react-hooks';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
+import next from '@next/eslint-plugin-next';
+
+const FRONTEND = 'MediVault-main/{pages,components,context,hooks,utils,lib,config,src,ai_vaidya/ui}/**/*.{js,jsx,ts,tsx}';
+
+export default tseslint.config(
+  {
+    ignores: [
+      '**/node_modules/**', '**/.next/**', '**/coverage/**', 'fabric/**', 'archive/**', 'docs/**',
+      'MediVault-main/public/**', 'MediVault-main/ai_vaidya/vector_store/**',
+      'MediVault-main/ai_vaidya/rag/knowledge_base/**/*.json', 'MediVault-main/ai_vaidya/services/**',
+      'backend/prisma/migrations/**', '**/*.min.js',
+    ],
+  },
+  js.configs.recommended,
+  security.configs.recommended,
+  {
+    rules: {
+      // Brief §2.10: errors are never swallowed.
+      'no-empty': ['error', { allowEmptyCatch: false }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
+      // Flags every obj[key]; the typed policy engine replaces this concern.
+      'security/detect-object-injection': 'off',
+    },
+  },
+  {
+    files: ['backend/**/*.js', 'MediVault-main/ai_vaidya/**/*.js', 'scripts/**/*.{js,mjs}', '*.{js,mjs,cjs}', 'MediVault-main/*.js'],
+    languageOptions: { globals: { ...globals.node }, sourceType: 'commonjs' },
+  },
+  { files: ['**/*.mjs'], languageOptions: { sourceType: 'module' } },
+  {
+    files: ['backend/tests/**/*.test.js'],
+    languageOptions: { sourceType: 'module', globals: { ...globals.node } },
+  },
+  {
+    files: [FRONTEND],
+    languageOptions: {
+      sourceType: 'module',
+      globals: { ...globals.browser, ...globals.node },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    settings: { react: { version: 'detect' }, next: { rootDir: 'MediVault-main' } },
+    plugins: { react, 'react-hooks': reactHooks, 'jsx-a11y': jsxA11y, '@next/next': next },
+    rules: {
+      ...react.configs.recommended.rules,
+      ...react.configs['jsx-runtime'].rules,
+      ...reactHooks.configs.recommended.rules,
+      ...jsxA11y.flatConfigs.recommended.rules,
+      ...next.configs.recommended.rules,
+      'react/prop-types': 'off',
+    },
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [tseslint.configs.strict],
+  },
+  // Every rule is an error: legacy violations live in eslint-suppressions.json
+  // (a ratchet — new violations fail, `npm run lint:prune` drops fixed ones).
+  {
+    rules: {
+      ...Object.fromEntries(Object.keys(security.configs.recommended.rules).map((r) => [r, 'error'])),
+      'security/detect-object-injection': 'off',
+    },
+  },
+  {
+    files: [FRONTEND],
+    rules: { 'react-hooks/exhaustive-deps': 'error', '@next/next/no-img-element': 'error' },
+  },
+);

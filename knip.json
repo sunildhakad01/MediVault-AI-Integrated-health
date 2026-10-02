@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/**/*.{js,mjs}"],
+      "project": ["scripts/**/*.{js,mjs}"]
+    },
+    "backend": {
+      "entry": ["server.js", "prisma/seed.js", "scripts/*.js", "tests/**/*.test.js"],
+      "project": ["**/*.js"]
+    },
+    "MediVault-main": {
+      "entry": ["pages/**/*.{js,jsx,ts,tsx}", "ai_vaidya/scripts/**/*.js", "ai_vaidya/rag/**/*.js", "ai_vaidya/tests/**/*.js"],
+      "project": ["**/*.{js,jsx,ts,tsx}"],
+      "ignore": ["ai_vaidya/vector_store/**", "ai_vaidya/services/**"]
+    }
+  }
+}

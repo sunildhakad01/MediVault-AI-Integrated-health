@@ -2,56 +2,61 @@
  * Launch-readiness security tests. All external services (Postgres, Redis,
  * Fabric) are mocked — these verify the LOGIC of the security controls.
  */
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { mockModule, load } = require('./helpers/cjsMock');
 process.env.JWT_SECRET = 'unit-test-secret-0123456789abcdef0123456789';
 process.env.JWT_EXPIRES_IN = '15m';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 const mockRedisStore = new Map();
-jest.mock('../src/config/redis', () => ({
+mockModule('src/config/redis', ({
   getRedisClient: () => ({
-    set: jest.fn(async (k, v) => { mockRedisStore.set(k, v); }),
-    get: jest.fn(async (k) => mockRedisStore.get(k) ?? null),
-    incr: jest.fn(async () => 1),
-    expire: jest.fn(async () => 1),
+    set: vi.fn(async (k, v) => { mockRedisStore.set(k, v); }),
+    get: vi.fn(async (k) => mockRedisStore.get(k) ?? null),
+    incr: vi.fn(async () => 1),
+    expire: vi.fn(async () => 1),
   }),
 }));
 
 const mockPrisma = {
-  patient: { findFirst: jest.fn() },
-  doctor: { findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
-  consent: { findFirst: jest.fn(), findMany: jest.fn(), upsert: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
-  invoice: { findUnique: jest.fn(), update: jest.fn() },
-  user: { findFirst: jest.fn(), findMany: jest.fn() },
-  fabricPendingQueue: { create: jest.fn(), findMany: jest.fn(), update: jest.fn() },
-  appointment: { findUnique: jest.fn() },
-  rating: { findUnique: jest.fn(), aggregate: jest.fn() },
-  $transaction: jest.fn(),
+  patient: { findFirst: vi.fn() },
+  doctor: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  consent: { findFirst: vi.fn(), findMany: vi.fn(), upsert: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  invoice: { findUnique: vi.fn(), update: vi.fn() },
+  user: { findFirst: vi.fn(), findMany: vi.fn() },
+  fabricPendingQueue: { create: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+  appointment: { findUnique: vi.fn() },
+  rating: { findUnique: vi.fn(), aggregate: vi.fn() },
+  $transaction: vi.fn(),
 };
-jest.mock('../src/config/prisma', () => mockPrisma);
-jest.mock('../src/config/fabric', () => ({
-  submitTransaction: jest.fn(),
-  submitTransactionTo: jest.fn(),
-  registerUser: jest.fn(),
-  enrollUser: jest.fn(),
+mockModule('src/config/prisma', mockPrisma);
+mockModule('src/config/fabric', ({
+  submitTransaction: vi.fn(),
+  submitTransactionTo: vi.fn(),
+  registerUser: vi.fn(),
+  enrollUser: vi.fn(),
 }));
 
-const { generateToken } = require('../src/utils/jwt.util');
-const { blacklistToken, isTokenBlacklisted } = require('../src/utils/tokenBlacklist.util');
-const { authenticate, authorize } = require('../src/middlewares/auth.middleware');
-const { requireConsent } = require('../src/middlewares/consent.middleware');
+const { generateToken } = load('src/utils/jwt.util');
+const { blacklistToken, isTokenBlacklisted } = load('src/utils/tokenBlacklist.util');
+const { authenticate, authorize } = load('src/middlewares/auth.middleware');
+const { requireConsent } = load('src/middlewares/consent.middleware');
 
 const jwt = require('jsonwebtoken');
 
 const mockRes = () => {
   const res = {};
-  res.status = jest.fn(() => res);
-  res.json = jest.fn(() => res);
+  res.status = vi.fn(() => res);
+  res.json = vi.fn(() => res);
   return res;
 };
 
 beforeEach(() => {
   mockRedisStore.clear();
-  jest.clearAllMocks();
+  vi.clearAllMocks();
 });
 
 // ── JWT + revocation ─────────────────────────────────────────────────────────
@@ -72,7 +77,7 @@ describe('JWT access tokens', () => {
 
     const req = { headers: { authorization: `Bearer ${token}` } };
     const res = mockRes();
-    const next = jest.fn();
+    const next = vi.fn();
     await authenticate(req, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);
@@ -85,7 +90,7 @@ describe('JWT access tokens', () => {
     const token = generateToken({ userId: 'U1', userType: 'patient' });
     const req = { headers: { authorization: `Bearer ${token}` } };
     const res = mockRes();
-    const next = jest.fn();
+    const next = vi.fn();
     await authenticate(req, res, next);
     expect(next).toHaveBeenCalled();
     expect(req.user.userId).toBe('U1');
@@ -95,7 +100,7 @@ describe('JWT access tokens', () => {
 describe('RBAC authorize', () => {
   test('blocks a role not in the allow-list', () => {
     const res = mockRes();
-    const next = jest.fn();
+    const next = vi.fn();
     authorize('admin')({ user: { userType: 'patient' } }, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(403);
@@ -103,7 +108,7 @@ describe('RBAC authorize', () => {
 
   test('allows a listed role', () => {
     const res = mockRes();
-    const next = jest.fn();
+    const next = vi.fn();
     authorize('admin', 'doctor')({ user: { userType: 'doctor' } }, res, next);
     expect(next).toHaveBeenCalled();
   });
@@ -118,7 +123,7 @@ describe('requireConsent middleware', () => {
     mockPrisma.patient.findFirst.mockResolvedValue({ id: 'P1', uniquePatientId: 'PAT-X' });
     const req = { user: { userType: 'patient', userId: 'U1' }, params: { patientId: 'P1' }, body: {}, query: {} };
     const res = mockRes();
-    const next = jest.fn();
+    const next = vi.fn();
     await gate(req, res, next);
     expect(next).toHaveBeenCalled();
   });
@@ -127,7 +132,7 @@ describe('requireConsent middleware', () => {
     mockPrisma.patient.findFirst.mockResolvedValue({ id: 'P1', uniquePatientId: 'PAT-X' });
     const req = { user: { userType: 'patient', userId: 'U1' }, params: { patientId: 'P-OTHER' }, body: {}, query: {} };
     const res = mockRes();
-    const next = jest.fn();
+    const next = vi.fn();
     await gate(req, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(403);
@@ -138,7 +143,7 @@ describe('requireConsent middleware', () => {
     mockPrisma.consent.findFirst.mockResolvedValue(null);
     const req = { user: { userType: 'doctor', userId: 'UD1' }, params: { patientId: 'P1' }, body: {}, query: {} };
     const res = mockRes();
-    const next = jest.fn();
+    const next = vi.fn();
     await gate(req, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(403);
@@ -150,7 +155,7 @@ describe('requireConsent middleware', () => {
     mockPrisma.consent.findFirst.mockResolvedValue({ id: 'C1', status: 'active' });
     const req = { user: { userType: 'doctor', userId: 'UD1' }, params: { patientId: 'P1' }, body: {}, query: {} };
     const res = mockRes();
-    const next = jest.fn();
+    const next = vi.fn();
     await gate(req, res, next);
     expect(next).toHaveBeenCalled();
     expect(req.consent).toEqual({ id: 'C1', status: 'active' });
@@ -160,7 +165,7 @@ describe('requireConsent middleware', () => {
     mockPrisma.doctor.findFirst.mockRejectedValue(new Error('db down'));
     const req = { user: { userType: 'doctor', userId: 'UD1' }, params: { patientId: 'P1' }, body: {}, query: {} };
     const res = mockRes();
-    const next = jest.fn();
+    const next = vi.fn();
     await gate(req, res, next);
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(500);
@@ -170,8 +175,8 @@ describe('requireConsent middleware', () => {
 // ── Fabric pending queue backoff ─────────────────────────────────────────────
 
 describe('Fabric queue retry with backoff', () => {
-  const { retryPending } = require('../src/services/fabricQueue.service');
-  const { submitTransactionTo: submitTransaction } = require('../src/config/fabric');
+  const { retryPending } = load('src/services/fabricQueue.service');
+  const { submitTransactionTo: submitTransaction } = load('src/config/fabric');
 
   test('skips items still inside their backoff window', async () => {
     mockPrisma.fabricPendingQueue.findMany.mockResolvedValue([

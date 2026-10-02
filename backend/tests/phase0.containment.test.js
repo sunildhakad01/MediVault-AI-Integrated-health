@@ -2,6 +2,11 @@
  * Phase 0 containment — gate tests (brief §6 Phase 0, Gate 0).
  * External services are mocked; these drive the real Express app over HTTP.
  */
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { mockModule, load } = require('./helpers/cjsMock');
 process.env.JWT_SECRET = 'unit-test-secret-0123456789abcdef0123456789';
 process.env.JWT_EXPIRES_IN = '15m';
 
@@ -9,36 +14,36 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-jest.mock('../src/config/redis', () => ({
-  getRedisClient: () => ({ get: jest.fn(async () => null), set: jest.fn(), incr: jest.fn(async () => 1), expire: jest.fn() }),
+mockModule('src/config/redis', ({
+  getRedisClient: () => ({ get: vi.fn(async () => null), set: vi.fn(), incr: vi.fn(async () => 1), expire: vi.fn() }),
 }));
 
 const mockPrisma = {
-  hospital: { findMany: jest.fn(), findUnique: jest.fn() },
-  doctor: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn() },
-  hospitalStaff: { findMany: jest.fn() },
-  patient: { findFirst: jest.fn(), create: jest.fn() },
-  ward: { findMany: jest.fn() },
-  user: { findFirst: jest.fn(), findMany: jest.fn(async () => []) },
-  otpLog: { count: jest.fn(async () => 0), create: jest.fn() },
-  specialization: { count: jest.fn(async () => 1), findMany: jest.fn(async () => []) },
-  systemConfig: { findUnique: jest.fn(async () => ({})) },
+  hospital: { findMany: vi.fn(), findUnique: vi.fn() },
+  doctor: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+  hospitalStaff: { findMany: vi.fn() },
+  patient: { findFirst: vi.fn(), create: vi.fn() },
+  ward: { findMany: vi.fn() },
+  user: { findFirst: vi.fn(), findMany: vi.fn(async () => []) },
+  otpLog: { count: vi.fn(async () => 0), create: vi.fn() },
+  specialization: { count: vi.fn(async () => 1), findMany: vi.fn(async () => []) },
+  systemConfig: { findUnique: vi.fn(async () => ({})) },
 };
-jest.mock('../src/config/prisma', () => mockPrisma);
-jest.mock('../src/config/fabric', () => ({
-  submitTransaction: jest.fn(), submitTransactionTo: jest.fn(), registerUser: jest.fn(), enrollUser: jest.fn(),
+mockModule('src/config/prisma', mockPrisma);
+mockModule('src/config/fabric', ({
+  submitTransaction: vi.fn(), submitTransactionTo: vi.fn(), registerUser: vi.fn(), enrollUser: vi.fn(),
 }));
-jest.mock('../src/services/email.service', () => ({ sendOTPEmail: jest.fn(async () => {}) }));
+mockModule('src/services/email.service', ({ sendOTPEmail: vi.fn(async () => {}) }));
 
 const request = require('supertest');
-const app = require('../src/app');
-const { generateToken } = require('../src/utils/jwt.util');
-const { findSecretProblems } = require('../src/config/secrets');
+const app = load('src/app');
+const { generateToken } = load('src/utils/jwt.util');
+const { findSecretProblems } = load('src/config/secrets');
 
 const bearer = (claims) => `Bearer ${generateToken(claims)}`;
 const forgedAdminSession = Buffer.from(JSON.stringify({ role: 'admin', email: 'x@y.z' })).toString('base64');
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => vi.clearAllMocks());
 
 describe('B-01 public registration creates patients only', () => {
   test.each(['admin', 'hospital_admin', 'hospital', 'pharmacy', 'doctor'])('set-pin with userType=%s → 400', async (userType) => {
@@ -144,13 +149,13 @@ describe('N-01 profile registration binds to the authenticated user', () => {
 
 describe('B-11 / D-10 OTPs never reach logs', () => {
   test('registration OTP issuance writes nothing containing the OTP to stdout or the logger', async () => {
-    const logger = require('../src/utils/logger.util');
+    const logger = load('src/utils/logger.util');
     const logged = [];
     const spies = [
-      jest.spyOn(console, 'log').mockImplementation((...a) => logged.push(a.join(' '))),
-      ...['info', 'warn', 'error', 'debug'].map((lvl) => jest.spyOn(logger, lvl).mockImplementation((...a) => { logged.push(a.join(' ')); return logger; })),
+      vi.spyOn(console, 'log').mockImplementation((...a) => logged.push(a.join(' '))),
+      ...['info', 'warn', 'error', 'debug'].map((lvl) => vi.spyOn(logger, lvl).mockImplementation((...a) => { logged.push(a.join(' ')); return logger; })),
     ];
-    const { sendOTPEmail } = require('../src/services/email.service');
+    const { sendOTPEmail } = load('src/services/email.service');
     const res = await request(app).post('/api/auth/register/initiate').send({ contactMethod: 'email', contactValue: 'new@example.org' });
     spies.forEach((s) => s.mockRestore());
     expect(res.status).toBeLessThan(300);

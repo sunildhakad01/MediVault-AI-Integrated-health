@@ -1,0 +1,11 @@
+node_modules
+.next
+coverage
+package-lock.json
+fabric
+archive
+docs/agent
+MediVault-main/ai_vaidya/vector_store
+MediVault-main/ai_vaidya/rag/knowledge_base
+MediVault-main/public
+backend/prisma/migrations

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Blocks commits that stage a secret. Enabled with: git config core.hooksPath .githooks
+# Blocks commits that stage a secret. Run by .husky/pre-commit.
 # Uses a local gitleaks binary when present, otherwise the Docker image.
 set -e
 if command -v gitleaks >/dev/null 2>&1; then
