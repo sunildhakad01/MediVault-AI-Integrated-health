@@ -62,7 +62,8 @@ router.post('/', authenticate, async (req, res) => {
         const up = await uploadMedicalDocument(buffer, `${id}-handwritten.${m[1]}`, `image/${m[1]}`, { type: 'handwritten_prescription', prescriptionId: id });
         handwrittenCid = up.cid; handwrittenUrl = up.url;
       } catch (upErr) {
-        logger.error(`Handwritten Rx IPFS upload failed: ${upErr.message}`);
+        logger.error(`Handwritten Rx upload failed: ${upErr.message}`);
+        if (upErr.code === 'UPLOAD_UNAVAILABLE') return res.status(503).json({ success: false, code: upErr.code, error: 'Handwritten prescriptions are temporarily unavailable. Use typed mode.' });
         return res.status(502).json({ success: false, error: 'Failed to store handwritten prescription. Try again or use typed mode.' });
       }
     }

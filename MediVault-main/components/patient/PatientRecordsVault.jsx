@@ -3,6 +3,10 @@ import apiClient from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiUpload, FiFile, FiShield, FiCheckCircle, FiAlertTriangle, FiExternalLink } from "react-icons/fi";
 import LoadingSpinner from "../common/LoadingSpinner";
+import { UPLOADS_UNAVAILABLE_MESSAGE } from "../../utils/legacyGateway";
+
+// Uploads are paused until the encrypted document store ships (Phase 6).
+const UPLOADS_ENABLED = false;
 
 const CATEGORIES = [
   { value: "report", label: "Medical report" },
@@ -95,6 +99,11 @@ export default function PatientRecordsVault() {
         <h2 className="font-semibold text-gray-800 flex items-center gap-2">
           <FiUpload className="text-teal-600" /> Upload a record
         </h2>
+        {!UPLOADS_ENABLED && (
+          <p role="status" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+            {UPLOADS_UNAVAILABLE_MESSAGE} Your existing records below are still available.
+          </p>
+        )}
         <div className="grid sm:grid-cols-3 gap-3">
           <input
             type="text" value={title} onChange={(e) => setTitle(e.target.value)}
@@ -110,11 +119,12 @@ export default function PatientRecordsVault() {
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
           <input
-            ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png"
+            ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={!UPLOADS_ENABLED}
+            aria-label="Record file"
             className="flex-1 text-sm text-gray-600 file:mr-3 file:px-4 file:py-2 file:rounded-xl file:border-0 file:bg-teal-50 file:text-teal-700 file:font-medium"
           />
           <button
-            type="submit" disabled={uploading}
+            type="submit" disabled={uploading || !UPLOADS_ENABLED}
             className="px-6 py-2 bg-teal-600 text-white rounded-xl font-medium text-sm disabled:opacity-50"
           >
             {uploading ? "Uploading…" : "Upload"}

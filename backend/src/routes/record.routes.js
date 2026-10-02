@@ -50,8 +50,9 @@ router.post('/', authenticate, authorize('patient'), upload.single('file'), asyn
     res.status(201).json({ success: true, data: record, message: 'Record uploaded to your vault' });
   } catch (err) {
     logger.error(`Record upload failed: ${err.message}`);
+    if (err.code === 'UPLOAD_UNAVAILABLE') return res.status(503).json({ success: false, code: err.code, error: err.message });
     const status = /Invalid file type|too large/i.test(err.message) ? 400 : 500;
-    res.status(status).json({ success: false, error: err.message || 'Upload failed' });
+    res.status(status).json({ success: false, error: status === 400 ? err.message : 'Upload failed' });
   }
 });
 

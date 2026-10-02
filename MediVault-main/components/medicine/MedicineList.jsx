@@ -54,7 +54,7 @@ import { Card, Button, Input, Select, Badge, Modal } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { useHealthcareContract } from "../../hooks/useFabricAPI";
 import { useAuth } from "../../context/AuthContext";
-import ipfsService from "../../utils/ipfs";
+import ipfsService from "../../utils/legacyGateway";
 import toast from "react-hot-toast";
 
 const MedicineCard = ({

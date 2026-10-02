@@ -7,6 +7,7 @@ import {
 import { FiExternalLink, FiRefreshCw, FiFile } from 'react-icons/fi';
 import { MdVerified, MdPendingActions, MdUploadFile } from 'react-icons/md';
 import toast from 'react-hot-toast';
+import legacyGateway from '../../utils/legacyGateway';
 
 const STATUS_CONFIG = {
   ordered:          { label: 'Ordered',          color: 'bg-gray-100 text-gray-700 border-gray-300' },
@@ -31,8 +32,7 @@ function LabReportCard({ report }) {
   const [verified, setVerified] = useState(null); // null | 'ok' | 'fail'
   const [verifyData, setVerifyData] = useState(null);
 
-  const gateway = process.env.NEXT_PUBLIC_PINATA_GATEWAY || 'https://gateway.pinata.cloud';
-  const reportUrl = report.pinataUrl || (report.ipfsCid ? `${gateway}/ipfs/${report.ipfsCid}` : null);
+  const reportUrl = report.pinataUrl || (report.ipfsCid ? legacyGateway.getIPFSUrl(report.ipfsCid) : null);
 
   const statusCfg = STATUS_CONFIG[report.status] || STATUS_CONFIG.ordered;
 

@@ -2,8 +2,6 @@ const axios = require('axios');
 const FormData = require('form-data');
 const path = require('path');
 
-const PINATA_JWT = process.env.PINATA_JWT;
-const PINATA_API_URL = 'https://api.pinata.cloud';
 const PINATA_GATEWAY = process.env.PINATA_GATEWAY || 'https://gateway.pinata.cloud';
 
 // File type and size limits
@@ -28,81 +26,26 @@ function validateFile(file, type = 'document') {
   return true;
 }
 
-/**
- * Upload medical document to Pinata/IPFS
- * Returns: { cid, url, size }
- */
-async function uploadMedicalDocument(fileBuffer, filename, mimetype, metadata = {}) {
-  if (!PINATA_JWT) {
-    throw new Error('Pinata JWT not configured');
-  }
+// Uploads to public IPFS are disabled (B-25 containment): documents were stored
+// unencrypted on a public network. The encrypted PostgreSQL file store replaces
+// this in Phase 6; until then every upload fails with 503 UPLOAD_UNAVAILABLE.
+const uploadsDisabled = () => {
+  const err = new Error('Document upload is being upgraded and is temporarily unavailable.');
+  err.statusCode = 503;
+  err.code = 'UPLOAD_UNAVAILABLE';
+  throw err;
+};
 
-  const formData = new FormData();
-  formData.append('file', fileBuffer, { filename, contentType: mimetype });
-
-  const pinataMetadata = JSON.stringify({
-    name: filename,
-    keyvalues: {
-      type: 'medical_document',
-      uploadedAt: new Date().toISOString(),
-      ...metadata
-    }
-  });
-  formData.append('pinataMetadata', pinataMetadata);
-
-  const pinataOptions = JSON.stringify({ cidVersion: 1 });
-  formData.append('pinataOptions', pinataOptions);
-
-  const response = await axios.post(`${PINATA_API_URL}/pinning/pinFileToIPFS`, formData, {
-    headers: {
-      'Authorization': `Bearer ${PINATA_JWT}`,
-      ...formData.getHeaders()
-    },
-    maxContentLength: Infinity,
-    maxBodyLength: Infinity
-  });
-
-  const cid = response.data.IpfsHash;
-  return {
-    cid,
-    url: `${PINATA_GATEWAY}/ipfs/${cid}`,
-    size: response.data.PinSize
-  };
-}
+async function uploadMedicalDocument() { uploadsDisabled(); }
+async function uploadProfilePhoto() { uploadsDisabled(); }
+async function uploadJSON() { uploadsDisabled(); }
 
 /**
- * Upload profile photo to Pinata/IPFS
- * Returns: { cid, url }
- */
-async function uploadProfilePhoto(fileBuffer, filename, mimetype) {
-  return uploadMedicalDocument(fileBuffer, filename, mimetype, { type: 'profile_photo' });
-}
-
-/**
- * Upload JSON metadata to Pinata/IPFS
- * Returns: { cid, url }
- */
-async function uploadJSON(jsonData, name) {
-  if (!PINATA_JWT) throw new Error('Pinata JWT not configured');
-
-  const response = await axios.post(`${PINATA_API_URL}/pinning/pinJSONToIPFS`, {
-    pinataContent: jsonData,
-    pinataMetadata: { name },
-    pinataOptions: { cidVersion: 1 }
-  }, {
-    headers: { 'Authorization': `Bearer ${PINATA_JWT}`, 'Content-Type': 'application/json' }
-  });
-
-  const cid = response.data.IpfsHash;
-  return { cid, url: `${PINATA_GATEWAY}/ipfs/${cid}` };
-}
-
-/**
- * Get file from IPFS by CID
- * Returns: Buffer
+ * Read a legacy document from the public gateway (no credential needed).
  */
 async function getFromIPFS(cid) {
   const response = await axios.get(`${PINATA_GATEWAY}/ipfs/${cid}`, {
+    timeout: 15000,
     responseType: 'arraybuffer'
   });
   return Buffer.from(response.data);

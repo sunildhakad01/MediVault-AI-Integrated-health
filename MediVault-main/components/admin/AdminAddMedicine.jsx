@@ -62,7 +62,7 @@ import {
 import { Card, Button, Input, Select, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { useHealthcareContract } from "../../hooks/useFabricAPI";
-import ipfsService from "../../utils/ipfs";
+import { UPLOADS_UNAVAILABLE_MESSAGE } from "../../utils/legacyGateway";
 import { truncateAddress } from "../../utils/helpers";
 
 import toast from "react-hot-toast";
@@ -103,13 +103,7 @@ const MedicineImageUpload = ({ onImageUpdate, loading }) => {
 
         setMedicineImages((prev) => [...prev, imageUrl]);
 
-        // Upload to IPFS
-        const ipfsResult = await ipfsService.uploadToIPFS(file, {
-          name: `medicine-image-${Date.now()}`,
-          type: "medicine-image",
-        });
-
-        uploadedImages.push(ipfsResult.hash);
+        throw new Error(UPLOADS_UNAVAILABLE_MESSAGE);
       }
 
       setUploadedHashes((prev) => [...prev, ...uploadedImages]);
@@ -117,7 +111,7 @@ const MedicineImageUpload = ({ onImageUpdate, loading }) => {
       toast.success("Medicine images uploaded successfully!");
     } catch (error) {
       console.error("Error uploading images:", error);
-      toast.error("Failed to upload images");
+      toast.error(error.message || "Failed to upload images");
     } finally {
       setUploading(false);
     }
@@ -357,59 +351,8 @@ const AdminAddMedicine = () => {
     try {
       setSaving(true);
 
-      // Prepare medicine data for IPFS
-      const medicineData = {
-        name: medicineForm.name,
-        description: medicineForm.description,
-        manufacturer: medicineForm.manufacturer,
-        category: medicineForm.category,
-        type: medicineForm.type,
-        dosage: medicineForm.dosage,
-        strength: medicineForm.strength,
-        activeIngredient: medicineForm.activeIngredient,
-        sideEffects: medicineForm.sideEffects,
-        contraindications: medicineForm.contraindications,
-        instructions: medicineForm.instructions,
-        expiryDate: medicineForm.expiryDate,
-        batchNumber: medicineForm.batchNumber,
-        prescriptionRequired: medicineForm.prescriptionRequired,
-        images: medicineForm.images,
-        addedBy: address,
-        addedAt: new Date().toISOString(),
-      };
-
-      console.log("Uploading medicine data to IPFS:", medicineData);
-
-      // Upload metadata to IPFS
-      const ipfsResult = await ipfsService.uploadJSONToIPFS(medicineData, {
-        name: `medicine-metadata-${medicineForm.name}`,
-        type: "medicine-metadata",
-      });
-
-      console.log("IPFS upload result:", ipfsResult);
-
-      // Add medicine via Fabric backend
-      const txResult = await addMedicine({
-        ipfsUrl: ipfsResult.url,
-        name: medicineForm.name || '',
-        price: parseFloat(medicineForm.price),
-        quantity: parseInt(medicineForm.quantity),
-        discount: parseInt(medicineForm.discount) || 0,
-        location: medicineForm.location,
-        category: medicineForm.category || '',
-        manufacturer: medicineForm.manufacturer || '',
-        description: medicineForm.description || '',
-      });
-
-      console.log("Transaction result:", txResult);
-
-      toast.success("Medicine added successfully!");
-
-      // Reset form after successful submission
-      resetForm();
-
-      // Optionally redirect to medicines list
-      // router.push("/admin/medicines");
+      // Catalogue writes depended on IPFS uploads, which are paused until Phase 6.
+      throw new Error(UPLOADS_UNAVAILABLE_MESSAGE);
     } catch (error) {
       console.error("Error adding medicine:", error);
 

@@ -13,7 +13,7 @@ import {
 } from 'react-icons/fi';
 import { FaHospital } from 'react-icons/fa';
 import apiClient from '../../utils/api';
-import ipfsService from '../../utils/ipfs';
+import { UPLOADS_UNAVAILABLE_MESSAGE } from '../../utils/legacyGateway';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -141,24 +141,9 @@ export default function HospitalRegisterPage() {
       return;
     }
 
-    setDocFiles(p => ({ ...p, [docKey]: file }));
-    setDocUploading(p => ({ ...p, [docKey]: true }));
-
-    try {
-      const result = await ipfsService.uploadToIPFS(file, {
-        name: `hospital-doc-${docKey}-${Date.now()}`,
-        type: 'hospital_document',
-      });
-      setDocUrls(p => ({ ...p, [docKey]: result.url }));
-      toast.success('Document uploaded');
-    } catch (err) {
-      toast.error(err.message || 'Upload failed. Try again.');
-      setDocFiles(p => ({ ...p, [docKey]: null }));
-      setDocUrls(p => ({ ...p, [docKey]: '' }));
-      if (e.target) e.target.value = '';
-    } finally {
-      setDocUploading(p => ({ ...p, [docKey]: false }));
-    }
+    // Uploads are paused until the encrypted document store ships (Phase 6).
+    toast.error(UPLOADS_UNAVAILABLE_MESSAGE);
+    if (e.target) e.target.value = '';
   };
 
   const removeDoc = (docKey) => {
@@ -213,10 +198,7 @@ export default function HospitalRegisterPage() {
     else if (form.adminPin !== form.adminPinConfirm)
       e.adminPinConfirm = 'PINs do not match';
 
-    // Section 6 — Required docs
-    DOCS_CONFIG.filter(d => d.required).forEach(d => {
-      if (!docUrls[d.key]) e[d.key] = `${d.label} is required`;
-    });
+    // Section 6 — documents are collected during verification while uploads are paused.
 
     return e;
   };
@@ -975,6 +957,9 @@ export default function HospitalRegisterPage() {
                 <SectionHeader num="6" label="Document Upload" />
                 <p className="text-sm text-gray-500 mb-4">
                   Upload the required documents. All files are securely stored and only accessible to the verification team.
+                </p>
+                <p role="status" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">
+                  {UPLOADS_UNAVAILABLE_MESSAGE} You can submit your application now; our verification team will collect these documents from you.
                 </p>
                 <div className="space-y-4">
                   {DOCS_CONFIG.map(doc => {
