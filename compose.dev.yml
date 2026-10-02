@@ -6,6 +6,7 @@ services:
   valkey:
     ports: ["127.0.0.1:6379:6379"]
 
+
   mailpit:
     image: axllent/mailpit:v1.27
     restart: unless-stopped
