@@ -186,7 +186,7 @@ const DoctorMedicalRecords = () => {
         setProfileLoading(true);
 
         // The doctor profile id comes from the signed-in session.
-        const res = sessionDoctorId ? await apiFetch(`/doctor/${sessionDoctorId}`) : null;
+        const res = sessionDoctorId ? await apiFetch('/doctor/profile') : null;
         if (res?.success && res.data) {
           setDoctorProfile(res.data);
           setDoctorId(res.data.id);

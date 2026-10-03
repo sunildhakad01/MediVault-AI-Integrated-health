@@ -1,4 +1,4 @@
-# Progress — current: Phase 4, Task 4.1 ▶
+# Progress — current: Phase 5, Task 5.1 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -6,7 +6,7 @@
 | 1 Toolchain, workspaces, upgrades, CI | ✅ 2026-10-02 (CI not yet run on GitHub — see blockers) | [phase1-gate.md](../validation/reports/phase1-gate.md) |
 | 2 Data foundation | ✅ 2026-10-02 | [phase2-gate.md](../validation/reports/phase2-gate.md) |
 | 3 Identity, sessions, MFA | ✅ 2026-10-03 | [phase3-gate.md](../validation/reports/phase3-gate.md) |
-| 4 Authz, tenancy, consent, audit | ⏳ | — |
+| 4 Authz, tenancy, consent, audit | ✅ 2026-10-03 | [phase4-gate.md](../validation/reports/phase4-gate.md) |
 | 5 API correctness | ⏳ | — |
 | 6 Storage (remove IPFS/Fabric) | ⏳ | — |
 | 7 Runtime / scaling | ⏳ | — |
@@ -46,25 +46,34 @@
 - [x] 3.7 Web: AuthContext on `/auth/me`, nothing in web storage, idle-lock overlay, re-auth modal
 
 ## Phase 4 tasks
-- [ ] 4.1 Policy engine + permission matrix + resource resolvers ▶
-- [ ] 4.2 Route builder; boot fails for routes without a policy; public routes justified
-- [ ] 4.3 Tenancy middleware replacing every `req.params.hospitalId` trust (B-05)
-- [ ] 4.4 Record-level consent engine (B-06)
-- [ ] 4.5 Access audit in the same transaction (B-21), `audit.seal` worker, `audit:verify`
-- [ ] 4.6 Admin audit with before/after
-- [ ] 4.7 Break-glass (§3.4)
-- [ ] 4.8 "Who accessed my record"
-- [ ] 4.9 Adversarial suite generated from the route registry
+- [x] 4.1 Policy engine + permission matrix + resource resolvers
+- [x] 4.2 Route builder; boot fails for routes without a policy; public routes justified
+- [x] 4.3 Tenancy middleware replacing every `req.params.hospitalId` trust (B-05)
+- [x] 4.4 Record-level consent engine (B-06)
+- [x] 4.5 Access audit in the same transaction (B-21), `audit.seal` worker, `audit:verify`
+- [x] 4.6 Admin audit with before/after
+- [x] 4.7 Break-glass (§3.4)
+- [x] 4.8 "Who accessed my record"
+- [x] 4.9 Adversarial suite generated from the route registry
 
-## Carried into Phase 4 exit criteria
-- API `DATABASE_URL` switches from the bootstrap superuser to `mv_app`; every route runs in `$withContext`
-- Drop the legacy `req.user.userType` shim (`legacyUserType`) once every route uses the policy engine
-- Remove the platform-admin consent bypass in `consent.middleware.js` (§3.4)
+## Phase 5 tasks
+- [ ] 5.1 Modules under `modules/<domain>` on the route builder, TS, `/api/v1` (old paths 308 for GET) ▶
+- [ ] 5.2 Validation on 100 % of inputs; 5.3 output schemas; 5.4 error envelope + request ids
+- [ ] 5.5 Transactions + outbox; 5.6 idempotency keys; 5.7 concurrency fixes (booking, beds, stock, payments, prescriptions)
+- [ ] 5.8 Pagination; 5.9 rate limiting on Valkey; 5.10 outbound timeouts; 5.11 notifications by user id
+- [ ] 5.12 Missing routes (route diff = 0); 5.13 duplicate-patient detection; 5.14 OpenAPI 3.1
+
+## Carried into Phase 5
+- Drop the legacy `req.user.userType` shim (`legacyUserType`) when routes become modules
+- Notifications / Fabric queue writes run outside the request transaction: replace with the outbox (5.5)
+- Hospital-wide clinical lists (e.g. `GET /api/lab/orders`) are tenant-scoped but not filtered per patient consent: per-row filtering with the module rewrite
+- Doctor registration UI: let the hospital admin set `professionType` explicitly (degree-derived today)
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 4. `npm run verify:quick` (69 tests),
-`npm run test:integration -w backend` (28), `node backend/scripts/e2e-seed.js && npm run test:e2e` (3, dev stack up).
-Auth model: [docs/modules/platform-auth.md](../modules/platform-auth.md). Start 4.1.
+Read AGENTS.md, this file, brief §6 Phase 5. `npm run verify:quick` (61 unit tests),
+`npm run test:integration -w backend` (39 incl. the adversarial suite), `node backend/scripts/e2e-seed.js && npm run test:e2e`
+(4, dev stack up). Models: [platform-auth.md](../modules/platform-auth.md), [platform-authz.md](../modules/platform-authz.md).
+Schema changes: `npm run prisma:migrate -w backend` (owner URL); the API runs as mv_app. Start 5.1.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1

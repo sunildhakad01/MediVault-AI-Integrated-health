@@ -246,7 +246,7 @@ const PatientDashboard = () => {
               </Button>
               <div className="flex items-center justify-center space-x-2 text-sm text-blue-600">
                 <FiShield className="h-4 w-4" />
-                <span>HIPAA Compliant & Blockchain Secured</span>
+                <span>Consent-controlled & audited</span>
               </div>
             </div>
           </div>
@@ -892,7 +892,7 @@ const PatientDashboard = () => {
         <div className="mt-6 text-center">
           <p className="text-gray-600 text-sm flex items-center justify-center gap-2">
             <MdHealthAndSafety className="h-4 w-4" />
-            All services are HIPAA compliant and blockchain secured
+            Your records are shared only with your consent, and every access is logged
           </p>
         </div>
       </Card>

@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider, homeFor, useAuth } from "../context/AuthContext";
 import AuthPrompts from "../components/auth/AuthPrompts";
+import BreakGlassBanner from "../components/auth/BreakGlassBanner";
 import Layout from "../components/layout/Layout";
 
 // Pages that render without the main Layout (Header / Sidebar)
@@ -143,6 +144,7 @@ function MyApp({ Component, pageProps, router }) {
           router={router}
         />
         <AuthPrompts />
+        <BreakGlassBanner />
 
         <Toaster
           position="top-right"

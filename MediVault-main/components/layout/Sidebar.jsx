@@ -221,6 +221,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         icon: FiSettings,
         color: "gray",
       },
+      {
+        name: "Emergency Access",
+        href: "/hospital/break-glass",
+        icon: FiShield,
+        color: "red",
+      },
     ],
     hospital: [
       {
@@ -288,6 +294,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         href: "/hospital/compliance",
         icon: FiShield,
         color: "green",
+      },
+      {
+        name: "Emergency Access",
+        href: "/hospital/break-glass",
+        icon: FiShield,
+        color: "red",
       },
       {
         name: "Profile",
@@ -368,6 +380,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         href: "/patient/consents",
         icon: FiShield,
         color: "green",
+      },
+      {
+        name: "Who Accessed My Record",
+        href: "/patient/access-log",
+        icon: FiShield,
+        color: "teal",
       },
       {
         name: "IoT Devices (Soon)",

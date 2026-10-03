@@ -510,7 +510,7 @@ const DoctorAppointments = () => {
 
       // Fetch profile + ALL appointments (no date restriction so past bookings show up too)
       const [profileRes, apptRes] = await Promise.allSettled([
-        apiClient.get(`/doctor/${doctorId}`),
+        apiClient.get('/doctor/profile'),
         apiClient.get(`/doctor/${doctorId}/appointments`),
       ]);
 

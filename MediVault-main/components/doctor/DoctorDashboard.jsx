@@ -224,7 +224,7 @@ const DoctorDashboard = () => {
         const today = getTodayString();
 
         const [profileRes, apptRes] = await Promise.allSettled([
-          apiClient.get(`/doctor/${doctorId}`),
+          apiClient.get('/doctor/profile'),
           apiClient.get(`/doctor/${doctorId}/appointments?date=${today}`),
         ]);
 

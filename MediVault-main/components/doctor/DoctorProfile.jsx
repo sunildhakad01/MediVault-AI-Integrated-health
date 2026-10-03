@@ -172,22 +172,10 @@ const DoctorProfile = () => {
 
         let data = null;
 
-        if (doctorId) {
-          try {
-            const res = await apiClient.get(`/doctor/${doctorId}`);
-            data = res.data?.data ?? res.data ?? null;
-          } catch {
-            // fall through to userId lookup
-          }
-        }
-
-        if (!data && userId) {
-          try {
-            const res = await apiClient.get(`/doctor/by-user/${userId}`);
-            data = res.data?.data ?? res.data ?? null;
-          } catch {
-            // no profile found
-          }
+        // The signed-in doctor's own full profile.
+        if (doctorId || userId) {
+          const res = await apiClient.get('/doctor/profile');
+          data = res.data?.data ?? null;
         }
 
         if (data) {

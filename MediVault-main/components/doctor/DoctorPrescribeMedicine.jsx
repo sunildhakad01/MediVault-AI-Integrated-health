@@ -263,7 +263,7 @@ export default function DoctorPrescribeMedicine() {
   useEffect(() => {
     if (!sessionDoctorId) return;
     apiClient
-      .get(`/doctor/${sessionDoctorId}`)
+      .get('/doctor/profile')
       .then((res) => {
         const data = res.data?.data || {};
         setDoctor({

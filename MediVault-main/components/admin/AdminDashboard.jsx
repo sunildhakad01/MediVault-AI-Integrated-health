@@ -867,7 +867,7 @@ const AdminDashboard = () => {
                       <div className="p-1 bg-blue-100 rounded-full">
                         <FiCheckCircle className="h-3 w-3 text-blue-600" />
                       </div>
-                      HIPAA-compliant data handling
+                      Consent-controlled, audited data handling
                     </li>
                     <li className="flex items-center gap-3">
                       <div className="p-1 bg-blue-100 rounded-full">

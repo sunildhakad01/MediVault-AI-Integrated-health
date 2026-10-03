@@ -5,11 +5,11 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | ID | Title | Phase | Status | Evidence |
 |---|---|---|---|---|
 | B-01 | Anonymous registration as admin | 0, 3 | FIXED | `phase0.containment.test.js` › B-01 (strict registration schema, old set-pin gone); every non-patient account is invite-only — `auth-sessions.test.ts` › invites are single-use and provision the invited role |
-| B-02 | `x-admin-session` header backdoor | 0, 4 | FIXED | `phase0.containment.test.js` › B-02 (4 cases) |
-| B-03 | 44 endpoints unauthenticated | 0, 4 | IN_PROGRESS | stop-gap auth + DB-resolved hospital membership; `phase0.containment.test.js` › B-03 (14 cases). Closes with Phase 4 route registry |
+| B-02 | `x-admin-session` header backdoor | 0, 4 | FIXED | header gone (Phase 0); every route now runs the policy engine — `adversarial.test.ts` › anonymous → 401 on every non-public route (167 routes) |
+| B-03 | 44 endpoints unauthenticated | 0, 4 | FIXED | every route declares a policy, boot fails otherwise; 24 public routes each with a justification (docs/generated/endpoints.md) — `adversarial.test.ts` › anonymous → 401 (167), wrong role → 403 (1068 checks) |
 | B-04 | Payment forgery endpoint | 5 | IN_PROGRESS | invoice_payments with one-captured-payment partial unique index; payment routes in Phase 5 |
-| B-05 | No tenant binding | 4 | IN_PROGRESS | stop-gap middleware + FORCEd RLS (tests/integration/data-foundation.test.ts › tenant A never sees B); runtime switches to mv_app in Phase 4 |
-| B-06 | Consent on 4 of ~30 PHI endpoints / record-id bypass | 4 | OPEN | — |
+| B-05 | No tenant binding | 4 | FIXED | tenant resolved from the DB, API runs as mv_app with RLS in one transaction per request — `adversarial.test.ts` › tenant swap → 404 (61 routes); `auth-sessions.test.ts` replicas on mv_app |
+| B-06 | Consent on 4 of ~30 PHI endpoints / record-id bypass | 4 | FIXED | record-level consent (category + purpose + window) for every clinical PHI action, resolved from the record — `adversarial.test.ts` › consent lifecycle; `authz-engine.test.ts` › consent and break-glass |
 | B-07 | Role guards inert (role not in token) | 3 | FIXED | role read from the DB-backed session row on every request — `launch.security.test.js` › a live session authenticates; role comes from the session row |
 | B-08 | Pinata credential in browser bundle | 0, 6 | IN_PROGRESS | utils/ipfs.js deleted, env stripped, bundle grep clean (phase0-gate.md); key rotation = human §4.1 |
 | B-09 | Next.js auth secret default literal | 0, 3 | FIXED | devAuthStore + legacy server.js deleted; AI verifies via API (ai_vaidya/api/backend_auth.js) |
@@ -24,7 +24,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-18 | Datastore ports published / default creds | 1, 12 | IN_PROGRESS | dev binds 127.0.0.1; prod overlay publishes no datastore ports; Valkey password mandatory (compose.yml); Fabric file retired; TLS in Phase 12 |
 | B-19 | NODE_ENV=development in compose | 1, 7 | IN_PROGRESS | compose.prod.yml sets NODE_ENV=production with prod image targets; Phase 7 hardening |
 | B-20 | Drug safety: 15 pairs, brand-blind, override unrecorded | 9 (+ human §4.5) | OPEN | — |
-| B-21 | No record-access audit log | 2, 4 | IN_PROGRESS | append-only access_audit table + seal guard (tests/integration/data-foundation.test.ts); writes from the policy engine in Phase 4 |
+| B-21 | No record-access audit log | 2, 4 | FIXED | access_audit row in the same transaction as each PHI read/write, denials too; hash chain sealed by the worker — `adversarial.test.ts` › access audit (incl. tamper detection); `npm run audit:verify` |
 | B-22 | AI audit persists nothing | 11 | OPEN | — |
 | B-23 | Money stored as Float | 2 | FIXED | migration 6 (integer paise + CHECKs); tests/integration/data-foundation.test.ts › money columns reject negatives; zoned-paise.test.ts |
 | B-24 | Cascade deletes destroy clinical history | 2 | FIXED | migration 7 (ON DELETE RESTRICT); tests/integration/data-foundation.test.ts › deleting a doctor with history is refused |
@@ -42,7 +42,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-36 | Cannot run 2 replicas (5 blockers) | 7 | OPEN | — |
 | B-37 | No observability | 12 | OPEN | — |
 | B-38 | No CI/CD, no staging | 1, 12 | IN_PROGRESS | .github/workflows/ci.yml (lint, typecheck, knip, tests, build, docs:check, gitleaks); verify:full passes locally; staging/CD in Phase 12 |
-| B-39 | Consent re-grant erases revocation history | 2, 4 | IN_PROGRESS | consent_grants append-only by trigger (tests/integration/data-foundation.test.ts › consent history); routes switch from legacy consents table in Phase 4 |
+| B-39 | Consent re-grant erases revocation history | 2, 4 | FIXED | routes write consent_grants/consent_events only — `adversarial.test.ts` › consent lifecycle (revoked row kept, GRANTED/REVOKED/GRANTED events) |
 | B-40 | Success toast after failed save | 5, 8 | OPEN | — |
 | B-41 | Six pages call non-existent routes | 5 | OPEN | — |
 | B-42 | No patient identity banner; one-click destructive actions | 8 | OPEN | — |
@@ -95,7 +95,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | FE-A11Y | WCAG 2.1 AA failures (§5.3) | 8 | OPEN | — |
 | DOC-1 | Status docs wrong in both directions; DISHA/HIPAA claims | 0, 14 | IN_PROGRESS | superseded docs archived (docs/archive/2026-10), docs:check guards claims; full doc set Phase 14 |
 | CL-1 | No terminology coding (SNOMED/LOINC/ICD) | 9 | OPEN | — |
-| CL-2 | No break-glass | 4 | OPEN | — |
+| CL-2 | No break-glass | 4 | FIXED | /api/v1/break-glass (§3.4 rules), red banner, review queue, overdue alerts — `adversarial.test.ts` › break-glass end to end; `e2e/auth.spec.mjs` › break-glass |
 | CL-3 | Duplicate patient detection absent | 5 | OPEN | — |
 | ABDM-1 | ABDM/FHIR/HFR/HPR not started | DEFERRED (§3.8) | DEFERRED (§3.8) | — |
 | D-1 … D-10 | Status-doc defects (allowlists, decommissioned model, AI audit, admin analytics 403, corpus HTML, cache telemetry, provenance tag, Fabric queue, cold start, OTP log) | 11 (D-1…D-7), 6 (D-8), 1 (D-9), 0 (D-10) | IN_PROGRESS | D-10 FIXED (= B-11); D-9 FIXED (compose healthchecks + service_healthy, API no longer waits on Fabric; dev stack healthy); D-1/D-2/D-4 PARTIAL; rest OPEN |
@@ -122,3 +122,9 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-20 | AI-Vaidya internal audit/stats endpoints accepted requests when `AIVAIDYA_INTERNAL_SECRET` was unset (undefined === undefined) or Host was localhost | 3, 11 | IN_PROGRESS | unset secret no longer matches; Host-header trust removed when AI audit moves server-side (Phase 11) |
 | N-21 | AI-Vaidya caches consent decisions for 5 minutes (brief §3.4: never cached) | 11 | OPEN | — |
 | N-22 | Staff/doctor/admin accounts were created with emailed temporary PINs | 3 | FIXED | replaced by single-use invites (`createInvite`), step-up required; `auth-sessions.test.ts` › invites |
+| N-23 | Consent middleware let platform admins bypass consent (`consent.middleware.js:24`) | 4 | FIXED | middleware deleted; platform roles get 403 on every clinical action — `authz-engine.test.ts` › platform admins never reach clinical PHI |
+| N-24 | node-cron jobs (reminders, Fabric retry) ran inside the API process | 4 | FIXED | moved to the worker process (`src/worker/index.ts`), node-cron removed |
+| N-25 | Public `GET /api/doctor/:id` returned the full doctor row (contact details, documents, signature image) | 4 | FIXED | public field selection; own profile via `/api/doctor/profile` |
+| N-26 | Hospital "compliance" report and several screens claimed HIPAA/DISHA/DPDP compliance and controls that no longer existed | 4 | FIXED | report built from the hospital's own audit data with a "not a certification" note; claims removed from the UI |
+| N-27 | Prescribing was open to every doctor account regardless of profession | 4 | FIXED | `professionType` (§3.7) with derived canPrescribe; `authz-engine.test.ts` › prescribing needs a prescribing profession |
+| N-28 | Lab-report write accepted any client-chosen hospital; doctor registration accepted any hospitalId | 4 | FIXED | tenant from the order / actor membership; registration checks membership |

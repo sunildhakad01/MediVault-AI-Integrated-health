@@ -33,8 +33,8 @@ export default function HospitalCompliancePage() {
         <div className="flex items-center gap-3 mb-6">
           <FiShield className="text-3xl text-teal-600" />
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Compliance Dashboard</h1>
-            <p className="text-sm text-gray-500">DPDP Act 2023 · ABDM · HIPAA-aligned · DISHA · CERT-In readiness</p>
+            <h1 className="text-2xl font-bold text-gray-900">Privacy &amp; security indicators</h1>
+            <p className="text-sm text-gray-500">From your hospital&apos;s own access, consent and audit records</p>
           </div>
         </div>
 
@@ -60,6 +60,7 @@ export default function HospitalCompliancePage() {
                 </div>
               );
             })}
+            {report.note && <p className="text-xs text-gray-500 bg-gray-50 border rounded-xl px-3 py-2">{report.note}</p>}
             <p className="text-xs text-gray-400 text-right">Generated {new Date(report.generatedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
           </div>
         )}

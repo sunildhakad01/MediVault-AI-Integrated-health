@@ -881,7 +881,7 @@ const HomePage = () => {
             </div>
             <div className="flex items-center justify-center space-x-2 bg-white bg-opacity-10 rounded-xl px-4 py-3 backdrop-blur-sm">
               <FiCheckCircle className="h-5 w-5 text-emerald-400" />
-              <span className="font-medium">HIPAA Compliant</span>
+              <span className="font-medium">Consent-controlled access</span>
             </div>
             <div className="flex items-center justify-center space-x-2 bg-white bg-opacity-10 rounded-xl px-4 py-3 backdrop-blur-sm">
               <FiCheckCircle className="h-5 w-5 text-emerald-400" />

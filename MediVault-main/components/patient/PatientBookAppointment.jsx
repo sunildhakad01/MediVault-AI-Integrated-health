@@ -310,6 +310,8 @@ export default function PatientBookAppointment() {
   const [selectedSlot, setSelectedSlot] = useState("");
   const [consultationType, setConsultationType] = useState("in_person");
   const [reason, setReason] = useState("");
+  // §3.4 consent screen at booking: on by default, the patient may decline.
+  const [consentToClinician, setConsentToClinician] = useState(true);
   const [booking, setBooking] = useState(false);
   const [bookingError, setBookingError] = useState(null);
 
@@ -389,6 +391,7 @@ export default function PatientBookAppointment() {
         slotEnd: addMinutes(selectedSlot, 30),
         reason: reason.trim(),
         consultationType,
+        consentToClinician,
       };
       if (selectedDoctor.hospitalId) payload.hospitalId = selectedDoctor.hospitalId;
 
@@ -675,6 +678,25 @@ export default function PatientBookAppointment() {
             />
             <p className="mt-1 text-xs text-right text-gray-400">{reason.length}/200</p>
           </div>
+
+          {/* Consent (brief §3.4) */}
+          <fieldset className="rounded-xl border border-cyan-200 bg-cyan-50 p-4 text-sm text-gray-700 space-y-2">
+            <legend className="px-1 font-semibold text-gray-800">Access to your records</legend>
+            <p>
+              To treat you, {selectedDoctor?.fullName || "this doctor"} needs to see your health records. If you agree, the
+              doctor can view your records for treatment from now until 30 days after this appointment. Psychotherapy session
+              notes are never included. You can narrow or withdraw this at any time under Consents.
+            </p>
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={consentToClinician}
+                onChange={(e) => setConsentToClinician(e.target.checked)}
+              />
+              <span>I agree to give this doctor access to my records for this appointment.</span>
+            </label>
+          </fieldset>
 
           {/* Submit */}
           <button

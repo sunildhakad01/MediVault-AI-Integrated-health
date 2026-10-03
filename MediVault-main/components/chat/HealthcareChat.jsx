@@ -892,8 +892,8 @@ const HealthcareChat = () => {
               </h3>
               <p className="text-gray-600 mb-8 leading-relaxed">
                 Select a conversation to start secure messaging with healthcare
-                professionals. Your medical communications are encrypted and
-                HIPAA-compliant.
+                professionals. Access to your records needs your consent and
+                every access is logged.
               </p>
               <div className="space-y-4">
                 <Button
@@ -910,7 +910,7 @@ const HealthcareChat = () => {
                   </div>
                   <div className="flex items-center gap-2">
                     <MdHealthAndSafety className="h-4 w-4 text-emerald-600" />
-                    <span>HIPAA Compliant</span>
+                    <span>Consent-controlled access</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <MdVerifiedUser className="h-4 w-4 text-blue-600" />

@@ -18,6 +18,7 @@ docker compose -f compose.yml -f compose.dev.yml up -d   # postgres 17, valkey 8
 #   + --profile ai for the embedding service (add -f compose.gpu.yml for CUDA)
 npm run verify:quick              # lint + typecheck + tests (all workspaces)
 npm run routes:diff               # frontend calls without a backend route
+npm run prisma:migrate -w backend # schema changes (owner URL); the API itself runs as mv_app under RLS
 ```
 Dev mail/SMS/OTPs: http://127.0.0.1:8025 · API :3002 · web :3000 · Postgres 127.0.0.1:5433.
 

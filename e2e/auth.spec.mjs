@@ -17,6 +17,10 @@ const PASSWORD = process.env.SEED_USER_PASSWORD;
 // The patient's trusted-device cookie from the first test, so later tests do not
 // need another OTP (the API caps OTPs at 5 per identifier per hour).
 let trustedDevice = null;
+// The doctor's recovery codes from the enrolment test (a TOTP code cannot be replayed within 30 s).
+let recoveryCodes = [];
+// The synthetic patient's id, read from their own session in the first test.
+let patientId = null;
 
 async function otpFor(address, after) {
   for (let i = 0; i < 40; i++) {
@@ -83,6 +87,8 @@ test('patient: PIN + new-device OTP; cookie flags; nothing in web storage; legac
   expect(sid.path).toBe('/');
   expect(sid.domain).not.toMatch(/^\./); // host-only (__Host- prefix)
   trustedDevice = (await context.cookies()).find((c) => c.name === '__Host-mv_dev');
+  patientId = (await (await page.request.get('/api/v1/auth/me/')).json()).data.user.patientId;
+  expect(patientId).toBeTruthy();
   expect(trustedDevice?.httpOnly).toBe(true);
 });
 
@@ -129,6 +135,7 @@ test('doctor: password + mandatory TOTP enrolment + recovery codes + session PIN
 
   await expect(page.getByText('Save these recovery codes')).toBeVisible();
   expect(await page.locator('ul li').count()).toBe(10);
+  recoveryCodes = await page.locator('ul li').allTextContents();
   await page.getByLabel('I have saved my recovery codes').check();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.waitForURL('**/doctor/dashboard/**');
@@ -139,4 +146,42 @@ test('doctor: password + mandatory TOTP enrolment + recovery codes + session PIN
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await expectNoAuthInWebStorage(page, context);
+});
+
+test('break-glass: doctor opens emergency access, red banner, patient sees it in the access log', async ({ browser }) => {
+  const doctorContext = await browser.newContext();
+  const page = await doctorContext.newPage();
+  await page.goto('/login/?as=staff');
+  await page.getByRole('button', { name: 'Doctor & hospital staff' }).click();
+  await page.fill('#mv-identifier', 'e2e.doctor@test.mv');
+  await page.fill('#mv-secret', PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Use a recovery code' }).click();
+  await page.getByPlaceholder('XXXXX-XXXXX').fill(recoveryCodes[0]);
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await page.waitForURL('**/doctor/dashboard/**');
+  const dismiss = page.getByRole('button', { name: /Later/ });
+  if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
+
+  await page.goto('/hospital/break-glass/');
+  await page.getByLabel('Patient ID or MRN').fill(patientId);
+  await page.getByLabel('Reason').selectOption('PATIENT_UNCONSCIOUS');
+  await page.getByLabel(/What is the emergency/).fill('Unconscious on arrival in emergency, need allergy history');
+  await page.getByRole('button', { name: 'Open emergency access' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'EMERGENCY ACCESS' })).toBeVisible();
+  await page.getByRole('button', { name: 'End now' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'EMERGENCY ACCESS' })).toHaveCount(0);
+  await doctorContext.close();
+
+  const patientContext = await browser.newContext();
+  await patientContext.addCookies([trustedDevice]);
+  const p = await patientContext.newPage();
+  await p.goto('/login/');
+  await p.fill('#mv-identifier', 'e2e.patient@test.mv');
+  await p.fill('#mv-secret', PIN);
+  await p.getByRole('button', { name: 'Sign in' }).click();
+  await p.waitForURL('**/patient/dashboard/**');
+  await p.goto('/patient/access-log/');
+  await expect(p.getByText('emergency access').first()).toBeVisible();
+  await patientContext.close();
 });

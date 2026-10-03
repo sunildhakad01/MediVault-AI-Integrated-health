@@ -1188,7 +1188,7 @@ const PatientMedicines = () => {
               <div className="mt-6 flex items-center justify-center space-x-4 text-sm">
                 <div className="flex items-center space-x-1 text-blue-600">
                   <FiShield className="h-4 w-4" />
-                  <span className="font-medium">HIPAA Compliant</span>
+                  <span className="font-medium">Consent-controlled access</span>
                 </div>
                 <div className="flex items-center space-x-1 text-indigo-600">
                   <MdSecurity className="h-4 w-4" />

@@ -1042,7 +1042,7 @@ const DoctorsList = () => {
                 </Button>
                 <div className="flex items-center space-x-1 text-sm text-yellow-700">
                   <FiShield className="h-4 w-4" />
-                  <span>HIPAA Compliant</span>
+                  <span>Consent-controlled access</span>
                 </div>
               </div>
             </div>
