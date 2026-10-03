@@ -13,7 +13,7 @@ import { grantConsent } from '../../src/platform/consent/grants.ts';
 process.env.MV_KEK = randomBytes(32).toString('base64');
 // This file tests the limiter itself (the other suites run with it off).
 process.env.MV_RATE_LIMITS = 'on';
-delete process.env.REDIS_URL;
+process.env.REDIS_URL = ''; // empty = unset; Prisma's .env loading only fills missing variables
 const require = createRequire(import.meta.url);
 
 let db: TestDb;
@@ -1360,6 +1360,94 @@ describe('hospitals (5.12, 5.13)', () => {
     const compliance = await as(admin, 'get', '/api/v1/hospitals/me/compliance');
     expect(compliance.status, JSON.stringify(compliance.body)).toBe(200);
     expect(compliance.body.data.note).toMatch(/not a certification/);
+  });
+});
+
+describe('platform administration (5.12)', () => {
+  test('hospital decisions follow the state machine with reasons; hospital admins are told', async () => {
+    const pa = A.users.platform_admin;
+    const tag = randomUUID().slice(0, 6);
+    const h = await db.su.hospital.create({
+      data: {
+        name: `Pending ${tag}`,
+        email: `p.${tag}@test.invalid`,
+        registrationNumber: `P-${tag}`,
+        status: 'pending',
+        adminEmail: `pa.${tag}@test.invalid`,
+        adminName: 'Pending Admin',
+      },
+    });
+    const decide = (body: object) => as(pa, 'post', `/api/v1/platform/hospitals/${h.id}/decision`).send(body);
+    expect((await decide({ decision: 'reject' })).status).toBe(400);
+    expect((await decide({ decision: 'suspend', reason: 'Not yet approved' })).body.error.code).toBe('STATUS_CHANGED');
+    const ok = await decide({ decision: 'approve' });
+    expect(ok.body.data.status).toBe('approved');
+    // A lapsed (none here) application invite is replaced on approval.
+    expect(await db.su.userInvite.count({ where: { email: `pa.${tag}@test.invalid`, hospitalId: h.id } })).toBe(1);
+    expect((await decide({ decision: 'approve' })).body.error.code).toBe('STATUS_CHANGED');
+    expect(await db.su.adminAudit.count({ where: { targetId: h.id, action: 'hospital.approve' } })).toBe(1);
+    // A hospital admin cannot make platform decisions.
+    expect(
+      (
+        await as(A.users.hospital_admin, 'post', `/api/v1/platform/hospitals/${h.id}/decision`).send({
+          decision: 'suspend',
+          reason: 'trying it',
+        })
+      ).status,
+    ).toBe(403);
+  });
+
+  test('patient deactivation: step-up, a reason and the typed MediVault id; the account is signed out', async () => {
+    const pa = A.users.platform_admin;
+    const patient = await db.su.patient.findUniqueOrThrow({ where: { id: A.ids.patient } });
+    const body = {
+      active: false,
+      reason: 'Duplicate account reported by the patient',
+      confirmUniquePatientId: patient.uniquePatientId,
+    };
+    // A session without a recent step-up is refused.
+    const { sessionFor } = await import('./helpers/world.ts');
+    const noStepUp = await sessionFor(db.su, pa.userId, 'platform_admin', null, false);
+    const stale = await as(noStepUp, 'post', `/api/v1/platform/patients/${patient.id}/status`).send(body);
+    expect(stale.body.error.code).toBe('STEP_UP_REQUIRED');
+    // So is one whose step-up is older than five minutes.
+    await db.su.authSession.updateMany({
+      where: { userId: pa.userId },
+      data: { stepUpAt: new Date(Date.now() - 6 * 60_000) },
+    });
+    expect((await as(pa, 'post', `/api/v1/platform/patients/${patient.id}/status`).send(body)).body.error.code).toBe(
+      'STEP_UP_REQUIRED',
+    );
+    await db.su.authSession.updateMany({ where: { userId: pa.userId }, data: { stepUpAt: new Date() } });
+    const wrong = await as(pa, 'post', `/api/v1/platform/patients/${patient.id}/status`).send({
+      ...body,
+      confirmUniquePatientId: 'MV-WRONG',
+    });
+    expect(wrong.body.error.code).toBe('VALIDATION_FAILED');
+    const off = await as(pa, 'post', `/api/v1/platform/patients/${patient.id}/status`).send(body);
+    expect(off.body.data.isActive).toBe(false);
+    expect((await as(A.users.patient, 'get', '/api/v1/patients/me')).status).toBe(401);
+    // Restore.
+    await as(pa, 'post', `/api/v1/platform/patients/${patient.id}/status`).send({
+      ...body,
+      active: true,
+      reason: 'Restored after the test check',
+    });
+    await db.su.user.update({ where: { userId: A.users.patient.userId }, data: { isActive: true } });
+    A.users.patient = await sessionFor(db.su, A.users.patient.userId, 'patient', null);
+    // Platform administrators still cannot read the patient's records.
+    expect((await as(pa, 'get', `/api/v1/records/patient/${patient.id}`)).status).toBe(403);
+  });
+
+  test('team: cannot change yourself; public stats are aggregates; the audit lists changes newest first', async () => {
+    const sa = A.users.super_admin;
+    expect((await as(sa, 'put', `/api/v1/platform/team/${sa.userId}`).send({ isActive: false })).status).toBe(400);
+    const pub = await request(app as never).get('/api/v1/platform/public-stats');
+    expect(Object.keys(pub.body.data).sort()).toEqual(['appointments', 'doctors', 'hospitals', 'patients']);
+    const audit = await as(A.users.platform_admin, 'get', '/api/v1/platform/audit?limit=5');
+    expect(audit.status).toBe(200);
+    const ids = audit.body.data.map((r: { id: string }) => r.id);
+    expect([...ids].sort().reverse()).toEqual(ids);
   });
 });
 

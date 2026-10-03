@@ -18,7 +18,7 @@ import { ACTIONS, type Action } from '../../src/platform/authz/actions.ts';
 import { sealBatch, verifyChain } from '../../src/platform/audit/chain.ts';
 
 process.env.MV_KEK = randomBytes(32).toString('base64');
-delete process.env.REDIS_URL;
+process.env.REDIS_URL = ''; // empty = unset; Prisma's .env loading only fills missing variables
 const require = createRequire(import.meta.url);
 const backendDir = fileURLToPath(new URL('../../', import.meta.url));
 

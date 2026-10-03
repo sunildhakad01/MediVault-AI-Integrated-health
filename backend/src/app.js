@@ -4,7 +4,6 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 
 const contractRoutes = require('./routes/contract.routes');
-const adminRoutes = require('./routes/admin.routes');
 const { errorHandler, requestId, sendError } = require('./platform/http/errors.ts');
 const { limiter } = require('./platform/http/rateLimit.ts');
 const logger = require('./utils/logger.util');
@@ -22,6 +21,7 @@ const { consultationsRouter } = require('./modules/consultations/routes.ts');
 const { staffRouter } = require('./modules/staff/routes.ts');
 const { invoicesRouter, paymentsRouter } = require('./modules/billing/routes.ts');
 const { platformRouter } = require('./modules/platform/routes.ts');
+require('./modules/platform/administration.ts'); // adds the administration routes to platformRouter
 const { prescriptionsRouter } = require('./modules/prescriptions/routes.ts');
 const { labRouter } = require('./modules/lab/routes.ts');
 const { recordsRouter } = require('./modules/records/routes.ts');
@@ -109,7 +109,6 @@ mount(app, '/api/v1/patients', patientsRouter);
 mount(app, '/api/v1/notifications', notificationsRouter);
 mount(app, '/api/v1/hospitals', hospitalsRouter);
 mount(app, '/api/contracts', contractRoutes);
-mount(app, '/api/admin', adminRoutes);
 
 // API contract (OpenAPI 3.1, generated from the registry) — never served in production.
 if (process.env.NODE_ENV !== 'production') {

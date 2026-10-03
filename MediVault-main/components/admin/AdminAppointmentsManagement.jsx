@@ -561,7 +561,7 @@ const AdminAppointmentsManagement = () => {
     const fetchAdminData = async () => {
       try {
         setLoading(true);
-        const { data } = await apiClient.get("/admin/stats");
+        const { data } = await apiClient.get("/v1/platform/stats");
         const stats = data.data || data.stats || {};
         // Populate stat counters from the API response
         // Appointments are managed per-hospital and per-doctor; we show summary stats only
@@ -695,7 +695,7 @@ const AdminAppointmentsManagement = () => {
   const handleRefresh = async () => {
     try {
       setRefreshing(true);
-      const { data } = await apiClient.get("/admin/stats");
+      const { data } = await apiClient.get("/v1/platform/stats");
       const stats = data.stats || data || {};
       setAdminData({
         totalAppointments: stats.totalAppointments || 0,

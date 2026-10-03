@@ -88,8 +88,8 @@ const AdminDashboard = () => {
     setLoading(true);
     try {
       const [statsRes, hospitalsRes] = await Promise.all([
-        apiClient.get("/admin/stats").catch(() => null),
-        apiClient.get("/admin/hospitals"),
+        apiClient.get("/v1/platform/stats").catch(() => null),
+        apiClient.get("/v1/platform/hospitals", { params: { limit: 100 } }),
       ]);
 
       if (statsRes?.data?.data) {
@@ -126,7 +126,7 @@ const AdminDashboard = () => {
     setActionLoading(hospitalId);
     setReasonModal(null);
     try {
-      await apiClient.put(`/admin/hospitals/${hospitalId}/verify`, { action, reason });
+      await apiClient.post(`/v1/platform/hospitals/${hospitalId}/decision`, { decision: action, ...(reason && { reason }) });
 
       const newStatus = action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : action === 'suspend' ? 'suspended' : 'approved';
       setHospitals((prev) => prev.map((h) => h.id === hospitalId ? { ...h, status: newStatus } : h));

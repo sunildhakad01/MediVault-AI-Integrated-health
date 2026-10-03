@@ -17,7 +17,6 @@ const ROLE_LABELS = {
   billing_admin: "Billing Admin",
 };
 
-const PHONE_RE = /^[6-9]\d{9}$/;
 
 export default function AdminProfile() {
   const { refresh } = useAuth();
@@ -26,14 +25,14 @@ export default function AdminProfile() {
   const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState({ firstName: "", lastName: "", mobile: "" });
-  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoUploading] = useState(false);
 
   useEffect(() => {
     (async () => {
       try {
         // Try JWT-based profile fetch first
-        const { data } = await apiClient.get("/admin/profile");
-        if (data.success) {
+        const { data } = await apiClient.get("/v1/platform/me");
+        {
           const p = data.data;
           setProfile(p);
           setForm({
@@ -57,37 +56,18 @@ export default function AdminProfile() {
       return toast.error("Only JPG or PNG accepted");
     }
     if (file.size > 2 * 1024 * 1024) return toast.error("Photo must be under 2 MB");
-    setPhotoUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("type", "profile");
-      const { data } = await apiClient.post("/user/upload-photo", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      if (data.url) {
-        await apiClient.put("/admin/profile", { photoUrl: data.url });
-        setProfile((p) => ({ ...p, metadata: { ...(p?.metadata || {}), photoUrl: data.url } }));
-        toast.success("Profile photo updated");
-      }
-    } catch (err) {
-      toast.error(errorMessage(err) || "Photo upload failed");
-    } finally {
-      setPhotoUploading(false);
-    }
+    // Photos are stored once the encrypted file store is in place; nothing is uploaded today.
+    toast.error("Profile photos will be available once the file store is in place.");
+    if (e.target) e.target.value = "";
   };
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    if (form.mobile && !PHONE_RE.test(form.mobile)) {
-      return toast.error("Enter a valid 10-digit Indian mobile number");
-    }
     setSaving(true);
     try {
-      await apiClient.put("/admin/profile", {
-        firstName: form.firstName.trim(),
+      await apiClient.put("/v1/platform/me", {
+        ...(form.firstName.trim() && { firstName: form.firstName.trim() }),
         lastName: form.lastName.trim(),
-        mobile: form.mobile.trim(),
       });
       await refresh();
       toast.success("Profile updated successfully");
@@ -217,7 +197,8 @@ export default function AdminProfile() {
               <input
                 type="tel"
                 value={form.mobile}
-                onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
+                disabled
+                title="Your mobile number is changed through the verified contact flow (Security settings)"
                 placeholder="10-digit mobile"
                 className="w-full border border-gray-300 rounded-r-xl px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
               />

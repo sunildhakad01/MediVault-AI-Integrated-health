@@ -6,7 +6,7 @@ import { FiFilter, FiRefreshCw, FiDownload,
 import { MdSecurity } from "react-icons/md";
 import { Card, Button, Badge, Select } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { formatDateDMY } from "../../utils/helpers";
 import toast from "react-hot-toast";
 
@@ -127,6 +127,7 @@ export default function AdminAuditLogs() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [cursors, setCursors] = useState({});
   const [selectedLog, setSelectedLog] = useState(null);
 
   const [filters, setFilters] = useState({
@@ -142,25 +143,32 @@ export default function AdminAuditLogs() {
   const fetchLogs = useCallback(async (p = 1) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: p, limit: LIMIT });
-      if (filters.action) params.set("action", filters.action);
-      if (filters.targetType) params.set("targetType", filters.targetType);
-      if (filters.adminId) params.set("adminId", filters.adminId);
-      if (filters.from) params.set("from", filters.from);
-      if (filters.to) params.set("to", filters.to + "T23:59:59");
-      const { data } = await apiClient.get(`/admin/audit-logs?${params}`);
-      if (data.success) {
-        setLogs(data.data || []);
-        setTotal(data.total || 0);
-        setTotalPages(data.totalPages || 1);
-        setPage(p);
-      }
+      // Cursor pagination: page n starts at the cursor the server returned for it.
+      const params = { limit: LIMIT };
+      if (p > 1 && cursors[p]) params.cursor = cursors[p];
+      if (filters.action) params.action = filters.action;
+      if (filters.targetType) params.targetType = filters.targetType;
+      if (filters.adminId) params.actorUserId = filters.adminId;
+      if (filters.from) params.from = filters.from;
+      if (filters.to) params.to = filters.to;
+      const { data } = await apiClient.get("/v1/platform/audit", { params });
+      setLogs(
+        data.data.map((r) => ({
+          id: r.id, adminId: r.actorUserId, action: r.action, targetType: r.targetType, targetId: r.targetId,
+          ipAddress: "", createdAt: r.occurredAt, metadata: { before: r.before, after: r.after, reason: r.reason }, sealed: r.sealed,
+        })),
+      );
+      const next = data.meta?.nextCursor;
+      setCursors((c) => ({ ...(p === 1 ? {} : c), [p + 1]: next }));
+      setTotalPages(next ? p + 1 : p);
+      setTotal((p - 1) * LIMIT + data.data.length);
+      setPage(p);
     } catch (err) {
-      toast.error("Failed to load audit logs");
+      toast.error(errorMessage(err) || "Failed to load audit logs");
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [filters, cursors]);
 
   useEffect(() => { fetchLogs(1); }, []);
 
@@ -197,7 +205,7 @@ export default function AdminAuditLogs() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Audit Logs</h1>
-            <p className="text-sm text-gray-500">{total.toLocaleString("en-IN")} total entries</p>
+            <p className="text-sm text-gray-500">Newest first · {total.toLocaleString("en-IN")} shown so far</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -350,7 +358,7 @@ export default function AdminAuditLogs() {
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-gray-500">
-            Page {page} of {totalPages} ({total.toLocaleString("en-IN")} entries)
+            Page {page}{totalPages > page ? " — more on the next page" : ""}
           </p>
           <div className="flex gap-2">
             <Button

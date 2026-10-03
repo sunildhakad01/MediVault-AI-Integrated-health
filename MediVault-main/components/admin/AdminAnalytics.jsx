@@ -158,7 +158,7 @@ const AdminAnalytics = () => {
   const loadData = async () => {
     try {
       const [statsRes, revenueRes] = await Promise.all([
-        apiClient.get("/admin/stats"),
+        apiClient.get("/v1/platform/stats"),
         apiClient.get("/v1/platform/revenue"),
       ]);
 

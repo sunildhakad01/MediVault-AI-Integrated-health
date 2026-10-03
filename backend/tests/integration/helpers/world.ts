@@ -39,12 +39,13 @@ export async function sessionFor(
   userId: string,
   role: Role,
   hospitalId: string | null,
+  stepUp = true,
 ): Promise<Session> {
   const { token, session } = await createSession(su, {
     userId,
     role,
     stage: 'ACTIVE',
-    stepUp: true,
+    stepUp,
     activeHospitalId: hospitalId,
   });
   return { userId, role, session, cookie: `__Host-mv_sid=${token}`, csrf: csrfFor(session.tokenHash) };

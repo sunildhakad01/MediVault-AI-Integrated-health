@@ -18,7 +18,7 @@ import {
 import { FaUserMd, FaHospital, FaStethoscope } from "react-icons/fa";
 import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 
 // ─── Locale helpers ────────────────────────────────────────────────────────────
@@ -237,39 +237,43 @@ export default function AdminRevenue() {
     setLoading(true);
     const qs = buildQueryParams();
     try {
-      const [statsRes, hospitalsRes, doctorsRes] = await Promise.allSettled([
-        apiClient.get(`/admin/stats${qs}`),
-        apiClient.get(`/admin/hospitals?status=approved&include=revenue${qs ? "&" + qs.slice(1) : ""}`),
-        apiClient.get(`/admin/doctors?type=individual&include=revenue${qs ? "&" + qs.slice(1) : ""}`),
+      // Platform administrators see aggregates only: revenue per hospital / doctor from the
+      // platform report, joined with names from the registries.
+      const params = new URLSearchParams(qs.replace(/^\?/, ""));
+      const range = { ...(params.get("from") && { from: params.get("from") }), ...(params.get("to") && { to: params.get("to") }) };
+      const [statsRes, revRes, hospitalsRes, doctorsRes] = await Promise.all([
+        apiClient.get("/v1/platform/stats"),
+        apiClient.get("/v1/platform/revenue", { params: range }),
+        apiClient.get("/v1/platform/hospitals", { params: { status: "approved", limit: 100 } }),
+        apiClient.get("/v1/platform/doctors", { params: { status: "approved", limit: 100 } }),
       ]);
-
-      // Stats
-      if (statsRes.status === "fulfilled") {
-        const d = statsRes.value.data?.data ?? statsRes.value.data ?? {};
-        setStats(d);
-      }
-
-      // Hospitals
-      if (hospitalsRes.status === "fulfilled") {
-        const raw = hospitalsRes.value.data;
-        const list = raw?.data ?? raw?.hospitals ?? raw ?? [];
-        setHospitals(Array.isArray(list) ? list : []);
-      }
-
-      // Doctors
-      if (doctorsRes.status === "fulfilled") {
-        const raw = doctorsRes.value.data;
-        const list = raw?.data ?? raw?.doctors ?? raw ?? [];
-        setDoctors(Array.isArray(list) ? list : []);
-      }
-
-      // Revenue aggregates (paise) from the platform report; platform admins never see invoice rows.
-      const revRes = await apiClient.get(`/v1/platform/revenue${qs}`);
       const r = revRes.data.data;
-      setStats((prev) => ({ ...prev, _revenue: { today: r.todayPaise / 100, thisWeek: r.last7DaysPaise / 100, thisMonth: r.monthPaise / 100 } }));
+      setStats({
+        ...statsRes.data.data,
+        _revenue: { today: r.todayPaise / 100, thisWeek: r.last7DaysPaise / 100, thisMonth: r.monthPaise / 100 },
+      });
+      const hospitalById = new Map(hospitalsRes.data.data.map((h) => [h.id, h]));
+      setHospitals(
+        r.range.byHospital.map((g) => ({
+          id: g.hospitalId,
+          name: hospitalById.get(g.hospitalId)?.name ?? g.hospitalId,
+          city: hospitalById.get(g.hospitalId)?.city ?? "",
+          totalRevenue: g.paidPaise / 100,
+          totalAppointments: g.invoices,
+        })),
+      );
+      const doctorById = new Map(doctorsRes.data.data.map((d) => [d.id, d]));
+      setDoctors(
+        r.range.byDoctor.filter((g) => g.doctorId).map((g) => ({
+          id: g.doctorId,
+          name: doctorById.get(g.doctorId)?.fullName ?? g.doctorId,
+          specialization: doctorById.get(g.doctorId)?.specialization ?? "",
+          totalRevenue: g.paidPaise / 100,
+          totalConsultations: g.invoices,
+        })),
+      );
     } catch (err) {
-      console.error("Revenue fetch error:", err);
-      toast.error("Failed to load revenue data");
+      toast.error(errorMessage(err) || "Failed to load revenue data");
     } finally {
       setLoading(false);
     }

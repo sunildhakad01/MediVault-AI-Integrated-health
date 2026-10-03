@@ -1,240 +1,170 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PLATFORM_ROLES, useRequireRole } from "../../hooks/useRequireRole";
-import { useState } from "react";
-import {
-  FiSearch, FiRefreshCw, FiUser, FiCheck, FiX, FiFlag,
-  FiChevronLeft, FiChevronRight, FiAlertCircle,
-} from "react-icons/fi";
+import { FiSearch, FiRefreshCw, FiUser } from "react-icons/fi";
 import { MdPersonalInjury } from "react-icons/md";
-import { Card, Button, Badge } from "../../components/common";
+import { Card, Button } from "../../components/common";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 import apiClient, { errorMessage } from "../../utils/api";
 import { formatDateDMY } from "../../utils/helpers";
 import toast from "react-hot-toast";
 
-const STATUS_BADGE = {
-  active: "bg-gradient-to-r from-emerald-500 to-green-500 text-white text-xs",
-  inactive: "bg-gradient-to-r from-red-500 to-rose-500 text-white text-xs",
-  flagged: "bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs",
-};
+// Platform administrators manage patient *accounts* (identity and status), never records.
+// Deactivation needs a fresh step-up (handled by the sign-in prompt), a reason, and the
+// patient's MediVault id typed again.
 
-const STATUS_TABS = ["all", "active", "inactive", "flagged"];
+function StatusModal({ patient, onClose, onDone }) {
+  const activate = !patient.isActive;
+  const [reason, setReason] = useState("");
+  const [confirmId, setConfirmId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const ready = reason.trim().length >= 10 && confirmId.trim() === patient.uniquePatientId;
+
+  const submit = async () => {
+    setSaving(true);
+    try {
+      const { data } = await apiClient.post(`/v1/platform/patients/${patient.id}/status`, {
+        active: activate,
+        reason: reason.trim(),
+        confirmUniquePatientId: confirmId.trim(),
+      });
+      toast.success(activate ? "Account reactivated" : "Account deactivated");
+      onDone(data.data);
+    } catch (err) {
+      toast.error(errorMessage(err) || "Nothing was changed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-40 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-3">
+        <h3 className="text-lg font-bold text-gray-900">{activate ? "Reactivate" : "Deactivate"} account</h3>
+        <p className="text-sm text-gray-600">
+          {patient.fullName} ({patient.uniquePatientId}).{" "}
+          {activate ? "They will be able to sign in again." : "They are signed out everywhere and cannot sign in until reactivated."}
+        </p>
+        <label htmlFor="status-reason" className="block text-sm font-semibold text-gray-700">Reason (recorded in the admin audit)</label>
+        <textarea id="status-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)}
+          className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm" placeholder="At least 10 characters" />
+        <label htmlFor="status-confirm" className="block text-sm font-semibold text-gray-700">Type the MediVault id to confirm</label>
+        <input id="status-confirm" value={confirmId} onChange={(e) => setConfirmId(e.target.value)}
+          className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm font-mono" placeholder={patient.uniquePatientId} />
+        <div className="flex gap-3 pt-2">
+          <button onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 text-gray-600 text-sm rounded-xl">Cancel</button>
+          <button onClick={submit} disabled={!ready || saving}
+            className={`flex-1 px-4 py-2.5 text-white text-sm font-semibold rounded-xl disabled:opacity-50 ${activate ? "bg-emerald-600" : "bg-red-600"}`}>
+            {saving ? "Saving…" : activate ? "Reactivate" : "Deactivate"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminPatientsPage() {
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [statusTab, setStatusTab] = useState("all");
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [actionLoading, setActionLoading] = useState(null);
-  const LIMIT = 25;
+  const [nextCursor, setNextCursor] = useState(null);
+  const [editing, setEditing] = useState(null);
 
   useRequireRole(PLATFORM_ROLES);
 
-  const fetchPatients = async (p = 1) => {
+  const fetchPatients = useCallback(async (cursor = null) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: p, limit: LIMIT });
-      if (statusTab !== "all") params.set("status", statusTab);
-      if (search.trim()) params.set("search", search.trim());
-      const { data } = await apiClient.get(`/admin/patients?${params}`);
-      if (data.success) {
-        setPatients(data.data || []);
-        setTotal(data.total || data.data?.length || 0);
-        setPage(p);
-      }
+      const params = { limit: 25, ...(cursor && { cursor }), ...(search.trim() && { search: search.trim() }) };
+      const { data } = await apiClient.get("/v1/platform/patients", { params });
+      setPatients((prev) => (cursor ? [...prev, ...data.data] : data.data));
+      setNextCursor(data.meta?.nextCursor ?? null);
     } catch (err) {
-      toast.error("Failed to load patients");
+      toast.error(errorMessage(err) || "Failed to load patients");
     } finally {
       setLoading(false);
     }
-  };
+  }, [search]);
 
-  useEffect(() => { fetchPatients(1); }, [statusTab]);
+  // Load on first render only; searches are explicit.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchPatients(null); }, []);
 
-  const handleSearch = (e) => { e.preventDefault(); fetchPatients(1); };
-
-  const handleStatusChange = async (patient, status) => {
-    setActionLoading(patient.id + status);
-    try {
-      await apiClient.put(`/admin/patients/${patient.id}/status`, { status });
-      setPatients((prev) => prev.map((p) => p.id === patient.id ? { ...p, status } : p));
-      toast.success(`Patient ${status === "inactive" ? "deactivated" : "activated"}`);
-    } catch (err) {
-      toast.error(errorMessage(err) || "Action failed");
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
-  const handleFlag = async (patient) => {
-    const reason = window.prompt("Enter flag reason:");
-    if (!reason) return;
-    setActionLoading(patient.id + "flag");
-    try {
-      await apiClient.put(`/admin/patients/${patient.id}/flag`, { flagReason: reason });
-      setPatients((prev) => prev.map((p) => p.id === patient.id ? { ...p, status: "flagged" } : p));
-      toast.success("Patient flagged for review");
-    } catch (err) {
-      toast.error(errorMessage(err) || "Failed to flag");
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
-  const totalPages = Math.ceil(total / LIMIT) || 1;
+  const handleSearch = (e) => { e.preventDefault(); fetchPatients(null); };
 
   return (
     <div className="p-6 space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-2xl shadow-lg">
             <MdPersonalInjury className="h-7 w-7 text-white" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Patient Management</h1>
-            <p className="text-sm text-gray-500">{total.toLocaleString("en-IN")} total patients</p>
+            <h1 className="text-2xl font-bold text-gray-900">Patient accounts</h1>
+            <p className="text-sm text-gray-500">Identity and account status only — no clinical records</p>
           </div>
         </div>
-        <Button variant="outline" onClick={() => fetchPatients(page)} className="flex items-center gap-2">
+        <Button variant="outline" onClick={() => fetchPatients(null)} className="flex items-center gap-2">
           <FiRefreshCw className="h-4 w-4" /> Refresh
         </Button>
       </div>
 
-      {/* Status tabs */}
-      <div className="flex gap-2 flex-wrap">
-        {STATUS_TABS.map((s) => (
-          <button
-            key={s}
-            onClick={() => setStatusTab(s)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold capitalize transition-all ${statusTab === s ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white shadow-md" : "bg-white border border-gray-200 text-gray-600 hover:border-blue-300"}`}
-          >
-            {s}
-          </button>
-        ))}
-      </div>
+      <form onSubmit={handleSearch} className="flex gap-2 max-w-md">
+        <div className="relative flex-1">
+          <FiSearch className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+          <input aria-label="Search patients" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="Name or MediVault id" className="w-full pl-9 pr-3 py-2.5 border border-gray-300 rounded-xl text-sm" />
+        </div>
+        <Button type="submit">Search</Button>
+      </form>
 
-      {/* Search */}
-      <Card className="border-2 border-blue-100">
-        <form onSubmit={handleSearch} className="p-4 flex gap-3">
-          <div className="relative flex-1">
-            <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, phone, email or Patient ID…"
-              className="w-full border border-gray-300 rounded-xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <Button type="submit" className="bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-sm px-4">
-            Search
-          </Button>
-        </form>
-      </Card>
-
-      {/* Table */}
-      <Card className="border-2 border-gray-100 overflow-hidden" padding="none">
-        {loading ? (
-          <div className="flex items-center justify-center py-16"><LoadingSpinner size="large" /></div>
+      <Card padding="none">
+        {loading && patients.length === 0 ? (
+          <div className="flex justify-center py-16"><LoadingSpinner /></div>
         ) : patients.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-gray-400">
-            <FiAlertCircle className="h-10 w-10 mb-3" />
-            <p className="font-medium">No patients found</p>
-          </div>
+          <p className="py-16 text-center text-gray-400">No patients found.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-blue-100">
-                <tr>
-                  <th className="text-left px-4 py-3 font-semibold text-blue-800">Patient ID</th>
-                  <th className="text-left px-4 py-3 font-semibold text-blue-800">Name</th>
-                  <th className="text-left px-4 py-3 font-semibold text-blue-800">Gender</th>
-                  <th className="text-left px-4 py-3 font-semibold text-blue-800">City / State</th>
-                  <th className="text-left px-4 py-3 font-semibold text-blue-800">Registered</th>
-                  <th className="text-left px-4 py-3 font-semibold text-blue-800">Status</th>
-                  <th className="text-right px-4 py-3 font-semibold text-blue-800">Actions</th>
+          <table className="min-w-full divide-y divide-gray-100">
+            <thead className="bg-gray-50">
+              <tr>{["Patient", "MediVault id", "Location", "Registered", "Status", ""].map((h) => (
+                <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>
+              ))}</tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {patients.map((p) => (
+                <tr key={p.id}>
+                  <td className="px-5 py-3 text-sm font-medium text-gray-900 flex items-center gap-2"><FiUser className="text-gray-400" />{p.fullName}</td>
+                  <td className="px-5 py-3 text-sm font-mono text-gray-600">{p.uniquePatientId}</td>
+                  <td className="px-5 py-3 text-sm text-gray-600">{[p.city, p.state].filter(Boolean).join(", ") || "—"}</td>
+                  <td className="px-5 py-3 text-sm text-gray-600">{formatDateDMY(p.createdAt)}</td>
+                  <td className="px-5 py-3">
+                    <span className={`text-xs px-2 py-1 rounded-full ${p.isActive ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
+                      {p.isActive ? "Active" : "Deactivated"}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-right">
+                    <button onClick={() => setEditing(p)} className="text-xs text-indigo-700 underline">
+                      {p.isActive ? "Deactivate" : "Reactivate"}
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {patients.map((pat) => (
-                  <tr key={pat.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs text-gray-600">{pat.uniquePatientId || pat.id}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center">
-                          <FiUser className="h-4 w-4 text-blue-500" />
-                        </div>
-                        <p className="font-semibold text-gray-900">{pat.fullName}</p>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 capitalize text-gray-600">{pat.gender || "—"}</td>
-                    <td className="px-4 py-3 text-gray-600">
-                      {[pat.city, pat.state].filter(Boolean).join(", ") || "—"}
-                    </td>
-                    <td className="px-4 py-3 text-gray-500">{formatDateDMY(pat.createdAt)}</td>
-                    <td className="px-4 py-3">
-                      <Badge className={STATUS_BADGE[pat.status] || "bg-gray-200 text-gray-700 text-xs"}>
-                        {pat.status || "unknown"}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        {pat.status !== "active" && (
-                          <button
-                            onClick={() => handleStatusChange(pat, "active")}
-                            disabled={!!actionLoading}
-                            title="Activate"
-                            className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors disabled:opacity-50"
-                          >
-                            <FiCheck className="h-4 w-4" />
-                          </button>
-                        )}
-                        {pat.status === "active" && (
-                          <button
-                            onClick={() => handleStatusChange(pat, "inactive")}
-                            disabled={!!actionLoading}
-                            title="Deactivate"
-                            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors disabled:opacity-50"
-                          >
-                            <FiX className="h-4 w-4" />
-                          </button>
-                        )}
-                        {pat.status !== "flagged" && (
-                          <button
-                            onClick={() => handleFlag(pat)}
-                            disabled={!!actionLoading}
-                            title="Flag"
-                            className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-50 transition-colors disabled:opacity-50"
-                          >
-                            <FiFlag className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         )}
       </Card>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-gray-500">Page {page} of {totalPages}</p>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => fetchPatients(page - 1)} disabled={page <= 1} className="flex items-center gap-1 text-sm">
-              <FiChevronLeft className="h-4 w-4" /> Prev
-            </Button>
-            <Button variant="outline" onClick={() => fetchPatients(page + 1)} disabled={page >= totalPages} className="flex items-center gap-1 text-sm">
-              Next <FiChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
+      {nextCursor && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={() => fetchPatients(nextCursor)} disabled={loading}>Load more</Button>
         </div>
+      )}
+
+      {editing && (
+        <StatusModal
+          patient={editing}
+          onClose={() => setEditing(null)}
+          onDone={(updated) => { setPatients((prev) => prev.map((x) => (x.id === updated.id ? updated : x))); setEditing(null); }}
+        />
       )}
     </div>
   );

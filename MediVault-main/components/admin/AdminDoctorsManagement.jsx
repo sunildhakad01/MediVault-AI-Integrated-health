@@ -636,7 +636,7 @@ const AdminDoctorsManagement = () => {
     const fetchAdminData = async () => {
       try {
         setLoading(true);
-        const { data } = await apiClient.get("/admin/doctors");
+        const { data } = await apiClient.get("/v1/platform/doctors", { params: { limit: 100 } });
         const allDoctors = data.data || data.doctors || [];
         setDoctors(allDoctors);
         setFilteredDoctors(allDoctors);
@@ -722,7 +722,7 @@ const AdminDoctorsManagement = () => {
   const handleApproveDoctor = async (doctorId) => {
     try {
       setActionLoading(true);
-      await apiClient.put(`/admin/doctors/${doctorId}/verify`, { action: "approve" });
+      await apiClient.post(`/v1/platform/doctors/${doctorId}/decision`, { decision: "approve" });
 
       // Update local state
       setDoctors((prev) =>
@@ -743,8 +743,7 @@ const AdminDoctorsManagement = () => {
   const handleRejectDoctor = async (doctorId, reason) => {
     try {
       setActionLoading(true);
-      await apiClient.put(`/admin/doctors/${doctorId}/verify`, {
-        action: "reject",
+      await apiClient.post(`/v1/platform/doctors/${doctorId}/decision`, { decision: "reject",
         reason: reason || "Does not meet requirements",
       });
 
@@ -767,7 +766,7 @@ const AdminDoctorsManagement = () => {
   const handleRefresh = async () => {
     try {
       setRefreshing(true);
-      const { data } = await apiClient.get("/admin/doctors");
+      const { data } = await apiClient.get("/v1/platform/doctors", { params: { limit: 100 } });
       const allDoctors = data.data || data.doctors || [];
       setDoctors(allDoctors);
       toast.success("Doctors list refreshed");

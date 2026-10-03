@@ -6,7 +6,7 @@ import {
 import { MdAdminPanelSettings, MdSupervisedUserCircle } from "react-icons/md";
 import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, idempotencyKey } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import { formatDateDMY } from "../../utils/helpers";
 import toast from "react-hot-toast";
@@ -186,6 +186,7 @@ export default function AdminTeam() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editAdmin, setEditAdmin] = useState(null);
   const [deactivating, setDeactivating] = useState(null);
+  const [confirmingId, setConfirmingId] = useState(null);
 
   const { user } = useAuth();
   const currentUserId = user?.userId ?? null;
@@ -194,10 +195,10 @@ export default function AdminTeam() {
   const fetchAdmins = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await apiClient.get("/admin/team");
-      if (data.success) setAdmins(data.data || []);
+      const { data } = await apiClient.get("/v1/platform/team");
+      setAdmins(data.data);
     } catch (err) {
-      toast.error("Failed to load admin team");
+      toast.error(errorMessage(err) || "Failed to load admin team");
     } finally {
       setLoading(false);
     }
@@ -208,14 +209,18 @@ export default function AdminTeam() {
   const handleSave = async (form, id) => {
     try {
       if (id) {
-        await apiClient.put(`/admin/team/${id}`, { role: form.role });
+        await apiClient.put(`/v1/platform/team/${id}`, { role: form.role });
         toast.success("Sub-admin updated");
       } else {
-        await apiClient.post("/admin/team", {
-          email: form.email.trim(),
-          role: form.role,
-          fullName: `${form.firstName} ${form.lastName}`.trim(),
-        });
+        await apiClient.post(
+          "/v1/platform/team",
+          {
+            email: form.email.trim(),
+            role: form.role,
+            ...(`${form.firstName} ${form.lastName}`.trim() && { fullName: `${form.firstName} ${form.lastName}`.trim() }),
+          },
+          { headers: { "Idempotency-Key": idempotencyKey() } },
+        );
         toast.success("Invitation sent. The new admin sets a password and an authenticator app.");
       }
       fetchAdmins();
@@ -226,10 +231,16 @@ export default function AdminTeam() {
   };
 
   const handleDeactivate = async (admin) => {
-    if (!window.confirm(`Deactivate ${admin.firstName || admin.email}? They will lose admin access.`)) return;
+    // Two-step: the first click arms the button, the second deactivates.
+    if (confirmingId !== admin.userId) {
+      setConfirmingId(admin.userId);
+      toast(`Click again to deactivate ${admin.firstName || admin.email}. They lose admin access immediately.`, { icon: "⚠️" });
+      return;
+    }
+    setConfirmingId(null);
     setDeactivating(admin.userId);
     try {
-      await apiClient.delete(`/admin/team/${admin.userId}`);
+      await apiClient.put(`/v1/platform/team/${admin.userId}`, { isActive: false });
       toast.success("Sub-admin deactivated");
       fetchAdmins();
     } catch (err) {
@@ -348,8 +359,8 @@ export default function AdminTeam() {
                               <button
                                 onClick={() => handleDeactivate(admin)}
                                 disabled={deactivating === admin.userId}
-                                className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors disabled:opacity-50"
-                                title="Deactivate"
+                                className={`p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors disabled:opacity-50 ${confirmingId === admin.userId ? "ring-2 ring-red-400" : ""}`}
+                                title={confirmingId === admin.userId ? "Click again to confirm" : "Deactivate"}
                               >
                                 {deactivating === admin.userId
                                   ? <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>

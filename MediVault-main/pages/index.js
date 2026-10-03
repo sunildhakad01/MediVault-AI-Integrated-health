@@ -77,15 +77,13 @@ const HomePage = () => {
   useEffect(() => {
     if (isAuthenticated) { setLoading(false); return; }
     const controller = new AbortController();
-    apiClient.get('/admin/stats', { signal: controller.signal }).then(res => {
-      const d = res.data?.data || res.data || {};
-      setStats({
-        totalDoctors: d.totalDoctors || 0,
-        totalPatients: d.totalPatients || 0,
-        totalHospitals: d.totalHospitals || 0,
-        totalAppointments: d.totalAppointments || 0,
-      });
-    }).catch(() => {}).finally(() => setLoading(false));
+    apiClient.get('/v1/platform/public-stats', { signal: controller.signal }).then(res => {
+      const d = res.data.data;
+      setStats({ totalDoctors: d.doctors, totalPatients: d.patients, totalHospitals: d.hospitals, totalAppointments: d.appointments });
+    })
+      // Without the numbers the landing page keeps its zero placeholders.
+      .catch(() => setLoading(false))
+      .finally(() => setLoading(false));
     return () => controller.abort();
   }, [isAuthenticated]);
 

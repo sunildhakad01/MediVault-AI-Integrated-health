@@ -35,6 +35,9 @@ route(platformRouter, {
       byHospital: z.array(
         z.object({ hospitalId: z.string(), paidPaise: z.number().int(), invoices: z.number().int() }),
       ),
+      byDoctor: z.array(
+        z.object({ doctorId: z.string().nullable(), paidPaise: z.number().int(), invoices: z.number().int() }),
+      ),
     }),
   }),
   handler: async ({ db, query }) => {
@@ -46,8 +49,10 @@ route(platformRouter, {
     if (Date.parse(to) - Date.parse(from) > 366 * 86_400_000) throw badRequest('At most one year at a time');
     const earliest = [from, monthStart, addDays(today, -6)].sort()[0] as string;
 
-    const rows = await db.$queryRaw<Array<{ hospital_id: string; day: Date; paid_paise: bigint; invoices: bigint }>>`
-      SELECT hospital_id, day, paid_paise, invoices FROM mv_platform_revenue(${istStart(earliest)}, ${istStart(addDays(to > today ? to : today, 1))})`;
+    const rows = await db.$queryRaw<
+      Array<{ hospital_id: string; doctor_id: string | null; day: Date; paid_paise: bigint; invoices: bigint }>
+    >`
+      SELECT hospital_id, doctor_id, day, paid_paise, invoices FROM mv_platform_revenue(${istStart(earliest)}, ${istStart(addDays(to > today ? to : today, 1))})`;
     const dayOf = (r: { day: Date }) => r.day.toISOString().slice(0, 10);
     const sumWhere = (pred: (d: string) => boolean) =>
       rows.filter((r) => pred(dayOf(r))).reduce((s, r) => s + Number(r.paid_paise), 0);
@@ -55,15 +60,18 @@ route(platformRouter, {
     const inRange = rows.filter((r) => dayOf(r) >= from && dayOf(r) <= to);
     const byDay = new Map<string, { paidPaise: number; invoices: number }>();
     const byHospital = new Map<string, { paidPaise: number; invoices: number }>();
+    const byDoctor = new Map<string | null, { paidPaise: number; invoices: number }>();
     for (const r of inRange) {
       for (const [m, k] of [
         [byDay, dayOf(r)],
         [byHospital, r.hospital_id],
+        [byDoctor, r.doctor_id],
       ] as const) {
-        const g = m.get(k) ?? { paidPaise: 0, invoices: 0 };
+        const mm = m as Map<string | null, { paidPaise: number; invoices: number }>;
+        const g = mm.get(k) ?? { paidPaise: 0, invoices: 0 };
         g.paidPaise += Number(r.paid_paise);
         g.invoices += Number(r.invoices);
-        m.set(k, g);
+        mm.set(k, g);
       }
     }
     return {
@@ -79,6 +87,9 @@ route(platformRouter, {
         byHospital: [...byHospital.entries()]
           .sort((a, b) => b[1].paidPaise - a[1].paidPaise)
           .map(([hospitalId, g]) => ({ hospitalId, ...g })),
+        byDoctor: [...byDoctor.entries()]
+          .sort((a, b) => b[1].paidPaise - a[1].paidPaise)
+          .map(([doctorId, g]) => ({ doctorId, ...g })),
       },
     };
   },

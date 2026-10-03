@@ -278,13 +278,13 @@ describe('factors and policy', () => {
     const b = new Browser();
     let r = await b.call(A, 'POST', '/api/v1/auth/login', { identifier: 'root@test.invalid', secret: PASSWORD });
     expect(r.data.next).toBe('MFA_ENROLLMENT_REQUIRED');
-    expect((await b.call(B, 'GET', '/api/admin/stats')).status).toBe(401); // not signed in until TOTP
+    expect((await b.call(B, 'GET', '/api/v1/platform/stats')).status).toBe(401); // not signed in until TOTP
     r = await b.call(B, 'POST', '/api/v1/auth/mfa/totp/enroll', {});
     const secret = String(r.data.secret);
     r = await b.call(A, 'POST', '/api/v1/auth/mfa/totp/confirm', { code: generateSync({ secret }) });
     const recovery = r.data.recoveryCodes as string[];
     expect(recovery).toHaveLength(10);
-    expect((await b.call(B, 'GET', '/api/admin/stats')).status).toBe(200);
+    expect((await b.call(B, 'GET', '/api/v1/platform/stats')).status).toBe(200);
 
     // privileged action with a stale step-up → 403, then step-up → allowed
     await db.su.authSession.updateMany({

@@ -487,7 +487,7 @@ const AdminHospitals = () => {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
 
-      const { data } = await apiClient.get("/admin/hospitals");
+      const { data } = await apiClient.get("/v1/platform/hospitals", { params: { limit: 100 } });
       const list = data?.hospitals || data?.data || data || [];
       setHospitals(Array.isArray(list) ? list : []);
     } catch (err) {
@@ -531,7 +531,7 @@ const AdminHospitals = () => {
     const hospital = confirmModal.hospital;
     try {
       setActionLoading(true);
-      await apiClient.put(`/admin/hospitals/${hospital.id}/verify`, { action: "approve" });
+      await apiClient.post(`/v1/platform/hospitals/${hospital.id}/decision`, { decision: "approve" });
       setHospitals((prev) =>
         prev.map((h) => (h.id === hospital.id ? { ...h, status: "approved" } : h))
       );
@@ -550,8 +550,7 @@ const AdminHospitals = () => {
     const hospital = reasonModal.hospital;
     try {
       setActionLoading(true);
-      await apiClient.put(`/admin/hospitals/${hospital.id}/verify`, {
-        action: "reject",
+      await apiClient.post(`/v1/platform/hospitals/${hospital.id}/decision`, { decision: "reject",
         reason,
       });
       setHospitals((prev) =>
@@ -574,8 +573,7 @@ const AdminHospitals = () => {
     const hospital = reasonModal.hospital;
     try {
       setActionLoading(true);
-      await apiClient.put(`/admin/hospitals/${hospital.id}/verify`, {
-        action: "suspend",
+      await apiClient.post(`/v1/platform/hospitals/${hospital.id}/decision`, { decision: "suspend",
         reason,
       });
       setHospitals((prev) =>
@@ -598,7 +596,7 @@ const AdminHospitals = () => {
     const hospital = confirmModal.hospital;
     try {
       setActionLoading(true);
-      await apiClient.put(`/admin/hospitals/${hospital.id}/verify`, { action: "reinstate" });
+      await apiClient.post(`/v1/platform/hospitals/${hospital.id}/decision`, { decision: "reinstate" });
       setHospitals((prev) =>
         prev.map((h) => (h.id === hospital.id ? { ...h, status: "approved", suspensionReason: null } : h))
       );

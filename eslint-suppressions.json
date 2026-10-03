@@ -640,9 +640,6 @@
     }
   },
   "MediVault-main/pages/admin/patients.js": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
