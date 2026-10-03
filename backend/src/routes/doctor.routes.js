@@ -1,15 +1,25 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma  = require('../config/prisma');
-const { authenticate } = require('../middlewares/auth.middleware');
+const { professionFromDegree } = require('../platform/authz/profession.ts');
+
+// Fields anyone may see on a doctor's public page (no contact details, documents or signature).
+const PUBLIC_DOCTOR = {
+  id: true, fullName: true, gender: true, specialization: true, degree: true, experienceYears: true,
+  doctorType: true, hospitalId: true, department: true, designation: true, clinicName: true, clinicCity: true,
+  clinicState: true, languagesSpoken: true, bio: true, profilePhotoUrl: true, status: true, averageRating: true,
+  ratingCount: true, offersOnlineConsult: true, consultationFeePaise: true, availableForHomeVisits: true,
+  professionType: true, hospital: { select: { id: true, name: true, city: true, state: true } },
+};
+const OWN_FIELDS = ['fullName', 'phone', 'email', 'profilePhotoUrl', 'bio', 'consultationFee', 'experienceYears', 'languagesSpoken', 'digitalSignatureUrl', 'clinicName', 'clinicAddress', 'clinicCity', 'clinicState', 'clinicPincode', 'clinicPhone'];
 const { submitFabric }  = require('../services/fabricQueue.service');
 const logger = require('../utils/logger.util');
 const { rupeesToPaise } = require('../platform/money/paise.ts');
 const { DEFAULT_TIME_ZONE, isCalendarDate, localDayRange } = require('../platform/time/zoned.ts');
 
 // POST /api/doctor/register
-router.post('/register', authenticate, async (req, res) => {
+router.post('/register', policy({ action: 'clinician.profile', resource: 'none' }), async (req, res) => {
   try {
-    if (req.user.userType !== 'doctor') return res.status(403).json({ success: false, error: 'Only doctor accounts can create a doctor profile' });
     const { userId } = req.user;
     const {
       fullName, email, phone, medicalCouncilRegNo, medicalCouncil, degree,
@@ -28,11 +38,16 @@ router.post('/register', authenticate, async (req, res) => {
 
     const existing = await prisma.doctor.findFirst({ where: { userId } });
     if (existing) return res.status(409).json({ success: false, error: 'Doctor profile already exists for this user' });
+    // A hospital doctor joins a hospital they are a member of (invitation), never one named by the client.
+    if (doctorType === 'hospital' && !req.policyActor.memberships.includes(hospitalId)) {
+      return res.status(403).json({ success: false, error: 'You are not a member of that hospital' });
+    }
 
     const doctor = await prisma.doctor.create({
       data: {
         userId, fullName, email, phone, medicalCouncilRegNo, medicalCouncil, degree,
         specialization,
+        professionType: professionFromDegree(degree),
         experienceYears: parseInt(experienceYears) || 0,
         consultationFeePaise,
         doctorType,
@@ -54,7 +69,7 @@ router.post('/register', authenticate, async (req, res) => {
 });
 
 // GET /api/doctor/search/available
-router.get('/search/available', async (req, res) => {
+router.get('/search/available', policy({ public: 'public doctor directory search (approved doctors only)' }), async (req, res) => {
   try {
     const { specialization, name, city, state, language, minRating, consultationType, page = 1, limit = 20 } = req.query;
     const where = { status: 'approved' };
@@ -77,7 +92,7 @@ router.get('/search/available', async (req, res) => {
 
     const doctors = await prisma.doctor.findMany({
       where,
-      include: { hospital: { select: { id: true, name: true, city: true, state: true, status: true } } },
+      select: PUBLIC_DOCTOR,
       orderBy: [{ averageRating: 'desc' }, { fullName: 'asc' }],
       take: parseInt(limit),
       skip: (parseInt(page) - 1) * parseInt(limit),
@@ -89,7 +104,7 @@ router.get('/search/available', async (req, res) => {
 });
 
 // GET /api/doctor/profile
-router.get('/profile', authenticate, async (req, res) => {
+router.get('/profile', policy({ action: 'clinician.profile', resource: 'none' }), async (req, res) => {
   try {
     const user   = await prisma.user.findFirst({ where: { userId: req.user.userId }, select: { userId: true, email: true, metadata: true } });
     const doctor = await prisma.doctor.findFirst({ where: { userId: req.user.userId } });
@@ -100,8 +115,34 @@ router.get('/profile', authenticate, async (req, res) => {
   }
 });
 
-// GET /api/doctor/by-user/:userId
-router.get('/by-user/:userId', async (req, res) => {
+// PUT /api/doctor/profile — the signed-in doctor updates their own profile
+router.put('/profile', policy({ action: 'clinician.profile', resource: 'none' }), async (req, res) => {
+  try {
+    const doctor = await prisma.doctor.findFirst({ where: { userId: req.user.userId } });
+    if (!doctor) return res.status(404).json({ success: false, error: 'Doctor profile not found' });
+    const data = ownChanges(req.body);
+    if (data.error) return res.status(400).json({ success: false, error: data.error });
+    const updated = await prisma.doctor.update({ where: { id: doctor.id }, data: data.changes });
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Update failed' });
+  }
+});
+
+function ownChanges(body) {
+  const changes = {};
+  for (const f of OWN_FIELDS) { if (body[f] !== undefined) changes[f] = body[f]; }
+  if (changes.consultationFee !== undefined) {
+    const paise = rupeesToPaise(changes.consultationFee);
+    if (paise === null) return { error: 'consultationFee must be a non-negative amount in rupees' };
+    delete changes.consultationFee;
+    changes.consultationFeePaise = paise;
+  }
+  return { changes };
+}
+
+// GET /api/doctor/by-user/:userId — only your own
+router.get('/by-user/:userId', policy({ action: 'account.self', resource: ['user', 'params.userId'] }), async (req, res) => {
   try {
     const doctor = await prisma.doctor.findFirst({ where: { userId: req.params.userId } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor profile not found' });
@@ -112,9 +153,9 @@ router.get('/by-user/:userId', async (req, res) => {
 });
 
 // GET /api/doctor/:id
-router.get('/:id', async (req, res) => {
+router.get('/:id', policy({ public: 'doctor public profile page (public fields only)' }), async (req, res) => {
   try {
-    const doctor = await prisma.doctor.findUnique({ where: { id: req.params.id } });
+    const doctor = await prisma.doctor.findUnique({ where: { id: req.params.id }, select: PUBLIC_DOCTOR });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
     res.json({ success: true, data: doctor });
   } catch (err) {
@@ -123,22 +164,11 @@ router.get('/:id', async (req, res) => {
 });
 
 // PUT /api/doctor/:id
-router.put('/:id', authenticate, async (req, res) => {
+router.put('/:id', policy({ action: 'clinician.profile', resource: ['doctor', 'params.id'] }), async (req, res) => {
   try {
-    const doctor = await prisma.doctor.findUnique({ where: { id: req.params.id } });
-    if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
-    if (doctor.userId !== req.user.userId) return res.status(403).json({ success: false, error: 'Forbidden' });
-
-    const allowed = ['fullName', 'phone', 'email', 'profilePhotoUrl', 'bio', 'consultationFee', 'experienceYears', 'languagesSpoken', 'digitalSignatureUrl', 'clinicName', 'clinicAddress', 'clinicCity', 'clinicState', 'clinicPincode', 'clinicPhone'];
-    const data = {};
-    for (const f of allowed) { if (req.body[f] !== undefined) data[f] = req.body[f]; }
-    if (data.consultationFee !== undefined) {
-      const paise = rupeesToPaise(data.consultationFee);
-      if (paise === null) return res.status(400).json({ success: false, error: 'consultationFee must be a non-negative amount in rupees' });
-      delete data.consultationFee;
-      data.consultationFeePaise = paise;
-    }
-    const updated = await prisma.doctor.update({ where: { id: req.params.id }, data });
+    const data = ownChanges(req.body);
+    if (data.error) return res.status(400).json({ success: false, error: data.error });
+    const updated = await prisma.doctor.update({ where: { id: req.params.id }, data: data.changes });
     res.json({ success: true, data: updated });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Update failed' });
@@ -146,7 +176,7 @@ router.put('/:id', authenticate, async (req, res) => {
 });
 
 // GET /api/doctor/:id/appointments
-router.get('/:id/appointments', authenticate, async (req, res) => {
+router.get('/:id/appointments', policy({ action: 'clinician.records', resource: ['doctor', 'params.id'] }), async (req, res) => {
   try {
     const { date, status } = req.query;
     const where = { doctorId: req.params.id };
@@ -165,7 +195,7 @@ router.get('/:id/appointments', authenticate, async (req, res) => {
 
 // GET /api/doctor/:id/patients — distinct patients this doctor has appointments with,
 // including their human-readable uniquePatientId so the UI can auto-fill prescriptions.
-router.get('/:id/patients', authenticate, async (req, res) => {
+router.get('/:id/patients', policy({ action: 'clinician.records', resource: ['doctor', 'params.id'] }), async (req, res) => {
   try {
     const appts = await prisma.appointment.findMany({
       where: { doctorId: req.params.id },
@@ -190,7 +220,7 @@ router.get('/:id/patients', authenticate, async (req, res) => {
 });
 
 // PUT /api/doctor/appointments/:appointmentId/status
-router.put('/appointments/:appointmentId/status', authenticate, async (req, res) => {
+router.put('/appointments/:appointmentId/status', policy({ action: 'appointment.write', resource: ['appointment', 'params.appointmentId'] }), async (req, res) => {
   try {
     const { status, notes } = req.body;
     const appt = await prisma.appointment.findUnique({ where: { id: req.params.appointmentId } });
@@ -211,7 +241,7 @@ router.put('/appointments/:appointmentId/status', authenticate, async (req, res)
 });
 
 // POST /api/doctor/complete-first-login
-router.post('/complete-first-login', authenticate, async (req, res) => {
+router.post('/complete-first-login', policy({ action: 'account.self', resource: 'none' }), async (req, res) => {
   try {
     const user = await prisma.user.findFirst({ where: { userId: req.user.userId } });
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });

@@ -742,10 +742,5 @@
     "security/detect-non-literal-fs-filename": {
       "count": 2
     }
-  },
-  "backend/src/middlewares/consent.middleware.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
   }
 }

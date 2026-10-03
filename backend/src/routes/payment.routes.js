@@ -1,7 +1,7 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const { v4: uuidv4 } = require('uuid');
 const prisma = require('../config/prisma');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
 const logger = require('../utils/logger.util');
 
 // Razorpay initialization (graceful — no crash if key missing)
@@ -19,7 +19,7 @@ try {
 }
 
 // POST /api/payments/create-order
-router.post('/create-order', authenticate, async (req, res) => {
+router.post('/create-order', policy({ action: 'billing.write', resource: ['invoice', 'body.invoiceId'] }), async (req, res) => {
   try {
     const { invoiceId } = req.body;
     if (!invoiceId) return res.status(400).json({ success: false, error: 'invoiceId required' });
@@ -48,7 +48,7 @@ router.post('/create-order', authenticate, async (req, res) => {
 });
 
 // POST /api/payments/verify
-router.post('/verify', authenticate, async (req, res) => {
+router.post('/verify', policy({ action: 'billing.write', resource: ['invoice', 'body.invoiceId'] }), async (req, res) => {
   try {
     const { invoiceId, razorpayOrderId, razorpayPaymentId, razorpaySignature, paymentMethod, upiRef } = req.body;
     if (!invoiceId || !razorpayPaymentId) return res.status(400).json({ success: false, error: 'invoiceId and razorpayPaymentId required' });
@@ -90,7 +90,7 @@ router.post('/verify', authenticate, async (req, res) => {
 });
 
 // POST /api/payments/:id/retry-payment
-router.post('/:id/retry-payment', authenticate, authorize('admin'), async (req, res) => {
+router.post('/:id/retry-payment', policy({ action: 'billing.write', resource: ['invoice', 'params.id'] }), async (req, res) => {
   try {
     const invoice = await prisma.invoice.findUnique({ where: { id: req.params.id } });
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
@@ -106,7 +106,7 @@ router.post('/:id/retry-payment', authenticate, authorize('admin'), async (req, 
 });
 
 // GET /api/payments/receipt/:invoiceId
-router.get('/receipt/:invoiceId', authenticate, async (req, res) => {
+router.get('/receipt/:invoiceId', policy({ action: 'billing.read', resource: ['invoice', 'params.invoiceId'] }), async (req, res) => {
   try {
     const invoice = await prisma.invoice.findUnique({ where: { id: req.params.invoiceId } });
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });

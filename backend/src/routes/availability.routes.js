@@ -1,15 +1,16 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma  = require('../config/prisma');
-const { authenticate } = require('../middlewares/auth.middleware');
 const logger = require('../utils/logger.util');
 const {
   DEFAULT_TIME_ZONE, hhmmToMinutes, isCalendarDate, localDayRange, minutesToHhmm, toDateOnly, zonedToInstant, instantToZoned,
 } = require('../platform/time/zoned.ts');
 
-const ACTIVE_STATUSES = ['scheduled', 'confirmed', 'walk_in'];
+// Only the doctor themself edits their schedule and leave (ownership checked by the policy).
+const ownSchedule = policy({ action: 'clinician.schedule', resource: ['doctor', 'params.doctorId'] });
 
 // GET /api/availability/:doctorId
-router.get('/:doctorId', async (req, res) => {
+router.get('/:doctorId', policy({ public: 'booking page: weekly hours and leave days of a doctor' }), async (req, res) => {
   try {
     const [schedule, leaves] = await Promise.all([
       prisma.doctorAvailability.findMany({ where: { doctorId: req.params.doctorId }, orderBy: { dayOfWeek: 'asc' } }),
@@ -23,7 +24,7 @@ router.get('/:doctorId', async (req, res) => {
 });
 
 // PUT /api/availability/:doctorId — replaces the weekly schedule atomically
-router.put('/:doctorId', authenticate, async (req, res) => {
+router.put('/:doctorId', ownSchedule, async (req, res) => {
   try {
     const { doctorId } = req.params;
     const schedule = Array.isArray(req.body.schedule) ? req.body.schedule : [];
@@ -62,7 +63,7 @@ router.put('/:doctorId', authenticate, async (req, res) => {
 });
 
 // POST /api/availability/:doctorId/leave
-router.post('/:doctorId/leave', authenticate, async (req, res) => {
+router.post('/:doctorId/leave', ownSchedule, async (req, res) => {
   try {
     const { leaveDate, reason } = req.body;
     const day = toDateOnly(leaveDate);
@@ -79,7 +80,7 @@ router.post('/:doctorId/leave', authenticate, async (req, res) => {
 });
 
 // DELETE /api/availability/:doctorId/leave/:leaveId
-router.delete('/:doctorId/leave/:leaveId', authenticate, async (req, res) => {
+router.delete('/:doctorId/leave/:leaveId', ownSchedule, async (req, res) => {
   try {
     const doctor = await prisma.doctor.findUnique({ where: { id: req.params.doctorId } });
     if (!doctor || doctor.userId !== req.user.userId) return res.status(403).json({ success: false, error: 'Forbidden' });
@@ -92,7 +93,7 @@ router.delete('/:doctorId/leave/:leaveId', authenticate, async (req, res) => {
 });
 
 // GET /api/availability/:doctorId/slots?date=YYYY-MM-DD — free slots in the hospital's time zone
-router.get('/:doctorId/slots', async (req, res) => {
+router.get('/:doctorId/slots', policy({ public: 'booking page: free slots (booked times come from a definer function, no patient data)' }), async (req, res) => {
   try {
     const { date } = req.query;
     if (!isCalendarDate(date)) return res.status(400).json({ success: false, error: 'date query param must be YYYY-MM-DD' });
@@ -108,11 +109,10 @@ router.get('/:doctorId/slots', async (req, res) => {
     const daySchedule = await prisma.doctorAvailability.findFirst({ where: { doctorId: doctor.id, dayOfWeek, isActive: true } });
     if (!daySchedule) return res.json({ success: true, data: [], message: 'Not available' });
 
-    const booked = await prisma.appointment.findMany({
-      where: { doctorId: doctor.id, status: { in: ACTIVE_STATUSES }, deletedAt: null, startsAt: localDayRange(date, tz) },
-      select: { startsAt: true },
-    });
-    const taken = new Set(booked.map((a) => instantToZoned(a.startsAt, tz).minutes));
+    // Appointments are tenant data (RLS): only the booked windows are read, through mv_booked_slots.
+    const range = localDayRange(date, tz);
+    const booked = await prisma.$queryRaw`SELECT starts_at FROM mv_booked_slots(${doctor.id}, ${range.gte}, ${range.lt})`;
+    const taken = new Set(booked.map((a) => instantToZoned(a.starts_at, tz).minutes));
     const now = Date.now();
 
     const slots = [];

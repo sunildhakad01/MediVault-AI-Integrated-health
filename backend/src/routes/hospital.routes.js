@@ -1,18 +1,17 @@
-const router  = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router  = guardedRouter(__filename);
 const multer  = require('multer');
 const prisma  = require('../config/prisma');
-const { authenticate }   = require('../middlewares/auth.middleware');
 const { authLimiter }    = require('../middlewares/rateLimit.middleware');
-const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
 const { createInvite } = require('../platform/auth/invites.ts');
-const { requireStepUp } = require('../platform/auth/http.ts');
 const { PLATFORM_ROLES } = require('../platform/auth/policy.ts');
+const { professionFromDegree } = require('../platform/authz/profession.ts');
 const { deliverInvite } = require('../modules/invites/routes.ts');
 
-// Stop-gap tenant binding (Phase 0): every /:id route is limited to members of that hospital.
-const adminOf        = requireHospitalScope('id', { roles: ['hospital_admin'] });
-const adminOfPending = requireHospitalScope('id', { roles: ['hospital_admin'], allowPending: true, allowPlatformAdmin: true });
-const memberOf       = requireHospitalScope('id', { roles: ['hospital_admin', 'staff', 'doctor'], allowPlatformAdmin: true });
+// Tenant = the hospital in the path (or the doctor / department / invite's own
+// hospital), always resolved from the database and checked against the actor's
+// active hospital by the policy layer.
+const onHospital = (action) => policy({ action, resource: ['hospital', 'params.id'] });
 const { submitFabric }   = require('../services/fabricQueue.service');
 const { notify, sendSMS, sendEmail, createNotification } = require('../services/notification.service');
 const { uploadMedicalDocument } = require('../services/fileUpload.service');
@@ -23,7 +22,7 @@ const { DEFAULT_TIME_ZONE, isCalendarDate, localDayRange, toDateOnly } = require
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 // POST /api/hospital/document-upload
-router.post('/document-upload', authLimiter, upload.single('file'), async (req, res) => {
+router.post('/document-upload', policy({ public: 'hospital application: supporting documents (uploads paused until Phase 6)' }), authLimiter, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, error: 'No file provided' });
     const { buffer, originalname, mimetype, size } = req.file;
@@ -37,7 +36,7 @@ router.post('/document-upload', authLimiter, upload.single('file'), async (req, 
 });
 
 // POST /api/hospital/register
-router.post('/register', authLimiter, async (req, res) => {
+router.post('/register', policy({ public: 'hospital application form (creates a pending hospital and an admin invitation)' }), authLimiter, async (req, res) => {
   try {
     const {
       name, hospitalType, addressLine1, addressLine2, city, state, pincode,
@@ -69,7 +68,7 @@ router.post('/register', authLimiter, async (req, res) => {
     // The applicant becomes the hospital's administrator through an emailed
     // invite (password + mandatory TOTP). The role is only effective once a
     // platform admin approves the hospital: until then every hospital route
-    // except status/resubmit refuses (requireHospitalScope).
+    // except status/resubmit refuses (policy: HOSPITAL_NOT_APPROVED).
     const { hospital, invite } = await prisma.$transaction(async (tx) => {
       const created = await tx.hospital.create({
         data: {
@@ -109,7 +108,7 @@ router.post('/register', authLimiter, async (req, res) => {
 });
 
 // GET /api/hospital/:id/status
-router.get('/:id/status', async (req, res) => {
+router.get('/:id/status', policy({ public: 'application status lookup by reference id (name and status only)' }), async (req, res) => {
   try {
     const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id }, select: { id: true, name: true, status: true, rejectionReason: true, suspensionReason: true, verifiedAt: true, submittedAt: true } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
@@ -120,7 +119,7 @@ router.get('/:id/status', async (req, res) => {
 });
 
 // PUT /api/hospital/:id/resubmit
-router.put('/:id/resubmit', authenticate, adminOfPending, async (req, res) => {
+router.put('/:id/resubmit', onHospital('hospital.resubmit'), async (req, res) => {
   try {
     const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
@@ -144,7 +143,7 @@ router.put('/:id/resubmit', authenticate, adminOfPending, async (req, res) => {
 });
 
 // GET /api/hospital/:id
-router.get('/:id', authenticate, adminOfPending, async (req, res) => {
+router.get('/:id', onHospital('hospital.read'), async (req, res) => {
   try {
     const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
@@ -155,7 +154,7 @@ router.get('/:id', authenticate, adminOfPending, async (req, res) => {
 });
 
 // PUT /api/hospital/:id
-router.put('/:id', authenticate, adminOf, async (req, res) => {
+router.put('/:id', onHospital('hospital.write'), async (req, res) => {
   try {
     const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
@@ -170,7 +169,7 @@ router.put('/:id', authenticate, adminOf, async (req, res) => {
 });
 
 // GET /api/hospital/:id/doctors
-router.get('/:id/doctors', authenticate, memberOf, async (req, res) => {
+router.get('/:id/doctors', onHospital('hospital.read'), async (req, res) => {
   try {
     const { status, department, search, page = 1, limit = 50 } = req.query;
     const where = { hospitalId: req.params.id };
@@ -188,7 +187,7 @@ router.get('/:id/doctors', authenticate, memberOf, async (req, res) => {
 });
 
 // PUT /api/hospital/:id/doctors/:doctorId/verify
-router.put('/:id/doctors/:doctorId/verify', authenticate, adminOf, async (req, res) => {
+router.put('/:id/doctors/:doctorId/verify', policy({ action: 'clinician.verify', resource: ['doctor', 'params.doctorId'] }), async (req, res) => {
   try {
     const { id: hospitalId, doctorId } = req.params;
     const { action, reason } = req.body;
@@ -217,7 +216,7 @@ router.put('/:id/doctors/:doctorId/verify', authenticate, adminOf, async (req, r
 });
 
 // GET /api/hospital/:id/appointments
-router.get('/:id/appointments', authenticate, memberOf, async (req, res) => {
+router.get('/:id/appointments', onHospital('appointment.read'), async (req, res) => {
   try {
     const { status, date } = req.query;
     const where = { hospitalId: req.params.id };
@@ -235,7 +234,7 @@ router.get('/:id/appointments', authenticate, memberOf, async (req, res) => {
 });
 
 // POST /api/hospital/:id/doctors/register
-router.post('/:id/doctors/register', authenticate, adminOf, requireStepUp, async (req, res) => {
+router.post('/:id/doctors/register', onHospital('staff.manage'), async (req, res) => {
   try {
     const hospitalId = req.params.id;
     const hospital   = await prisma.hospital.findUnique({ where: { id: hospitalId } });
@@ -269,6 +268,7 @@ router.post('/:id/doctors/register', authenticate, adminOf, requireStepUp, async
           userId: null, fullName, email, phone,
           gender: gender || null, dateOfBirth: toDateOnly(dateOfBirth),
           medicalCouncilRegNo, medicalCouncil, degree, specialization,
+          professionType: professionFromDegree(degree),
           experienceYears: parseInt(experienceYears) || 0,
           consultationFeePaise,
           doctorType: 'hospital', hospitalId, department: department || null,
@@ -293,7 +293,7 @@ router.post('/:id/doctors/register', authenticate, adminOf, requireStepUp, async
 });
 
 // POST /api/hospital/:id/invite-doctor
-router.post('/:id/invite-doctor', authenticate, adminOf, requireStepUp, async (req, res) => {
+router.post('/:id/invite-doctor', onHospital('staff.manage'), async (req, res) => {
   try {
     const hospitalId = req.params.id;
     const hospital   = await prisma.hospital.findUnique({ where: { id: hospitalId } });
@@ -331,7 +331,7 @@ router.post('/:id/invite-doctor', authenticate, adminOf, requireStepUp, async (r
 });
 
 // GET /api/hospital/:id/invites
-router.get('/:id/invites', authenticate, adminOf, async (req, res) => {
+router.get('/:id/invites', onHospital('staff.read'), async (req, res) => {
   try {
     await prisma.doctorInvite.updateMany({ where: { hospitalId: req.params.id, status: 'pending', expiresAt: { lt: new Date() } }, data: { status: 'expired' } });
     const invites = await prisma.doctorInvite.findMany({ where: { hospitalId: req.params.id }, orderBy: { createdAt: 'desc' } });
@@ -342,7 +342,7 @@ router.get('/:id/invites', authenticate, adminOf, async (req, res) => {
 });
 
 // DELETE /api/hospital/:id/invites/:inviteId
-router.delete('/:id/invites/:inviteId', authenticate, adminOf, async (req, res) => {
+router.delete('/:id/invites/:inviteId', policy({ action: 'staff.manage', resource: ['doctor_invite', 'params.inviteId'] }), async (req, res) => {
   try {
     const invite = await prisma.doctorInvite.findFirst({ where: { id: req.params.inviteId, hospitalId: req.params.id } });
     if (!invite) return res.status(404).json({ success: false, error: 'Invite not found' });
@@ -354,7 +354,7 @@ router.delete('/:id/invites/:inviteId', authenticate, adminOf, async (req, res) 
 });
 
 // GET /api/hospital/:id/departments
-router.get('/:id/departments', authenticate, async (req, res) => {
+router.get('/:id/departments', onHospital('hospital.read'), async (req, res) => {
   try {
     const depts = await prisma.hospitalDepartment.findMany({ where: { hospitalId: req.params.id, isActive: true }, orderBy: { name: 'asc' } });
     const withCounts = await Promise.all(depts.map(async d => {
@@ -368,7 +368,7 @@ router.get('/:id/departments', authenticate, async (req, res) => {
 });
 
 // POST /api/hospital/:id/departments
-router.post('/:id/departments', authenticate, adminOf, async (req, res) => {
+router.post('/:id/departments', onHospital('hospital.write'), async (req, res) => {
   try {
     const { name, description, headDoctorId, dailyCapacity, defaultSlotMinutes, workingHours } = req.body;
     if (!name) return res.status(400).json({ success: false, error: 'Department name is required' });
@@ -383,7 +383,7 @@ router.post('/:id/departments', authenticate, adminOf, async (req, res) => {
 });
 
 // PUT /api/hospital/:id/departments/:deptId
-router.put('/:id/departments/:deptId', authenticate, adminOf, async (req, res) => {
+router.put('/:id/departments/:deptId', policy({ action: 'hospital.write', resource: ['department', 'params.deptId'] }), async (req, res) => {
   try {
     const dept = await prisma.hospitalDepartment.findFirst({ where: { id: req.params.deptId, hospitalId: req.params.id } });
     if (!dept) return res.status(404).json({ success: false, error: 'Department not found' });
@@ -398,7 +398,7 @@ router.put('/:id/departments/:deptId', authenticate, adminOf, async (req, res) =
 });
 
 // DELETE /api/hospital/:id/departments/:deptId
-router.delete('/:id/departments/:deptId', authenticate, adminOf, async (req, res) => {
+router.delete('/:id/departments/:deptId', policy({ action: 'hospital.write', resource: ['department', 'params.deptId'] }), async (req, res) => {
   try {
     const dept = await prisma.hospitalDepartment.findFirst({ where: { id: req.params.deptId, hospitalId: req.params.id } });
     if (!dept) return res.status(404).json({ success: false, error: 'Department not found' });
@@ -413,7 +413,7 @@ router.delete('/:id/departments/:deptId', authenticate, adminOf, async (req, res
 });
 
 // GET /api/hospital/:id/doctors/:doctorId
-router.get('/:id/doctors/:doctorId', authenticate, memberOf, async (req, res) => {
+router.get('/:id/doctors/:doctorId', policy({ action: 'hospital.read', resource: ['doctor', 'params.doctorId'] }), async (req, res) => {
   try {
     const doctor = await prisma.doctor.findFirst({ where: { id: req.params.doctorId, hospitalId: req.params.id } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found for this hospital' });
@@ -429,7 +429,7 @@ router.get('/:id/doctors/:doctorId', authenticate, memberOf, async (req, res) =>
 });
 
 // PUT /api/hospital/:id/doctors/:doctorId/hospital-settings
-router.put('/:id/doctors/:doctorId/hospital-settings', authenticate, adminOf, async (req, res) => {
+router.put('/:id/doctors/:doctorId/hospital-settings', policy({ action: 'hospital.write', resource: ['doctor', 'params.doctorId'] }), async (req, res) => {
   try {
     const doctor = await prisma.doctor.findFirst({ where: { id: req.params.doctorId, hospitalId: req.params.id } });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found for this hospital' });
@@ -448,34 +448,44 @@ router.put('/:id/doctors/:doctorId/hospital-settings', authenticate, adminOf, as
   }
 });
 
-// GET /api/hospital/:id/compliance — DPDP/HIPAA-aligned readiness dashboard
-router.get('/:id/compliance', authenticate, adminOf, async (req, res) => {
+// GET /api/hospital/:id/compliance — operational indicators from the hospital's own
+// audit data. Indicators only: MediVault makes no certification or compliance claim.
+router.get('/:id/compliance', onHospital('audit.report'), async (req, res) => {
   try {
-    const prisma = require('../config/prisma');
     const hospitalId = req.params.id;
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000);
-
-    const [doctors, activeConsents, revokedConsents, failedFabric, pendingFabric, recentAudit] = await Promise.all([
+    const since = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+    const overdueBefore = new Date(Date.now() - 72 * 3600 * 1000);
+    const members = await prisma.hospitalMembership.findMany({ where: { hospitalId, status: 'ACTIVE' }, select: { userId: true } });
+    const memberIds = members.map((m) => m.userId);
+    const [doctors, allowed, denied, breakGlass, pendingReview, overdueReview, adminChanges, withMfa, consent] = await Promise.all([
       prisma.doctor.count({ where: { hospitalId } }),
-      prisma.consent.count({ where: { status: 'active' } }),
-      prisma.consent.count({ where: { status: 'revoked' } }),
-      prisma.fabricPendingQueue.count({ where: { status: 'failed' } }),
-      prisma.fabricPendingQueue.count({ where: { status: 'pending' } }),
-      prisma.adminAuditLog.count({ where: { createdAt: { gte: thirtyDaysAgo } } }).catch(() => 0),
+      prisma.accessAudit.count({ where: { actingHospitalId: hospitalId, decision: 'ALLOW', occurredAt: { gte: since } } }),
+      prisma.accessAudit.count({ where: { actingHospitalId: hospitalId, decision: 'DENY', occurredAt: { gte: since } } }),
+      prisma.breakGlassSession.count({ where: { hospitalId, startedAt: { gte: since } } }),
+      prisma.breakGlassSession.count({ where: { hospitalId, reviewedAt: null } }),
+      prisma.breakGlassSession.count({ where: { hospitalId, reviewedAt: null, startedAt: { lt: overdueBefore } } }),
+      prisma.adminAudit.count({ where: { actingHospitalId: hospitalId, occurredAt: { gte: since } } }),
+      memberIds.length
+        ? prisma.mfaFactor.findMany({ where: { userId: { in: memberIds }, confirmedAt: { not: null }, disabledAt: null }, select: { userId: true }, distinct: ['userId'] }).then((r) => r.length)
+        : 0,
+      prisma.$queryRaw`SELECT active, revoked FROM mv_hospital_consent_counts(${hospitalId})`.then((r) => r[0] || { active: 0n, revoked: 0n }),
     ]);
 
     const controls = [
-      { id: 'consent_gating', label: 'Consent-gated PHI access (DPDP Act 2023)', status: 'active', detail: `${activeConsents} active / ${revokedConsents} revoked consents, enforced by middleware` },
-      { id: 'phi_offchain', label: 'PHI stored only on IPFS (CIDs + hashes on-chain)', status: 'active', detail: 'No document bytes touch PostgreSQL or Fabric' },
-      { id: 'jwt_policy', label: 'JWT dual-token: 15-min access / 7-day refresh, Redis revocation', status: 'active', detail: 'Tokens blacklisted on logout' },
-      { id: 'rate_limiting', label: 'Redis rate-limiting on auth endpoints', status: 'active', detail: 'Login/OTP endpoints throttled' },
-      { id: 'audit_trail', label: 'Access audit trail (blockchain-anchored)', status: recentAudit > 0 ? 'active' : 'attention', detail: `${recentAudit} audit entries in last 30 days` },
-      { id: 'fabric_anchoring', label: 'Blockchain anchoring (Hyperledger Fabric)', status: failedFabric === 0 ? 'active' : 'attention', detail: `${pendingFabric} pending, ${failedFabric} permanently failed writes` },
-      { id: 'abha_ready', label: 'ABDM/ABHA identity linkage', status: 'partial', detail: 'Linkage live; sandbox verification in Phase 2' },
-      { id: 'breach_readiness', label: 'CERT-In breach readiness', status: 'partial', detail: 'Audit trail in place; incident-response runbook pending' },
+      { id: 'access_audit', label: 'Access to patient records is logged', status: allowed + denied > 0 ? 'active' : 'attention', detail: `${allowed} allowed and ${denied} refused accesses in the last 30 days` },
+      { id: 'consent', label: 'Record access requires the patient\'s consent', status: 'active', detail: `${Number(consent.active)} active and ${Number(consent.revoked)} revoked grants held by this hospital's clinicians` },
+      { id: 'break_glass', label: 'Emergency (break-glass) access reviewed within 72 hours', status: overdueReview > 0 ? 'attention' : 'active', detail: `${breakGlass} in the last 30 days; ${pendingReview} awaiting review, ${overdueReview} overdue` },
+      { id: 'mfa', label: 'Staff use two-step verification', status: withMfa === memberIds.length ? 'active' : 'attention', detail: `${withMfa} of ${memberIds.length} staff accounts have an authenticator app` },
+      { id: 'admin_audit', label: 'Administrative changes are logged', status: 'active', detail: `${adminChanges} administrative changes recorded in the last 30 days` },
     ];
 
-    res.json({ success: true, data: { hospitalId, doctors, controls, generatedAt: new Date().toISOString() } });
+    res.json({
+      success: true,
+      data: {
+        hospitalId, doctors, controls, generatedAt: new Date().toISOString(),
+        note: 'Operational indicators from this hospital\'s own records. This is not a certification or a statement of legal compliance.',
+      },
+    });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to build compliance report' });
   }

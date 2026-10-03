@@ -136,9 +136,14 @@ services:
       - ./backend/.env
     environment:
       PORT: 3002
-      DATABASE_URL: postgresql://medivault:${POSTGRES_PASSWORD}@postgres:5432/medivault
+      # Runtime role mv_app: row-level security applies; it owns nothing and cannot
+      # change the schema (migrations: `npm run prisma:migrate` with the owner URL).
+      DATABASE_URL: postgresql://mv_app:${MV_APP_PASSWORD}@postgres:5432/medivault
       REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      # Owner / sealer connections never reach the API process.
+      MIGRATION_DATABASE_URL: ""
+      AUDIT_SEALER_DATABASE_URL: ""
     depends_on:
       postgres:
         condition: service_healthy
@@ -147,6 +152,26 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+  # Scheduled jobs (audit sealing, reminders, break-glass review alerts): one instance.
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    command: ["node", "src/worker/index.ts"]
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://mv_app:${MV_APP_PASSWORD}@postgres:5432/medivault
+      AUDIT_SEALER_DATABASE_URL: postgresql://mv_audit_sealer:${MV_AUDIT_SEALER_PASSWORD}@postgres:5432/medivault
+      REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
+      MIGRATION_DATABASE_URL: ""
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
 
   web:
     build:

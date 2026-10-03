@@ -60,7 +60,12 @@ export const rlsExtension = Prisma.defineExtension((client) =>
             await applyContext(tx, ctx);
             return fn(tx);
           },
-          { timeout: opts.timeoutMs ?? 10_000, ...(opts.isolationLevel && { isolationLevel: opts.isolationLevel }) },
+          {
+            timeout: opts.timeoutMs ?? 10_000,
+            // A request holds one pooled connection for its lifetime: wait for one rather than fail fast.
+            maxWait: 10_000,
+            ...(opts.isolationLevel && { isolationLevel: opts.isolationLevel }),
+          },
         );
       },
     },

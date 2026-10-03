@@ -113,7 +113,7 @@ beforeAll(async () => {
     .start();
   const redisUrl = `redis://:${VALKEY_PASSWORD}@${valkey.getHost()}:${valkey.getMappedPort(6379)}`;
   redis = new Redis(redisUrl);
-  const env = { DATABASE_URL: db.superUrl, REDIS_URL: redisUrl, MV_KEK: randomBytes(32).toString('base64') };
+  const env = { DATABASE_URL: db.urlFor('mv_app'), REDIS_URL: redisUrl, MV_KEK: randomBytes(32).toString('base64') };
   [A, B] = await Promise.all([startReplica(39101, env), startReplica(39102, env)]);
 });
 

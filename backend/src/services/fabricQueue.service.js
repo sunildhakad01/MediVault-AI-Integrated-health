@@ -1,6 +1,6 @@
-const cron = require('node-cron');
 const { randomUUID } = require('crypto');
 const prisma = require('../config/prisma');
+const { outsideRequestTx } = require('../platform/db/requestTx.ts');
 const { submitTransactionTo } = require('../config/fabric');
 const logger = require('../utils/logger.util');
 
@@ -48,7 +48,10 @@ const adaptCall = ({ functionName, args = [], initiatedById = 'system' }) => {
   }
 };
 
-const submitFabric = async ({ functionName, args = [], initiatedById, initiatedByRole, channel, chaincode }) => {
+// Retired ledger queue: runs outside the request transaction (side effect).
+const submitFabric = (job) => outsideRequestTx(() => submitFabricNow(job));
+
+const submitFabricNow = async ({ functionName, args = [], initiatedById, initiatedByRole, channel, chaincode }) => {
   const channelName   = channel   || process.env.FABRIC_CHANNEL_NAME   || 'medicalrecords-channel';
   const chaincodeName = chaincode || process.env.FABRIC_CHAINCODE_NAME || 'healthcare';
 
@@ -131,9 +134,4 @@ const retryPending = async () => {
 };
 
 /** Drain the queue every 30s; backoff gating above spaces individual items. */
-const startFabricQueueWorker = () => {
-  cron.schedule('*/30 * * * * *', () => retryPending());
-  logger.info('[FabricQueue] Retry worker started (every 30s, backoff 30→480s, max 5 retries)');
-};
-
-module.exports = { submitFabric, retryPending, startFabricQueueWorker };
+module.exports = { submitFabric, retryPending };

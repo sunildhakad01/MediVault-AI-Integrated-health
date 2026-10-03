@@ -228,6 +228,7 @@ model Doctor {
   deletedBy                String?
   deleteReason             String?              @db.VarChar(500)
   version                  Int                  @default(1)
+  professionType           ProfessionType?
   appointments             Appointment[]
   bedAdmissions            BedAdmission[]
   consultationNotes        ConsultationNote[]
@@ -1734,4 +1735,13 @@ enum SessionStage {
   MFA_PENDING
   OTP_PENDING
   PASSWORD_SETUP
+}
+
+enum ProfessionType {
+  MEDICAL_PRACTITIONER
+  DENTAL_SURGEON
+  CLINICAL_PSYCHOLOGIST
+  COUNSELLOR
+  DIETITIAN
+  PHYSIOTHERAPIST
 }

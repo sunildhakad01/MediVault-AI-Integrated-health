@@ -1,7 +1,7 @@
 // /api/v1/invites — provisioning of staff, clinicians and administrators
 // (brief §3.3: privileged roles are invited, never self-registered).
 import { randomInt } from 'node:crypto';
-import express, { type Request, type Response } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { PrismaClient, Role } from '@prisma/client';
 import prismaClient from '../../config/prisma.js';
@@ -14,7 +14,17 @@ import { sendInviteEmail } from '../auth/delivery.ts';
 
 const db = prismaClient as unknown as PrismaClient;
 const auth = authenticator(db);
-export const invitesRouter = express.Router();
+import { guardedRouter, policy } from '../../platform/http/policy.ts';
+import { applyContext } from '../../platform/db/rls.ts';
+
+export const invitesRouter = guardedRouter('backend/src/modules/invites/routes.ts');
+const invitationLink = policy({
+  public: 'invitation link: look up and accept a single-use invitation token',
+  tx: false,
+});
+const sessionGuarded = policy({
+  selfGuarded: 'session guard + invitation scope checks (mayInvite) in the handler chain',
+});
 
 const ok = (res: Response, data: unknown, status = 200) => res.status(status).json({ success: true, data });
 const fail = (res: Response, status: number, code: string, message: string) =>
@@ -59,7 +69,7 @@ export async function deliverInvite(
   await sendInviteEmail(email, inviteLink(token), role, hospital?.name ?? null);
 }
 
-invitesRouter.post('/', auth(), requireStepUp, async (req, res) => {
+invitesRouter.post('/', sessionGuarded, auth(), requireStepUp, async (req, res) => {
   const body = parse(CreateBody, req, res);
   if (!body) return;
   const actor = actorOf(req);
@@ -84,7 +94,7 @@ invitesRouter.post('/', auth(), requireStepUp, async (req, res) => {
   return ok(res, { id: created.id, expiresAt: created.expiresAt }, 201);
 });
 
-invitesRouter.get('/', auth(), async (req, res) => {
+invitesRouter.get('/', sessionGuarded, auth(), async (req, res) => {
   const actor = actorOf(req);
   let where;
   if (PLATFORM_ROLES.includes(actor.role))
@@ -100,7 +110,7 @@ invitesRouter.get('/', auth(), async (req, res) => {
   return ok(res, rows);
 });
 
-invitesRouter.post('/:id/revoke', auth(), async (req, res) => {
+invitesRouter.post('/:id/revoke', sessionGuarded, auth(), async (req, res) => {
   const actor = actorOf(req);
   const invite = await db.userInvite.findUnique({
     where: { id: String(req.params.id) },
@@ -116,7 +126,7 @@ invitesRouter.post('/:id/revoke', auth(), async (req, res) => {
 // Token lookups use POST so the token never appears in a URL or access log.
 const TokenBody = z.strictObject({ token: z.string().min(40).max(64) });
 
-invitesRouter.post('/lookup', async (req, res) => {
+invitesRouter.post('/lookup', invitationLink, async (req, res) => {
   const body = parse(TokenBody, req, res);
   if (!body) return;
   const invite = await findLiveInvite(db, body.token);
@@ -144,7 +154,7 @@ const AcceptBody = z.strictObject({
 
 const newUserId = () => `MV-IND-${randomInt(0, 0xffffff).toString(16).toUpperCase().padStart(6, '0')}`;
 
-invitesRouter.post('/accept', async (req, res) => {
+invitesRouter.post('/accept', invitationLink, async (req, res) => {
   const body = parse(AcceptBody, req, res);
   if (!body) return;
   const preview = await findLiveInvite(db, body.token);
@@ -157,6 +167,8 @@ invitesRouter.post('/accept', async (req, res) => {
   const outcome = await db.$transaction(async (tx) => {
     const invite = await findLiveInvite(tx, body.token);
     if (!invite) return { error: 'invalid' as const };
+    // The invited hospital's rows (doctor invites, staff records) are tenant data.
+    await applyContext(tx, { hospitalId: invite.hospitalId });
     const exists = await tx.user.findFirst({
       where: { email: { equals: invite.email, mode: 'insensitive' } },
       select: { userId: true },
@@ -229,13 +241,14 @@ invitesRouter.post('/accept', async (req, res) => {
 });
 
 // An existing staff account accepting a second hospital's invitation.
-invitesRouter.post('/accept-existing', auth(), requireStepUp, async (req, res) => {
+invitesRouter.post('/accept-existing', sessionGuarded, auth(), requireStepUp, async (req, res) => {
   const body = parse(z.strictObject({ token: z.string().min(40).max(64) }), req, res);
   if (!body) return;
   const actor = actorOf(req);
   const result = await db.$transaction(async (tx) => {
     const invite = await findLiveInvite(tx, body.token);
     if (!invite || !invite.hospitalId) return null;
+    await applyContext(tx, { hospitalId: invite.hospitalId });
     const me = await tx.user.findUniqueOrThrow({
       where: { userId: actor.userId },
       select: { email: true, role: true },

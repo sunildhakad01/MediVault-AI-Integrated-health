@@ -1,15 +1,14 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const { v4: uuidv4 } = require('uuid');
 const prisma = require('../config/prisma');
-const { authenticate } = require('../middlewares/auth.middleware');
-const { requireConsent } = require('../middlewares/consent.middleware');
 const { submitFabric } = require('../services/fabricQueue.service');
 const { notify } = require('../services/notification.service');
 const logger = require('../utils/logger.util');
 const { toDateOnly } = require('../platform/time/zoned.ts');
 
 // POST /api/lab/orders
-router.post('/orders', authenticate, async (req, res) => {
+router.post('/orders', policy({ action: 'lab.order', resource: ['patient', 'body.patientId'] }), async (req, res) => {
   try {
     const { patientId, appointmentId, tests, urgency, clinicalNotes, fastingRequired } = req.body;
     if (!patientId || !tests || !tests.length) return res.status(400).json({ success: false, error: 'patientId and tests are required' });
@@ -53,7 +52,7 @@ router.post('/orders', authenticate, async (req, res) => {
 });
 
 // POST /api/lab/reports
-router.post('/reports', authenticate, async (req, res) => {
+router.post('/reports', policy({ action: 'lab.result', resource: ['patient', 'body.patientId'] }), async (req, res) => {
   try {
     const { labOrderId, patientId, ipfsCid, pinataUrl, reportDate, testName } = req.body;
     if (!patientId || !ipfsCid || !testName) return res.status(400).json({ success: false, error: 'patientId, ipfsCid, and testName are required' });
@@ -65,8 +64,7 @@ router.post('/reports', authenticate, async (req, res) => {
       if (!order || order.patientId !== patientId) return res.status(404).json({ success: false, error: 'Lab order not found for this patient' });
       reportHospitalId = order.hospitalId;
     } else {
-      const { memberHospitalIds } = require('../middlewares/hospitalScope.middleware');
-      [reportHospitalId] = await memberHospitalIds(req.user);
+      reportHospitalId = req.policyActor.activeHospitalId;
     }
     if (!reportHospitalId) return res.status(403).json({ success: false, error: 'Uploader is not attached to a hospital' });
 
@@ -113,10 +111,10 @@ router.post('/reports', authenticate, async (req, res) => {
 });
 
 // GET /api/lab/orders/patient/:patientId — must be before /orders/:id
-router.get('/orders/patient/:patientId', authenticate, requireConsent('patientId'), async (req, res) => {
+router.get('/orders/patient/:patientId', policy({ action: 'lab.read', resource: ['patient', 'params.patientId'] }), async (req, res) => {
   try {
     const orders = await prisma.labOrder.findMany({
-      where: { patientId: req.params.patientId },
+      where: { patientId: req.authz.resource.patientId },
       orderBy: { createdAt: 'desc' },
     });
     res.json({ success: true, data: orders });
@@ -126,11 +124,10 @@ router.get('/orders/patient/:patientId', authenticate, requireConsent('patientId
 });
 
 // GET /api/lab/orders
-router.get('/orders', authenticate, async (req, res) => {
+router.get('/orders', policy({ action: 'lab.read', resource: ['hospital', 'query.hospitalId'] }), async (req, res) => {
   try {
-    const { hospitalId, status } = req.query;
-    const where = {};
-    if (hospitalId) where.hospitalId = hospitalId;
+    const { status } = req.query;
+    const where = { hospitalId: req.authz.resource.hospitalId };
     if (status) where.status = status;
     const orders = await prisma.labOrder.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100 });
     res.json({ success: true, data: orders });
@@ -140,7 +137,7 @@ router.get('/orders', authenticate, async (req, res) => {
 });
 
 // PUT /api/lab/orders/:id/status
-router.put('/orders/:id/status', authenticate, async (req, res) => {
+router.put('/orders/:id/status', policy({ action: 'lab.result', resource: ['lab_order', 'params.id'] }), async (req, res) => {
   try {
     const { status } = req.body;
     const validStatuses = ['ordered', 'sample_collected', 'processing', 'completed', 'report_uploaded'];
@@ -153,10 +150,10 @@ router.put('/orders/:id/status', authenticate, async (req, res) => {
 });
 
 // GET /api/lab/reports/patient/:patientId — must be before /reports/:id
-router.get('/reports/patient/:patientId', authenticate, requireConsent('patientId'), async (req, res) => {
+router.get('/reports/patient/:patientId', policy({ action: 'lab.read', resource: ['patient', 'params.patientId'] }), async (req, res) => {
   try {
     const reports = await prisma.labReport.findMany({
-      where: { patientId: req.params.patientId },
+      where: { patientId: req.authz.resource.patientId },
       orderBy: { createdAt: 'desc' },
     });
     res.json({ success: true, data: reports });
@@ -166,7 +163,7 @@ router.get('/reports/patient/:patientId', authenticate, requireConsent('patientI
 });
 
 // GET /api/lab/reports/:id/verify
-router.get('/reports/:id/verify', authenticate, async (req, res) => {
+router.get('/reports/:id/verify', policy({ action: 'lab.read', resource: ['lab_report', 'params.id'] }), async (req, res) => {
   try {
     const report = await prisma.labReport.findUnique({ where: { id: req.params.id } });
     if (!report) return res.status(404).json({ success: false, error: 'Report not found' });
@@ -186,7 +183,7 @@ router.get('/reports/:id/verify', authenticate, async (req, res) => {
 });
 
 // GET /api/lab/reports/:id
-router.get('/reports/:id', authenticate, async (req, res) => {
+router.get('/reports/:id', policy({ action: 'lab.read', resource: ['lab_report', 'params.id'] }), async (req, res) => {
   try {
     const report = await prisma.labReport.findUnique({ where: { id: req.params.id } });
     if (!report) return res.status(404).json({ success: false, error: 'Report not found' });

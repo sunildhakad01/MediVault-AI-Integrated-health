@@ -114,6 +114,19 @@ export const CAPABILITIES: readonly Capability[] = [
     N,
     N,
   ]),
+  // Not in the brief's table; needed by every hospital screen (decision 2026-10-04).
+  row('hospital.profile', 'Hospital profile, departments and directory (own hospital)', [
+    N,
+    R,
+    R,
+    R,
+    R,
+    R,
+    R,
+    full('own hospital'),
+    N,
+    N,
+  ]),
   row('clinician.verify', 'Clinician credential verification', [N, N, N, N, N, N, N, full('own hospital', true), N, N]),
   row('audit.report', 'Hospital audit & compliance reports', [
     own('own access log'),

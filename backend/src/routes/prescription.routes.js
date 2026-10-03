@@ -1,8 +1,7 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const { v4: uuidv4 } = require('uuid');
 const prisma = require('../config/prisma');
-const { authenticate } = require('../middlewares/auth.middleware');
-const { requireStepUp } = require('../platform/auth/http.ts');
 const { submitFabric } = require('../services/fabricQueue.service');
 const { notify } = require('../services/notification.service');
 const { generatePrescriptionPDF } = require('../services/pdf.service');
@@ -10,8 +9,9 @@ const logger = require('../utils/logger.util');
 const { toDateOnly } = require('../platform/time/zoned.ts');
 const crypto = require('crypto');
 
-// POST /api/prescriptions — issuing needs a fresh re-authentication (brief §3.3 step-up)
-router.post('/', authenticate, requireStepUp, async (req, res) => {
+// POST /api/prescriptions — prescribers only (derived from professionType), PRESCRIPTIONS
+// consent, and a fresh re-authentication (brief §3.3 step-up)
+router.post('/', policy({ action: 'prescription.issue', resource: ['patient', 'body.patientId'], stepUp: true }), async (req, res) => {
   try {
     const { patientId, appointmentId, medicines, specialInstructions, followUpDate, handwrittenImage } = req.body;
     const hasMedicines = Array.isArray(medicines) && medicines.length > 0;
@@ -131,7 +131,7 @@ router.post('/', authenticate, requireStepUp, async (req, res) => {
 });
 
 // GET /api/prescriptions/doctor/:doctorId — must be before /:id
-router.get('/doctor/:doctorId', authenticate, async (req, res) => {
+router.get('/doctor/:doctorId', policy({ action: 'clinician.records', resource: ['doctor', 'params.doctorId'] }), async (req, res) => {
   try {
     const prescriptions = await prisma.prescription.findMany({
       where: { doctorId: req.params.doctorId },
@@ -145,22 +145,12 @@ router.get('/doctor/:doctorId', authenticate, async (req, res) => {
 });
 
 // GET /api/prescriptions/:id/pdf
-router.get('/:id/pdf', authenticate, async (req, res) => {
+router.get('/:id/pdf', policy({ action: 'prescription.read', resource: ['prescription', 'params.id'] }), async (req, res) => {
   try {
     const prescription = await prisma.prescription.findUnique({ where: { id: req.params.id } });
     if (!prescription) return res.status(404).json({ success: false, error: 'Prescription not found' });
 
-    const [requestorDoctor, requestorPatient] = await Promise.all([
-      prisma.doctor.findFirst({ where: { userId: req.user.userId } }),
-      prisma.patient.findFirst({ where: { userId: req.user.userId } }),
-    ]);
-
-    const isOwnerDoctor  = requestorDoctor  && requestorDoctor.id  === prescription.doctorId;
-    const isOwnerPatient = requestorPatient && requestorPatient.id === prescription.patientId;
-    if (!isOwnerDoctor && !isOwnerPatient && req.user.role !== 'admin') {
-      return res.status(403).json({ success: false, error: 'Access denied' });
-    }
-
+    // Access (the patient, or a clinician with PRESCRIPTIONS consent) was decided by the policy.
     const [doctor, patient] = await Promise.all([
       prescription.doctorId  ? prisma.doctor.findUnique({ where: { id: prescription.doctorId } })  : null,
       prescription.patientId ? prisma.patient.findUnique({ where: { id: prescription.patientId } }) : null,
@@ -186,7 +176,7 @@ router.get('/:id/pdf', authenticate, async (req, res) => {
 });
 
 // GET /api/prescriptions/:id
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', policy({ action: 'prescription.read', resource: ['prescription', 'params.id'] }), async (req, res) => {
   try {
     const prescription = await prisma.prescription.findUnique({ where: { id: req.params.id } });
     if (!prescription) return res.status(404).json({ success: false, error: 'Prescription not found' });

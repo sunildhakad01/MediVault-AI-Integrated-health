@@ -19,13 +19,18 @@ const room = (appointmentId) => {
  * Resolve the caller's role for this appointment: 'doctor' | 'patient' | null.
  */
 const resolveParticipant = async (user, appointmentId) => {
-  const appointment = await prisma.appointment.findUnique({
+  if (typeof appointmentId !== 'string' || appointmentId.length > 100) return { appointment: null, role: null };
+  // Appointments are RLS-protected: read with the caller's own context (their
+  // patient row, or their active hospital), exactly as an HTTP request would.
+  const patient = await prisma.patient.findUnique({ where: { userId: user.userId }, select: { id: true } });
+  const ctx = { userId: user.userId, role: user.role, patientId: patient?.id ?? null, hospitalId: user.activeHospitalId ?? null };
+  const appointment = await prisma.$withContext(ctx, (tx) => tx.appointment.findUnique({
     where: { id: appointmentId },
     include: {
       patient: { select: { userId: true, fullName: true } },
       doctor: { select: { userId: true, fullName: true } },
     },
-  });
+  }));
   if (!appointment) return { appointment: null, role: null };
   if (appointment.doctor?.userId === user.userId) return { appointment, role: 'doctor' };
   if (appointment.patient?.userId === user.userId) return { appointment, role: 'patient' };
@@ -44,8 +49,8 @@ const sessionUser = async (socket) => {
   const token = readCookie({ headers: socket.handshake.headers }, SESSION_COOKIE);
   const result = await resolveSession(prisma, token, true);
   if (!result.ok || result.session.stage !== 'ACTIVE' || result.locked) return null;
-  const { userId, role, id } = result.session;
-  return { userId, role, userType: legacyUserType(role), sessionId: id };
+  const { userId, role, id, activeHospitalId } = result.session;
+  return { userId, role, userType: legacyUserType(role), sessionId: id, activeHospitalId };
 };
 
 const initTelemedicine = (httpServer) => {

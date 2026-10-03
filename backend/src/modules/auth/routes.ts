@@ -1,6 +1,6 @@
 // /api/v1/auth — the single authentication system (brief §3.3, Phase 3).
 import { randomBytes, randomInt } from 'node:crypto';
-import express, { type Request, type Response } from 'express';
+import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { OtpType, PrismaClient, Role } from '@prisma/client';
 import prismaClient from '../../config/prisma.js';
@@ -55,7 +55,18 @@ import { deliverOtp, maskContact, sendNotice } from './delivery.ts';
 
 const db = prismaClient as unknown as PrismaClient;
 const auth = authenticator(db);
-export const authRouter = express.Router();
+import { guardedRouter, policy } from '../../platform/http/policy.ts';
+
+export const authRouter = guardedRouter('backend/src/modules/auth/routes.ts');
+// Sign-in, registration and reset steps are anonymous by nature; everything else
+// runs the stage-aware session guard (auth({ stages })) in its own handler chain.
+const signInFlow = policy({
+  public: 'authentication flow: sign-in, registration, PIN/password reset, sign-out',
+  tx: false,
+});
+const sessionGuarded = policy({
+  selfGuarded: 'session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)',
+});
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -160,7 +171,7 @@ function startSession(res: Response, token: string, session: SessionView) {
 
 const LoginBody = z.strictObject({ identifier: Identifier, secret: z.string().min(1).max(128) });
 
-authRouter.post('/login', async (req, res) => {
+authRouter.post('/login', signInFlow, async (req, res) => {
   const body = parse(LoginBody, req, res);
   if (!body) return;
   const ip = clientIp(req);
@@ -252,7 +263,7 @@ authRouter.post('/login', async (req, res) => {
 
 const OtpBody = z.strictObject({ otpHandle: Handle, code: Code });
 
-authRouter.post('/login/otp', auth({ stages: ['OTP_PENDING'] }), async (req, res) => {
+authRouter.post('/login/otp', sessionGuarded, auth({ stages: ['OTP_PENDING'] }), async (req, res) => {
   const body = parse(OtpBody, req, res);
   if (!body) return;
   const view = actorOf(req).session;
@@ -286,7 +297,7 @@ async function secondFactorOk(userId: string, body: z.infer<typeof MfaBody>): Pr
   return 'code' in body ? verifyTotp(db, userId, body.code) : consumeRecoveryCode(db, userId, body.recoveryCode);
 }
 
-authRouter.post('/login/mfa', auth({ stages: ['MFA_PENDING'] }), async (req, res) => {
+authRouter.post('/login/mfa', sessionGuarded, auth({ stages: ['MFA_PENDING'] }), async (req, res) => {
   const body = parse(MfaBody, req, res);
   if (!body) return;
   const view = actorOf(req).session;
@@ -303,7 +314,7 @@ authRouter.post('/login/mfa', auth({ stages: ['MFA_PENDING'] }), async (req, res
   return ok(res, { next: 'DONE' });
 });
 
-authRouter.post('/logout', async (req, res) => {
+authRouter.post('/logout', signInFlow, async (req, res) => {
   const token = readCookie(req, '__Host-mv_sid');
   if (token) {
     const row = await db.authSession.findUnique({
@@ -320,6 +331,7 @@ authRouter.post('/logout', async (req, res) => {
 
 authRouter.get(
   '/me',
+  sessionGuarded,
   auth({ allowLocked: true, stages: ['ACTIVE', 'MFA_PENDING', 'OTP_PENDING'] }),
   async (req, res) => {
     const actor = actorOf(req);
@@ -380,7 +392,7 @@ authRouter.get(
 
 const ActiveHospitalBody = z.strictObject({ hospitalId: z.string().min(1).max(64) });
 
-authRouter.post('/active-hospital', auth(), async (req, res) => {
+authRouter.post('/active-hospital', sessionGuarded, auth(), async (req, res) => {
   const body = parse(ActiveHospitalBody, req, res);
   if (!body) return;
   const actor = actorOf(req);
@@ -402,7 +414,7 @@ const StepUpBody = z.strictObject({
   recoveryCode: z.string().trim().min(10).max(20).optional(),
 });
 
-authRouter.post('/step-up', auth(), async (req, res) => {
+authRouter.post('/step-up', sessionGuarded, auth(), async (req, res) => {
   const body = parse(StepUpBody, req, res);
   if (!body) return;
   const view = actorOf(req).session;
@@ -429,7 +441,7 @@ authRouter.post('/step-up', auth(), async (req, res) => {
 
 const UnlockBody = z.strictObject({ secret: z.string().min(1).max(128) });
 
-authRouter.post('/unlock', auth({ allowLocked: true }), async (req, res) => {
+authRouter.post('/unlock', sessionGuarded, auth({ allowLocked: true }), async (req, res) => {
   const body = parse(UnlockBody, req, res);
   if (!body) return;
   const view = actorOf(req).session;
@@ -453,7 +465,7 @@ authRouter.post('/unlock', auth({ allowLocked: true }), async (req, res) => {
 
 const SessionPinBody = z.strictObject({ pin: z.string() });
 
-authRouter.post('/session-pin', auth(), async (req, res) => {
+authRouter.post('/session-pin', sessionGuarded, auth(), async (req, res) => {
   const body = parse(SessionPinBody, req, res);
   if (!body) return;
   const actor = actorOf(req);
@@ -473,7 +485,7 @@ authRouter.post('/session-pin', auth(), async (req, res) => {
 // proved the current secret (+ TOTP); every other session is signed out.
 const SecretChangeBody = z.strictObject({ secret: z.string().max(128) });
 
-authRouter.post('/secret/change', auth(), requireStepUp, async (req, res) => {
+authRouter.post('/secret/change', sessionGuarded, auth(), requireStepUp, async (req, res) => {
   const body = parse(SecretChangeBody, req, res);
   if (!body) return;
   const actor = actorOf(req);
@@ -499,7 +511,7 @@ authRouter.post('/secret/change', auth(), requireStepUp, async (req, res) => {
 
 // ── sessions ─────────────────────────────────────────────────────────────────
 
-authRouter.get('/sessions', auth(), async (req, res) => {
+authRouter.get('/sessions', sessionGuarded, auth(), async (req, res) => {
   const actor = actorOf(req);
   const rows = await listSessions(db, actor.userId);
   return ok(
@@ -515,13 +527,13 @@ authRouter.get('/sessions', auth(), async (req, res) => {
   );
 });
 
-authRouter.post('/sessions/revoke-others', auth(), async (req, res) => {
+authRouter.post('/sessions/revoke-others', sessionGuarded, auth(), async (req, res) => {
   const actor = actorOf(req);
   const count = await revokeAllForUser(db, actor.userId, 'revoked_by_user', actor.sessionId);
   return ok(res, { revoked: count });
 });
 
-authRouter.delete('/sessions/:id', auth(), async (req, res) => {
+authRouter.delete('/sessions/:id', sessionGuarded, auth(), async (req, res) => {
   const actor = actorOf(req);
   const row = await db.authSession.findFirst({
     where: { id: String(req.params.id), userId: actor.userId, revokedAt: null },
@@ -535,7 +547,7 @@ authRouter.delete('/sessions/:id', auth(), async (req, res) => {
 
 // ── MFA management ───────────────────────────────────────────────────────────
 
-authRouter.post('/mfa/totp/enroll', auth({ stages: ['ACTIVE', 'MFA_PENDING'] }), async (req, res) => {
+authRouter.post('/mfa/totp/enroll', sessionGuarded, auth({ stages: ['ACTIVE', 'MFA_PENDING'] }), async (req, res) => {
   const actor = actorOf(req);
   const enrolled = await hasConfirmedTotp(db, actor.userId);
   if (enrolled) {
@@ -553,7 +565,7 @@ authRouter.post('/mfa/totp/enroll', auth({ stages: ['ACTIVE', 'MFA_PENDING'] }),
 
 const ConfirmBody = z.strictObject({ code: Code });
 
-authRouter.post('/mfa/totp/confirm', auth({ stages: ['ACTIVE', 'MFA_PENDING'] }), async (req, res) => {
+authRouter.post('/mfa/totp/confirm', sessionGuarded, auth({ stages: ['ACTIVE', 'MFA_PENDING'] }), async (req, res) => {
   const body = parse(ConfirmBody, req, res);
   if (!body) return;
   const view = actorOf(req).session;
@@ -572,14 +584,14 @@ authRouter.post('/mfa/totp/confirm', auth({ stages: ['ACTIVE', 'MFA_PENDING'] })
   return ok(res, { recoveryCodes, next: 'DONE' });
 });
 
-authRouter.post('/mfa/recovery-codes', auth(), requireStepUp, async (req, res) => {
+authRouter.post('/mfa/recovery-codes', sessionGuarded, auth(), requireStepUp, async (req, res) => {
   const actor = actorOf(req);
   if (!(await hasConfirmedTotp(db, actor.userId)))
     return fail(res, 409, 'MFA_NOT_ENROLLED', 'Set up an authenticator app first');
   return ok(res, { recoveryCodes: await issueRecoveryCodes(db, actor.userId) });
 });
 
-authRouter.delete('/mfa', auth(), requireStepUp, async (req, res) => {
+authRouter.delete('/mfa', sessionGuarded, auth(), requireStepUp, async (req, res) => {
   const actor = actorOf(req);
   if (mfaMandatory(actor.role))
     return fail(res, 403, 'MFA_MANDATORY', 'Two-factor authentication is required for your role');
@@ -588,7 +600,7 @@ authRouter.delete('/mfa', auth(), requireStepUp, async (req, res) => {
 });
 
 // Administrative account actions (step-up; scope checked against the DB).
-authRouter.post('/users/:userId/mfa-reset', auth(), requireStepUp, async (req, res) => {
+authRouter.post('/users/:userId/mfa-reset', sessionGuarded, auth(), requireStepUp, async (req, res) => {
   const actor = actorOf(req);
   const target = String(req.params.userId);
   if (!(await mayManageUser(db, actor, target))) return fail(res, 404, 'NOT_FOUND', 'User not found');
@@ -598,7 +610,7 @@ authRouter.post('/users/:userId/mfa-reset', auth(), requireStepUp, async (req, r
   return ok(res, { reset: true });
 });
 
-authRouter.post('/users/:userId/sessions/revoke', auth(), requireStepUp, async (req, res) => {
+authRouter.post('/users/:userId/sessions/revoke', sessionGuarded, auth(), requireStepUp, async (req, res) => {
   const actor = actorOf(req);
   const target = String(req.params.userId);
   if (!(await mayManageUser(db, actor, target))) return fail(res, 404, 'NOT_FOUND', 'User not found');
@@ -609,7 +621,7 @@ authRouter.post('/users/:userId/sessions/revoke', auth(), requireStepUp, async (
 
 const ContactBody = z.strictObject({ contactValue: z.string().trim().min(5).max(254) });
 
-authRouter.post('/contact/initiate', auth(), async (req, res) => {
+authRouter.post('/contact/initiate', sessionGuarded, auth(), async (req, res) => {
   const body = parse(ContactBody, req, res);
   if (!body) return;
   const actor = actorOf(req);
@@ -631,7 +643,7 @@ authRouter.post('/contact/initiate', auth(), async (req, res) => {
   return ok(res, { otpHandle: otp.handle, sentTo: maskContact(contact) });
 });
 
-authRouter.post('/contact/verify', auth(), async (req, res) => {
+authRouter.post('/contact/verify', sessionGuarded, auth(), async (req, res) => {
   const body = parse(OtpBody, req, res);
   if (!body) return;
   const actor = actorOf(req);
@@ -663,7 +675,7 @@ const InitiateBody = z.strictObject({
   contactValue: z.string().trim().min(5).max(254),
 });
 
-authRouter.post('/register/initiate', async (req, res) => {
+authRouter.post('/register/initiate', signInFlow, async (req, res) => {
   const body = parse(InitiateBody, req, res);
   if (!body) return;
   const id = normaliseIdentifier(body.contactValue);
@@ -698,13 +710,13 @@ async function verifyToTicket(type: OtpType, req: Request, res: Response) {
   return ok(res, { ticket: ticketFor(body.otpHandle) });
 }
 
-authRouter.post('/register/verify', (req, res) => verifyToTicket('registration', req, res));
+authRouter.post('/register/verify', signInFlow, (req, res) => verifyToTicket('registration', req, res));
 
 const CompleteBody = z.strictObject({ ticket: Ticket, pin: z.string(), firstName: Name, lastName: Name.optional() });
 
 const newUserId = () => `MV-IND-${randomInt(0, 0xffffff).toString(16).toUpperCase().padStart(6, '0')}`;
 
-authRouter.post('/register/complete', async (req, res) => {
+authRouter.post('/register/complete', signInFlow, async (req, res) => {
   const body = parse(CompleteBody, req, res);
   if (!body) return;
   const problem = pinProblem(body.pin);
@@ -786,14 +798,14 @@ function resetInitiate(type: 'forgot_pin' | 'password_reset') {
   };
 }
 
-authRouter.post('/pin-reset/initiate', resetInitiate('forgot_pin'));
-authRouter.post('/pin-reset/verify', (req, res) => verifyToTicket('forgot_pin', req, res));
-authRouter.post('/password-reset/initiate', resetInitiate('password_reset'));
-authRouter.post('/password-reset/verify', (req, res) => verifyToTicket('password_reset', req, res));
+authRouter.post('/pin-reset/initiate', signInFlow, resetInitiate('forgot_pin'));
+authRouter.post('/pin-reset/verify', signInFlow, (req, res) => verifyToTicket('forgot_pin', req, res));
+authRouter.post('/password-reset/initiate', signInFlow, resetInitiate('password_reset'));
+authRouter.post('/password-reset/verify', signInFlow, (req, res) => verifyToTicket('password_reset', req, res));
 
 const PinResetBody = z.strictObject({ ticket: Ticket, pin: z.string() });
 
-authRouter.post('/pin-reset/complete', async (req, res) => {
+authRouter.post('/pin-reset/complete', signInFlow, async (req, res) => {
   const body = parse(PinResetBody, req, res);
   if (!body) return;
   const problem = pinProblem(body.pin);
@@ -824,7 +836,7 @@ authRouter.post('/pin-reset/complete', async (req, res) => {
 
 const PasswordResetBody = z.strictObject({ ticket: Ticket, password: z.string() });
 
-authRouter.post('/password-reset/complete', async (req, res) => {
+authRouter.post('/password-reset/complete', signInFlow, async (req, res) => {
   const body = parse(PasswordResetBody, req, res);
   if (!body) return;
   if (typeof body.password !== 'string' || body.password.length > 128)

@@ -1,4 +1,3 @@
-const cron   = require('node-cron');
 const prisma = require('../config/prisma');
 const logger = require('../utils/logger.util');
 
@@ -66,10 +65,5 @@ const fireDailyDigest = async () => {
   }
 };
 
-const startReminderCron = () => {
-  cron.schedule('* * * * *', () => fireReminders(), { timezone: 'Asia/Kolkata' });
-  cron.schedule('0 9 * * *', () => fireDailyDigest(), { timezone: 'Asia/Kolkata' });
-  logger.info('[Reminder] Medication reminder cron jobs started (every minute + daily 09:00 IST)');
-};
-
-module.exports = { startReminderCron, fireReminders, fireDailyDigest };
+// Scheduled by the worker (src/worker/index.ts) in the system context.
+module.exports = { fireReminders, fireDailyDigest };

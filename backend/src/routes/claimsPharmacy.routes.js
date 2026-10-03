@@ -1,19 +1,17 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma = require('../config/prisma');
-const { authenticate } = require('../middlewares/auth.middleware');
 const logger = require('../utils/logger.util');
 
 const CLAIM_STATUSES = ['draft', 'submitted', 'in_review', 'approved', 'partially_approved', 'rejected', 'settled'];
-const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
 const { rupeesToPaise } = require('../platform/money/paise.ts');
 
 // Tenant-bound: only staff/admins of :hospitalId (was role-only, N-17).
-const hospitalScope = requireHospitalScope('hospitalId', { roles: ['hospital_admin', 'staff'] });
 
 // ── Insurance / TPA claims ────────────────────────────────────────────────────
 
 // GET /api/claims/:hospitalId
-router.get('/claims/:hospitalId', authenticate, hospitalScope, async (req, res) => {
+router.get('/claims/:hospitalId', policy({ action: 'billing.read', resource: ['hospital', 'params.hospitalId'] }), async (req, res) => {
   try {
     const where = { hospitalId: req.params.hospitalId };
     if (req.query.status && CLAIM_STATUSES.includes(req.query.status)) where.status = req.query.status;
@@ -26,7 +24,7 @@ router.get('/claims/:hospitalId', authenticate, hospitalScope, async (req, res) 
 });
 
 // POST /api/claims/:hospitalId
-router.post('/claims/:hospitalId', authenticate, hospitalScope, async (req, res) => {
+router.post('/claims/:hospitalId', policy({ action: 'billing.write', resource: ['hospital', 'params.hospitalId'] }), async (req, res) => {
   try {
     const { tpaName, policyNumber, claimAmount, patientId, invoiceId, remarks } = req.body;
     const claimAmountPaise = rupeesToPaise(claimAmount);
@@ -51,7 +49,7 @@ router.post('/claims/:hospitalId', authenticate, hospitalScope, async (req, res)
 });
 
 // PUT /api/claims/:hospitalId/:id — status transitions + amounts
-router.put('/claims/:hospitalId/:id', authenticate, hospitalScope, async (req, res) => {
+router.put('/claims/:hospitalId/:id', policy({ action: 'billing.write', resource: ['insurance_claim', 'params.id'] }), async (req, res) => {
   try {
     const claim = await prisma.insuranceClaim.findUnique({ where: { id: req.params.id } });
     if (!claim || claim.hospitalId !== req.params.hospitalId)
@@ -84,7 +82,7 @@ router.put('/claims/:hospitalId/:id', authenticate, hospitalScope, async (req, r
 // ── Pharmacy inventory ────────────────────────────────────────────────────────
 
 // GET /api/pharmacy/:hospitalId — list, low-stock flag included
-router.get('/pharmacy/:hospitalId', authenticate, hospitalScope, async (req, res) => {
+router.get('/pharmacy/:hospitalId', policy({ action: 'pharmacy.read', resource: ['hospital', 'params.hospitalId'] }), async (req, res) => {
   try {
     const items = await prisma.pharmacyItem.findMany({
       where: { hospitalId: req.params.hospitalId, deletedAt: null }, orderBy: { name: 'asc' }, take: 500,
@@ -102,7 +100,7 @@ router.get('/pharmacy/:hospitalId', authenticate, hospitalScope, async (req, res
 });
 
 // POST /api/pharmacy/:hospitalId
-router.post('/pharmacy/:hospitalId', authenticate, hospitalScope, async (req, res) => {
+router.post('/pharmacy/:hospitalId', policy({ action: 'pharmacy.write', resource: ['hospital', 'params.hospitalId'] }), async (req, res) => {
   try {
     const { name, category, batchNumber, expiryDate, quantity, reorderLevel, unitPrice } = req.body;
     if (!name) return res.status(400).json({ success: false, error: 'name is required' });
@@ -125,7 +123,7 @@ router.post('/pharmacy/:hospitalId', authenticate, hospitalScope, async (req, re
 });
 
 // PUT /api/pharmacy/:hospitalId/:id — update stock/details
-router.put('/pharmacy/:hospitalId/:id', authenticate, hospitalScope, async (req, res) => {
+router.put('/pharmacy/:hospitalId/:id', policy({ action: 'pharmacy.write', resource: ['pharmacy_item', 'params.id'] }), async (req, res) => {
   try {
     const item = await prisma.pharmacyItem.findUnique({ where: { id: req.params.id } });
     if (!item || item.hospitalId !== req.params.hospitalId)
@@ -151,7 +149,7 @@ router.put('/pharmacy/:hospitalId/:id', authenticate, hospitalScope, async (req,
 });
 
 // DELETE /api/pharmacy/:hospitalId/:id
-router.delete('/pharmacy/:hospitalId/:id', authenticate, hospitalScope, async (req, res) => {
+router.delete('/pharmacy/:hospitalId/:id', policy({ action: 'pharmacy.write', resource: ['pharmacy_item', 'params.id'] }), async (req, res) => {
   try {
     const item = await prisma.pharmacyItem.findUnique({ where: { id: req.params.id } });
     if (!item || item.hospitalId !== req.params.hospitalId)

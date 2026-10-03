@@ -31,7 +31,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['backend/**/*.js', 'MediVault-main/ai_vaidya/**/*.js', 'scripts/**/*.{js,mjs}', '*.{js,mjs,cjs}', 'MediVault-main/*.js'],
+    files: ['backend/**/*.js', 'backend/scripts/**/*.mjs', 'MediVault-main/ai_vaidya/**/*.js', 'scripts/**/*.{js,mjs}', '*.{js,mjs,cjs}', 'MediVault-main/*.js'],
     languageOptions: { globals: { ...globals.node }, sourceType: 'commonjs' },
   },
   { files: ['**/*.mjs'], languageOptions: { sourceType: 'module' } },

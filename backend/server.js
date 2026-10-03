@@ -21,21 +21,7 @@ async function startServer() {
     // Connect the session cache now so the first requests can use it.
     require('./src/platform/cache/valkey.ts').valkey();
 
-    // Start medication reminder cron jobs
-    try {
-      const { startReminderCron } = require('./src/services/reminder.service');
-      startReminderCron();
-    } catch (cronErr) {
-      logger.warn('Reminder cron not started:', cronErr.message);
-    }
-
-    // Start Fabric pending-queue retry worker (30→480s backoff, admin alert on final failure)
-    try {
-      const { startFabricQueueWorker } = require('./src/services/fabricQueue.service');
-      startFabricQueueWorker();
-    } catch (queueErr) {
-      logger.warn('Fabric queue worker not started:', queueErr.message);
-    }
+    // Scheduled jobs (reminders, audit sealing, …) run in the worker process: src/worker/index.ts.
 
     const server = app.listen(PORT, () => {
       logger.info(`MediVault API Server running on port ${PORT}`);

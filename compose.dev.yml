@@ -36,6 +36,21 @@ services:
       mailpit:
         condition: service_healthy
 
+  worker:
+    build:
+      target: dev
+    command: ["sh", "-c", "npx prisma generate && node src/worker/index.ts"]
+    environment:
+      NODE_ENV: development
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: 1025
+      EMAIL_SECURE: "false"
+      EMAIL_USER: ""
+      EMAIL_PASSWORD: ""
+    volumes:
+      - ./backend:/repo/backend
+      - /repo/backend/node_modules
+
   web:
     build:
       target: dev

@@ -1,6 +1,7 @@
 const nodemailer = require('nodemailer');
 const prisma     = require('../config/prisma');
 const logger     = require('../utils/logger.util');
+const { outsideRequestTx } = require('../platform/db/requestTx.ts');
 
 const getTransporter = () => {
   if (process.env.EMAIL_HOST) {
@@ -70,7 +71,12 @@ const sendEmail = async (to, subject, htmlBody) => {
   }
 };
 
-const createNotification = async ({ userId, userType, type, title, message, metadata = {} }) => {
+// Notifications are side effects: they run outside the request transaction so a
+// fire-and-forget call never hits a transaction that has already committed
+// (Phase 5 moves them to an outbox written inside the transaction).
+const createNotification = (args) => outsideRequestTx(() => createNotificationNow(args));
+
+const createNotificationNow = async ({ userId, userType, type, title, message, metadata = {} }) => {
   try {
     await prisma.notification.create({ data: { userId, userType, type, title, message, metadata } });
   } catch (err) {
@@ -78,7 +84,9 @@ const createNotification = async ({ userId, userType, type, title, message, meta
   }
 };
 
-const notify = async ({
+const notify = (args) => outsideRequestTx(() => notifyNow(args));
+
+const notifyNow = async ({
   userId, userType, type, title, message, metadata = {},
   phone = null, email = null, emailSubject = null, emailBody = null,
   sendSmsFlag = false, sendEmailFlag = false,

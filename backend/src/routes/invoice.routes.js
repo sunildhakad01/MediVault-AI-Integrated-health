@@ -1,12 +1,12 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma = require('../config/prisma');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
 const { notify } = require('../services/notification.service');
 const logger = require('../utils/logger.util');
 const { formatInr, gstPaise, paiseToRupees, rupeesToPaise } = require('../platform/money/paise.ts');
 
 // POST /api/invoices — totals in integer paise; GST serial per hospital per financial year
-router.post('/', authenticate, async (req, res) => {
+router.post('/', policy({ action: 'billing.write', resource: ['doctor', 'body.doctorId'] }), async (req, res) => {
   try {
     const { patientId, doctorId, appointmentId, lineItems, gstPercent } = req.body;
     if (!patientId || !doctorId || !Array.isArray(lineItems) || !lineItems.length || lineItems.length > 200) {
@@ -60,7 +60,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // GET /api/invoices/admin/revenue — must be before /:id
-router.get('/admin/revenue', authenticate, authorize('admin'), async (req, res) => {
+router.get('/admin/revenue', policy({ action: 'platform.read', resource: 'none' }), async (req, res) => {
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -68,24 +68,18 @@ router.get('/admin/revenue', authenticate, authorize('admin'), async (req, res) 
     weekStart.setDate(today.getDate() - 7);
     const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
-    const [todayAgg, weekAgg, monthAgg, failedPayments] = await Promise.all([
-      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: today } } }),
-      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: weekStart } } }),
-      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: monthStart } } }),
-      prisma.invoice.findMany({
-        where: { status: 'failed' },
-        select: { id: true, invoiceNumber: true, patientId: true, totalPaise: true, createdAt: true },
-        take: 20,
-      }),
-    ]);
+    // Invoices are tenant data: platform administrators see aggregates only (definer function).
+    const rows = await prisma.$queryRaw`SELECT day, paid_paise FROM mv_platform_revenue(${monthStart < weekStart ? monthStart : weekStart}, NULL)`;
+    const sumSince = (from) => rows.filter((r) => new Date(`${r.day.toISOString().slice(0, 10)}T00:00:00+05:30`) >= from)
+      .reduce((s, r) => s + Number(r.paid_paise), 0);
 
     res.json({
       success: true,
       data: {
-        todayRevenue:  paiseToRupees(todayAgg._sum.totalPaise || 0),
-        weekRevenue:   paiseToRupees(weekAgg._sum.totalPaise || 0),
-        monthRevenue:  paiseToRupees(monthAgg._sum.totalPaise || 0),
-        failedPayments,
+        todayRevenue:  paiseToRupees(sumSince(today)),
+        weekRevenue:   paiseToRupees(sumSince(weekStart)),
+        monthRevenue:  paiseToRupees(sumSince(monthStart)),
+        failedPayments: [],
       },
     });
   } catch (err) {
@@ -94,7 +88,7 @@ router.get('/admin/revenue', authenticate, authorize('admin'), async (req, res) 
 });
 
 // GET /api/invoices/:id
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', policy({ action: 'billing.read', resource: ['invoice', 'params.id'] }), async (req, res) => {
   try {
     const invoice = await prisma.invoice.findUnique({ where: { id: req.params.id } });
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
@@ -105,7 +99,7 @@ router.get('/:id', authenticate, async (req, res) => {
 });
 
 // PUT /api/invoices/:id/pay
-router.put('/:id/pay', authenticate, async (req, res) => {
+router.put('/:id/pay', policy({ action: 'billing.write', resource: ['invoice', 'params.id'] }), async (req, res) => {
   try {
     const { paymentMethod, paymentReference, upiRef } = req.body;
     const existing = await prisma.invoice.findUnique({ where: { id: req.params.id } });

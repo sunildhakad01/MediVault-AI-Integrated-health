@@ -79,10 +79,23 @@ export const ENV: Record<string, EnvVar> = {
   DATABASE_URL: {
     group: 'core',
     secret: true,
-    description: 'PostgreSQL connection string (app role)',
+    description:
+      'PostgreSQL connection string of the API runtime role mv_app (RLS applies; never the owner or a superuser)',
     schema: postgresUrl,
   },
   REDIS_URL: { group: 'core', secret: true, description: 'Valkey URL including the password', schema: redisUrl },
+  MIGRATION_DATABASE_URL: {
+    group: 'core',
+    secret: true,
+    description: 'Owner/admin connection used only by `npm run prisma:migrate` (never by the running API)',
+    schema: postgresUrl.optional(),
+  },
+  AUDIT_SEALER_DATABASE_URL: {
+    group: 'core',
+    secret: true,
+    description: 'Worker only: mv_audit_sealer connection that hash-chains audit rows',
+    schema: postgresUrl.optional(),
+  },
 
   MV_KEK: {
     group: 'auth',

@@ -1,21 +1,22 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma  = require('../config/prisma');
 const logger = require('../utils/logger.util');
 const { hhmmToMinutes } = require('../platform/time/zoned.ts');
-const { authenticate } = require('../middlewares/auth.middleware');
-const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
-const { requireStepUp } = require('../platform/auth/http.ts');
+const { recordAdmin, adminActorOf } = require('../platform/audit/admin.ts');
 const { createInvite } = require('../platform/auth/invites.ts');
 const { revokeAllForUser } = require('../platform/auth/sessions.ts');
 const { deliverInvite } = require('../modules/invites/routes.ts');
 
-// Stop-gap tenant binding (Phase 0): staff management is limited to the hospital's own admin.
-router.use('/:hospitalId', authenticate, requireHospitalScope('hospitalId', { roles: ['hospital_admin'] }));
+// Staff management is the hospital admin's, for their active hospital; changes
+// need a fresh step-up (§8.1) and are recorded in the admin audit.
+const manageHospital = policy({ action: 'staff.manage', resource: ['hospital', 'params.hospitalId'] });
+const manageMember = policy({ action: 'staff.manage', resource: ['staff', 'params.staffId'] });
 
 const STAFF_ROLES = ['receptionist', 'nurse', 'lab_technician', 'billing_staff', 'pharmacist'];
 
 // GET /api/hospital/staff/:hospitalId
-router.get('/:hospitalId', async (req, res) => {
+router.get('/:hospitalId', policy({ action: 'staff.read', resource: ['hospital', 'params.hospitalId'] }), async (req, res) => {
   try {
     const { role, active } = req.query;
     const where = { hospitalId: req.params.hospitalId };
@@ -29,7 +30,7 @@ router.get('/:hospitalId', async (req, res) => {
 });
 
 // POST /api/hospital/staff/:hospitalId
-router.post('/:hospitalId', requireStepUp, async (req, res) => {
+router.post('/:hospitalId', manageHospital, async (req, res) => {
   try {
     const { fullName, role, phone, email, department, shiftStart, shiftEnd, workingDays } = req.body;
     if (!fullName || !role || !phone || !email) return res.status(400).json({ success: false, error: 'fullName, role, phone and email are required' });
@@ -53,6 +54,7 @@ router.post('/:hospitalId', requireStepUp, async (req, res) => {
       return { staff: created, invite: inv };
     });
     await deliverInvite(invite.token, email.trim().toLowerCase(), role, req.params.hospitalId);
+    await recordAdmin(prisma, adminActorOf(req), { action: 'staff.invite', targetType: 'hospital_staff', targetId: staff.id, after: { role, email, fullName } });
 
     res.status(201).json({ success: true, data: { ...staff, inviteExpiresAt: invite.expiresAt }, message: `${fullName} added. An invitation to set up sign-in was sent.` });
   } catch (err) {
@@ -62,7 +64,7 @@ router.post('/:hospitalId', requireStepUp, async (req, res) => {
 });
 
 // PUT /api/hospital/staff/:hospitalId/:staffId
-router.put('/:hospitalId/:staffId', requireStepUp, async (req, res) => {
+router.put('/:hospitalId/:staffId', manageMember, async (req, res) => {
   try {
     const staff = await prisma.hospitalStaff.findFirst({ where: { id: req.params.staffId, hospitalId: req.params.hospitalId } });
     if (!staff) return res.status(404).json({ success: false, error: 'Staff member not found' });
@@ -82,6 +84,7 @@ router.put('/:hospitalId/:staffId', requireStepUp, async (req, res) => {
     });
     // A role change takes effect on the next request: the old sessions carry the old role.
     if (staff.userId && data.role !== undefined && data.role !== staff.role) await revokeAllForUser(prisma, staff.userId, 'role_changed');
+    await recordAdmin(prisma, adminActorOf(req), { action: 'staff.update', targetType: 'hospital_staff', targetId: staff.id, before: staff, after: updated });
     res.json({ success: true, data: updated });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to update staff member' });
@@ -89,7 +92,7 @@ router.put('/:hospitalId/:staffId', requireStepUp, async (req, res) => {
 });
 
 // DELETE /api/hospital/staff/:hospitalId/:staffId
-router.delete('/:hospitalId/:staffId', requireStepUp, async (req, res) => {
+router.delete('/:hospitalId/:staffId', manageMember, async (req, res) => {
   try {
     const staff = await prisma.hospitalStaff.findFirst({ where: { id: req.params.staffId, hospitalId: req.params.hospitalId } });
     if (!staff) return res.status(404).json({ success: false, error: 'Staff member not found' });
@@ -102,6 +105,7 @@ router.delete('/:hospitalId/:staffId', requireStepUp, async (req, res) => {
       if (remaining === 0) await tx.user.update({ where: { userId: staff.userId }, data: { isActive: false } });
     });
     if (staff.userId) await revokeAllForUser(prisma, staff.userId, 'staff_deactivated');
+    await recordAdmin(prisma, adminActorOf(req), { action: 'staff.deactivate', targetType: 'hospital_staff', targetId: staff.id, before: { isActive: staff.isActive }, after: { isActive: false } });
     res.json({ success: true, message: 'Staff member deactivated' });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to deactivate staff member' });

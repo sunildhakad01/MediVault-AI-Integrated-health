@@ -28,7 +28,7 @@ const mockPrisma = {
   systemConfig: { findUnique: vi.fn(async () => ({})) },
 };
 mockModule('src/config/prisma', mockPrisma);
-const sessions = installSessionStore(vi, mockPrisma);
+installSessionStore(vi, mockPrisma);
 mockModule('src/config/fabric', ({
   submitTransaction: vi.fn(), submitTransactionTo: vi.fn(), registerUser: vi.fn(), enrollUser: vi.fn(),
 }));
@@ -44,9 +44,6 @@ const app = load('src/app');
 const { validateEnv } = load('src/platform/config/index.ts');
 const findSecretProblems = (env) => validateEnv(env).problems;
 
-// A real session for this user/role; the cookie is what the browser would send.
-const as = (userId, role) => sessions.headersFor({ userId, role });
-const forgedAdminSession = Buffer.from(JSON.stringify({ role: 'admin', email: 'x@y.z' })).toString('base64');
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -63,97 +60,9 @@ describe('B-01 public registration creates patients only', () => {
   });
 });
 
-describe('B-02 x-admin-session backdoor removed', () => {
-  test('forged header alone on an admin route → 401', async () => {
-    const res = await request(app).get('/api/admin/profile').set('x-admin-session', forgedAdminSession);
-    expect(res.status).toBe(401);
-  });
-  test('forged header on /admin/stats (was unauthenticated) → 401', async () => {
-    const res = await request(app).get('/api/admin/stats').set('x-admin-session', forgedAdminSession);
-    expect(res.status).toBe(401);
-  });
-  test('forged header with a non-admin session → 403', async () => {
-    const res = await request(app)
-      .get('/api/admin/profile')
-      .set(as('p1', 'patient'))
-      .set('x-admin-session', forgedAdminSession);
-    expect(res.status).toBe(403);
-  });
-  test('announcement POST requires a real admin', async () => {
-    const res = await request(app).post('/api/admin/announcements').set('x-admin-session', forgedAdminSession).send({ title: 't', message: 'm' });
-    expect(res.status).toBe(401);
-  });
-});
-
-describe('B-03 stop-gap authentication + tenant binding', () => {
-  test.each([
-    ['get', '/api/beds/H1/wards'],
-    ['put', '/api/beds/H1/beds/B1/discharge'],
-    ['get', '/api/hospital/staff/H1'],
-    ['put', '/api/hospital/H1/doctors/D1/verify'],
-    ['get', '/api/hospital/H1/appointments'],
-    ['get', '/api/hospital/H1/compliance'],
-    ['post', '/api/config/specializations'],
-    ['put', '/api/config/system'],
-    ['get', '/api/invoices/admin/revenue'],
-  ])('anonymous %s %s → 401', async (method, url) => {
-    const res = await request(app)[method](url).send({});
-    expect(res.status).toBe(401);
-  });
-
-  test('patient session on a hospital route → 403', async () => {
-    const res = await request(app).get('/api/beds/H1/wards').set(as('p1', 'patient'));
-    expect(res.status).toBe(403);
-  });
-
-  test('admin of hospital A asking for hospital B → 404 (existence not leaked)', async () => {
-    mockPrisma.hospitalMembership.findMany.mockResolvedValue([{ hospitalId: 'HA' }]);
-    const res = await request(app).get('/api/beds/HB/wards').set(as('ha', 'hospital_admin'));
-    expect(res.status).toBe(404);
-    expect(mockPrisma.ward.findMany).not.toHaveBeenCalled();
-  });
-
-  test('admin of hospital A reaches hospital A once approved', async () => {
-    mockPrisma.hospitalMembership.findMany.mockResolvedValue([{ hospitalId: 'HA' }]);
-    mockPrisma.hospital.findUnique.mockResolvedValue({ status: 'approved' });
-    mockPrisma.ward.findMany.mockResolvedValue([]);
-    const res = await request(app).get('/api/beds/HA/wards').set(as('ha', 'hospital_admin'));
-    expect(res.status).toBe(200);
-  });
-
-  test('pending hospital admin cannot manage beds', async () => {
-    mockPrisma.hospitalMembership.findMany.mockResolvedValue([{ hospitalId: 'HA' }]);
-    mockPrisma.hospital.findUnique.mockResolvedValue({ status: 'pending' });
-    const res = await request(app).get('/api/beds/HA/wards').set(as('ha', 'hospital_admin'));
-    expect(res.status).toBe(403);
-  });
-
-  test('reference-data reads stay public', async () => {
-    const res = await request(app).get('/api/config/specializations');
-    expect(res.status).toBe(200);
-  });
-});
-
-describe('N-01 profile registration binds to the authenticated user', () => {
-  test('anonymous patient profile creation → 401', async () => {
-    const res = await request(app).post('/api/patient/register').send({ userId: 'victim', fullName: 'X', phone: '+919876543210' });
-    expect(res.status).toBe(401);
-  });
-  test('body userId is ignored; the session user is used', async () => {
-    mockPrisma.patient.findFirst.mockResolvedValue(null);
-    mockPrisma.patient.create.mockResolvedValue({ id: 'pt1', uniquePatientId: 'MV1' });
-    const res = await request(app)
-      .post('/api/patient/register')
-      .set(as('me', 'patient'))
-      .send({ userId: 'victim', fullName: 'X', phone: '+919876543210' });
-    expect(res.status).toBe(201);
-    expect(mockPrisma.patient.create.mock.calls[0][0].data.userId).toBe('me');
-  });
-  test('a patient account cannot create a doctor profile', async () => {
-    const res = await request(app).post('/api/doctor/register').set(as('me', 'patient')).send({});
-    expect(res.status).toBe(403);
-  });
-});
+// B-02 (forged admin header), B-03 (anonymous / wrong-role / cross-tenant access) and
+// N-01 (body userId ignored) now run against a real database for EVERY route in
+// the registry: tests/integration/adversarial.test.ts (Phase 4 policy engine).
 
 describe('B-11 / D-10 OTPs never reach logs', () => {
   test('registration OTP issuance writes nothing containing the OTP to stdout or the logger', async () => {

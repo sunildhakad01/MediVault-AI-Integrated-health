@@ -1,9 +1,8 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const crypto = require('crypto');
 const multer = require('multer');
 const prisma = require('../config/prisma');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
-const { requireConsent } = require('../middlewares/consent.middleware');
 const { validateFile, uploadMedicalDocument, getFromIPFS } = require('../services/fileUpload.service');
 const { submitFabric } = require('../services/fabricQueue.service');
 const logger = require('../utils/logger.util');
@@ -13,7 +12,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 const ownPatient = (req) => prisma.patient.findFirst({ where: { userId: req.user.userId } });
 
 // POST /api/records — patient uploads their own document (Records Vault)
-router.post('/', authenticate, authorize('patient'), upload.single('file'), async (req, res) => {
+router.post('/', policy({ action: 'self.write', resource: 'self' }), upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, error: 'file is required' });
     const me = await ownPatient(req);
@@ -57,7 +56,7 @@ router.post('/', authenticate, authorize('patient'), upload.single('file'), asyn
 });
 
 // GET /api/records — patient's own vault
-router.get('/', authenticate, authorize('patient'), async (req, res) => {
+router.get('/', policy({ action: 'self.read', resource: 'self' }), async (req, res) => {
   try {
     const me = await ownPatient(req);
     if (!me) return res.status(404).json({ success: false, error: 'Patient profile not found' });
@@ -72,10 +71,10 @@ router.get('/', authenticate, authorize('patient'), async (req, res) => {
 });
 
 // GET /api/records/patient/:patientId — doctor access, consent-gated
-router.get('/patient/:patientId', authenticate, requireConsent('patientId'), async (req, res) => {
+router.get('/patient/:patientId', policy({ action: 'documents.read', resource: ['patient', 'params.patientId'] }), async (req, res) => {
   try {
     const records = await prisma.medicalRecord.findMany({
-      where: { patientId: req.params.patientId }, orderBy: { createdAt: 'desc' },
+      where: { patientId: req.authz.resource.patientId }, orderBy: { createdAt: 'desc' },
     });
     res.json({ success: true, data: records });
   } catch (err) {
@@ -85,17 +84,11 @@ router.get('/patient/:patientId', authenticate, requireConsent('patientId'), asy
 });
 
 // GET /api/records/:id/verify — CID integrity verification against stored hash
-router.get('/:id/verify', authenticate, async (req, res) => {
+router.get('/:id/verify', policy({ action: 'documents.read', resource: ['medical_record', 'params.id'] }), async (req, res) => {
   try {
+    // Owner, or a clinician with DOCUMENTS consent (policy); RLS limits the row to that patient.
     const record = await prisma.medicalRecord.findUnique({ where: { id: req.params.id } });
     if (!record) return res.status(404).json({ success: false, error: 'Record not found' });
-
-    // Owner or consented doctor/admin only
-    if (req.user.userType === 'patient') {
-      const me = await ownPatient(req);
-      if (!me || me.id !== record.patientId)
-        return res.status(403).json({ success: false, error: 'Not your record' });
-    }
 
     const buffer = await getFromIPFS(record.cid);
     const actual = crypto.createHash('sha256').update(buffer).digest('hex');

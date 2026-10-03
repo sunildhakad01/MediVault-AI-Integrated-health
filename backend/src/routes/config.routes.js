@@ -1,41 +1,22 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma  = require('../config/prisma');
-const logger = require('../utils/logger.util');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
 
-const platformAdmin = [authenticate, authorize('admin')];
+// Reference lists are public (registration and booking forms); changing them is platform administration.
+const registries = policy({ action: 'platform.registries', resource: 'none' });
+const reference = (what) => policy({ public: `reference data for forms: ${what}` });
 
-// Seed defaults on startup
-(async () => {
-  try {
-    const count = await prisma.specialization.count();
-    if (count === 0) {
-      const defaults = [
-        'General Medicine', 'Internal Medicine', 'Cardiology', 'Neurology', 'Orthopaedics',
-        'Gynaecology & Obstetrics', 'Paediatrics', 'Ophthalmology', 'ENT', 'Dermatology',
-        'Psychiatry', 'Oncology', 'Urology', 'Nephrology', 'Gastroenterology', 'Pulmonology',
-        'Endocrinology', 'Rheumatology', 'Haematology', 'Radiology', 'Pathology',
-        'Anaesthesiology', 'Emergency Medicine', 'Dental / BDS', 'Ayurveda / BAMS', 'Homoeopathy / BHMS',
-      ];
-      await prisma.specialization.createMany({ data: defaults.map(name => ({ name })), skipDuplicates: true });
-      logger.info('Seeded default specializations');
-    }
-    const slotConfig = await prisma.systemConfig.findUnique({ where: { key: 'default_slot_duration' } });
-    if (!slotConfig) {
-      await prisma.systemConfig.createMany({ data: [{ key: 'default_slot_duration', value: '30', updatedBy: 'system' }, { key: 'platform_fee_percent', value: '5', updatedBy: 'system' }, { key: 'gst_percent', value: '18', updatedBy: 'system' }], skipDuplicates: true });
-    }
-  } catch (e) { logger.error('Config seed: ' + e.message); }
-})();
+// Default specializations and system settings are seeded by prisma/seed.js (npm run prisma:seed).
 
 // ── Specializations ───────────────────────────────────────────────────────────
-router.get('/specializations', async (req, res) => {
+router.get('/specializations', reference('specializations'), async (req, res) => {
   try {
     const list = await prisma.specialization.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } });
     res.json({ success: true, data: list });
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to fetch' }); }
 });
 
-router.post('/specializations', ...platformAdmin, async (req, res) => {
+router.post('/specializations', registries, async (req, res) => {
   try {
     const { name } = req.body;
     if (!name?.trim()) return res.status(400).json({ success: false, error: 'Name required' });
@@ -46,7 +27,7 @@ router.post('/specializations', ...platformAdmin, async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to create' }); }
 });
 
-router.put('/specializations/:id', ...platformAdmin, async (req, res) => {
+router.put('/specializations/:id', registries, async (req, res) => {
   try {
     const data = {};
     if (req.body.name !== undefined) data.name = req.body.name;
@@ -56,7 +37,7 @@ router.put('/specializations/:id', ...platformAdmin, async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to update' }); }
 });
 
-router.delete('/specializations/:id', ...platformAdmin, async (req, res) => {
+router.delete('/specializations/:id', registries, async (req, res) => {
   try {
     await prisma.specialization.update({ where: { id: req.params.id }, data: { isActive: false } });
     res.json({ success: true, message: 'Deactivated' });
@@ -64,7 +45,7 @@ router.delete('/specializations/:id', ...platformAdmin, async (req, res) => {
 });
 
 // ── Departments ───────────────────────────────────────────────────────────────
-router.get('/departments', async (req, res) => {
+router.get('/departments', reference('department names'), async (req, res) => {
   try {
     const { hospitalId } = req.query;
     const where = { isActive: true };
@@ -74,7 +55,7 @@ router.get('/departments', async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to fetch' }); }
 });
 
-router.post('/departments', ...platformAdmin, async (req, res) => {
+router.post('/departments', registries, async (req, res) => {
   try {
     const { name, hospitalId } = req.body;
     if (!name?.trim()) return res.status(400).json({ success: false, error: 'Name required' });
@@ -83,7 +64,7 @@ router.post('/departments', ...platformAdmin, async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to create' }); }
 });
 
-router.delete('/departments/:id', ...platformAdmin, async (req, res) => {
+router.delete('/departments/:id', registries, async (req, res) => {
   try {
     await prisma.configDepartment.update({ where: { id: req.params.id }, data: { isActive: false } });
     res.json({ success: true });
@@ -91,14 +72,14 @@ router.delete('/departments/:id', ...platformAdmin, async (req, res) => {
 });
 
 // ── Insurance Providers ───────────────────────────────────────────────────────
-router.get('/insurance-providers', async (req, res) => {
+router.get('/insurance-providers', reference('insurance providers'), async (req, res) => {
   try {
     const list = await prisma.insuranceProvider.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } });
     res.json({ success: true, data: list });
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to fetch' }); }
 });
 
-router.post('/insurance-providers', ...platformAdmin, async (req, res) => {
+router.post('/insurance-providers', registries, async (req, res) => {
   try {
     const { name, contactEmail } = req.body;
     if (!name?.trim()) return res.status(400).json({ success: false, error: 'Name required' });
@@ -107,7 +88,7 @@ router.post('/insurance-providers', ...platformAdmin, async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to create' }); }
 });
 
-router.delete('/insurance-providers/:id', ...platformAdmin, async (req, res) => {
+router.delete('/insurance-providers/:id', registries, async (req, res) => {
   try {
     await prisma.insuranceProvider.update({ where: { id: req.params.id }, data: { isActive: false } });
     res.json({ success: true });
@@ -115,7 +96,7 @@ router.delete('/insurance-providers/:id', ...platformAdmin, async (req, res) => 
 });
 
 // ── System Config ─────────────────────────────────────────────────────────────
-router.get('/system', ...platformAdmin, async (req, res) => {
+router.get('/system', policy({ action: 'platform.read', resource: 'none' }), async (req, res) => {
   try {
     const configs = await prisma.systemConfig.findMany();
     const obj = {};
@@ -124,11 +105,12 @@ router.get('/system', ...platformAdmin, async (req, res) => {
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to fetch' }); }
 });
 
-router.put('/system', ...platformAdmin, async (req, res) => {
+router.put('/system', policy({ action: 'platform.tenants', resource: 'none' }), async (req, res) => {
   try {
-    const { key, value, updatedBy } = req.body;
+    const { key, value } = req.body;
     if (!key || value === undefined) return res.status(400).json({ success: false, error: 'key and value required' });
-    await prisma.systemConfig.upsert({ where: { key }, create: { key, value: String(value), updatedBy: updatedBy || 'admin' }, update: { value: String(value), updatedBy: updatedBy || 'admin' } });
+    // The editor is the signed-in actor, never a client-supplied name.
+    await prisma.systemConfig.upsert({ where: { key }, create: { key, value: String(value), updatedBy: req.user.userId }, update: { value: String(value), updatedBy: req.user.userId } });
     res.json({ success: true, message: 'Config updated' });
   } catch (err) { res.status(500).json({ success: false, error: 'Failed to update' }); }
 });

@@ -1,14 +1,14 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma  = require('../config/prisma');
 const logger = require('../utils/logger.util');
-const { authenticate } = require('../middlewares/auth.middleware');
-const { requireHospitalScope } = require('../middlewares/hospitalScope.middleware');
 
-// Stop-gap tenant binding (Phase 0): only members of :hospitalId reach these handlers.
-router.use('/:hospitalId', authenticate, requireHospitalScope('hospitalId', { roles: ['hospital_admin', 'staff', 'doctor'] }));
+// Tenant: the hospital in the path, or the bed's own hospital, must be the actor's active hospital.
+const readWard = policy({ action: 'beds.read', resource: ['hospital', 'params.hospitalId'] });
+const onBed = (action) => policy({ action, resource: ['bed', 'params.bedId'] });
 
 // GET /api/beds/:hospitalId/wards
-router.get('/:hospitalId/wards', async (req, res) => {
+router.get('/:hospitalId/wards', readWard, async (req, res) => {
   try {
     const wards = await prisma.ward.findMany({ where: { hospitalId: req.params.hospitalId }, orderBy: { name: 'asc' } });
     res.json({ success: true, data: wards });
@@ -16,7 +16,7 @@ router.get('/:hospitalId/wards', async (req, res) => {
 });
 
 // POST /api/beds/:hospitalId/wards
-router.post('/:hospitalId/wards', async (req, res) => {
+router.post('/:hospitalId/wards', policy({ action: 'beds.write', resource: ['hospital', 'params.hospitalId'] }), async (req, res) => {
   try {
     const { name, type, totalBeds } = req.body;
     if (!name || !type || !totalBeds) return res.status(400).json({ success: false, error: 'name, type, totalBeds required' });
@@ -34,7 +34,7 @@ router.post('/:hospitalId/wards', async (req, res) => {
 });
 
 // GET /api/beds/:hospitalId/beds
-router.get('/:hospitalId/beds', async (req, res) => {
+router.get('/:hospitalId/beds', readWard, async (req, res) => {
   try {
     const { wardId, status } = req.query;
     const where = { hospitalId: req.params.hospitalId };
@@ -46,7 +46,7 @@ router.get('/:hospitalId/beds', async (req, res) => {
 });
 
 // PUT /api/beds/:hospitalId/beds/:bedId/admit
-router.put('/:hospitalId/beds/:bedId/admit', async (req, res) => {
+router.put('/:hospitalId/beds/:bedId/admit', onBed('beds.write'), async (req, res) => {
   try {
     const { patientId, admittingDoctorId } = req.body;
     if (!patientId) return res.status(400).json({ success: false, error: 'patientId required' });
@@ -59,7 +59,7 @@ router.put('/:hospitalId/beds/:bedId/admit', async (req, res) => {
 });
 
 // PUT /api/beds/:hospitalId/beds/:bedId/discharge
-router.put('/:hospitalId/beds/:bedId/discharge', async (req, res) => {
+router.put('/:hospitalId/beds/:bedId/discharge', onBed('beds.write'), async (req, res) => {
   try {
     const bed = await prisma.bed.findFirst({ where: { id: req.params.bedId, hospitalId: req.params.hospitalId } });
     if (!bed) return res.status(404).json({ success: false, error: 'Bed not found' });
@@ -69,7 +69,7 @@ router.put('/:hospitalId/beds/:bedId/discharge', async (req, res) => {
 });
 
 // PUT /api/beds/:hospitalId/beds/:bedId/status
-router.put('/:hospitalId/beds/:bedId/status', async (req, res) => {
+router.put('/:hospitalId/beds/:bedId/status', onBed('beds.write'), async (req, res) => {
   try {
     const { status } = req.body;
     if (!['available','occupied','maintenance','reserved'].includes(status)) return res.status(400).json({ success: false, error: 'Invalid status' });

@@ -23,6 +23,9 @@ const logger = require('./utils/logger.util');
 const { csrfGuard } = require('./platform/auth/http.ts');
 const { authRouter } = require('./modules/auth/routes.ts');
 const { invitesRouter } = require('./modules/invites/routes.ts');
+const { breakGlassRouter } = require('./modules/breakglass/routes.ts');
+const { accessLogRouter } = require('./modules/accesslog/routes.ts');
+const { assertEveryRoutePoliced, mount, policedHandler } = require('./platform/http/policy.ts');
 
 const app = express();
 // The web tier (Next.js rewrite) and any lab proxy sit on private addresses;
@@ -51,33 +54,40 @@ app.use((req, _res, next) => {
 });
 
 // ── Health check ──────────────────────────────────────────────────────────────
-app.get('/health', (_req, res) => res.json({ status: 'ok', version: '2.0.0' }));
+app.get('/health', policedHandler({ public: 'liveness probe for the orchestrator', tx: false }, (_req, res) => res.json({ status: 'ok', version: '2.0.0' })));
 
 // ── CSRF (double-submit, bound to the session) on every unsafe method ─────────
 app.use(csrfGuard);
 
 // ── Routes ────────────────────────────────────────────────────────────────────
-app.use('/api/v1/auth', authRouter);
-app.use('/api/v1/invites', invitesRouter);
-app.use('/api/contracts', contractRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/hospital', hospitalRoutes);
-app.use('/api/doctor', doctorRoutes);
-app.use('/api/patient', patientRoutes);
-app.use('/api/prescriptions', prescriptionRoutes);
-app.use('/api/lab', labReportRoutes);
-app.use('/api/invoices', invoiceRoutes);
-app.use('/api/availability', availabilityRoutes);
-app.use('/api/consultations', consultationRoutes);
-app.use('/api/admin/announcements', announcementRoutes);
-app.use('/api/hospital/staff', staffRoutes);
-app.use('/api/config', configRoutes);
-app.use('/api/beds', bedRoutes);
-app.use('/api/payments', paymentRoutes);
-app.use('/api/consents', require('./routes/consent.routes'));
-app.use('/api/ratings', require('./routes/rating.routes'));
-app.use('/api/records', require('./routes/record.routes'));
-app.use('/api', require('./routes/claimsPharmacy.routes'));
+// Every route carries a declared policy (platform/http/policy.ts); mount() feeds
+// the route registry used by the adversarial suite and the generated docs.
+mount(app, '/api/v1/auth', authRouter);
+mount(app, '/api/v1/invites', invitesRouter);
+mount(app, '/api/v1/break-glass', breakGlassRouter);
+mount(app, '/api/v1/me', accessLogRouter);
+mount(app, '/api/contracts', contractRoutes);
+mount(app, '/api/admin', adminRoutes);
+mount(app, '/api/hospital', hospitalRoutes);
+mount(app, '/api/doctor', doctorRoutes);
+mount(app, '/api/patient', patientRoutes);
+mount(app, '/api/prescriptions', prescriptionRoutes);
+mount(app, '/api/lab', labReportRoutes);
+mount(app, '/api/invoices', invoiceRoutes);
+mount(app, '/api/availability', availabilityRoutes);
+mount(app, '/api/consultations', consultationRoutes);
+mount(app, '/api/admin/announcements', announcementRoutes);
+mount(app, '/api/hospital/staff', staffRoutes);
+mount(app, '/api/config', configRoutes);
+mount(app, '/api/beds', bedRoutes);
+mount(app, '/api/payments', paymentRoutes);
+mount(app, '/api/consents', require('./routes/consent.routes'));
+mount(app, '/api/ratings', require('./routes/rating.routes'));
+mount(app, '/api/records', require('./routes/record.routes'));
+mount(app, '/api', require('./routes/claimsPharmacy.routes'));
+
+// Boot refuses to continue if any route lacks a policy (brief §6 Phase 4.2).
+assertEveryRoutePoliced(app);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((_req, res) => res.status(404).json({ success: false, message: 'Route not found' }));

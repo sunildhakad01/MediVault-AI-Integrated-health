@@ -1,10 +1,10 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma = require('../config/prisma');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
 const logger = require('../utils/logger.util');
 
 // POST /api/ratings — patient rates a completed appointment (one rating per appointment)
-router.post('/', authenticate, authorize('patient'), async (req, res) => {
+router.post('/', policy({ action: 'self.write', resource: ['appointment', 'body.appointmentId'] }), async (req, res) => {
   try {
     const { appointmentId, stars, review } = req.body;
     const starsNum = parseInt(stars, 10);
@@ -30,13 +30,14 @@ router.post('/', authenticate, authorize('patient'), async (req, res) => {
           stars: starsNum, review: review ? String(review).slice(0, 2000) : null,
         },
       });
-      const agg = await tx.rating.aggregate({
-        where: { doctorId: appointment.doctorId },
-        _avg: { stars: true }, _count: true,
-      });
+      // Other patients' ratings are not visible here (RLS), so the doctor's
+      // average is updated incrementally from the doctor row.
+      const doctor = await tx.doctor.findUnique({ where: { id: appointment.doctorId }, select: { averageRating: true, ratingCount: true } });
+      const count = (doctor?.ratingCount || 0) + 1;
+      const average = ((doctor?.averageRating || 0) * (count - 1) + starsNum) / count;
       await tx.doctor.update({
         where: { id: appointment.doctorId },
-        data: { averageRating: Math.round((agg._avg.stars || 0) * 10) / 10, ratingCount: agg._count },
+        data: { averageRating: Math.round(average * 10) / 10, ratingCount: count },
       });
       return created;
     });
@@ -49,7 +50,7 @@ router.post('/', authenticate, authorize('patient'), async (req, res) => {
 });
 
 // GET /api/ratings/doctor/:doctorId — public aggregate + recent reviews
-router.get('/doctor/:doctorId', async (req, res) => {
+router.get('/doctor/:doctorId', policy({ public: 'doctor profile page: average rating and anonymous review text' }), async (req, res) => {
   try {
     const doctor = await prisma.doctor.findUnique({
       where: { id: req.params.doctorId },
@@ -57,12 +58,9 @@ router.get('/doctor/:doctorId', async (req, res) => {
     });
     if (!doctor) return res.status(404).json({ success: false, error: 'Doctor not found' });
 
-    const reviews = await prisma.rating.findMany({
-      where: { doctorId: doctor.id },
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-      select: { id: true, stars: true, review: true, createdAt: true },
-    });
+    // Review text only, never the reviewer (definer function; ratings are RLS-protected).
+    const rows = await prisma.$queryRaw`SELECT stars, review, created_at AS "createdAt" FROM mv_public_reviews(${doctor.id}, 20)`;
+    const reviews = rows.map((r, i) => ({ id: `review-${i + 1}`, ...r }));
     res.json({ success: true, data: { ...doctor, reviews } });
   } catch (err) {
     logger.error(err);
@@ -71,7 +69,7 @@ router.get('/doctor/:doctorId', async (req, res) => {
 });
 
 // GET /api/ratings/pending — patient's completed-but-unrated appointments (for rating prompts)
-router.get('/pending', authenticate, authorize('patient'), async (req, res) => {
+router.get('/pending', policy({ action: 'self.read', resource: 'self' }), async (req, res) => {
   try {
     const me = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!me) return res.status(404).json({ success: false, error: 'Patient profile not found' });

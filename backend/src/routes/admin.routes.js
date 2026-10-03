@@ -1,7 +1,7 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma  = require('../config/prisma');
-const { authenticate }  = require('../middlewares/auth.middleware');
-const { requireStepUp } = require('../platform/auth/http.ts');
+const { recordAdmin, adminActorOf } = require('../platform/audit/admin.ts');
 const { createInvite } = require('../platform/auth/invites.ts');
 const { PLATFORM_ROLES } = require('../platform/auth/policy.ts');
 const { revokeAllForUser } = require('../platform/auth/sessions.ts');
@@ -11,24 +11,19 @@ const { notify }        = require('../services/notification.service');
 const logger = require('../utils/logger.util');
 const { paiseToRupees } = require('../platform/money/paise.ts');
 
-// Admin = a platform_admin or super_admin session (role read from the session row).
-// The former base64 `x-admin-session` header fallback was forgeable and is gone (B-02).
-const adminAuth = (req, res, next) => {
-  if (req.actor && PLATFORM_ROLES.includes(req.actor.role)) return next();
-  return res.status(403).json({ success: false, error: 'Admin access required' });
-};
-const superAdminOnly = (req, res, next) => {
-  if (req.actor?.role === 'super_admin') return next();
-  return res.status(403).json({ success: false, error: 'Only a super admin can manage platform administrators' });
-};
+// Platform administration (platform_admin / super_admin, role from the session row).
+// Platform admins administer tenants, never clinical data (§3.4); changes need a
+// fresh step-up where §8.1 says so, and every change goes to the hash-chained admin audit.
+const readPlatform = policy({ action: 'platform.read', resource: 'none' });
+const tenants = (resource = 'none') => policy({ action: 'platform.tenants', resource });
+const admins = (resource = 'none') => policy({ action: 'platform.admins', resource });
 
-const logAudit = async (adminId, action, targetType, targetId, metadata, ip) => {
-  try { await prisma.adminAuditLog.create({ data: { adminId, action, targetType, targetId, metadata, ipAddress: ip } }); }
-  catch (e) { logger.error('Audit log failed: ' + e.message); }
-};
+// In the request transaction: if the audit row cannot be written, the change is rolled back.
+const logAudit = (req, action, targetType, targetId, after, before) =>
+  recordAdmin(prisma, adminActorOf(req), { action, targetType, targetId, before, after });
 
 // GET /api/admin/stats
-router.get('/stats', authenticate, adminAuth, async (req, res) => {
+router.get('/stats', readPlatform, async (req, res) => {
   try {
     const [totalDoctors, approvedDoctors, pendingDoctors, totalPatients, totalHospitals, pendingHospitals, totalAppointments] = await Promise.all([
       prisma.doctor.count(),
@@ -37,7 +32,8 @@ router.get('/stats', authenticate, adminAuth, async (req, res) => {
       prisma.patient.count(),
       prisma.hospital.count(),
       prisma.hospital.count({ where: { status: 'pending' } }),
-      prisma.appointment.count(),
+      // Appointments are tenant data: platform-wide counts come from a definer function.
+      prisma.$queryRaw`SELECT appointments FROM mv_platform_counts()`.then((r) => Number(r[0]?.appointments || 0)),
     ]);
     res.json({ success: true, data: { totalDoctors, approvedDoctors, pendingDoctors, totalPatients, totalHospitals, pendingHospitals, totalAppointments, activeMedicines: 0, totalMedicines: 0, activeAppointments: 0 } });
   } catch (err) {
@@ -47,7 +43,7 @@ router.get('/stats', authenticate, adminAuth, async (req, res) => {
 });
 
 // GET /api/admin/profile
-router.get('/profile', authenticate, adminAuth, async (req, res) => {
+router.get('/profile', readPlatform, async (req, res) => {
   try {
     const user = await prisma.user.findFirst({ where: { userId: req.user.userId }, select: { userId: true, email: true, mobile: true, firstName: true, lastName: true, role: true, lastLoginAt: true, metadata: true } });
     if (!user) return res.status(404).json({ success: false, error: 'Admin not found' });
@@ -57,7 +53,7 @@ router.get('/profile', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.put('/profile', authenticate, adminAuth, async (req, res) => {
+router.put('/profile', readPlatform, async (req, res) => {
   try {
     const { firstName, lastName, mobile, photoUrl } = req.body;
     const data = {};
@@ -69,7 +65,7 @@ router.put('/profile', authenticate, adminAuth, async (req, res) => {
       data.metadata = { ...(user?.metadata || {}), photoUrl };
     }
     await prisma.user.update({ where: { userId: req.user.userId }, data });
-    await logAudit(req.user.userId, 'profile_updated', 'admin', req.user.userId, { fields_changed: Object.keys(data) }, req.ip);
+    await logAudit(req, 'profile_updated', 'admin', req.user.userId, { fields_changed: Object.keys(data) });
     res.json({ success: true, message: 'Profile updated' });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to update profile' });
@@ -77,7 +73,7 @@ router.put('/profile', authenticate, adminAuth, async (req, res) => {
 });
 
 // GET /api/admin/team
-router.get('/team', authenticate, adminAuth, async (req, res) => {
+router.get('/team', readPlatform, async (req, res) => {
   try {
     const admins = await prisma.user.findMany({ where: { role: { in: PLATFORM_ROLES } }, select: { userId: true, email: true, mobile: true, firstName: true, lastName: true, role: true, isActive: true, createdAt: true, lastLoginAt: true }, orderBy: { createdAt: 'asc' } });
     res.json({ success: true, data: admins });
@@ -88,7 +84,7 @@ router.get('/team', authenticate, adminAuth, async (req, res) => {
 
 // Platform administrators are invited (set their own password + TOTP), never
 // given a temporary credential. Role changes and deactivation need a step-up.
-router.post('/team', authenticate, adminAuth, superAdminOnly, requireStepUp, async (req, res) => {
+router.post('/team', admins(), async (req, res) => {
   try {
     const { email, role, fullName } = req.body;
     if (typeof email !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ success: false, error: 'A valid email is required' });
@@ -97,7 +93,7 @@ router.post('/team', authenticate, adminAuth, superAdminOnly, requireStepUp, asy
     if (existing) return res.status(409).json({ success: false, error: 'Email already registered' });
     const invite = await prisma.$transaction((tx) => createInvite(tx, { email, role, hospitalId: null, invitedBy: req.user.userId, fullName: typeof fullName === 'string' ? fullName.slice(0, 200) : null }));
     await deliverInvite(invite.token, email.trim().toLowerCase(), role, null);
-    await logAudit(req.user.userId, 'sub_admin_invited', 'admin', invite.id, { role }, req.ip);
+    await logAudit(req, 'sub_admin_invited', 'admin', invite.id, { role });
     res.status(201).json({ success: true, message: 'Invitation sent.', data: { inviteId: invite.id, role, expiresAt: invite.expiresAt } });
   } catch (err) {
     logger.error(`Sub-admin invite failed: ${err.message}`);
@@ -105,7 +101,7 @@ router.post('/team', authenticate, adminAuth, superAdminOnly, requireStepUp, asy
   }
 });
 
-router.put('/team/:id', authenticate, adminAuth, superAdminOnly, requireStepUp, async (req, res) => {
+router.put('/team/:id', admins(['user', 'params.id']), async (req, res) => {
   try {
     if (req.params.id === req.user.userId) return res.status(400).json({ success: false, error: 'Cannot change your own account' });
     const data = {};
@@ -118,20 +114,20 @@ router.put('/team/:id', authenticate, adminAuth, superAdminOnly, requireStepUp, 
     if (!count) return res.status(404).json({ success: false, error: 'Admin not found' });
     // A changed role or a deactivation takes effect on the very next request.
     await revokeAllForUser(prisma, req.params.id, 'admin_account_changed');
-    await logAudit(req.user.userId, 'sub_admin_updated', 'admin', req.params.id, data, req.ip);
+    await logAudit(req, 'sub_admin_updated', 'admin', req.params.id, data);
     res.json({ success: true, message: 'Sub-admin updated' });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to update sub-admin' });
   }
 });
 
-router.delete('/team/:id', authenticate, adminAuth, superAdminOnly, requireStepUp, async (req, res) => {
+router.delete('/team/:id', admins(['user', 'params.id']), async (req, res) => {
   try {
     if (req.params.id === req.user.userId) return res.status(400).json({ success: false, error: 'Cannot deactivate your own account' });
     const { count } = await prisma.user.updateMany({ where: { userId: req.params.id, role: { in: PLATFORM_ROLES } }, data: { isActive: false } });
     if (!count) return res.status(404).json({ success: false, error: 'Admin not found' });
     await revokeAllForUser(prisma, req.params.id, 'account_deactivated');
-    await logAudit(req.user.userId, 'sub_admin_deactivated', 'admin', req.params.id, {}, req.ip);
+    await logAudit(req, 'sub_admin_deactivated', 'admin', req.params.id, {});
     res.json({ success: true, message: 'Sub-admin deactivated' });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to deactivate sub-admin' });
@@ -139,7 +135,7 @@ router.delete('/team/:id', authenticate, adminAuth, superAdminOnly, requireStepU
 });
 
 // GET /api/admin/hospitals
-router.get('/hospitals', authenticate, adminAuth, async (req, res) => {
+router.get('/hospitals', readPlatform, async (req, res) => {
   try {
     const { status, search, page = 1, limit = 50 } = req.query;
     const where = {};
@@ -152,7 +148,7 @@ router.get('/hospitals', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.post('/hospitals', authenticate, adminAuth, async (req, res) => {
+router.post('/hospitals', tenants(), async (req, res) => {
   try {
     const { name, hospitalType, addressLine1, addressLine2, city, state, pincode, phone, email, registrationNumber, licenseNumber, gstin, specialisations, workingHours, emergencyAvailable, documents } = req.body;
     if (!name || !hospitalType || !addressLine1 || !city || !state || !pincode || !phone || !email || !registrationNumber)
@@ -166,7 +162,7 @@ router.post('/hospitals', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.get('/hospitals/:id', authenticate, adminAuth, async (req, res) => {
+router.get('/hospitals/:id', readPlatform, async (req, res) => {
   try {
     const hospital = await prisma.hospital.findUnique({ where: { id: req.params.id } });
     if (!hospital) return res.status(404).json({ success: false, error: 'Hospital not found' });
@@ -176,7 +172,7 @@ router.get('/hospitals/:id', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.put('/hospitals/:id/verify', authenticate, adminAuth, async (req, res) => {
+router.put('/hospitals/:id/verify', tenants(['hospital', 'params.id']), async (req, res) => {
   try {
     const { id } = req.params;
     const action = req.body.action || (req.body.status === 'approved' ? 'approve' : req.body.status === 'rejected' ? 'reject' : req.body.status === 'suspended' ? 'suspend' : req.body.status);
@@ -205,7 +201,7 @@ router.put('/hospitals/:id/verify', authenticate, adminAuth, async (req, res) =>
     }
 
     submitFabric({ functionName: 'updateHospitalStatus', args: [id, newStatus, adminId, new Date().toISOString(), reason || ''], initiatedById: adminId, initiatedByRole: 'admin' }).catch(() => {});
-    await logAudit(adminId, `hospital_${action}`, 'hospital', id, { newStatus, reason, hospitalName: hospital.name }, req.ip);
+    await logAudit(req, `hospital_${action}`, 'hospital', id, { newStatus, reason, hospitalName: hospital.name });
 
     if (action === 'suspend') {
       await prisma.doctor.updateMany({ where: { hospitalId: id, status: 'approved' }, data: { isActive: false } });
@@ -232,7 +228,7 @@ router.put('/hospitals/:id/verify', authenticate, adminAuth, async (req, res) =>
 });
 
 // GET /api/admin/doctors
-router.get('/doctors', authenticate, adminAuth, async (req, res) => {
+router.get('/doctors', readPlatform, async (req, res) => {
   try {
     const { status, type, search, page = 1, limit = 50 } = req.query;
     const where = {};
@@ -246,7 +242,7 @@ router.get('/doctors', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.put('/doctors/:id/verify', authenticate, adminAuth, async (req, res) => {
+router.put('/doctors/:id/verify', tenants(['doctor', 'params.id']), async (req, res) => {
   try {
     const { id } = req.params;
     const action = req.body.action || (req.body.status === 'approved' ? 'approve' : req.body.status === 'rejected' ? 'reject' : req.body.status === 'suspended' ? 'suspend' : req.body.status);
@@ -267,7 +263,7 @@ router.put('/doctors/:id/verify', authenticate, adminAuth, async (req, res) => {
     const updated = await prisma.doctor.update({ where: { id }, data });
 
     submitFabric({ functionName: 'updateDoctorStatus', args: [id, newStatus, 'admin', adminId, new Date().toISOString(), reason || ''], initiatedById: adminId, initiatedByRole: 'admin' }).catch(() => {});
-    await logAudit(adminId, `doctor_${action}`, 'doctor', id, { newStatus, reason, doctorName: doctor.fullName }, req.ip);
+    await logAudit(req, `doctor_${action}`, 'doctor', id, { newStatus, reason, doctorName: doctor.fullName });
 
     if ((action === 'suspend' || action === 'force_suspend') && doctor.hospitalId) {
       notify({ userId: doctor.hospitalId, userType: 'hospital', type: 'alert', title: 'Doctor Suspended by Admin', message: `Dr. ${doctor.fullName} has been suspended by platform administration. Reason: ${reason}.` }).catch(() => {});
@@ -281,7 +277,7 @@ router.put('/doctors/:id/verify', authenticate, adminAuth, async (req, res) => {
 });
 
 // GET /api/admin/patients
-router.get('/patients', authenticate, adminAuth, async (req, res) => {
+router.get('/patients', readPlatform, async (req, res) => {
   try {
     const { search, page = 1, limit = 50 } = req.query;
     const where = {};
@@ -293,7 +289,7 @@ router.get('/patients', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.get('/patients/:id', authenticate, adminAuth, async (req, res) => {
+router.get('/patients/:id', readPlatform, async (req, res) => {
   try {
     const patient = await prisma.patient.findUnique({ where: { id: req.params.id }, select: { id: true, uniquePatientId: true, fullName: true, gender: true, dob: true, bloodGroup: true, city: true, state: true, isActive: true, createdAt: true, updatedAt: true } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient not found' });
@@ -303,7 +299,7 @@ router.get('/patients/:id', authenticate, adminAuth, async (req, res) => {
   }
 });
 
-router.put('/patients/:id/status', authenticate, adminAuth, requireStepUp, async (req, res) => {
+router.put('/patients/:id/status', policy({ action: 'platform.tenants', resource: 'none', stepUp: true }), async (req, res) => {
   try {
     const { status, reason } = req.body;
     const isActive = status === 'active';
@@ -315,21 +311,20 @@ router.put('/patients/:id/status', authenticate, adminAuth, requireStepUp, async
       if (!isActive) await revokeAllForUser(prisma, patient.userId, 'account_deactivated');
       if (!isActive) notify({ userId: patient.userId, userType: 'patient', type: 'account', title: 'Account Deactivated', message: 'Your MediVault account has been deactivated. Contact support@medivault.com.', sendSmsFlag: true, phone: patient.phone }).catch(() => {});
     }
-    const adminId = req.user?.userId || 'admin';
-    await logAudit(adminId, 'patient_status_change', 'patient', req.params.id, { status, reason }, req.ip);
+    await logAudit(req, 'patient_status_change', 'patient', req.params.id, { status, reason });
     res.json({ success: true, data: { id: patient.id, isActive } });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to update patient status' });
   }
 });
 
-router.put('/patients/:id/flag', authenticate, adminAuth, async (req, res) => {
+router.put('/patients/:id/flag', tenants(), async (req, res) => {
   try {
     const { flagReason } = req.body;
     const patient = await prisma.patient.findUnique({ where: { id: req.params.id } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient not found' });
     await prisma.patient.update({ where: { id: req.params.id }, data: { isActive: false } });
-    await logAudit(req.user?.userId || 'admin', 'patient_flagged', 'patient', req.params.id, { flagReason }, req.ip);
+    await logAudit(req, 'patient_flagged', 'patient', req.params.id, { flagReason });
     res.json({ success: true, message: 'Patient flagged for review' });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to flag patient' });
@@ -337,66 +332,92 @@ router.put('/patients/:id/flag', authenticate, adminAuth, async (req, res) => {
 });
 
 // GET /api/admin/revenue
-router.get('/revenue', authenticate, adminAuth, async (req, res) => {
+router.get('/revenue', readPlatform, async (req, res) => {
   try {
     const { from, to } = req.query;
-    const dateWhere = { status: 'paid' };
-    if (from || to) {
-      dateWhere.paidAt = {};
-      if (from) dateWhere.paidAt.gte = new Date(from);
-      if (to)   dateWhere.paidAt.lte = new Date(to);
-    }
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const weekStart  = new Date(todayStart); weekStart.setDate(weekStart.getDate() - 7);
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    const [allPaid, todayPaid, weekPaid, monthPaid, failedPayments, byHospital, byDoctor] = await Promise.all([
-      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: dateWhere }).then(r => paiseToRupees(r._sum.totalPaise || 0)),
-      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: todayStart } } }).then(r => paiseToRupees(r._sum.totalPaise || 0)),
-      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: weekStart } } }).then(r => paiseToRupees(r._sum.totalPaise || 0)),
-      prisma.invoice.aggregate({ _sum: { totalPaise: true }, where: { status: 'paid', paidAt: { gte: monthStart } } }).then(r => paiseToRupees(r._sum.totalPaise || 0)),
-      prisma.invoice.findMany({ where: { status: 'cancelled' }, take: 50, orderBy: { createdAt: 'desc' } }),
-      prisma.invoice.groupBy({ by: ['hospitalId'], _sum: { totalPaise: true }, _count: { id: true }, where: { ...dateWhere }, orderBy: { _sum: { totalPaise: 'desc' } }, take: 20 }),
-      prisma.invoice.groupBy({ by: ['doctorId'], _sum: { totalPaise: true }, _count: { id: true }, where: dateWhere, orderBy: { _sum: { totalPaise: 'desc' } }, take: 20 }),
-    ]);
-
-    res.json({ success: true, data: { totalRevenue: parseFloat(allPaid).toFixed(2), revenueToday: parseFloat(todayPaid).toFixed(2), revenueWeek: parseFloat(weekPaid).toFixed(2), revenueMonth: parseFloat(monthPaid).toFixed(2), revenueByHospital: byHospital.map(r => ({ hospitalId: r.hospitalId, totalRevenue: paiseToRupees(r._sum.totalPaise), count: r._count.id })), revenueByDoctor: byDoctor.map(r => ({ doctorId: r.doctorId, totalRevenue: paiseToRupees(r._sum.totalPaise), count: r._count.id })), failedPayments: failedPayments.map(inv => ({ invoiceId: inv.id, patientId: inv.patientId, amount: inv.totalAmount, date: inv.createdAt, retryCount: inv.retryCount || 0 })) } });
+    // Aggregates only (platform admins cannot read invoices): paid totals per hospital / doctor / day.
+    const rows = await prisma.$queryRaw`SELECT hospital_id, doctor_id, day, paid_paise, invoices FROM mv_platform_revenue(${from ? new Date(from) : null}::timestamptz, ${to ? new Date(to) : null}::timestamptz)`;
+    const dayStart = (r) => new Date(`${r.day.toISOString().slice(0, 10)}T00:00:00+05:30`);
+    const total = (list) => list.reduce((sum, r) => sum + Number(r.paid_paise), 0);
+    const since = (d) => rows.filter((r) => dayStart(r) >= d);
+    const group = (key) => {
+      const m = new Map();
+      for (const r of rows) {
+        const g = m.get(r[key]) || { totalPaise: 0, count: 0 };
+        g.totalPaise += Number(r.paid_paise);
+        g.count += Number(r.invoices);
+        m.set(r[key], g);
+      }
+      return [...m.entries()].sort((x, y) => y[1].totalPaise - x[1].totalPaise).slice(0, 20);
+    };
+    res.json({ success: true, data: {
+      totalRevenue: paiseToRupees(total(rows)).toFixed(2),
+      revenueToday: paiseToRupees(total(since(todayStart))).toFixed(2),
+      revenueWeek: paiseToRupees(total(since(weekStart))).toFixed(2),
+      revenueMonth: paiseToRupees(total(since(monthStart))).toFixed(2),
+      revenueByHospital: group('hospital_id').map(([hospitalId, g]) => ({ hospitalId, totalRevenue: paiseToRupees(g.totalPaise), count: g.count })),
+      revenueByDoctor: group('doctor_id').map(([doctorId, g]) => ({ doctorId, totalRevenue: paiseToRupees(g.totalPaise), count: g.count })),
+      failedPayments: [],
+    } });
   } catch (err) {
     logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to fetch revenue data' });
   }
 });
 
-router.post('/billing/failed-payments/:id/retry', authenticate, adminAuth, async (req, res) => {
+router.post('/billing/failed-payments/:id/retry', tenants(), async (req, res) => {
   try {
     const invoice = await prisma.invoice.findUnique({ where: { id: req.params.id } });
     if (!invoice) return res.status(404).json({ success: false, error: 'Invoice not found' });
     if (invoice.status !== 'cancelled') return res.status(400).json({ success: false, error: 'Invoice is not in failed state' });
     if (invoice.retryCount >= 3) return res.status(400).json({ success: false, error: 'Maximum retry attempts reached' });
     const updated = await prisma.invoice.update({ where: { id: req.params.id }, data: { status: 'sent', retryCount: { increment: 1 } } });
-    await logAudit(req.user?.userId || 'admin', 'payment_retry', 'invoice', req.params.id, { retryCount: updated.retryCount }, req.ip);
+    await logAudit(req, 'payment_retry', 'invoice', req.params.id, { retryCount: updated.retryCount });
     res.json({ success: true, message: 'Payment retry initiated', data: { retryCount: updated.retryCount } });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Failed to retry payment' });
   }
 });
 
-// GET /api/admin/audit-logs
-router.get('/audit-logs', authenticate, adminAuth, async (req, res) => {
+// GET /api/admin/audit-logs — admin_audit (hash-chained) followed by pre-2026-10-04
+// rows from the legacy admin_audit_logs table (read-only history).
+router.get('/audit-logs', readPlatform, async (req, res) => {
   try {
     const { adminId, action, targetType, from, to, page = 1, limit = 50 } = req.query;
-    const where = {};
-    if (adminId) where.adminId = adminId;
-    if (action) where.action = { contains: action, mode: 'insensitive' };
-    if (targetType) where.targetType = targetType;
-    if (from || to) { where.createdAt = {}; if (from) where.createdAt.gte = new Date(from); if (to) where.createdAt.lte = new Date(to); }
-    const [total, rows] = await Promise.all([
-      prisma.adminAuditLog.count({ where }),
-      prisma.adminAuditLog.findMany({ where, orderBy: { createdAt: 'desc' }, take: parseInt(limit), skip: (parseInt(page) - 1) * parseInt(limit) }),
+    const take = Math.min(parseInt(limit) || 50, 200);
+    const skip = (Math.max(parseInt(page) || 1, 1) - 1) * take;
+    const when = (field) => (from || to ? { [field]: { ...(from && { gte: new Date(from) }), ...(to && { lte: new Date(to) }) } } : {});
+    const where = {
+      ...(adminId && { actorUserId: adminId }),
+      ...(action && { action: { contains: action, mode: 'insensitive' } }),
+      ...(targetType && { targetType }),
+      ...when('occurredAt'),
+    };
+    const legacyWhere = {
+      ...(adminId && { adminId }),
+      ...(action && { action: { contains: action, mode: 'insensitive' } }),
+      ...(targetType && { targetType }),
+      ...when('createdAt'),
+    };
+    const [current, legacy, total, legacyTotal] = await Promise.all([
+      prisma.adminAudit.findMany({ where, orderBy: { seq: 'desc' }, take: skip + take }),
+      prisma.adminAuditLog.findMany({ where: legacyWhere, orderBy: { createdAt: 'desc' }, take: skip + take }),
+      prisma.adminAudit.count({ where }),
+      prisma.adminAuditLog.count({ where: legacyWhere }),
     ]);
-    res.json({ success: true, data: rows, total, page: parseInt(page), totalPages: Math.ceil(total / parseInt(limit)) });
+    const rows = [
+      ...current.map((r) => ({ id: r.id, adminId: r.actorUserId, actorRole: r.actorRole, action: r.action, targetType: r.targetType, targetId: r.targetId, metadata: { before: r.before, after: r.after, reason: r.reason }, ipAddress: r.ip, createdAt: r.occurredAt, sealed: !!r.sealedAt })),
+      ...legacy.map((r) => ({ ...r, legacy: true })),
+    ].sort((x, y) => new Date(y.createdAt) - new Date(x.createdAt)).slice(skip, skip + take);
+    const all = total + legacyTotal;
+    res.json({ success: true, data: rows, total: all, page: parseInt(page) || 1, totalPages: Math.ceil(all / take) });
   } catch (err) {
+    logger.error(err);
     res.status(500).json({ success: false, error: 'Failed to fetch audit logs' });
   }
 });

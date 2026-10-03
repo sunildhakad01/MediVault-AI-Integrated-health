@@ -1,0 +1,101 @@
+// Every action a route may declare (brief §3.4). Each maps onto a §8.1
+// capability row (permissions.ts) plus the extra facts the engine needs:
+// whether it touches clinical PHI (→ consent + access audit), which consent
+// purposes cover it, and role narrowing where one matrix row covers several
+// different operations (e.g. lab orders vs. lab results).
+import type { ConsentCategory, ConsentPurpose, Role } from '@prisma/client';
+
+export type Op = 'read' | 'write';
+
+export interface ActionDef {
+  /** §8.1 capability id; omitted for own-account actions open to every signed-in user. */
+  capability?: string;
+  op: Op;
+  /** Only these roles, on top of the capability grant. */
+  roles?: readonly Role[];
+  /** Clinical PHI category: consent (or break-glass) required for clinicians, access audited. */
+  phi?: ConsentCategory;
+  /** Purposes a consent grant must carry. Default: TREATMENT, CARE_COORDINATION. */
+  purposes?: readonly ConsentPurpose[];
+  /** Audit even though it is not clinical PHI (patient-identifiable operational data). */
+  audit?: boolean;
+  /** The hospital may still be pending approval (application status, resubmission). */
+  allowPendingHospital?: boolean;
+  /** Extra fact the actor must have. */
+  requires?: 'canPrescribe';
+}
+
+const CLINICIANS: readonly Role[] = ['doctor', 'nurse', 'pharmacist', 'lab_technician'];
+export const CLINICAL_ROLES = CLINICIANS;
+
+const a = (d: ActionDef) => d;
+
+export const ACTIONS = {
+  // Own account (any signed-in user; resource is always the actor)
+  'account.self': a({ op: 'write' }),
+
+  // Patients' own data (§8.1 row 1)
+  'self.read': a({ capability: 'self.records', op: 'read' }),
+  'self.write': a({ capability: 'self.records', op: 'write' }),
+
+  // Demographics
+  'patient.read': a({ capability: 'patient.demographics', op: 'read', audit: true }),
+  'patient.write': a({ capability: 'patient.demographics', op: 'write', audit: true }),
+
+  // Appointments
+  'appointment.read': a({ capability: 'appointment.manage', op: 'read', audit: true }),
+  'appointment.write': a({ capability: 'appointment.manage', op: 'write', audit: true }),
+
+  // Clinical
+  'encounter.read': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS' }),
+  'encounter.write': a({ capability: 'encounter.write', op: 'write', phi: 'ENCOUNTERS' }),
+  'prescription.read': a({ capability: 'encounter.read', op: 'read', phi: 'PRESCRIPTIONS' }),
+  'prescription.issue': a({
+    capability: 'prescription.issue',
+    op: 'write',
+    phi: 'PRESCRIPTIONS',
+    requires: 'canPrescribe',
+  }),
+  'lab.read': a({ capability: 'lab.manage', op: 'read', phi: 'LAB' }),
+  'lab.order': a({ capability: 'lab.manage', op: 'write', phi: 'LAB', roles: ['doctor'] }),
+  'lab.result': a({ capability: 'lab.manage', op: 'write', phi: 'LAB', roles: ['lab_technician'] }),
+  'documents.read': a({ capability: 'encounter.read', op: 'read', phi: 'DOCUMENTS' }),
+  'consent.check': a({ capability: 'encounter.read', op: 'read', roles: ['doctor'] }),
+
+  // Operations
+  'billing.read': a({ capability: 'billing.manage', op: 'read', audit: true }),
+  'billing.write': a({ capability: 'billing.manage', op: 'write', audit: true }),
+  'beds.read': a({ capability: 'beds.manage', op: 'read', audit: true }),
+  'beds.write': a({ capability: 'beds.manage', op: 'write', audit: true }),
+  'pharmacy.read': a({ capability: 'pharmacy.dispense', op: 'read' }),
+  'pharmacy.write': a({ capability: 'pharmacy.dispense', op: 'write' }),
+
+  // Hospital administration
+  'hospital.read': a({ capability: 'hospital.profile', op: 'read', allowPendingHospital: true }),
+  'hospital.write': a({ capability: 'hospital.profile', op: 'write' }),
+  'hospital.resubmit': a({ capability: 'hospital.profile', op: 'write', allowPendingHospital: true }),
+  'staff.read': a({ capability: 'staff.manage', op: 'read' }),
+  'staff.manage': a({ capability: 'staff.manage', op: 'write' }),
+  'clinician.verify': a({ capability: 'clinician.verify', op: 'write' }),
+  'audit.report': a({ capability: 'audit.report', op: 'read' }),
+
+  // Clinicians' own practice
+  'clinician.profile': a({ op: 'write', roles: ['doctor'] }),
+  // A doctor's own work lists (their prescriptions, appointments, patients): ownership checked.
+  'clinician.records': a({ op: 'read', roles: ['doctor'], audit: true }),
+  'clinician.schedule': a({ op: 'write', roles: ['doctor', 'hospital_admin'] }),
+
+  // Break-glass (§3.4)
+  'breakglass.use': a({ capability: 'breakglass.use', op: 'write', roles: ['doctor', 'nurse'] }),
+  'breakglass.review': a({ capability: 'breakglass.use', op: 'read', roles: ['hospital_admin'] }),
+
+  // Platform
+  'platform.read': a({ capability: 'platform.tenants', op: 'read' }),
+  'platform.tenants': a({ capability: 'platform.tenants', op: 'write' }),
+  'platform.registries': a({ capability: 'platform.registries', op: 'write' }),
+  'platform.admins': a({ capability: 'platform.admins', op: 'write' }),
+} as const satisfies Record<string, ActionDef>;
+
+export type Action = keyof typeof ACTIONS;
+
+export const isAction = (s: string): s is Action => Object.hasOwn(ACTIONS, s);

@@ -27,6 +27,18 @@ services:
       resources:
         limits: { cpus: "1.0", memory: 1g }
 
+  worker:
+    image: medivault-api:prod
+    build:
+      target: prod
+    environment:
+      NODE_ENV: production
+    read_only: true
+    tmpfs: ["/tmp"]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512m }
+
   web:
     image: medivault-web:prod
     build:

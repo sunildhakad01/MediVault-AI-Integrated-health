@@ -2,6 +2,8 @@
  * Credentials come from SEED_USER_PIN (patient) and SEED_USER_PASSWORD (doctor,
  * admin) and are never printed. TOTP is enrolled by the E2E run itself. */
 require('dotenv').config({ path: __dirname + '/../.env' });
+// Fixtures span tenants: use the owner connection (the API runs as mv_app under RLS).
+if (process.env.MIGRATION_DATABASE_URL) process.env.DATABASE_URL = process.env.MIGRATION_DATABASE_URL;
 const prisma = require('../src/config/prisma');
 const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/auth/credentials.ts');
 
@@ -46,8 +48,9 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
 
   const hospital = await prisma.hospital.upsert({
     where: { registrationNumber: 'E2E-HOSP-0001' },
-    update: { status: 'approved', isActive: true },
+    update: { status: 'approved', isActive: true, emergencyAvailable: true },
     create: {
+      emergencyAvailable: true,
       name: 'E2E Test Hospital (synthetic)', email: 'e2e.hospital@test.mv', registrationNumber: 'E2E-HOSP-0001',
       city: 'Indore', state: 'MP', pincode: '452001', phone: '+917312345670', status: 'approved', isActive: true,
     },
@@ -69,9 +72,12 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
         languagesSpoken: ['hindi', 'english'], offersOnlineConsult: true,
       },
     });
-  } else if (doctor.hospitalId !== hospital.id) {
-    doctor = await prisma.doctor.update({ where: { id: doctor.id }, data: { hospitalId: hospital.id } });
   }
+  // Synthetic medical practitioner (prescribing is derived from professionType, §3.7).
+  doctor = await prisma.doctor.update({
+    where: { id: doctor.id },
+    data: { hospitalId: hospital.id, degree: 'MBBS, MD', professionType: 'MEDICAL_PRACTITIONER' },
+  });
 
   let appt = await prisma.appointment.findFirst({ where: { patientId: patient.id, doctorId: doctor.id, hospitalId: hospital.id } });
   if (!appt) {

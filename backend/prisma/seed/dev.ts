@@ -6,7 +6,8 @@
 import { PrismaClient, type Role } from '@prisma/client';
 import { hashSecret, passwordProblem, pinProblem } from '../../src/platform/auth/credentials.ts';
 
-const prisma = new PrismaClient();
+// Synthetic data spans tenants: owner connection (the API itself runs as mv_app under RLS).
+const prisma = new PrismaClient({ datasourceUrl: process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL });
 const PIN = process.env.SEED_USER_PIN ?? '';
 const PASSWORD = process.env.SEED_USER_PASSWORD ?? '';
 if (pinProblem(PIN)) {

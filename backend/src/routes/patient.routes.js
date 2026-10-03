@@ -1,6 +1,11 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const prisma  = require('../config/prisma');
-const { authenticate } = require('../middlewares/auth.middleware');
+const { grantConsent } = require('../platform/consent/grants.ts');
+
+const selfRead = policy({ action: 'self.read', resource: 'self' });
+const selfWrite = policy({ action: 'self.write', resource: 'self' });
+const ownAccount = policy({ action: 'account.self', resource: 'none' });
 const { submitFabric }  = require('../services/fabricQueue.service');
 const { notify }        = require('../services/notification.service');
 const logger = require('../utils/logger.util');
@@ -8,9 +13,8 @@ const logger = require('../utils/logger.util');
 const { hhmmToMinutes, isCalendarDate, toDateOnly, zonedToInstant } = require('../platform/time/zoned.ts');
 
 // POST /api/patient/register
-router.post('/register', authenticate, async (req, res) => {
+router.post('/register', policy({ action: 'self.write', resource: 'none' }), async (req, res) => {
   try {
-    if (req.user.userType !== 'patient') return res.status(403).json({ success: false, error: 'Only patient accounts can create a patient profile' });
     const { userId } = req.user;
     const { fullName, phone, dob, gender, bloodGroup, email, address, city, state, pincode, aadhaarLast4, emergencyContact } = req.body;
     if (!fullName || !phone)
@@ -38,7 +42,7 @@ router.post('/register', authenticate, async (req, res) => {
 });
 
 // GET /api/patient/profile
-router.get('/profile', authenticate, async (req, res) => {
+router.get('/profile', selfRead, async (req, res) => {
   try {
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient profile not found' });
@@ -53,7 +57,7 @@ router.get('/profile', authenticate, async (req, res) => {
 });
 
 // PUT /api/patient/profile
-router.put('/profile', authenticate, async (req, res) => {
+router.put('/profile', selfWrite, async (req, res) => {
   try {
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient profile not found' });
@@ -69,7 +73,7 @@ router.put('/profile', authenticate, async (req, res) => {
 });
 
 // POST /api/patient/abha/link — ABHA/Aadhaar linkage (verification via ABDM sandbox in Phase 2)
-router.post('/abha/link', authenticate, async (req, res) => {
+router.post('/abha/link', selfWrite, async (req, res) => {
   try {
     const { abhaId, aadhaarLast4 } = req.body;
     if (!abhaId || !/^\d{14}$/.test(String(abhaId).replace(/-/g, '')))
@@ -101,7 +105,7 @@ router.post('/abha/link', authenticate, async (req, res) => {
 
 // POST /api/patient/abha/verify — verify the linked ABHA against the ABDM sandbox.
 // Requires ABDM_CLIENT_ID/SECRET in env; returns 501 with guidance otherwise.
-router.post('/abha/verify', authenticate, async (req, res) => {
+router.post('/abha/verify', selfWrite, async (req, res) => {
   try {
     const user = await prisma.user.findUnique({ where: { userId: req.user.userId }, select: { abhaId: true, abhaVerified: true } });
     if (!user?.abhaId) return res.status(400).json({ success: false, error: 'Link an ABHA ID first' });
@@ -145,7 +149,7 @@ router.post('/abha/verify', authenticate, async (req, res) => {
 });
 
 // GET /api/patient/appointments
-router.get('/appointments', authenticate, async (req, res) => {
+router.get('/appointments', selfRead, async (req, res) => {
   try {
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient not found' });
@@ -164,7 +168,7 @@ router.get('/appointments', authenticate, async (req, res) => {
 });
 
 // POST /api/patient/appointments
-router.post('/appointments', authenticate, async (req, res) => {
+router.post('/appointments', policy({ action: 'appointment.write', resource: ['doctor', 'body.doctorId'] }), async (req, res) => {
   try {
     const { doctorId, appointmentDate, slotStart, slotEnd, reason, consultationType = 'in_person' } = req.body;
     if (!doctorId || !appointmentDate || !slotStart || !slotEnd)
@@ -203,6 +207,27 @@ router.post('/appointments', authenticate, async (req, res) => {
       throw e;
     }
 
+    // Consent default (brief §3.4): booking grants the appointment's clinician TREATMENT
+    // access to everything except psychotherapy process notes, from now until 30 days
+    // after the appointment. The booking screen shows this; the patient can decline
+    // (consentToClinician: false) and can narrow, extend or revoke it later.
+    let consentGrantId = null;
+    if (req.body.consentToClinician !== false) {
+      const clinician = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { userId: true } });
+      if (clinician?.userId) {
+        const grant = await grantConsent(prisma, {
+          patientId: patient.id,
+          granteeUserId: clinician.userId,
+          purpose: 'TREATMENT',
+          validUntil: new Date(endsAt.getTime() + 30 * 24 * 3600 * 1000),
+          sourceAppointmentId: appointment.id,
+          actorUserId: req.user.userId,
+          source: 'booking',
+        });
+        consentGrantId = grant.id;
+      }
+    }
+
     submitFabric({
       chaincode: 'healthcare', functionName: 'BookAppointment',
       args: [appointment.id, doctorId, patient.id, appointmentDate, `${slotStart}-${slotEnd}`, reason || ''],
@@ -216,7 +241,7 @@ router.post('/appointments', authenticate, async (req, res) => {
       metadata: { appointmentId: appointment.id, doctorId, appointmentDate, slotStart },
     }).catch(() => {});
 
-    res.status(201).json({ success: true, data: appointment });
+    res.status(201).json({ success: true, data: { ...appointment, consentGrantId } });
   } catch (err) {
     logger.error(err);
     res.status(500).json({ success: false, error: 'Booking failed' });
@@ -224,7 +249,7 @@ router.post('/appointments', authenticate, async (req, res) => {
 });
 
 // PUT /api/patient/appointments/:id/cancel
-router.put('/appointments/:id/cancel', authenticate, async (req, res) => {
+router.put('/appointments/:id/cancel', policy({ action: 'appointment.write', resource: ['appointment', 'params.id'] }), async (req, res) => {
   try {
     const { reason } = req.body;
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
@@ -249,7 +274,7 @@ router.put('/appointments/:id/cancel', authenticate, async (req, res) => {
 });
 
 // GET /api/patient/prescriptions
-router.get('/prescriptions', authenticate, async (req, res) => {
+router.get('/prescriptions', selfRead, async (req, res) => {
   try {
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient not found' });
@@ -273,7 +298,7 @@ router.get('/prescriptions', authenticate, async (req, res) => {
 });
 
 // GET /api/patient/lab-reports
-router.get('/lab-reports', authenticate, async (req, res) => {
+router.get('/lab-reports', selfRead, async (req, res) => {
   try {
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient not found' });
@@ -286,7 +311,7 @@ router.get('/lab-reports', authenticate, async (req, res) => {
 });
 
 // GET /api/patient/invoices
-router.get('/invoices', authenticate, async (req, res) => {
+router.get('/invoices', selfRead, async (req, res) => {
   try {
     const patient = await prisma.patient.findFirst({ where: { userId: req.user.userId } });
     if (!patient) return res.status(404).json({ success: false, error: 'Patient not found' });
@@ -298,7 +323,7 @@ router.get('/invoices', authenticate, async (req, res) => {
 });
 
 // GET /api/patient/notifications
-router.get('/notifications', authenticate, async (req, res) => {
+router.get('/notifications', ownAccount, async (req, res) => {
   try {
     const notifs = await prisma.notification.findMany({ where: { userId: req.user.userId }, orderBy: { createdAt: 'desc' }, take: 50 });
     res.json({ success: true, data: notifs });
@@ -308,7 +333,7 @@ router.get('/notifications', authenticate, async (req, res) => {
 });
 
 // PUT /api/patient/notifications/read-all
-router.put('/notifications/read-all', authenticate, async (req, res) => {
+router.put('/notifications/read-all', ownAccount, async (req, res) => {
   try {
     await prisma.notification.updateMany({ where: { userId: req.user.userId, read: false }, data: { read: true } });
     res.json({ success: true, message: 'All notifications marked as read' });
@@ -318,7 +343,7 @@ router.put('/notifications/read-all', authenticate, async (req, res) => {
 });
 
 // GET /api/patient/medication-reminders
-router.get('/medication-reminders', authenticate, async (req, res) => {
+router.get('/medication-reminders', selfRead, async (req, res) => {
   try {
     const reminders = await prisma.medicationReminder.findMany({ where: { patientUserId: req.user.userId }, orderBy: { createdAt: 'desc' } });
     res.json({ success: true, data: reminders });
@@ -329,7 +354,7 @@ router.get('/medication-reminders', authenticate, async (req, res) => {
 });
 
 // POST /api/patient/medication-reminders
-router.post('/medication-reminders', authenticate, async (req, res) => {
+router.post('/medication-reminders', selfWrite, async (req, res) => {
   try {
     const { prescriptionId, medicineName, frequency, reminderTimes, note } = req.body;
     if (!prescriptionId || !medicineName || !Array.isArray(reminderTimes) || reminderTimes.length === 0)
@@ -364,7 +389,7 @@ router.post('/medication-reminders', authenticate, async (req, res) => {
 });
 
 // DELETE /api/patient/medication-reminders/:id
-router.delete('/medication-reminders/:id', authenticate, async (req, res) => {
+router.delete('/medication-reminders/:id', policy({ action: 'self.write', resource: ['medication_reminder', 'params.id'] }), async (req, res) => {
   try {
     const reminder = await prisma.medicationReminder.findFirst({ where: { id: req.params.id, patientUserId: req.user.userId } });
     if (!reminder) return res.status(404).json({ success: false, error: 'Reminder not found' });
@@ -376,7 +401,7 @@ router.delete('/medication-reminders/:id', authenticate, async (req, res) => {
 });
 
 // PUT /api/patient/medication-reminders/:id/toggle
-router.put('/medication-reminders/:id/toggle', authenticate, async (req, res) => {
+router.put('/medication-reminders/:id/toggle', policy({ action: 'self.write', resource: ['medication_reminder', 'params.id'] }), async (req, res) => {
   try {
     const reminder = await prisma.medicationReminder.findFirst({ where: { id: req.params.id, patientUserId: req.user.userId } });
     if (!reminder) return res.status(404).json({ success: false, error: 'Reminder not found' });

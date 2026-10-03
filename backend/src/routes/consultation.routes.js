@@ -1,13 +1,13 @@
-const router = require('express').Router();
+const { guardedRouter, policy } = require('../platform/http/policy.ts');
+const router = guardedRouter(__filename);
 const { v4: uuidv4 } = require('uuid');
 const prisma  = require('../config/prisma');
-const { authenticate } = require('../middlewares/auth.middleware');
 const { submitFabric }  = require('../services/fabricQueue.service');
 const logger = require('../utils/logger.util');
 const { toDateOnly } = require('../platform/time/zoned.ts');
 
 // POST /api/consultations
-router.post('/', authenticate, async (req, res) => {
+router.post('/', policy({ action: 'encounter.write', resource: ['appointment', 'body.appointmentId'] }), async (req, res) => {
   try {
     const { appointmentId, chiefComplaint, diagnosis, treatmentPlan, followUpDate, referral, note } = req.body;
     let { examinationFindings } = req.body;
@@ -47,7 +47,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // GET /api/consultations/appointment/:appointmentId
-router.get('/appointment/:appointmentId', authenticate, async (req, res) => {
+router.get('/appointment/:appointmentId', policy({ action: 'encounter.read', resource: ['appointment', 'params.appointmentId'] }), async (req, res) => {
   try {
     const note = await prisma.consultationNote.findFirst({ where: { appointmentId: req.params.appointmentId } });
     res.json({ success: true, data: note });
@@ -57,7 +57,9 @@ router.get('/appointment/:appointmentId', authenticate, async (req, res) => {
 });
 
 // POST /api/consultations/log-access
-router.post('/log-access', authenticate, async (req, res) => {
+// Client-reported view events go to the retired Fabric queue; the authoritative
+// access audit is written by the policy layer on every PHI request.
+router.post('/log-access', policy({ action: 'account.self', resource: 'none' }), async (req, res) => {
   try {
     const { patientId, recordId, recordType } = req.body;
     await submitFabric({

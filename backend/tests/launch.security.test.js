@@ -33,9 +33,8 @@ mockModule('src/config/fabric', ({
   enrollUser: vi.fn(),
 }));
 
-const { authenticate, authorize } = load('src/middlewares/auth.middleware');
-const { requireStepUp } = load('src/platform/auth/http.ts');
-const { requireConsent } = load('src/middlewares/consent.middleware');
+const { authenticator, requireStepUp } = load('src/platform/auth/http.ts');
+const authenticate = authenticator(mockPrisma)();
 
 const mockRes = () => {
   const res = {};
@@ -176,80 +175,8 @@ describe('step-up (signing, prescribing, account changes)', () => {
   });
 });
 
-describe('RBAC authorize', () => {
-  test('blocks a role not in the allow-list', () => {
-    const res = mockRes();
-    const next = vi.fn();
-    authorize('admin')({ user: { userType: 'patient' } }, res, next);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.status).toHaveBeenCalledWith(403);
-  });
-
-  test('allows a listed role', () => {
-    const res = mockRes();
-    const next = vi.fn();
-    authorize('admin', 'doctor')({ user: { userType: 'doctor' } }, res, next);
-    expect(next).toHaveBeenCalled();
-  });
-});
-
-// ── Consent gate ─────────────────────────────────────────────────────────────
-
-describe('requireConsent middleware', () => {
-  const gate = requireConsent('patientId');
-
-  test('patient can access their own records', async () => {
-    mockPrisma.patient.findFirst.mockResolvedValue({ id: 'P1', uniquePatientId: 'PAT-X' });
-    const req = { user: { userType: 'patient', userId: 'U1' }, params: { patientId: 'P1' }, body: {}, query: {} };
-    const res = mockRes();
-    const next = vi.fn();
-    await gate(req, res, next);
-    expect(next).toHaveBeenCalled();
-  });
-
-  test('patient cannot access another patient\'s records', async () => {
-    mockPrisma.patient.findFirst.mockResolvedValue({ id: 'P1', uniquePatientId: 'PAT-X' });
-    const req = { user: { userType: 'patient', userId: 'U1' }, params: { patientId: 'P-OTHER' }, body: {}, query: {} };
-    const res = mockRes();
-    const next = vi.fn();
-    await gate(req, res, next);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.status).toHaveBeenCalledWith(403);
-  });
-
-  test('doctor without consent is blocked with CONSENT_REQUIRED', async () => {
-    mockPrisma.doctor.findFirst.mockResolvedValue({ id: 'D1' });
-    mockPrisma.consent.findFirst.mockResolvedValue(null);
-    const req = { user: { userType: 'doctor', userId: 'UD1' }, params: { patientId: 'P1' }, body: {}, query: {} };
-    const res = mockRes();
-    const next = vi.fn();
-    await gate(req, res, next);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.status).toHaveBeenCalledWith(403);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'CONSENT_REQUIRED' }));
-  });
-
-  test('doctor with active consent is allowed and consent attached', async () => {
-    mockPrisma.doctor.findFirst.mockResolvedValue({ id: 'D1' });
-    mockPrisma.consent.findFirst.mockResolvedValue({ id: 'C1', status: 'active' });
-    const req = { user: { userType: 'doctor', userId: 'UD1' }, params: { patientId: 'P1' }, body: {}, query: {} };
-    const res = mockRes();
-    const next = vi.fn();
-    await gate(req, res, next);
-    expect(next).toHaveBeenCalled();
-    expect(req.consent).toEqual({ id: 'C1', status: 'active' });
-  });
-
-  test('fails CLOSED when the consent lookup errors', async () => {
-    mockPrisma.doctor.findFirst.mockRejectedValue(new Error('db down'));
-    const req = { user: { userType: 'doctor', userId: 'UD1' }, params: { patientId: 'P1' }, body: {}, query: {} };
-    const res = mockRes();
-    const next = vi.fn();
-    await gate(req, res, next);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.status).toHaveBeenCalledWith(500);
-  });
-});
+// Role, tenant and consent decisions: tests/platform/authz-engine.test.ts (unit) and
+// tests/integration/adversarial.test.ts (every route against a real database).
 
 // ── Fabric pending queue backoff ─────────────────────────────────────────────
 
