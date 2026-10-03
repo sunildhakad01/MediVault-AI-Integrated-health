@@ -263,6 +263,107 @@ describe('announcements are delivered by audience', () => {
   });
 });
 
+/** A date ≥ 3 days ahead falling on `dow` (0 = Sunday), as YYYY-MM-DD. */
+function nextWeekday(dow: number): string {
+  const d = new Date(Date.now() + 3 * 86_400_000);
+  while (d.getUTCDay() !== dow) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+describe('weekly schedule and slots (5.7)', () => {
+  const week = [
+    { dayOfWeek: 1, startTime: '09:00', endTime: '12:00', slotDurationMinutes: 30 },
+    { dayOfWeek: 2, startTime: '09:00', endTime: '12:00', slotDurationMinutes: 30 },
+  ];
+
+  test('only the doctor themself changes it; an invalid schedule changes nothing', async () => {
+    const path = `/api/v1/availability/${A.ids.doctor}`;
+    expect((await as(A.users.doctor, 'put', path).send({ schedule: week })).status).toBe(200);
+    // Another doctor at the same hospital: not theirs.
+    const other = await db.su.doctor.findUniqueOrThrow({ where: { id: A.ids.otherDoctor } });
+    const otherSession = await (
+      await import('./helpers/world.ts')
+    ).sessionFor(db.su, other.userId as string, 'doctor', A.hospitalId);
+    expect((await as(otherSession, 'put', path).send({ schedule: [] })).status).toBe(404);
+    // Duplicate weekday → 400, and the stored schedule is untouched.
+    const bad = await as(A.users.doctor, 'put', path).send({ schedule: [week[0], week[0]] });
+    expect(bad.status).toBe(400);
+    const read = await request(app as never).get(path);
+    expect(read.body.data.schedule.map((d: { dayOfWeek: number }) => d.dayOfWeek)).toEqual([1, 2]);
+    expect(read.body.data.schedule[0]).toMatchObject({ startTime: '09:00', endTime: '12:00' });
+  });
+
+  test('free slots subtract booked appointments and leave days', async () => {
+    const monday = nextWeekday(1);
+    const before = await request(app as never).get(`/api/v1/availability/${A.ids.doctor}/slots?date=${monday}`);
+    expect(before.status).toBe(200);
+    expect(before.body.data.slots.map((x: { slotStart: string }) => x.slotStart)).toContain('10:00');
+    // Book 10:00 IST (04:30 UTC).
+    await db.su.appointment.create({
+      data: {
+        patientId: A.ids.patient as string,
+        doctorId: A.ids.doctor as string,
+        hospitalId: A.hospitalId,
+        startsAt: new Date(`${monday}T04:30:00Z`),
+        endsAt: new Date(`${monday}T05:00:00Z`),
+        status: 'scheduled',
+      },
+    });
+    const after = await request(app as never).get(`/api/v1/availability/${A.ids.doctor}/slots?date=${monday}`);
+    const starts = after.body.data.slots.map((x: { slotStart: string }) => x.slotStart);
+    expect(starts).not.toContain('10:00');
+    expect(starts).toContain('10:30');
+
+    const tuesday = nextWeekday(2);
+    const leave = await as(A.users.doctor, 'post', `/api/v1/availability/${A.ids.doctor}/leave`).send({
+      leaveDate: tuesday,
+    });
+    expect(leave.status).toBe(201);
+    const off = await request(app as never).get(`/api/v1/availability/${A.ids.doctor}/slots?date=${tuesday}`);
+    expect(off.body.data).toMatchObject({ available: false, reason: 'ON_LEAVE', slots: [] });
+    const twice = await as(A.users.doctor, 'post', `/api/v1/availability/${A.ids.doctor}/leave`).send({
+      leaveDate: tuesday,
+    });
+    expect(twice.status).toBe(409);
+  });
+});
+
+describe('ratings', () => {
+  test('a patient rates their completed appointment once; the average updates atomically', async () => {
+    const appt = await db.su.appointment.create({
+      data: {
+        patientId: A.ids.patient as string,
+        doctorId: A.ids.doctor as string,
+        hospitalId: A.hospitalId,
+        startsAt: new Date('2026-09-01T04:00:00Z'),
+        endsAt: new Date('2026-09-01T04:30:00Z'),
+        status: 'completed',
+      },
+    });
+    const before = await db.su.doctor.findUniqueOrThrow({ where: { id: A.ids.doctor } });
+    const res = await as(A.users.patient, 'post', '/api/v1/ratings').send({
+      appointmentId: appt.id,
+      stars: 4,
+      review: 'Clear explanation',
+    });
+    expect(res.status).toBe(201);
+    const again = await as(A.users.patient, 'post', '/api/v1/ratings').send({ appointmentId: appt.id, stars: 1 });
+    expect(again.status).toBe(409);
+    const after = await db.su.doctor.findUniqueOrThrow({ where: { id: A.ids.doctor } });
+    expect(after.ratingCount).toBe(before.ratingCount + 1);
+    // Another hospital's patient cannot rate it (not theirs → 404).
+    const foreign = await as(B.users.patient, 'post', '/api/v1/ratings').send({ appointmentId: appt.id, stars: 5 });
+    expect(foreign.status).toBe(404);
+    const pub = await request(app as never).get(`/api/v1/ratings/doctor/${A.ids.doctor}`);
+    expect(pub.body.data.reviews).toContainEqual({
+      stars: 4,
+      review: 'Clear explanation',
+      createdAt: expect.any(String),
+    });
+    expect(JSON.stringify(pub.body)).not.toContain(A.ids.patient as string);
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

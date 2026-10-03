@@ -91,7 +91,7 @@ const RateDoctor = ({ appointmentId }) => {
     if (!stars) return toast.error("Pick a star rating first");
     setSubmitting(true);
     try {
-      await apiClient.post("/ratings", { appointmentId, stars, review });
+      await apiClient.post("/v1/ratings", { appointmentId, stars, review: review.trim() || undefined });
       toast.success("Thanks for your feedback!");
       setDone(true);
     } catch (err) {

@@ -6,12 +6,14 @@ import {
   FiCheck, FiUser, FiCalendar, FiChevronRight,
 } from 'react-icons/fi';
 import { MdLocalHospital } from 'react-icons/md';
-import apiClient from '../../utils/api';
+import apiClient, { errorMessage } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 
 // Steps 2 and 3 of onboarding; the password and authenticator app were set when the invitation was accepted.
 const STEP_LABELS = ['Complete Profile', 'Set Schedule'];
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+// Day name → dayOfWeek as stored by the API (0 = Sunday).
+const DAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 const LANGUAGES = ['Hindi', 'English', 'Marathi', 'Bengali', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Gujarati', 'Punjabi', 'Other'];
 const SLOT_DURATIONS = [15, 20, 30, 45, 60];
 
@@ -44,7 +46,10 @@ export default function DoctorFirstLogin() {
     apiClient.get('/doctor/profile').then(res => {
       const meta = res.data?.data?.metadata || {};
       if (meta.firstLoginCompleted) router.replace('/doctor/dashboard');
-    }).catch(() => {});
+    }).catch((err) => {
+      // The form still works without this check; tell the user only about real failures.
+      if (err?.response?.status && err.response.status !== 401) toast.error(errorMessage(err) || 'Could not load your profile');
+    });
   }, []);
 
   const toggleLanguage = (lang) => {
@@ -62,9 +67,8 @@ export default function DoctorFirstLogin() {
         await apiClient.put('/doctor/profile', { bio, languagesSpoken: languages });
       }
       setStep(3);
-    } catch {
-      // Non-critical — skip
-      setStep(3);
+    } catch (err) {
+      toast.error(errorMessage(err) || 'Your profile was not saved. Try again or skip this step.');
     } finally {
       setProfileSaving(false);
     }
@@ -73,24 +77,32 @@ export default function DoctorFirstLogin() {
   const handleSetAvailability = async () => {
     setAvailSaving(true);
     try {
-      await apiClient.post('/availability/weekly', {
-        schedule: availDays.map(day => ({
-          dayOfWeek: day, isAvailable: true,
-          startTime, endTime, slotDurationMinutes: slotDuration,
+      if (!user?.doctorId) throw new Error('no doctor profile');
+      await apiClient.put(`/v1/availability/${user.doctorId}`, {
+        schedule: availDays.map((day) => ({
+          dayOfWeek: DAY_INDEX[day],
+          isActive: true,
+          startTime,
+          endTime,
+          slotDurationMinutes: Number(slotDuration),
         })),
       });
-    } catch {
-      // Non-critical — continue
-    } finally {
+    } catch (err) {
+      toast.error(errorMessage(err) || 'Your schedule was not saved. Nothing was changed.');
       setAvailSaving(false);
+      return;
     }
+    setAvailSaving(false);
     await finishFirstLogin();
   };
 
   const finishFirstLogin = async () => {
     try {
       await apiClient.post('/doctor/complete-first-login');
-    } catch { /* best-effort */ }
+    } catch (err) {
+      toast.error(errorMessage(err) || 'Could not finish setup. Please try again.');
+      return;
+    }
     router.replace('/doctor/dashboard');
     toast.success(`Welcome Dr. ${doctorName}! Your profile is now live.`);
   };

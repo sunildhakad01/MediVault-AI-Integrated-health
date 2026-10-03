@@ -49,30 +49,28 @@ export default function DoctorAvailability() {
     const fetchData = async () => {
       setLoadingSchedule(true);
       try {
-        const { data } = await apiClient.get(`/availability/${doctorId}`);
-        if (data.success) {
-          const { schedule: apiSchedule, leaves: apiLeaves } = data.data;
-          if (apiSchedule && apiSchedule.length > 0) {
-            // Merge with defaults to ensure all 7 days are represented
-            const merged = DAY_ORDER.map((dow) => {
-              const found = apiSchedule.find((s) => s.dayOfWeek === dow);
-              return found
-                ? {
-                    dayOfWeek: found.dayOfWeek,
-                    isActive: found.isActive,
-                    startTime: found.startTime,
-                    endTime: found.endTime,
-                    slotDurationMinutes: found.slotDurationMinutes,
-                    maxPatients: found.maxPatients,
-                  }
-                : DEFAULT_SCHEDULE.find((d) => d.dayOfWeek === dow);
-            });
-            setSchedule(merged);
-          }
-          setLeaves(apiLeaves || []);
+        const { data } = await apiClient.get(`/v1/availability/${doctorId}`);
+        const { schedule: apiSchedule, leaves: apiLeaves } = data.data;
+        if (apiSchedule && apiSchedule.length > 0) {
+          // Merge with defaults to ensure all 7 days are represented
+          const merged = DAY_ORDER.map((dow) => {
+            const found = apiSchedule.find((s) => s.dayOfWeek === dow);
+            return found
+              ? {
+                  dayOfWeek: found.dayOfWeek,
+                  isActive: found.isActive,
+                  startTime: found.startTime,
+                  endTime: found.endTime,
+                  slotDurationMinutes: found.slotDurationMinutes,
+                  maxPatients: found.maxPatients,
+                }
+              : DEFAULT_SCHEDULE.find((d) => d.dayOfWeek === dow);
+          });
+          setSchedule(merged);
         }
+        setLeaves(apiLeaves || []);
       } catch (err) {
-        toast.error('Failed to load availability');
+        toast.error(errorMessage(err) || 'Failed to load availability');
       } finally {
         setLoadingSchedule(false);
       }
@@ -92,12 +90,12 @@ export default function DoctorAvailability() {
     if (!doctorId) return toast.error('Doctor ID not found');
     setSavingSchedule(true);
     try {
-      const { data } = await apiClient.put(`/availability/${doctorId}`, { schedule });
-      if (data.success) {
-        toast.success('Schedule saved successfully');
-      } else {
-        toast.error(data.error || 'Failed to save schedule');
-      }
+      const payload = schedule.map(({ dayOfWeek, isActive, startTime, endTime, slotDurationMinutes, maxPatients }) => ({
+        dayOfWeek, isActive, startTime, endTime,
+        slotDurationMinutes: Number(slotDurationMinutes), maxPatients: Number(maxPatients),
+      }));
+      await apiClient.put(`/v1/availability/${doctorId}`, { schedule: payload });
+      toast.success('Schedule saved successfully');
     } catch (err) {
       toast.error(errorMessage(err) || 'Failed to save schedule');
     } finally {
@@ -111,18 +109,14 @@ export default function DoctorAvailability() {
     if (!doctorId) return toast.error('Doctor ID not found');
     setAddingLeave(true);
     try {
-      const { data } = await apiClient.post(`/availability/${doctorId}/leave`, {
+      const { data } = await apiClient.post(`/v1/availability/${doctorId}/leave`, {
         leaveDate,
-        reason: leaveReason || undefined,
+        reason: leaveReason.trim() || undefined,
       });
-      if (data.success) {
-        setLeaves((prev) => [...prev, data.data].sort((a, b) => a.leaveDate.localeCompare(b.leaveDate)));
-        setLeaveDate('');
-        setLeaveReason('');
-        toast.success('Leave date blocked');
-      } else {
-        toast.error(data.error || 'Failed to add leave');
-      }
+      setLeaves((prev) => [...prev, data.data].sort((a, b) => a.leaveDate.localeCompare(b.leaveDate)));
+      setLeaveDate('');
+      setLeaveReason('');
+      toast.success('Leave date blocked');
     } catch (err) {
       toast.error(errorMessage(err) || 'Failed to add leave');
     } finally {
@@ -134,13 +128,11 @@ export default function DoctorAvailability() {
   const handleRemoveLeave = async (leaveId) => {
     if (!doctorId) return;
     try {
-      const { data } = await apiClient.delete(`/availability/${doctorId}/leave/${leaveId}`);
-      if (data.success) {
-        setLeaves((prev) => prev.filter((l) => l.id !== leaveId));
-        toast.success('Leave removed');
-      }
+      await apiClient.delete(`/v1/availability/${doctorId}/leave/${leaveId}`);
+      setLeaves((prev) => prev.filter((l) => l.id !== leaveId));
+      toast.success('Leave removed');
     } catch (err) {
-      toast.error('Failed to remove leave');
+      toast.error(errorMessage(err) || 'Failed to remove leave');
     }
   };
 
