@@ -210,20 +210,21 @@ describe('consent lifecycle (B-06, B-39)', () => {
     const patient = A.users.patient;
     const summary = () =>
       request(app as never)
-        .get(`/api/consents/summary/${A.ids.patient}`)
+        .get(`/api/v1/consents/summary/${A.ids.patient}`)
         .set('Cookie', doctor.cookie);
     expect((await summary()).status).toBe(403);
 
     const grant = await request(app as never)
-      .post('/api/consents')
+      .post('/api/v1/consents')
       .set('Cookie', patient.cookie)
       .set('X-CSRF-Token', patient.csrf)
+      .set('Idempotency-Key', randomBytes(12).toString('hex'))
       .send({ doctorId: A.ids.doctor });
     expect(grant.status).toBe(201);
     expect((await summary()).status).toBe(200);
 
     const revoke = await request(app as never)
-      .put(`/api/consents/${grant.body.data.id}/revoke`)
+      .post(`/api/v1/consents/${grant.body.data.id}/revoke`)
       .set('Cookie', patient.cookie)
       .set('X-CSRF-Token', patient.csrf)
       .send({});
@@ -231,9 +232,10 @@ describe('consent lifecycle (B-06, B-39)', () => {
     expect((await summary()).status).toBe(403);
 
     const regrant = await request(app as never)
-      .post('/api/consents')
+      .post('/api/v1/consents')
       .set('Cookie', patient.cookie)
       .set('X-CSRF-Token', patient.csrf)
+      .set('Idempotency-Key', randomBytes(12).toString('hex'))
       .send({ doctorId: A.ids.doctor });
     expect(regrant.status).toBe(201);
     expect(regrant.body.data.id).not.toBe(grant.body.data.id);
@@ -248,7 +250,7 @@ describe('consent lifecycle (B-06, B-39)', () => {
     expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['GRANTED', 'REVOKED', 'GRANTED']));
     // Clean up so later tests start without consent.
     await request(app as never)
-      .put(`/api/consents/${regrant.body.data.id}/revoke`)
+      .post(`/api/v1/consents/${regrant.body.data.id}/revoke`)
       .set('Cookie', patient.cookie)
       .set('X-CSRF-Token', patient.csrf)
       .send({});

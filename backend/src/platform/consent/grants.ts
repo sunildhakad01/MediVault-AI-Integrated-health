@@ -103,12 +103,13 @@ export async function grantConsent(tx: Tx, g: GrantInput) {
 
 /** Revokes one grant (effective on the next request). Returns null when it was not live. */
 export async function revokeConsent(tx: Tx, grantId: string, patientId: string, actorUserId: string, reason: string) {
-  const live = await tx.consentGrant.findFirst({ where: { id: grantId, patientId, revokedAt: null } });
-  if (!live) return null;
-  const revoked = await tx.consentGrant.update({
-    where: { id: grantId },
+  // Compare-and-set: of two concurrent revocations exactly one succeeds (one REVOKED event).
+  const { count } = await tx.consentGrant.updateMany({
+    where: { id: grantId, patientId, revokedAt: null },
     data: { revokedAt: new Date(), revokedBy: actorUserId, revokeReason: reason.slice(0, 500) },
   });
+  if (!count) return null;
+  const revoked = await tx.consentGrant.findUniqueOrThrow({ where: { id: grantId } });
   await tx.consentEvent.create({ data: { grantId, patientId, type: 'REVOKED', actorUserId, details: { reason } } });
   return revoked;
 }
@@ -128,10 +129,11 @@ export async function replaceConsent(
   const narrower =
     categories.length < old.categories.length ||
     (validUntil !== null && (old.validUntil === null || validUntil < old.validUntil));
-  await tx.consentGrant.update({
-    where: { id: old.id },
+  const { count } = await tx.consentGrant.updateMany({
+    where: { id: old.id, revokedAt: null },
     data: { revokedAt: new Date(), revokedBy: actorUserId, revokeReason: 'superseded by a changed grant' },
   });
+  if (!count) return null; // changed concurrently
   const next = await tx.consentGrant.create({
     data: {
       patientId,

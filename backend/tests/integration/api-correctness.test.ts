@@ -926,6 +926,43 @@ describe('lab orders and records (5.7, 5.12)', () => {
   });
 });
 
+describe('consents (§3.4)', () => {
+  test('summary shows only the categories the grant covers; concurrent revokes → exactly one', async () => {
+    const patient = A.users.patient;
+    const grant = (body: object) =>
+      as(patient, 'post', '/api/v1/consents').set('Idempotency-Key', randomUUID()).send(body);
+    expect((await grant({ doctorId: A.ids.doctor, categories: ['PSYCHOTHERAPY_NOTES', 'LAB'] })).status).toBe(400);
+    expect((await grant({ doctorId: A.ids.doctor, expiresAt: '2020-01-01T00:00:00Z' })).status).toBe(400);
+    expect((await grant({ doctorId: A.ids.doctor, hospitalId: A.hospitalId })).status).toBe(400);
+
+    // Revoke every live grant this doctor holds, then grant ENCOUNTERS only.
+    await db.su.consentGrant.updateMany({
+      where: { patientId: A.ids.patient, revokedAt: null },
+      data: { revokedAt: new Date(), revokedBy: 'test', revokeReason: 'test reset' },
+    });
+    const g = await grant({ doctorId: A.ids.doctor, categories: ['ENCOUNTERS'] });
+    expect(g.status).toBe(201);
+    const summary = await as(A.users.doctor, 'get', `/api/v1/consents/summary/${A.ids.patient}`);
+    expect(summary.status).toBe(200);
+    expect(summary.body.data.recentPrescriptions).toEqual({ shown: false, items: [] });
+    expect(summary.body.data.recentLabReports.shown).toBe(false);
+    expect(summary.body.data.vaultRecords.shown).toBe(false);
+
+    const check = await as(A.users.doctor, 'get', `/api/v1/consents/check/${A.ids.patient}`);
+    expect(check.body.data).toEqual({ hasConsent: true });
+
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => as(patient, 'post', `/api/v1/consents/${g.body.data.id}/revoke`).send({})),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    expect(await db.su.consentEvent.count({ where: { grantId: g.body.data.id, type: 'REVOKED' } })).toBe(1);
+    expect((await as(A.users.doctor, 'get', `/api/v1/consents/summary/${A.ids.patient}`)).status).toBe(403);
+
+    // Another patient cannot touch this grant.
+    expect((await as(B.users.patient, 'post', `/api/v1/consents/${g.body.data.id}/revoke`).send({})).status).toBe(404);
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

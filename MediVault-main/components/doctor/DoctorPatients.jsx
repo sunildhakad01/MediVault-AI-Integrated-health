@@ -80,7 +80,7 @@ const ClinicalSummaryPanel = ({ patientId }) => {
   const fetchSummary = async () => {
     setState({ loading: true, data: null, error: null, needsConsent: false });
     try {
-      const { data } = await apiClient.get(`/consents/summary/${patientId}`);
+      const { data } = await apiClient.get(`/v1/consents/summary/${encodeURIComponent(patientId)}`);
       setState({ loading: false, data: data.data, error: null, needsConsent: false });
     } catch (err) {
       const needsConsent = err.response?.data?.code === "CONSENT_REQUIRED";
@@ -132,15 +132,17 @@ const ClinicalSummaryPanel = ({ patientId }) => {
           )}
           <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
             <p>Blood group: <span className="font-semibold">{state.data.patient?.bloodGroup || "—"}</span></p>
-            <p>Height/Weight: <span className="font-semibold">{state.data.patient?.height || "—"} / {state.data.patient?.weight || "—"}</span></p>
-            <p>Recent visits: <span className="font-semibold">{state.data.recentAppointments?.length || 0}</span></p>
-            <p>Vault records: <span className="font-semibold">{state.data.vaultRecords?.length || 0}</span></p>
+            <p>Recent visits: <span className="font-semibold">{state.data.recentAppointments.items.length}</span></p>
+            <p>Vault records: <span className="font-semibold">{state.data.vaultRecords.shown ? state.data.vaultRecords.items.length : "not shared"}</span></p>
           </div>
-          {state.data.recentPrescriptions?.length > 0 && (
+          {!state.data.recentPrescriptions.shown && (
+            <p className="text-xs text-gray-400">Prescriptions are not covered by this patient’s consent.</p>
+          )}
+          {state.data.recentPrescriptions.items.length > 0 && (
             <div>
               <p className="text-xs font-semibold text-gray-500 mb-1">Recent prescriptions</p>
               <ul className="text-xs text-gray-600 space-y-0.5">
-                {state.data.recentPrescriptions.slice(0, 3).map((p) => (
+                {state.data.recentPrescriptions.items.slice(0, 3).map((p) => (
                   <li key={p.id} className="truncate">
                     {p.id} — {Array.isArray(p.medicines) ? p.medicines.map((m) => m.name).join(", ") : "handwritten"}
                   </li>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages, idempotencyKey } from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiShield, FiUserCheck, FiUserX, FiClock } from "react-icons/fi";
 import { Card, Button, Badge, Select } from "../common";
@@ -27,8 +27,7 @@ export default function PatientConsents() {
 
   const loadConsents = useCallback(async () => {
     try {
-      const { data } = await apiClient.get("/consents");
-      setConsents(data.data || []);
+      setConsents(await fetchAllPages("/v1/consents"));
     } catch (err) {
       toast.error(errorMessage(err) || "Failed to load consents");
     } finally {
@@ -55,9 +54,11 @@ export default function PatientConsents() {
     if (!selectedDoctor) return toast.error("Select a doctor first");
     setGranting(true);
     try {
-      await apiClient.post("/consents", { doctorId: selectedDoctor });
+      const key = idempotencyKey();
+      await apiClient.post("/v1/consents", { doctorId: selectedDoctor }, { headers: { "Idempotency-Key": `${key}-doctor` } });
       const hospitalId = doctors.find((d) => d.id === selectedDoctor)?.hospitalId;
-      if (includeCareTeam && hospitalId) await apiClient.post("/consents", { hospitalId });
+      if (includeCareTeam && hospitalId)
+        await apiClient.post("/v1/consents", { hospitalId }, { headers: { "Idempotency-Key": `${key}-team` } });
       toast.success("Access granted. Every access to your records is logged — see “Who accessed my record”.");
       setSelectedDoctor("");
       setIncludeCareTeam(false);
@@ -72,7 +73,7 @@ export default function PatientConsents() {
   const handleRevoke = async (consent) => {
     setRevokingId(consent.id);
     try {
-      await apiClient.put(`/consents/${consent.id}/revoke`);
+      await apiClient.post(`/v1/consents/${consent.id}/revoke`, {});
       toast.success("Access revoked. The doctor can no longer view your records.");
       await loadConsents();
     } catch (err) {
@@ -86,7 +87,7 @@ export default function PatientConsents() {
 
   const active = consents.filter((c) => c.status === "active");
   const revoked = consents.filter((c) => c.status !== "active");
-  const granteeName = (c) => c.doctor?.fullName || (c.hospital ? `${c.hospital.name} care team` : c.grantedTo);
+  const granteeName = (c) => c.doctor?.fullName || (c.hospital ? `${c.hospital.name} care team` : (c.doctor?.id ?? c.hospital?.id));
   const scope = (c) =>
     (c.categories || []).length >= 14 ? "All records except psychotherapy notes" : (c.categories || []).map((x) => x.toLowerCase().replace(/_/g, " ")).join(", ");
 
