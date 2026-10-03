@@ -5,7 +5,7 @@ import {
   FiEdit3, FiDownload, FiLock,
 } from "react-icons/fi";
 import { MdMedicalServices } from "react-icons/md";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, errorCode, idempotencyKey } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 import DoctorSignaturePad from "./DoctorSignaturePad";
@@ -346,6 +346,11 @@ export default function DoctorPrescribeMedicine() {
   const [pdfLoading, setPdfLoading] = useState(false);
   const [prescriptionId, setPrescriptionId] = useState(null);
   const [lastSubmitData, setLastSubmitData] = useState(null);
+  // Safety warnings returned by the server; proceeding needs a stated clinical reason (recorded).
+  const [safetyWarnings, setSafetyWarnings] = useState(null);
+  const [overrideReason, setOverrideReason] = useState("");
+  // One key per prescription attempt: a retried submit cannot issue twice.
+  const [requestKey, setRequestKey] = useState(idempotencyKey);
 
   // Medicine helpers
   function handleMedicineChange(index, field, value) {
@@ -367,58 +372,50 @@ export default function DoctorPrescribeMedicine() {
 
   // Submit
   async function handleSubmit(e) {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (!patientId.trim()) { toast.error("Patient ID is required."); return; }
-    const filledMedicines = rxMode === "typed" ? medicines.filter((m) => m.name.trim()) : [];
-    if (rxMode === "typed" && filledMedicines.length === 0) {
-      toast.error("Add at least one medicine with a name."); return;
+    if (rxMode === "handwritten") {
+      toast.error("Handwritten prescriptions are unavailable until the encrypted file store is in place. Use typed mode.");
+      return;
     }
-    if (rxMode === "handwritten" && !handwrittenImage) {
-      toast.error("Write the prescription with the e-pen first."); return;
+    const filledMedicines = medicines.filter((m) => m.name.trim());
+    if (filledMedicines.length === 0) { toast.error("Add at least one medicine with a name."); return; }
+    const withOverride = !!safetyWarnings;
+    if (withOverride && overrideReason.trim().length < 10) {
+      toast.error("Give the clinical reason for proceeding (at least 10 characters).");
+      return;
     }
-
+    const clean = (v) => (v && String(v).trim() ? String(v).trim() : undefined);
     const payload = {
       patientId: patientId.trim(),
-      patientName: patientName.trim() || undefined,
-      patientAge: patientAge || undefined,
-      patientGender: patientGender || undefined,
-      patientBlood: patientBlood || undefined,
-      appointmentId: appointmentId.trim() || undefined,
+      appointmentId: clean(appointmentId),
       medicines: filledMedicines.map(({ name, dose, frequency, duration, instructions }) => ({
-        name, dose, frequency, duration, instructions,
+        name: name.trim(), dose: clean(dose), frequency: clean(frequency), duration: clean(duration), instructions: clean(instructions),
       })),
-      specialInstructions: specialInstructions.trim() || undefined,
-      followUpDate: followUpDate ? formatFollowUp(followUpDate) : undefined,
-      handwrittenImage: rxMode === "handwritten" ? handwrittenImage : undefined,
+      specialInstructions: clean(specialInstructions),
+      followUpDate: followUpDate || undefined,
+      ...(withOverride && { overrideReason: overrideReason.trim() }),
     };
 
     try {
       setLoading(true);
-      let res;
-      try {
-        res = await apiClient.post("/prescriptions", payload);
-      } catch (err) {
-        // Drug-safety gate: surface warnings, let the doctor explicitly override
-        if (err?.response?.status === 409 && err.response.data?.code === "SAFETY_WARNINGS") {
-          const warnings = err.response.data.warnings || [];
-          const text = warnings.map((w) => `• [${w.severity.toUpperCase()}] ${w.message}`).join("\n");
-          const proceed = window.confirm(
-            `⚠️ DRUG SAFETY WARNINGS\n\n${text}\n\nPrescribe anyway? This override will be recorded.`
-          );
-          if (!proceed) { toast("Prescription cancelled — review the warnings.", { icon: "⚠️" }); return; }
-          res = await apiClient.post("/prescriptions", { ...payload, overrideSafetyWarnings: true });
-        } else {
-          throw err;
-        }
-      }
-      // Response: { success, data: { id, ... } }
-      const rxData = res?.data?.data || res?.data || {};
-      const id = rxData.id || rxData.prescriptionId || null;
+      const res = await apiClient.post("/v1/prescriptions", payload, { headers: { "Idempotency-Key": requestKey } });
+      const id = res.data.data.id;
       setPrescriptionId(id);
-      setLastSubmitData({ ...payload, doctor });
-      toast.success(id ? `Prescription created! ID: ${id}` : "Prescription created successfully!");
+      setLastSubmitData({ ...payload, patientName, patientAge, patientGender, patientBlood, doctor });
+      setSafetyWarnings(null);
+      setOverrideReason("");
+      setRequestKey(idempotencyKey());
+      toast.success(`Prescription created. ID: ${id}`);
     } catch (err) {
-      toast.error(errorMessage(err) || err?.message || "Failed to create prescription.");
+      if (errorCode(err) === "SAFETY_WARNINGS") {
+        // Show the warnings in the page; a new attempt (with a reason) gets a new key.
+        setSafetyWarnings(err.response.data.error.details?.warnings ?? []);
+        setRequestKey(idempotencyKey());
+        toast("Review the safety warnings below.", { icon: "⚠️" });
+      } else {
+        toast.error(errorMessage(err) || "Failed to create prescription.");
+      }
     } finally {
       setLoading(false);
     }
@@ -430,6 +427,7 @@ export default function DoctorPrescribeMedicine() {
     setAppointmentId(""); setMedicines([EMPTY_MEDICINE()]);
     setSpecialInstructions(""); setFollowUpDate("");
     setPrescriptionId(null); setLastSubmitData(null); setPrefilled(false);
+    setSafetyWarnings(null); setOverrideReason(""); setRequestKey(idempotencyKey());
   }
 
   // Browser print
@@ -443,7 +441,7 @@ export default function DoctorPrescribeMedicine() {
     if (!prescriptionId) return;
     try {
       setPdfLoading(true);
-      const res = await apiClient.get(`/prescriptions/${prescriptionId}/pdf`, { responseType: "blob" });
+      const res = await apiClient.get(`/v1/prescriptions/${prescriptionId}/pdf`, { responseType: "blob" });
       const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
       const a = document.createElement("a");
       a.href = url;
@@ -634,14 +632,11 @@ export default function DoctorPrescribeMedicine() {
               </button>
               <button
                 type="button"
-                onClick={() => setRxMode("handwritten")}
-                className={`px-4 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
-                  rxMode === "handwritten"
-                    ? "border-cyan-500 bg-cyan-50 text-cyan-700"
-                    : "border-gray-200 text-gray-600 hover:border-gray-300"
-                }`}
+                disabled
+                title="Unavailable until the encrypted file store is in place"
+                className="px-4 py-2.5 rounded-xl border text-sm font-medium border-gray-200 text-gray-400 cursor-not-allowed"
               >
-                ✍️ Write with e-pen
+                ✍️ Write with e-pen (unavailable)
               </button>
             </div>
 
@@ -788,6 +783,42 @@ export default function DoctorPrescribeMedicine() {
                     </svg>
                   ) : <FiDownload size={14} />}
                   PDF
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Safety warnings (server-side check); proceeding needs a reason, which is recorded */}
+          {safetyWarnings && (
+            <div role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-50 p-4 space-y-3">
+              <p className="font-bold text-amber-900">Drug safety warnings</p>
+              <ul className="text-sm text-amber-900 list-disc pl-5 space-y-1">
+                {safetyWarnings.map((w, i) => (
+                  <li key={i}><strong>{String(w.severity).toUpperCase()}</strong> — {w.message}</li>
+                ))}
+              </ul>
+              <p className="text-xs text-amber-800">
+                Interaction screening is limited: a licensed interaction database is not connected yet.
+              </p>
+              <label htmlFor="rx-override-reason" className="block text-sm font-semibold text-amber-900">
+                Clinical reason for proceeding (recorded with the prescription)
+              </label>
+              <textarea
+                id="rx-override-reason"
+                value={overrideReason}
+                onChange={(e) => setOverrideReason(e.target.value)}
+                rows={2}
+                maxLength={1000}
+                className="w-full border border-amber-300 rounded-lg px-3 py-2 text-sm"
+              />
+              <div className="flex gap-2">
+                <button type="submit" disabled={loading}
+                  className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold disabled:opacity-60">
+                  Prescribe anyway
+                </button>
+                <button type="button" onClick={() => { setSafetyWarnings(null); setOverrideReason(""); }}
+                  className="px-4 py-2 rounded-lg border border-amber-300 text-amber-900 text-sm">
+                  Review medicines
                 </button>
               </div>
             </div>

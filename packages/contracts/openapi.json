@@ -4637,209 +4637,6 @@
         }
       }
     },
-    "/api/prescriptions": {
-      "post": {
-        "operationId": "post_api_prescriptions",
-        "summary": "POST /api/prescriptions",
-        "tags": [
-          "prescriptions"
-        ],
-        "x-policy": {
-          "action": "prescription.issue",
-          "resource": [
-            "patient",
-            "body.patientId"
-          ],
-          "phi": "PRESCRIPTIONS",
-          "stepUp": true
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/prescriptions/{id}": {
-      "get": {
-        "operationId": "get_api_prescriptions_id",
-        "summary": "GET /api/prescriptions/:id",
-        "tags": [
-          "prescriptions"
-        ],
-        "x-policy": {
-          "action": "prescription.read",
-          "resource": [
-            "prescription",
-            "params.id"
-          ],
-          "phi": "PRESCRIPTIONS"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/prescriptions/{id}/pdf": {
-      "get": {
-        "operationId": "get_api_prescriptions_id_pdf",
-        "summary": "GET /api/prescriptions/:id/pdf",
-        "tags": [
-          "prescriptions"
-        ],
-        "x-policy": {
-          "action": "prescription.read",
-          "resource": [
-            "prescription",
-            "params.id"
-          ],
-          "phi": "PRESCRIPTIONS"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/prescriptions/doctor/{doctorId}": {
-      "get": {
-        "operationId": "get_api_prescriptions_doctor_doctorId",
-        "summary": "GET /api/prescriptions/doctor/:doctorId",
-        "tags": [
-          "prescriptions"
-        ],
-        "x-policy": {
-          "action": "clinician.records",
-          "resource": [
-            "doctor",
-            "params.doctorId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "doctorId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/records": {
       "get": {
         "operationId": "get_api_records",
@@ -12949,6 +12746,624 @@
                         "range"
                       ],
                       "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions": {
+      "post": {
+        "operationId": "post_api_v1_prescriptions",
+        "summary": "Issue a prescription (prescribers only; consent; step-up; safety warnings need a stated override)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.issue",
+          "resource": [
+            "patient",
+            "body.patientId"
+          ],
+          "phi": "PRESCRIPTIONS",
+          "stepUp": true
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "patientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$",
+                    "description": "Patient id or MediVault id (MV-…)"
+                  },
+                  "appointmentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  },
+                  "medicines": {
+                    "default": [],
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "dose": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "frequency": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "duration": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "instructions": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "specialInstructions": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "followUpDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "handwrittenImage": {
+                    "type": "string",
+                    "maxLength": 7000000
+                  },
+                  "overrideReason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "patientId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "doctorId": {
+                          "type": "string"
+                        },
+                        "doctorName": {
+                          "type": "string"
+                        },
+                        "hospitalId": {
+                          "type": "string"
+                        },
+                        "appointmentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "medicines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "specialInstructions": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "followUpDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "handwritten": {
+                          "type": "boolean"
+                        },
+                        "safetyOverride": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "createdAt": {},
+                        "updatedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "doctorId",
+                        "doctorName",
+                        "hospitalId",
+                        "appointmentId",
+                        "medicines",
+                        "specialInstructions",
+                        "followUpDate",
+                        "handwritten",
+                        "safetyOverride",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{id}": {
+      "get": {
+        "operationId": "get_api_v1_prescriptions_id",
+        "summary": "One prescription (the patient, or a clinician with PRESCRIPTIONS consent)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.read",
+          "resource": [
+            "prescription",
+            "params.id"
+          ],
+          "phi": "PRESCRIPTIONS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "doctorId": {
+                          "type": "string"
+                        },
+                        "doctorName": {
+                          "type": "string"
+                        },
+                        "hospitalId": {
+                          "type": "string"
+                        },
+                        "appointmentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "medicines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "specialInstructions": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "followUpDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "handwritten": {
+                          "type": "boolean"
+                        },
+                        "safetyOverride": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "createdAt": {},
+                        "updatedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "doctorId",
+                        "doctorName",
+                        "hospitalId",
+                        "appointmentId",
+                        "medicines",
+                        "specialInstructions",
+                        "followUpDate",
+                        "handwritten",
+                        "safetyOverride",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{id}/pdf": {
+      "get": {
+        "operationId": "get_api_v1_prescriptions_id_pdf",
+        "summary": "The prescription as a PDF",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.read",
+          "resource": [
+            "prescription",
+            "params.id"
+          ],
+          "phi": "PRESCRIPTIONS"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "export",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File or stream"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/doctor/{doctorId}": {
+      "get": {
+        "operationId": "get_api_v1_prescriptions_doctor_doctorId",
+        "summary": "Prescriptions the doctor has issued (their own only)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "clinician.records",
+          "resource": [
+            "doctor",
+            "params.doctorId"
+          ]
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "search",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doctorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "doctorId": {
+                            "type": "string"
+                          },
+                          "doctorName": {
+                            "type": "string"
+                          },
+                          "hospitalId": {
+                            "type": "string"
+                          },
+                          "appointmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "medicines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            }
+                          },
+                          "specialInstructions": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "followUpDate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "handwritten": {
+                            "type": "boolean"
+                          },
+                          "safetyOverride": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {},
+                          "updatedAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "patientId",
+                          "doctorId",
+                          "doctorName",
+                          "hospitalId",
+                          "appointmentId",
+                          "medicines",
+                          "specialInstructions",
+                          "followUpDate",
+                          "handwritten",
+                          "safetyOverride",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
                     }
                   }
                 }

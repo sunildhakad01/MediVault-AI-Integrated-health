@@ -94,7 +94,7 @@ const PrescriptionCard = ({ rx }) => {
     if (!rxId) { toast.error("Prescription ID not found."); return; }
     try {
       setPdfLoading(true);
-      const res = await apiClient.get(`/prescriptions/${rxId}/pdf`, { responseType: "blob" });
+      const res = await apiClient.get(`/v1/prescriptions/${rxId}/pdf`, { responseType: "blob" });
       const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
       const a = document.createElement("a");
       a.href = url;

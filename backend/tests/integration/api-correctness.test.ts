@@ -749,6 +749,91 @@ describe('billing and payments (5.7, B-04, F-BE-1)', () => {
   });
 });
 
+describe('prescriptions (5.7, F-BE-3)', () => {
+  test('consent gate, safety override with a recorded reason, idempotent issue, one per appointment, PDF', async () => {
+    const doctor = A.users.doctor;
+    const patient = await db.su.patient.update({
+      where: { id: A.ids.patient },
+      data: { healthInfo: { allergies: ['penicillin'] } },
+    });
+    const appt = await db.su.appointment.create({
+      data: {
+        patientId: patient.id,
+        doctorId: A.ids.doctor as string,
+        hospitalId: A.hospitalId,
+        startsAt: new Date(Date.now() - 3_600_000),
+        endsAt: new Date(Date.now() - 1_800_000),
+        status: 'completed',
+      },
+    });
+    const body = {
+      patientId: patient.uniquePatientId,
+      appointmentId: appt.id,
+      medicines: [{ name: 'Penicillin V 250 mg', dose: '1 tab', frequency: 'TDS', duration: '5 days' }],
+    };
+    const issue = (b: object, k = randomUUID()) =>
+      as(doctor, 'post', '/api/v1/prescriptions').set('Idempotency-Key', k).send(b);
+
+    // A different hospital's doctor has no consent and no tenancy here.
+    const foreign = await as(B.users.doctor, 'post', '/api/v1/prescriptions')
+      .set('Idempotency-Key', randomUUID())
+      .send(body);
+    expect([403, 404]).toContain(foreign.status);
+
+    await grantConsent(db.su, {
+      patientId: patient.id,
+      granteeUserId: doctor.userId,
+      sourceAppointmentId: appt.id,
+      actorUserId: A.ids.patientUser as string,
+    });
+
+    expect((await issue({ ...body, handwrittenImage: 'data:image/png;base64,AAAA' })).body.error.code).toBe(
+      'HANDWRITTEN_UNAVAILABLE',
+    );
+
+    const warned = await issue(body);
+    expect(warned.status).toBe(409);
+    expect(warned.body.error.code).toBe('SAFETY_WARNINGS');
+    expect(warned.body.error.details.warnings.length).toBeGreaterThan(0);
+    expect((await issue({ ...body, overrideReason: 'short' })).status).toBe(400);
+
+    const key = randomUUID();
+    const ok = await issue(
+      { ...body, overrideReason: 'Allergy history is a childhood rash, re-challenged safely in 2024' },
+      key,
+    );
+    expect(ok.status).toBe(201);
+    const again = await issue(
+      { ...body, overrideReason: 'Allergy history is a childhood rash, re-challenged safely in 2024' },
+      key,
+    );
+    expect(again.body.data.id).toBe(ok.body.data.id);
+    const stored = await db.su.prescription.findUniqueOrThrow({ where: { id: ok.body.data.id } });
+    expect(stored.safetyOverride).toMatchObject({
+      reason: expect.stringContaining('childhood rash'),
+      by: doctor.userId,
+    });
+    expect(
+      await db.su.outboxEvent.count({
+        where: { topic: 'notification', payload: { path: ['metadata', 'prescriptionId'], equals: ok.body.data.id } },
+      }),
+    ).toBe(1);
+
+    // A second prescription for the same appointment (new key) → 409.
+    const second = await issue({
+      ...body,
+      overrideReason: 'Allergy history is a childhood rash, re-challenged safely in 2024',
+    });
+    expect(second.body.error.code).toBe('ALREADY_PRESCRIBED');
+
+    const pdf = await as(A.users.patient, 'get', `/api/v1/prescriptions/${ok.body.data.id}/pdf`);
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    // Another patient: not theirs.
+    expect((await as(B.users.patient, 'get', `/api/v1/prescriptions/${ok.body.data.id}`)).status).toBe(404);
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

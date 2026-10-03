@@ -7,7 +7,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-01 | Anonymous registration as admin | 0, 3 | FIXED | `phase0.containment.test.js` › B-01 (strict registration schema, old set-pin gone); every non-patient account is invite-only — `auth-sessions.test.ts` › invites are single-use and provision the invited role |
 | B-02 | `x-admin-session` header backdoor | 0, 4 | FIXED | header gone (Phase 0); every route now runs the policy engine — `adversarial.test.ts` › anonymous → 401 on every non-public route (167 routes) |
 | B-03 | 44 endpoints unauthenticated | 0, 4 | FIXED | every route declares a policy, boot fails otherwise; 24 public routes each with a justification (docs/generated/endpoints.md) — `adversarial.test.ts` › anonymous → 401 (167), wrong role → 403 (1068 checks) |
-| B-04 | Payment forgery endpoint | 5 | IN_PROGRESS | invoice_payments with one-captured-payment partial unique index; payment routes in Phase 5 |
+| B-04 | Payment forgery endpoint | 5 | FIXED | offline settlement only by billing staff/hospital admin with a reconcilable reference for the stored total; online pay verifies the signature; webhook HMAC + applied once — `api-correctness.test.ts` › billing and payments |
 | B-05 | No tenant binding | 4 | FIXED | tenant resolved from the DB, API runs as mv_app with RLS in one transaction per request — `adversarial.test.ts` › tenant swap → 404 (61 routes); `auth-sessions.test.ts` replicas on mv_app |
 | B-06 | Consent on 4 of ~30 PHI endpoints / record-id bypass | 4 | FIXED | record-level consent (category + purpose + window) for every clinical PHI action, resolved from the record — `adversarial.test.ts` › consent lifecycle; `authz-engine.test.ts` › consent and break-glass |
 | B-07 | Role guards inert (role not in token) | 3 | FIXED | role read from the DB-backed session row on every request — `launch.security.test.js` › a live session authenticates; role comes from the session row |
@@ -32,13 +32,13 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-26 | No idle/session timeout | 3, 8 | FIXED | server: `launch.security.test.js` › staff locked at 5 min, idle expiry at 15 min (fake timers); patients 30 min; UI lock overlay + re-auth modal `e2e/auth.spec.mjs` › expired session is renewed in place |
 | B-27 | Logout doesn't revoke; fail-open revocation | 3 | FIXED | `auth-sessions.test.ts` › logout on replica A → the very next request on replica B fails; Valkey stalled → Postgres fallback, never fail-open; stale cache after a stall never served |
 | B-28 | One transaction in backend | 5 | OPEN | — |
-| B-29 | No idempotency keys | 5 | OPEN | — |
+| B-29 | No idempotency keys | 5 | IN_PROGRESS | idempotency keys in the route builder (replay, 422 on reuse, one row under concurrency — `api-correctness.test.ts` › idempotency keys); applied to announcements, wards/beds, invoices, payments, prescriptions, staff; appointments, encounters, lab orders, uploads, consent next |
 | B-30 | Appointment double-booking | 2, 5 | IN_PROGRESS | partial unique index + 409 SLOT_TAKEN + free slots exclude bookings; contention test (k6) in Phase 5/13 |
-| B-31 | Bed admit/discharge race | 2, 5 | IN_PROGRESS | bed_admissions with open-bed / open-patient partial unique indexes; routes in Phase 5 |
+| B-31 | Bed admit/discharge race | 2, 5 | FIXED | admit/discharge lock the bed and write bed_admissions; 10 concurrent admits → one — `api-correctness.test.ts` › beds: contention and admission history |
 | B-32 | Pharmacy stock absolute write | 5 | OPEN | — |
 | B-33 | Five indexes | 2 | FIXED | migration 9; reports/raw/phase2-explain.txt — 12 hot queries index-backed on 10k/100k load data |
-| B-34 | Rate limiting on 2/21 modules, in-process | 5 | OPEN | — |
-| B-35 | 3.1 % schema validation | 5 | OPEN | — |
+| B-34 | Rate limiting on 2/21 modules, in-process | 5 | IN_PROGRESS | Valkey-backed tiers + global default (`api-correctness.test.ts` › rate limiting); tiers assigned per module as they move |
+| B-35 | 3.1 % schema validation | 5 | IN_PROGRESS | strict zod on every v1 route (`api-correctness.test.ts` › strict validation); legacy routes remain until converted |
 | B-36 | Cannot run 2 replicas (5 blockers) | 7 | OPEN | — |
 | B-37 | No observability | 12 | OPEN | — |
 | B-38 | No CI/CD, no staging | 1, 12 | IN_PROGRESS | .github/workflows/ci.yml (lint, typecheck, knip, tests, build, docs:check, gitleaks); verify:full passes locally; staging/CD in Phase 12 |
@@ -53,9 +53,9 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-47 | Degraded mode bypasses controls/audit | 11 | OPEN | — |
 | B-48 | Embedding fallback corrupts retrieval | 11 | OPEN | — |
 | B-49 | No offline / network-failure handling | 8 | OPEN | — |
-| B-50 | Notifications to wrong identifier | 5 | OPEN | — |
+| B-50 | Notifications to wrong identifier | 5 | IN_PROGRESS | outbox `notifyUser` addresses User.id only (`api-correctness.test.ts` › outbox drain); remaining legacy notify() calls go with their modules |
 | F-FE-6 | Refresh interceptor no mutex, hard navigation | 3, 8 | FIXED | single-flight `utils/authEvents.js`; 401/423/step-up open in-page prompts — `e2e/auth.spec.mjs` › expired session is renewed in place without leaving the page |
-| F-BE-3 | Prescription TypeError after persist → duplicates | 5 | OPEN | — |
+| F-BE-3 | Prescription TypeError after persist → duplicates | 5 | FIXED | no `.length` on optional arrays; one prescription per appointment → 409 ALREADY_PRESCRIBED; idempotent replay returns the same prescription — `api-correctness.test.ts` › prescriptions |
 | F-FE-2 | Tokens and identity kept in localStorage (`mv_*`) | 3 | FIXED | HttpOnly `__Host-mv_sid`; all 41 files moved to session state; one-time purge — `e2e/auth.spec.mjs` › nothing in web storage; legacy keys purged |
 | F-AUTH-3 | Two role fields (`userType` + `role`), role read from a token claim | 3 | FIXED | single `Role` enum + memberships (migration `20261003000001_identity`); guards read the session actor |
 | F-AUTH-4 | Refresh token accepted as access token | 3 | FIXED | no refresh or bearer tokens exist (opaque sessions only) — `launch.security.test.js` › a Bearer token is not an alternative; `/api/auth/*` removed. Service-to-service tokens (typ + aud, EdDSA, 60 s) arrive with the AI service split (Phase 11) |
@@ -128,3 +128,4 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-26 | Hospital "compliance" report and several screens claimed HIPAA/DISHA/DPDP compliance and controls that no longer existed | 4 | FIXED | report built from the hospital's own audit data with a "not a certification" note; claims removed from the UI |
 | N-27 | Prescribing was open to every doctor account regardless of profession | 4 | FIXED | `professionType` (§3.7) with derived canPrescribe; `authz-engine.test.ts` › prescribing needs a prescribing profession |
 | N-28 | Lab-report write accepted any client-chosen hospital; doctor registration accepted any hospitalId | 4 | FIXED | tenant from the order / actor membership; registration checks membership |
+| N-29 | Prescribe-time interaction check uses a hand-written pair list (`utils/drugSafety.util.js`) beyond the §7.0.9 audit-named pairs; not from a licensed or cited source | 9 | OPEN | v1 prescriptions show "interaction screening is limited" and record any override with a reason; replaced by the Phase 9 InteractionProvider |

@@ -355,7 +355,9 @@ async function runTransactional(
       (tx) =>
         runInTx(tx as never, async () => {
           const c = await runChain(handlers, req, res);
-          if (afterHandlers) await afterHandlers(tx as PrismaClient, c);
+          // A failed builder route rolls back (and its transaction may be aborted by the DB error):
+          // there is no access or change to audit as ALLOW.
+          if (afterHandlers && !req.mvRollback) await afterHandlers(tx as PrismaClient, c);
           // A server error or a failed builder route: keep nothing it wrote.
           if (res.statusCode >= 500 || req.mvRollback) throw new Rollback(c);
           return c;
