@@ -55,18 +55,21 @@ import { deliverOtp, maskContact, sendNotice } from './delivery.ts';
 
 const db = prismaClient as unknown as PrismaClient;
 const auth = authenticator(db);
-import { guardedRouter, policy } from '../../platform/http/policy.ts';
+import { guardedRouter, policy, type InputSchemas } from '../../platform/http/policy.ts';
 
 export const authRouter = guardedRouter('backend/src/modules/auth/routes.ts');
 // Sign-in, registration and reset steps are anonymous by nature; everything else
 // runs the stage-aware session guard (auth({ stages })) in its own handler chain.
-const signInFlow = policy({
-  public: 'authentication flow: sign-in, registration, PIN/password reset, sign-out',
-  tx: false,
-});
-const sessionGuarded = policy({
-  selfGuarded: 'session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)',
-});
+// Each route declares its input; the policy layer checks it strictly after the guard.
+const signInFlow = (input: InputSchemas) =>
+  policy({ public: 'authentication flow: sign-in, registration, PIN/password reset, sign-out', tx: false, input });
+const sessionGuarded = (input: InputSchemas) =>
+  policy({
+    selfGuarded: 'session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)',
+    input,
+  });
+const SessionIdParams = z.strictObject({ id: z.uuid() });
+const UserIdParams = z.strictObject({ userId: z.string().min(1).max(64) });
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -171,122 +174,131 @@ function startSession(res: Response, token: string, session: SessionView) {
 
 const LoginBody = z.strictObject({ identifier: Identifier, secret: z.string().min(1).max(128) });
 
-authRouter.post('/login', signInFlow, async (req, res) => {
-  const body = parse(LoginBody, req, res);
-  if (!body) return;
-  const ip = clientIp(req);
-  if (await loginBlocked(body.identifier, ip)) return tooMany(res);
+authRouter.post(
+  '/login',
+  signInFlow({ summary: 'Sign in with an identifier and a PIN or password', body: LoginBody }),
+  async (req, res) => {
+    const body = parse(LoginBody, req, res);
+    if (!body) return;
+    const ip = clientIp(req);
+    if (await loginBlocked(body.identifier, ip)) return tooMany(res);
 
-  const user = await findUser(body.identifier);
-  if (!user || !user.isActive || user.isBlocked) {
-    await burnVerification(body.secret);
-    await recordLoginFailure(db, body.identifier, ip, null);
-    return invalidCredentials(res);
-  }
-  if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
-    await burnVerification(body.secret);
-    await recordLoginFailure(db, body.identifier, ip, null);
-    return tooMany(res);
-  }
+    const user = await findUser(body.identifier);
+    if (!user || !user.isActive || user.isBlocked) {
+      await burnVerification(body.secret);
+      await recordLoginFailure(db, body.identifier, ip, null);
+      return invalidCredentials(res);
+    }
+    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+      await burnVerification(body.secret);
+      await recordLoginFailure(db, body.identifier, ip, null);
+      return tooMany(res);
+    }
 
-  const staff = usesPassword(user.role);
-  if (staff && !user.passwordHash) {
-    // Pre-Phase-3 staff accounts only have a PIN. A correct PIN proves nothing
-    // strong enough to set a password: they must reset it through their email.
-    const legacy = await verifySecret(body.secret, user.pinHash);
-    if (!legacy.ok) {
+    const staff = usesPassword(user.role);
+    if (staff && !user.passwordHash) {
+      // Pre-Phase-3 staff accounts only have a PIN. A correct PIN proves nothing
+      // strong enough to set a password: they must reset it through their email.
+      const legacy = await verifySecret(body.secret, user.pinHash);
+      if (!legacy.ok) {
+        await recordLoginFailure(db, body.identifier, ip, user.userId);
+        await history(user.userId, body.identifier, req, false, 'invalid_credentials');
+        return invalidCredentials(res);
+      }
+      await recordLoginSuccess(db, body.identifier, user.userId, ip);
+      await history(user.userId, body.identifier, req, false, 'password_setup_required');
+      return ok(res, { next: 'PASSWORD_SETUP_REQUIRED' });
+    }
+
+    const check = await verifySecret(body.secret, staff ? user.passwordHash : user.pinHash);
+    if (!check.ok) {
       await recordLoginFailure(db, body.identifier, ip, user.userId);
       await history(user.userId, body.identifier, req, false, 'invalid_credentials');
       return invalidCredentials(res);
     }
     await recordLoginSuccess(db, body.identifier, user.userId, ip);
-    await history(user.userId, body.identifier, req, false, 'password_setup_required');
-    return ok(res, { next: 'PASSWORD_SETUP_REQUIRED' });
-  }
 
-  const check = await verifySecret(body.secret, staff ? user.passwordHash : user.pinHash);
-  if (!check.ok) {
-    await recordLoginFailure(db, body.identifier, ip, user.userId);
-    await history(user.userId, body.identifier, req, false, 'invalid_credentials');
-    return invalidCredentials(res);
-  }
-  await recordLoginSuccess(db, body.identifier, user.userId, ip);
-
-  // Existing 4-digit PIN holders must reset (brief §3.3) — via OTP, not here.
-  if (!staff && (user.mustResetPin || user.pinLength !== '6' || body.secret.length !== 6)) {
-    await history(user.userId, body.identifier, req, false, 'pin_reset_required');
-    return ok(res, { next: 'PIN_RESET_REQUIRED' });
-  }
-  if (check.rehash) {
-    const fresh = await hashSecret(body.secret);
-    await db.user.update({
-      where: { userId: user.userId },
-      data: staff ? { passwordHash: fresh } : { pinHash: fresh },
-    });
-  }
-
-  const device = await deviceFor(req, res, user.userId);
-  const base = { userId: user.userId, role: user.role, ip, userAgent: userAgent(req), deviceId: device.id };
-
-  if (!staff) {
-    if (!deviceTrusted(device)) {
-      const contact = user.mobile ?? user.email;
-      if (!contact) return fail(res, 409, 'NO_CONTACT', 'No verified contact on this account; contact support');
-      const otp = await issueOtp(db, 'new_device', contact, user.userId);
-      if (!otp) return tooMany(res);
-      await deliverOtp(contact, otp.code, 'new_device');
-      const { token, session } = await createSession(db, { ...base, stage: 'OTP_PENDING' });
-      startSession(res, token, session);
-      await history(user.userId, body.identifier, req, true, 'otp_pending');
-      return ok(res, { next: 'OTP_REQUIRED', otpHandle: otp.handle, sentTo: maskContact(contact) });
+    // Existing 4-digit PIN holders must reset (brief §3.3) — via OTP, not here.
+    if (!staff && (user.mustResetPin || user.pinLength !== '6' || body.secret.length !== 6)) {
+      await history(user.userId, body.identifier, req, false, 'pin_reset_required');
+      return ok(res, { next: 'PIN_RESET_REQUIRED' });
     }
-    const { token, session } = await createSession(db, { ...base, stage: 'ACTIVE', stepUp: true });
+    if (check.rehash) {
+      const fresh = await hashSecret(body.secret);
+      await db.user.update({
+        where: { userId: user.userId },
+        data: staff ? { passwordHash: fresh } : { pinHash: fresh },
+      });
+    }
+
+    const device = await deviceFor(req, res, user.userId);
+    const base = { userId: user.userId, role: user.role, ip, userAgent: userAgent(req), deviceId: device.id };
+
+    if (!staff) {
+      if (!deviceTrusted(device)) {
+        const contact = user.mobile ?? user.email;
+        if (!contact) return fail(res, 409, 'NO_CONTACT', 'No verified contact on this account; contact support');
+        const otp = await issueOtp(db, 'new_device', contact, user.userId);
+        if (!otp) return tooMany(res);
+        await deliverOtp(contact, otp.code, 'new_device');
+        const { token, session } = await createSession(db, { ...base, stage: 'OTP_PENDING' });
+        startSession(res, token, session);
+        await history(user.userId, body.identifier, req, true, 'otp_pending');
+        return ok(res, { next: 'OTP_REQUIRED', otpHandle: otp.handle, sentTo: maskContact(contact) });
+      }
+      const { token, session } = await createSession(db, { ...base, stage: 'ACTIVE', stepUp: true });
+      startSession(res, token, session);
+      await history(user.userId, body.identifier, req, true, null);
+      return ok(res, { next: 'DONE' });
+    }
+
+    const memberships = await activeMemberships(user.userId);
+    const activeHospitalId = memberships.length === 1 ? (memberships[0]?.hospitalId ?? null) : null;
+    const enrolled = await hasConfirmedTotp(db, user.userId);
+    if (enrolled || mfaMandatory(user.role)) {
+      const { token, session } = await createSession(db, { ...base, activeHospitalId, stage: 'MFA_PENDING' });
+      startSession(res, token, session);
+      await history(user.userId, body.identifier, req, true, 'mfa_pending');
+      return ok(res, { next: enrolled ? 'MFA_REQUIRED' : 'MFA_ENROLLMENT_REQUIRED' });
+    }
+    const { token, session } = await createSession(db, { ...base, activeHospitalId, stage: 'ACTIVE', stepUp: true });
     startSession(res, token, session);
     await history(user.userId, body.identifier, req, true, null);
-    return ok(res, { next: 'DONE' });
-  }
-
-  const memberships = await activeMemberships(user.userId);
-  const activeHospitalId = memberships.length === 1 ? (memberships[0]?.hospitalId ?? null) : null;
-  const enrolled = await hasConfirmedTotp(db, user.userId);
-  if (enrolled || mfaMandatory(user.role)) {
-    const { token, session } = await createSession(db, { ...base, activeHospitalId, stage: 'MFA_PENDING' });
-    startSession(res, token, session);
-    await history(user.userId, body.identifier, req, true, 'mfa_pending');
-    return ok(res, { next: enrolled ? 'MFA_REQUIRED' : 'MFA_ENROLLMENT_REQUIRED' });
-  }
-  const { token, session } = await createSession(db, { ...base, activeHospitalId, stage: 'ACTIVE', stepUp: true });
-  startSession(res, token, session);
-  await history(user.userId, body.identifier, req, true, null);
-  return ok(res, { next: 'DONE', mfaRecommended: true });
-});
+    return ok(res, { next: 'DONE', mfaRecommended: true });
+  },
+);
 
 const OtpBody = z.strictObject({ otpHandle: Handle, code: Code });
 
-authRouter.post('/login/otp', sessionGuarded, auth({ stages: ['OTP_PENDING'] }), async (req, res) => {
-  const body = parse(OtpBody, req, res);
-  if (!body) return;
-  const view = actorOf(req).session;
-  const result = await consumeOtp(db, 'new_device', body.otpHandle, body.code);
-  if (!result.ok || result.userId !== view.userId) {
-    if (!result.ok && result.reason === 'locked') {
-      await revokeSession(db, view, 'otp_locked');
-      clearSessionCookies(res);
-      return tooMany(res);
+authRouter.post(
+  '/login/otp',
+  sessionGuarded({ summary: 'Confirm a new device with the one-time code', body: OtpBody }),
+  auth({ stages: ['OTP_PENDING'] }),
+  async (req, res) => {
+    const body = parse(OtpBody, req, res);
+    if (!body) return;
+    const view = actorOf(req).session;
+    const result = await consumeOtp(db, 'new_device', body.otpHandle, body.code);
+    if (!result.ok || result.userId !== view.userId) {
+      if (!result.ok && result.reason === 'locked') {
+        await revokeSession(db, view, 'otp_locked');
+        clearSessionCookies(res);
+        return tooMany(res);
+      }
+      return fail(
+        res,
+        401,
+        result.ok ? 'INVALID_CODE' : result.reason === 'expired' ? 'CODE_EXPIRED' : 'INVALID_CODE',
+        'That code is not valid',
+      );
     }
-    return fail(
-      res,
-      401,
-      result.ok ? 'INVALID_CODE' : result.reason === 'expired' ? 'CODE_EXPIRED' : 'INVALID_CODE',
-      'That code is not valid',
-    );
-  }
-  if (view.deviceId)
-    await db.userDevice.update({ where: { id: view.deviceId }, data: { verifiedAt: new Date(), revokedAt: null } });
-  const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', stepUp: true });
-  startSession(res, token, session);
-  return ok(res, { next: 'DONE' });
-});
+    if (view.deviceId)
+      await db.userDevice.update({ where: { id: view.deviceId }, data: { verifiedAt: new Date(), revokedAt: null } });
+    const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', stepUp: true });
+    startSession(res, token, session);
+    return ok(res, { next: 'DONE' });
+  },
+);
 
 const MfaBody = z.union([
   z.strictObject({ code: Code }),
@@ -297,24 +309,29 @@ async function secondFactorOk(userId: string, body: z.infer<typeof MfaBody>): Pr
   return 'code' in body ? verifyTotp(db, userId, body.code) : consumeRecoveryCode(db, userId, body.recoveryCode);
 }
 
-authRouter.post('/login/mfa', sessionGuarded, auth({ stages: ['MFA_PENDING'] }), async (req, res) => {
-  const body = parse(MfaBody, req, res);
-  if (!body) return;
-  const view = actorOf(req).session;
-  if (!(await hasConfirmedTotp(db, view.userId)))
-    return fail(res, 409, 'MFA_ENROLLMENT_REQUIRED', 'Set up your authenticator app first');
-  if (!(await attemptAllowed('mfa', view.id, 5))) {
-    await revokeSession(db, view, 'mfa_attempts');
-    clearSessionCookies(res);
-    return tooMany(res);
-  }
-  if (!(await secondFactorOk(view.userId, body))) return fail(res, 401, 'INVALID_CODE', 'That code is not valid');
-  const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', mfaVerified: true, stepUp: true });
-  startSession(res, token, session);
-  return ok(res, { next: 'DONE' });
-});
+authRouter.post(
+  '/login/mfa',
+  sessionGuarded({ summary: 'Second factor: authenticator or recovery code', body: MfaBody }),
+  auth({ stages: ['MFA_PENDING'] }),
+  async (req, res) => {
+    const body = parse(MfaBody, req, res);
+    if (!body) return;
+    const view = actorOf(req).session;
+    if (!(await hasConfirmedTotp(db, view.userId)))
+      return fail(res, 409, 'MFA_ENROLLMENT_REQUIRED', 'Set up your authenticator app first');
+    if (!(await attemptAllowed('mfa', view.id, 5))) {
+      await revokeSession(db, view, 'mfa_attempts');
+      clearSessionCookies(res);
+      return tooMany(res);
+    }
+    if (!(await secondFactorOk(view.userId, body))) return fail(res, 401, 'INVALID_CODE', 'That code is not valid');
+    const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', mfaVerified: true, stepUp: true });
+    startSession(res, token, session);
+    return ok(res, { next: 'DONE' });
+  },
+);
 
-authRouter.post('/logout', signInFlow, async (req, res) => {
+authRouter.post('/logout', signInFlow({ summary: 'Sign out this session' }), async (req, res) => {
   const token = readCookie(req, '__Host-mv_sid');
   if (token) {
     const row = await db.authSession.findUnique({
@@ -331,7 +348,7 @@ authRouter.post('/logout', signInFlow, async (req, res) => {
 
 authRouter.get(
   '/me',
-  sessionGuarded,
+  sessionGuarded({ summary: 'The current session and account' }),
   auth({ allowLocked: true, stages: ['ACTIVE', 'MFA_PENDING', 'OTP_PENDING'] }),
   async (req, res) => {
     const actor = actorOf(req);
@@ -392,19 +409,24 @@ authRouter.get(
 
 const ActiveHospitalBody = z.strictObject({ hospitalId: z.string().min(1).max(64) });
 
-authRouter.post('/active-hospital', sessionGuarded, auth(), async (req, res) => {
-  const body = parse(ActiveHospitalBody, req, res);
-  if (!body) return;
-  const actor = actorOf(req);
-  const m = await db.hospitalMembership.findFirst({
-    where: { userId: actor.userId, hospitalId: body.hospitalId, status: 'ACTIVE' },
-    select: { id: true },
-  });
-  if (!m) return fail(res, 404, 'NOT_FOUND', 'Hospital not found');
-  const { token, session } = await rotateSession(db, actor.session, { activeHospitalId: body.hospitalId });
-  startSession(res, token, session);
-  return ok(res, { activeHospitalId: body.hospitalId });
-});
+authRouter.post(
+  '/active-hospital',
+  sessionGuarded({ summary: 'Choose the hospital this session acts for', body: ActiveHospitalBody }),
+  auth(),
+  async (req, res) => {
+    const body = parse(ActiveHospitalBody, req, res);
+    if (!body) return;
+    const actor = actorOf(req);
+    const m = await db.hospitalMembership.findFirst({
+      where: { userId: actor.userId, hospitalId: body.hospitalId, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (!m) return fail(res, 404, 'NOT_FOUND', 'Hospital not found');
+    const { token, session } = await rotateSession(db, actor.session, { activeHospitalId: body.hospitalId });
+    startSession(res, token, session);
+    return ok(res, { activeHospitalId: body.hospitalId });
+  },
+);
 
 // ── step-up, idle lock, session PIN ──────────────────────────────────────────
 
@@ -414,104 +436,130 @@ const StepUpBody = z.strictObject({
   recoveryCode: z.string().trim().min(10).max(20).optional(),
 });
 
-authRouter.post('/step-up', sessionGuarded, auth(), async (req, res) => {
-  const body = parse(StepUpBody, req, res);
-  if (!body) return;
-  const view = actorOf(req).session;
-  if (!(await attemptAllowed('stepup', view.id, 5))) {
-    await revokeSession(db, view, 'step_up_attempts');
-    clearSessionCookies(res);
-    return tooMany(res);
-  }
-  const user = await db.user.findUniqueOrThrow({
-    where: { userId: view.userId },
-    select: { pinHash: true, passwordHash: true, role: true },
-  });
-  const first = await verifySecret(body.secret, usesPassword(user.role) ? user.passwordHash : user.pinHash);
-  if (!first.ok) return invalidCredentials(res);
-  if (await hasConfirmedTotp(db, view.userId)) {
-    const second = body.code ? { code: body.code } : body.recoveryCode ? { recoveryCode: body.recoveryCode } : null;
-    if (!second) return fail(res, 401, 'MFA_REQUIRED', 'Enter the code from your authenticator app');
-    if (!(await secondFactorOk(view.userId, second))) return fail(res, 401, 'INVALID_CODE', 'That code is not valid');
-  }
-  const { token, session } = await rotateSession(db, view, { stepUp: true });
-  startSession(res, token, session);
-  return ok(res, { stepUpValidUntil: new Date((session.stepUpAt ?? Date.now()) + stepUpMs()).toISOString() });
-});
+authRouter.post(
+  '/step-up',
+  sessionGuarded({ summary: 'Re-authenticate for sensitive actions', body: StepUpBody }),
+  auth(),
+  async (req, res) => {
+    const body = parse(StepUpBody, req, res);
+    if (!body) return;
+    const view = actorOf(req).session;
+    if (!(await attemptAllowed('stepup', view.id, 5))) {
+      await revokeSession(db, view, 'step_up_attempts');
+      clearSessionCookies(res);
+      return tooMany(res);
+    }
+    const user = await db.user.findUniqueOrThrow({
+      where: { userId: view.userId },
+      select: { pinHash: true, passwordHash: true, role: true },
+    });
+    const first = await verifySecret(body.secret, usesPassword(user.role) ? user.passwordHash : user.pinHash);
+    if (!first.ok) return invalidCredentials(res);
+    if (await hasConfirmedTotp(db, view.userId)) {
+      const second = body.code ? { code: body.code } : body.recoveryCode ? { recoveryCode: body.recoveryCode } : null;
+      if (!second) return fail(res, 401, 'MFA_REQUIRED', 'Enter the code from your authenticator app');
+      if (!(await secondFactorOk(view.userId, second))) return fail(res, 401, 'INVALID_CODE', 'That code is not valid');
+    }
+    const { token, session } = await rotateSession(db, view, { stepUp: true });
+    startSession(res, token, session);
+    return ok(res, { stepUpValidUntil: new Date((session.stepUpAt ?? Date.now()) + stepUpMs()).toISOString() });
+  },
+);
 
 const UnlockBody = z.strictObject({ secret: z.string().min(1).max(128) });
 
-authRouter.post('/unlock', sessionGuarded, auth({ allowLocked: true }), async (req, res) => {
-  const body = parse(UnlockBody, req, res);
-  if (!body) return;
-  const view = actorOf(req).session;
-  const user = await db.user.findUniqueOrThrow({
-    where: { userId: view.userId },
-    select: { sessionPinHash: true, passwordHash: true },
-  });
-  // The session PIN is the fast path; without one the password unlocks.
-  const result = await verifySecret(body.secret, user.sessionPinHash ?? user.passwordHash);
-  if (!result.ok) {
-    if (!(await attemptAllowed('unlock', view.id, 4))) {
-      await revokeSession(db, view, 'unlock_attempts');
-      clearSessionCookies(res);
-      return fail(res, 401, 'SESSION_EXPIRED', 'Too many attempts — please sign in again');
+authRouter.post(
+  '/unlock',
+  sessionGuarded({ summary: 'Unlock an idle-locked session', body: UnlockBody }),
+  auth({ allowLocked: true }),
+  async (req, res) => {
+    const body = parse(UnlockBody, req, res);
+    if (!body) return;
+    const view = actorOf(req).session;
+    const user = await db.user.findUniqueOrThrow({
+      where: { userId: view.userId },
+      select: { sessionPinHash: true, passwordHash: true },
+    });
+    // The session PIN is the fast path; without one the password unlocks.
+    const result = await verifySecret(body.secret, user.sessionPinHash ?? user.passwordHash);
+    if (!result.ok) {
+      if (!(await attemptAllowed('unlock', view.id, 4))) {
+        await revokeSession(db, view, 'unlock_attempts');
+        clearSessionCookies(res);
+        return fail(res, 401, 'SESSION_EXPIRED', 'Too many attempts — please sign in again');
+      }
+      return invalidCredentials(res);
     }
-    return invalidCredentials(res);
-  }
-  await unlockSession(db, view);
-  return ok(res, { unlocked: true });
-});
+    await unlockSession(db, view);
+    return ok(res, { unlocked: true });
+  },
+);
 
 const SessionPinBody = z.strictObject({ pin: z.string() });
 
-authRouter.post('/session-pin', sessionGuarded, auth(), async (req, res) => {
-  const body = parse(SessionPinBody, req, res);
-  if (!body) return;
-  const actor = actorOf(req);
-  if (isPatient(actor.role)) return fail(res, 403, 'FORBIDDEN', 'Session PINs are for staff workstations');
-  const problem = pinProblem(body.pin);
-  if (problem) return fail(res, 400, 'WEAK_PIN', problem);
-  const user = await db.user.findUniqueOrThrow({ where: { userId: actor.userId }, select: { sessionPinHash: true } });
-  // Setting the first PIN is part of onboarding; changing it needs a step-up.
-  if (user.sessionPinHash && !hasRecentStepUp(actor.session)) {
-    return fail(res, 403, 'STEP_UP_REQUIRED', 'Confirm your identity to continue');
-  }
-  await db.user.update({ where: { userId: actor.userId }, data: { sessionPinHash: await hashSecret(body.pin) } });
-  return ok(res, { sessionPinSet: true });
-});
+authRouter.post(
+  '/session-pin',
+  sessionGuarded({ summary: 'Set the quick-unlock PIN', body: SessionPinBody }),
+  auth(),
+  async (req, res) => {
+    const body = parse(SessionPinBody, req, res);
+    if (!body) return;
+    const actor = actorOf(req);
+    if (isPatient(actor.role)) return fail(res, 403, 'FORBIDDEN', 'Session PINs are for staff workstations');
+    const problem = pinProblem(body.pin);
+    if (problem) return fail(res, 400, 'WEAK_PIN', problem);
+    const user = await db.user.findUniqueOrThrow({ where: { userId: actor.userId }, select: { sessionPinHash: true } });
+    // Setting the first PIN is part of onboarding; changing it needs a step-up.
+    if (user.sessionPinHash && !hasRecentStepUp(actor.session)) {
+      return fail(res, 403, 'STEP_UP_REQUIRED', 'Confirm your identity to continue');
+    }
+    await db.user.update({ where: { userId: actor.userId }, data: { sessionPinHash: await hashSecret(body.pin) } });
+    return ok(res, { sessionPinSet: true });
+  },
+);
 
 // Change your own password (staff) or PIN (patients). The step-up already
 // proved the current secret (+ TOTP); every other session is signed out.
 const SecretChangeBody = z.strictObject({ secret: z.string().max(128) });
 
-authRouter.post('/secret/change', sessionGuarded, auth(), requireStepUp, async (req, res) => {
-  const body = parse(SecretChangeBody, req, res);
-  if (!body) return;
-  const actor = actorOf(req);
-  const user = await db.user.findUniqueOrThrow({ where: { userId: actor.userId }, select: { email: true } });
-  const staff = usesPassword(actor.role);
-  const problem = staff ? passwordProblem(body.secret, user.email) : pinProblem(body.secret);
-  if (problem) return fail(res, 400, staff ? 'WEAK_PASSWORD' : 'WEAK_PIN', problem);
-  const hash = await hashSecret(body.secret);
-  await db.user.update({
-    where: { userId: actor.userId },
-    data: staff
-      ? { passwordHash: hash, passwordChangedAt: new Date() }
-      : { pinHash: hash, pinLength: '6', mustResetPin: false },
-  });
-  const revoked = await revokeAllForUser(db, actor.userId, staff ? 'password_changed' : 'pin_changed', actor.sessionId);
-  await sendNotice(
-    user.email,
-    staff ? 'password changed' : 'PIN changed',
-    `Your MediVault ${staff ? 'password' : 'PIN'} was changed. If this was not you, contact support immediately.`,
-  );
-  return ok(res, { changed: true, otherSessionsSignedOut: revoked });
-});
+authRouter.post(
+  '/secret/change',
+  sessionGuarded({ summary: 'Change the PIN or password (fresh step-up)', body: SecretChangeBody }),
+  auth(),
+  requireStepUp,
+  async (req, res) => {
+    const body = parse(SecretChangeBody, req, res);
+    if (!body) return;
+    const actor = actorOf(req);
+    const user = await db.user.findUniqueOrThrow({ where: { userId: actor.userId }, select: { email: true } });
+    const staff = usesPassword(actor.role);
+    const problem = staff ? passwordProblem(body.secret, user.email) : pinProblem(body.secret);
+    if (problem) return fail(res, 400, staff ? 'WEAK_PASSWORD' : 'WEAK_PIN', problem);
+    const hash = await hashSecret(body.secret);
+    await db.user.update({
+      where: { userId: actor.userId },
+      data: staff
+        ? { passwordHash: hash, passwordChangedAt: new Date() }
+        : { pinHash: hash, pinLength: '6', mustResetPin: false },
+    });
+    const revoked = await revokeAllForUser(
+      db,
+      actor.userId,
+      staff ? 'password_changed' : 'pin_changed',
+      actor.sessionId,
+    );
+    await sendNotice(
+      user.email,
+      staff ? 'password changed' : 'PIN changed',
+      `Your MediVault ${staff ? 'password' : 'PIN'} was changed. If this was not you, contact support immediately.`,
+    );
+    return ok(res, { changed: true, otherSessionsSignedOut: revoked });
+  },
+);
 
 // ── sessions ─────────────────────────────────────────────────────────────────
 
-authRouter.get('/sessions', sessionGuarded, auth(), async (req, res) => {
+authRouter.get('/sessions', sessionGuarded({ summary: 'My signed-in sessions' }), auth(), async (req, res) => {
   const actor = actorOf(req);
   const rows = await listSessions(db, actor.userId);
   return ok(
@@ -527,146 +575,202 @@ authRouter.get('/sessions', sessionGuarded, auth(), async (req, res) => {
   );
 });
 
-authRouter.post('/sessions/revoke-others', sessionGuarded, auth(), async (req, res) => {
-  const actor = actorOf(req);
-  const count = await revokeAllForUser(db, actor.userId, 'revoked_by_user', actor.sessionId);
-  return ok(res, { revoked: count });
-});
+authRouter.post(
+  '/sessions/revoke-others',
+  sessionGuarded({ summary: 'Sign out all my other sessions' }),
+  auth(),
+  async (req, res) => {
+    const actor = actorOf(req);
+    const count = await revokeAllForUser(db, actor.userId, 'revoked_by_user', actor.sessionId);
+    return ok(res, { revoked: count });
+  },
+);
 
-authRouter.delete('/sessions/:id', sessionGuarded, auth(), async (req, res) => {
-  const actor = actorOf(req);
-  const row = await db.authSession.findFirst({
-    where: { id: String(req.params.id), userId: actor.userId, revokedAt: null },
-    select: { id: true, tokenHash: true },
-  });
-  if (!row) return fail(res, 404, 'NOT_FOUND', 'Session not found');
-  await revokeSession(db, row, 'revoked_by_user');
-  if (row.id === actor.sessionId) clearSessionCookies(res);
-  return ok(res, { revoked: 1 });
-});
+authRouter.delete(
+  '/sessions/:id',
+  sessionGuarded({ summary: 'Sign out one of my sessions', params: SessionIdParams }),
+  auth(),
+  async (req, res) => {
+    const actor = actorOf(req);
+    const row = await db.authSession.findFirst({
+      where: { id: String(req.params.id), userId: actor.userId, revokedAt: null },
+      select: { id: true, tokenHash: true },
+    });
+    if (!row) return fail(res, 404, 'NOT_FOUND', 'Session not found');
+    await revokeSession(db, row, 'revoked_by_user');
+    if (row.id === actor.sessionId) clearSessionCookies(res);
+    return ok(res, { revoked: 1 });
+  },
+);
 
 // ── MFA management ───────────────────────────────────────────────────────────
 
-authRouter.post('/mfa/totp/enroll', sessionGuarded, auth({ stages: ['ACTIVE', 'MFA_PENDING'] }), async (req, res) => {
-  const actor = actorOf(req);
-  const enrolled = await hasConfirmedTotp(db, actor.userId);
-  if (enrolled) {
-    if (actor.session.stage !== 'ACTIVE')
-      return fail(res, 409, 'MFA_ALREADY_ENROLLED', 'Use your authenticator app to sign in');
-    if (!hasRecentStepUp(actor.session)) return fail(res, 403, 'STEP_UP_REQUIRED', 'Confirm your identity to continue');
-  }
-  const user = await db.user.findUniqueOrThrow({
-    where: { userId: actor.userId },
-    select: { email: true, userId: true },
-  });
-  const { secret, otpauthUri } = await beginTotpEnrolment(db, actor.userId, user.email ?? user.userId);
-  return ok(res, { secret, otpauthUri });
-});
+authRouter.post(
+  '/mfa/totp/enroll',
+  sessionGuarded({ summary: 'Start authenticator enrolment' }),
+  auth({ stages: ['ACTIVE', 'MFA_PENDING'] }),
+  async (req, res) => {
+    const actor = actorOf(req);
+    const enrolled = await hasConfirmedTotp(db, actor.userId);
+    if (enrolled) {
+      if (actor.session.stage !== 'ACTIVE')
+        return fail(res, 409, 'MFA_ALREADY_ENROLLED', 'Use your authenticator app to sign in');
+      if (!hasRecentStepUp(actor.session))
+        return fail(res, 403, 'STEP_UP_REQUIRED', 'Confirm your identity to continue');
+    }
+    const user = await db.user.findUniqueOrThrow({
+      where: { userId: actor.userId },
+      select: { email: true, userId: true },
+    });
+    const { secret, otpauthUri } = await beginTotpEnrolment(db, actor.userId, user.email ?? user.userId);
+    return ok(res, { secret, otpauthUri });
+  },
+);
 
 const ConfirmBody = z.strictObject({ code: Code });
 
-authRouter.post('/mfa/totp/confirm', sessionGuarded, auth({ stages: ['ACTIVE', 'MFA_PENDING'] }), async (req, res) => {
-  const body = parse(ConfirmBody, req, res);
-  if (!body) return;
-  const view = actorOf(req).session;
-  if (!(await attemptAllowed('mfa-confirm', view.id, 10))) return tooMany(res);
-  if (!(await verifyTotp(db, view.userId, body.code, true)))
-    return fail(res, 401, 'INVALID_CODE', 'That code is not valid — check the time on your phone');
-  const recoveryCodes = await issueRecoveryCodes(db, view.userId);
-  const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', mfaVerified: true, stepUp: true });
-  startSession(res, token, session);
-  const user = await db.user.findUnique({ where: { userId: view.userId }, select: { email: true } });
-  await sendNotice(
-    user?.email ?? null,
-    'authenticator app added',
-    'An authenticator app was added to your account. If this was not you, contact your administrator immediately.',
-  );
-  return ok(res, { recoveryCodes, next: 'DONE' });
-});
+authRouter.post(
+  '/mfa/totp/confirm',
+  sessionGuarded({ summary: 'Confirm authenticator enrolment', body: ConfirmBody }),
+  auth({ stages: ['ACTIVE', 'MFA_PENDING'] }),
+  async (req, res) => {
+    const body = parse(ConfirmBody, req, res);
+    if (!body) return;
+    const view = actorOf(req).session;
+    if (!(await attemptAllowed('mfa-confirm', view.id, 10))) return tooMany(res);
+    if (!(await verifyTotp(db, view.userId, body.code, true)))
+      return fail(res, 401, 'INVALID_CODE', 'That code is not valid — check the time on your phone');
+    const recoveryCodes = await issueRecoveryCodes(db, view.userId);
+    const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', mfaVerified: true, stepUp: true });
+    startSession(res, token, session);
+    const user = await db.user.findUnique({ where: { userId: view.userId }, select: { email: true } });
+    await sendNotice(
+      user?.email ?? null,
+      'authenticator app added',
+      'An authenticator app was added to your account. If this was not you, contact your administrator immediately.',
+    );
+    return ok(res, { recoveryCodes, next: 'DONE' });
+  },
+);
 
-authRouter.post('/mfa/recovery-codes', sessionGuarded, auth(), requireStepUp, async (req, res) => {
-  const actor = actorOf(req);
-  if (!(await hasConfirmedTotp(db, actor.userId)))
-    return fail(res, 409, 'MFA_NOT_ENROLLED', 'Set up an authenticator app first');
-  return ok(res, { recoveryCodes: await issueRecoveryCodes(db, actor.userId) });
-});
+authRouter.post(
+  '/mfa/recovery-codes',
+  sessionGuarded({ summary: 'Issue new recovery codes (fresh step-up)' }),
+  auth(),
+  requireStepUp,
+  async (req, res) => {
+    const actor = actorOf(req);
+    if (!(await hasConfirmedTotp(db, actor.userId)))
+      return fail(res, 409, 'MFA_NOT_ENROLLED', 'Set up an authenticator app first');
+    return ok(res, { recoveryCodes: await issueRecoveryCodes(db, actor.userId) });
+  },
+);
 
-authRouter.delete('/mfa', sessionGuarded, auth(), requireStepUp, async (req, res) => {
-  const actor = actorOf(req);
-  if (mfaMandatory(actor.role))
-    return fail(res, 403, 'MFA_MANDATORY', 'Two-factor authentication is required for your role');
-  await disableMfa(db, actor.userId);
-  return ok(res, { disabled: true });
-});
+authRouter.delete(
+  '/mfa',
+  sessionGuarded({ summary: 'Turn off two-factor authentication where the role allows it' }),
+  auth(),
+  requireStepUp,
+  async (req, res) => {
+    const actor = actorOf(req);
+    if (mfaMandatory(actor.role))
+      return fail(res, 403, 'MFA_MANDATORY', 'Two-factor authentication is required for your role');
+    await disableMfa(db, actor.userId);
+    return ok(res, { disabled: true });
+  },
+);
 
 // Administrative account actions (step-up; scope checked against the DB).
-authRouter.post('/users/:userId/mfa-reset', sessionGuarded, auth(), requireStepUp, async (req, res) => {
-  const actor = actorOf(req);
-  const target = String(req.params.userId);
-  if (!(await mayManageUser(db, actor, target))) return fail(res, 404, 'NOT_FOUND', 'User not found');
-  await disableMfa(db, target);
-  await revokeAllForUser(db, target, 'mfa_reset');
-  logger.info(`MFA reset for user ${target} by ${actor.userId}`);
-  return ok(res, { reset: true });
-});
+authRouter.post(
+  '/users/:userId/mfa-reset',
+  sessionGuarded({ summary: 'Reset a user’s second factor (administrators, fresh step-up)', params: UserIdParams }),
+  auth(),
+  requireStepUp,
+  async (req, res) => {
+    const actor = actorOf(req);
+    const target = String(req.params.userId);
+    if (!(await mayManageUser(db, actor, target))) return fail(res, 404, 'NOT_FOUND', 'User not found');
+    await disableMfa(db, target);
+    await revokeAllForUser(db, target, 'mfa_reset');
+    logger.info(`MFA reset for user ${target} by ${actor.userId}`);
+    return ok(res, { reset: true });
+  },
+);
 
-authRouter.post('/users/:userId/sessions/revoke', sessionGuarded, auth(), requireStepUp, async (req, res) => {
-  const actor = actorOf(req);
-  const target = String(req.params.userId);
-  if (!(await mayManageUser(db, actor, target))) return fail(res, 404, 'NOT_FOUND', 'User not found');
-  return ok(res, { revoked: await revokeAllForUser(db, target, 'revoked_by_admin') });
-});
+authRouter.post(
+  '/users/:userId/sessions/revoke',
+  sessionGuarded({ summary: 'Sign a user out everywhere (administrators, fresh step-up)', params: UserIdParams }),
+  auth(),
+  requireStepUp,
+  async (req, res) => {
+    const actor = actorOf(req);
+    const target = String(req.params.userId);
+    if (!(await mayManageUser(db, actor, target))) return fail(res, 404, 'NOT_FOUND', 'User not found');
+    return ok(res, { revoked: await revokeAllForUser(db, target, 'revoked_by_admin') });
+  },
+);
 
 // ── second contact (verify the phone if you registered by email, or vice versa) ─
 
 const ContactBody = z.strictObject({ contactValue: z.string().trim().min(5).max(254) });
 
-authRouter.post('/contact/initiate', sessionGuarded, auth(), async (req, res) => {
-  const body = parse(ContactBody, req, res);
-  if (!body) return;
-  const actor = actorOf(req);
-  const id = normaliseIdentifier(body.contactValue);
-  if (!id || 'userId' in id) return fail(res, 400, 'VALIDATION_FAILED', 'Enter a valid email address or mobile number');
-  const contact = 'email' in id ? id.email : id.mobile;
-  if (!(await attemptAllowed('contact', actor.userId, 10))) return tooMany(res);
-  const taken = await db.user.findFirst({
-    where: {
-      userId: { not: actor.userId },
-      ...('email' in id ? { email: { equals: contact, mode: 'insensitive' as const } } : { mobile: contact }),
-    },
-    select: { userId: true },
-  });
-  if (taken) return fail(res, 409, 'CONTACT_IN_USE', 'This contact is already used by another account');
-  const otp = await issueOtp(db, 'secondary_verification', contact, actor.userId);
-  if (!otp) return tooMany(res);
-  await deliverOtp(contact, otp.code, 'registration');
-  return ok(res, { otpHandle: otp.handle, sentTo: maskContact(contact) });
-});
-
-authRouter.post('/contact/verify', sessionGuarded, auth(), async (req, res) => {
-  const body = parse(OtpBody, req, res);
-  if (!body) return;
-  const actor = actorOf(req);
-  const result = await consumeOtp(db, 'secondary_verification', body.otpHandle, body.code);
-  if (!result.ok || result.userId !== actor.userId) {
-    if (!result.ok && result.reason === 'locked') return tooMany(res);
-    return fail(res, 401, 'INVALID_CODE', 'That code is not valid');
-  }
-  const isEmail = result.identifier.includes('@');
-  try {
-    await db.user.update({
-      where: { userId: actor.userId },
-      data: isEmail
-        ? { email: result.identifier, isEmailVerified: true }
-        : { mobile: result.identifier, isMobileVerified: true },
+authRouter.post(
+  '/contact/initiate',
+  sessionGuarded({ summary: 'Add a second contact: send a code', body: ContactBody }),
+  auth(),
+  async (req, res) => {
+    const body = parse(ContactBody, req, res);
+    if (!body) return;
+    const actor = actorOf(req);
+    const id = normaliseIdentifier(body.contactValue);
+    if (!id || 'userId' in id)
+      return fail(res, 400, 'VALIDATION_FAILED', 'Enter a valid email address or mobile number');
+    const contact = 'email' in id ? id.email : id.mobile;
+    if (!(await attemptAllowed('contact', actor.userId, 10))) return tooMany(res);
+    const taken = await db.user.findFirst({
+      where: {
+        userId: { not: actor.userId },
+        ...('email' in id ? { email: { equals: contact, mode: 'insensitive' as const } } : { mobile: contact }),
+      },
+      select: { userId: true },
     });
-  } catch (err) {
-    if ((err as { code?: string }).code === 'P2002')
-      return fail(res, 409, 'CONTACT_IN_USE', 'This contact is already used by another account');
-    throw err;
-  }
-  return ok(res, { verified: isEmail ? 'email' : 'mobile' });
-});
+    if (taken) return fail(res, 409, 'CONTACT_IN_USE', 'This contact is already used by another account');
+    const otp = await issueOtp(db, 'secondary_verification', contact, actor.userId);
+    if (!otp) return tooMany(res);
+    await deliverOtp(contact, otp.code, 'registration');
+    return ok(res, { otpHandle: otp.handle, sentTo: maskContact(contact) });
+  },
+);
+
+authRouter.post(
+  '/contact/verify',
+  sessionGuarded({ summary: 'Add a second contact: verify the code', body: OtpBody }),
+  auth(),
+  async (req, res) => {
+    const body = parse(OtpBody, req, res);
+    if (!body) return;
+    const actor = actorOf(req);
+    const result = await consumeOtp(db, 'secondary_verification', body.otpHandle, body.code);
+    if (!result.ok || result.userId !== actor.userId) {
+      if (!result.ok && result.reason === 'locked') return tooMany(res);
+      return fail(res, 401, 'INVALID_CODE', 'That code is not valid');
+    }
+    const isEmail = result.identifier.includes('@');
+    try {
+      await db.user.update({
+        where: { userId: actor.userId },
+        data: isEmail
+          ? { email: result.identifier, isEmailVerified: true }
+          : { mobile: result.identifier, isMobileVerified: true },
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P2002')
+        return fail(res, 409, 'CONTACT_IN_USE', 'This contact is already used by another account');
+      throw err;
+    }
+    return ok(res, { verified: isEmail ? 'email' : 'mobile' });
+  },
+);
 
 // ── patient registration ─────────────────────────────────────────────────────
 
@@ -675,27 +779,31 @@ const InitiateBody = z.strictObject({
   contactValue: z.string().trim().min(5).max(254),
 });
 
-authRouter.post('/register/initiate', signInFlow, async (req, res) => {
-  const body = parse(InitiateBody, req, res);
-  if (!body) return;
-  const id = normaliseIdentifier(body.contactValue);
-  if (!id || (body.contactMethod === 'email' ? !('email' in id) : !('mobile' in id))) {
-    return fail(
-      res,
-      400,
-      'VALIDATION_FAILED',
-      body.contactMethod === 'email' ? 'Enter a valid email address' : 'Enter a valid mobile number',
-    );
-  }
-  if (!(await attemptAllowed('register-ip', clientIp(req), 20))) return tooMany(res);
-  const contact = 'email' in id ? id.email : (id as { mobile: string }).mobile;
-  // Whether the contact is already registered is only revealed after the OTP
-  // proves the caller controls it.
-  const otp = await issueOtp(db, 'registration', contact, null);
-  if (!otp) return tooMany(res);
-  await deliverOtp(contact, otp.code, 'registration');
-  return ok(res, { otpHandle: otp.handle, sentTo: maskContact(contact), expiresInSeconds: 300 });
-});
+authRouter.post(
+  '/register/initiate',
+  signInFlow({ summary: 'Patient registration: send a code', body: InitiateBody }),
+  async (req, res) => {
+    const body = parse(InitiateBody, req, res);
+    if (!body) return;
+    const id = normaliseIdentifier(body.contactValue);
+    if (!id || (body.contactMethod === 'email' ? !('email' in id) : !('mobile' in id))) {
+      return fail(
+        res,
+        400,
+        'VALIDATION_FAILED',
+        body.contactMethod === 'email' ? 'Enter a valid email address' : 'Enter a valid mobile number',
+      );
+    }
+    if (!(await attemptAllowed('register-ip', clientIp(req), 20))) return tooMany(res);
+    const contact = 'email' in id ? id.email : (id as { mobile: string }).mobile;
+    // Whether the contact is already registered is only revealed after the OTP
+    // proves the caller controls it.
+    const otp = await issueOtp(db, 'registration', contact, null);
+    if (!otp) return tooMany(res);
+    await deliverOtp(contact, otp.code, 'registration');
+    return ok(res, { otpHandle: otp.handle, sentTo: maskContact(contact), expiresInSeconds: 300 });
+  },
+);
 
 const VerifyBody = z.strictObject({ otpHandle: Handle, code: Code });
 
@@ -710,59 +818,67 @@ async function verifyToTicket(type: OtpType, req: Request, res: Response) {
   return ok(res, { ticket: ticketFor(body.otpHandle) });
 }
 
-authRouter.post('/register/verify', signInFlow, (req, res) => verifyToTicket('registration', req, res));
+authRouter.post(
+  '/register/verify',
+  signInFlow({ summary: 'Patient registration: verify the code', body: VerifyBody }),
+  (req, res) => verifyToTicket('registration', req, res),
+);
 
 const CompleteBody = z.strictObject({ ticket: Ticket, pin: z.string(), firstName: Name, lastName: Name.optional() });
 
 const newUserId = () => `MV-IND-${randomInt(0, 0xffffff).toString(16).toUpperCase().padStart(6, '0')}`;
 
-authRouter.post('/register/complete', signInFlow, async (req, res) => {
-  const body = parse(CompleteBody, req, res);
-  if (!body) return;
-  const problem = pinProblem(body.pin);
-  if (problem) return fail(res, 400, 'WEAK_PIN', problem);
-  const pinHash = await hashSecret(body.pin);
-  let user;
-  try {
-    user = await db.$transaction(async (tx) => {
-      const otp = await redeemTicket(tx, 'registration', body.ticket);
-      if (!otp) return null;
-      const isEmail = otp.identifier.includes('@');
-      return tx.user.create({
-        data: {
-          userId: newUserId(),
-          role: 'patient',
-          pinHash,
-          pinLength: '6',
-          firstName: body.firstName,
-          lastName: body.lastName ?? null,
-          ...(isEmail
-            ? { email: otp.identifier, isEmailVerified: true }
-            : { mobile: otp.identifier, isMobileVerified: true }),
-        },
-        select: { userId: true, role: true },
+authRouter.post(
+  '/register/complete',
+  signInFlow({ summary: 'Patient registration: set the PIN and name', body: CompleteBody }),
+  async (req, res) => {
+    const body = parse(CompleteBody, req, res);
+    if (!body) return;
+    const problem = pinProblem(body.pin);
+    if (problem) return fail(res, 400, 'WEAK_PIN', problem);
+    const pinHash = await hashSecret(body.pin);
+    let user;
+    try {
+      user = await db.$transaction(async (tx) => {
+        const otp = await redeemTicket(tx, 'registration', body.ticket);
+        if (!otp) return null;
+        const isEmail = otp.identifier.includes('@');
+        return tx.user.create({
+          data: {
+            userId: newUserId(),
+            role: 'patient',
+            pinHash,
+            pinLength: '6',
+            firstName: body.firstName,
+            lastName: body.lastName ?? null,
+            ...(isEmail
+              ? { email: otp.identifier, isEmailVerified: true }
+              : { mobile: otp.identifier, isMobileVerified: true }),
+          },
+          select: { userId: true, role: true },
+        });
       });
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P2002')
+        return fail(res, 409, 'ACCOUNT_EXISTS', 'An account already uses this contact — sign in or reset your PIN');
+      throw err;
+    }
+    if (!user) return fail(res, 401, 'TICKET_INVALID', 'Verification expired — start again');
+    const device = await deviceFor(req, res, user.userId);
+    await db.userDevice.update({ where: { id: device.id }, data: { verifiedAt: new Date() } });
+    const { token, session } = await createSession(db, {
+      userId: user.userId,
+      role: user.role,
+      stage: 'ACTIVE',
+      stepUp: true,
+      ip: clientIp(req),
+      userAgent: userAgent(req),
+      deviceId: device.id,
     });
-  } catch (err) {
-    if ((err as { code?: string }).code === 'P2002')
-      return fail(res, 409, 'ACCOUNT_EXISTS', 'An account already uses this contact — sign in or reset your PIN');
-    throw err;
-  }
-  if (!user) return fail(res, 401, 'TICKET_INVALID', 'Verification expired — start again');
-  const device = await deviceFor(req, res, user.userId);
-  await db.userDevice.update({ where: { id: device.id }, data: { verifiedAt: new Date() } });
-  const { token, session } = await createSession(db, {
-    userId: user.userId,
-    role: user.role,
-    stage: 'ACTIVE',
-    stepUp: true,
-    ip: clientIp(req),
-    userAgent: userAgent(req),
-    deviceId: device.id,
-  });
-  startSession(res, token, session);
-  return ok(res, { userId: user.userId, next: 'DONE' }, 201);
-});
+    startSession(res, token, session);
+    return ok(res, { userId: user.userId, next: 'DONE' }, 201);
+  },
+);
 
 // ── PIN reset (patients) and password reset (staff) ──────────────────────────
 
@@ -798,80 +914,104 @@ function resetInitiate(type: 'forgot_pin' | 'password_reset') {
   };
 }
 
-authRouter.post('/pin-reset/initiate', signInFlow, resetInitiate('forgot_pin'));
-authRouter.post('/pin-reset/verify', signInFlow, (req, res) => verifyToTicket('forgot_pin', req, res));
-authRouter.post('/password-reset/initiate', signInFlow, resetInitiate('password_reset'));
-authRouter.post('/password-reset/verify', signInFlow, (req, res) => verifyToTicket('password_reset', req, res));
+authRouter.post(
+  '/pin-reset/initiate',
+  signInFlow({ summary: 'PIN reset: send a code', body: ResetInitiateBody }),
+  resetInitiate('forgot_pin'),
+);
+authRouter.post(
+  '/pin-reset/verify',
+  signInFlow({ summary: 'PIN reset: verify the code', body: VerifyBody }),
+  (req, res) => verifyToTicket('forgot_pin', req, res),
+);
+authRouter.post(
+  '/password-reset/initiate',
+  signInFlow({ summary: 'Password reset: send a code', body: ResetInitiateBody }),
+  resetInitiate('password_reset'),
+);
+authRouter.post(
+  '/password-reset/verify',
+  signInFlow({ summary: 'Password reset: verify the code', body: VerifyBody }),
+  (req, res) => verifyToTicket('password_reset', req, res),
+);
 
 const PinResetBody = z.strictObject({ ticket: Ticket, pin: z.string() });
 
-authRouter.post('/pin-reset/complete', signInFlow, async (req, res) => {
-  const body = parse(PinResetBody, req, res);
-  if (!body) return;
-  const problem = pinProblem(body.pin);
-  if (problem) return fail(res, 400, 'WEAK_PIN', problem);
-  const pinHash = await hashSecret(body.pin);
-  const userId = await db.$transaction(async (tx) => {
-    const otp = await redeemTicket(tx, 'forgot_pin', body.ticket);
-    if (!otp?.userId) return null;
-    await tx.user.update({
-      where: { userId: otp.userId },
-      data: { pinHash, pinLength: '6', mustResetPin: false, failedLoginAttempts: 0, lockedUntil: null },
+authRouter.post(
+  '/pin-reset/complete',
+  signInFlow({ summary: 'PIN reset: set the new PIN', body: PinResetBody }),
+  async (req, res) => {
+    const body = parse(PinResetBody, req, res);
+    if (!body) return;
+    const problem = pinProblem(body.pin);
+    if (problem) return fail(res, 400, 'WEAK_PIN', problem);
+    const pinHash = await hashSecret(body.pin);
+    const userId = await db.$transaction(async (tx) => {
+      const otp = await redeemTicket(tx, 'forgot_pin', body.ticket);
+      if (!otp?.userId) return null;
+      await tx.user.update({
+        where: { userId: otp.userId },
+        data: { pinHash, pinLength: '6', mustResetPin: false, failedLoginAttempts: 0, lockedUntil: null },
+      });
+      return otp.userId;
     });
-    return otp.userId;
-  });
-  if (!userId) return fail(res, 401, 'TICKET_INVALID', 'Verification expired — start again');
-  await revokeAllForUser(db, userId, 'pin_reset');
-  // The OTP proved control of the contact from this browser: trust the device.
-  const device = await deviceFor(req, res, userId);
-  await db.userDevice.update({ where: { id: device.id }, data: { verifiedAt: new Date(), revokedAt: null } });
-  const user = await db.user.findUnique({ where: { userId }, select: { email: true } });
-  await sendNotice(
-    user?.email ?? null,
-    'PIN changed',
-    'Your MediVault PIN was changed. If this was not you, reset it now and contact support.',
-  );
-  return ok(res, { next: 'SIGN_IN' });
-});
+    if (!userId) return fail(res, 401, 'TICKET_INVALID', 'Verification expired — start again');
+    await revokeAllForUser(db, userId, 'pin_reset');
+    // The OTP proved control of the contact from this browser: trust the device.
+    const device = await deviceFor(req, res, userId);
+    await db.userDevice.update({ where: { id: device.id }, data: { verifiedAt: new Date(), revokedAt: null } });
+    const user = await db.user.findUnique({ where: { userId }, select: { email: true } });
+    await sendNotice(
+      user?.email ?? null,
+      'PIN changed',
+      'Your MediVault PIN was changed. If this was not you, reset it now and contact support.',
+    );
+    return ok(res, { next: 'SIGN_IN' });
+  },
+);
 
 const PasswordResetBody = z.strictObject({ ticket: Ticket, password: z.string() });
 
-authRouter.post('/password-reset/complete', signInFlow, async (req, res) => {
-  const body = parse(PasswordResetBody, req, res);
-  if (!body) return;
-  if (typeof body.password !== 'string' || body.password.length > 128)
-    return fail(res, 400, 'WEAK_PASSWORD', 'Password must be at most 128 characters');
-  const passwordHash = await hashSecret(body.password);
-  const result = await db
-    .$transaction(async (tx) => {
-      const otp = await redeemTicket(tx, 'password_reset', body.ticket);
-      if (!otp?.userId) return { error: 'ticket' as const };
-      const user = await tx.user.findUniqueOrThrow({ where: { userId: otp.userId }, select: { email: true } });
-      const problem = passwordProblem(body.password, user.email);
-      if (problem) throw Object.assign(new Error(problem), { weak: true });
-      await tx.user.update({
-        where: { userId: otp.userId },
-        data: { passwordHash, passwordChangedAt: new Date(), failedLoginAttempts: 0, lockedUntil: null },
+authRouter.post(
+  '/password-reset/complete',
+  signInFlow({ summary: 'Password reset: set the new password', body: PasswordResetBody }),
+  async (req, res) => {
+    const body = parse(PasswordResetBody, req, res);
+    if (!body) return;
+    if (typeof body.password !== 'string' || body.password.length > 128)
+      return fail(res, 400, 'WEAK_PASSWORD', 'Password must be at most 128 characters');
+    const passwordHash = await hashSecret(body.password);
+    const result = await db
+      .$transaction(async (tx) => {
+        const otp = await redeemTicket(tx, 'password_reset', body.ticket);
+        if (!otp?.userId) return { error: 'ticket' as const };
+        const user = await tx.user.findUniqueOrThrow({ where: { userId: otp.userId }, select: { email: true } });
+        const problem = passwordProblem(body.password, user.email);
+        if (problem) throw Object.assign(new Error(problem), { weak: true });
+        await tx.user.update({
+          where: { userId: otp.userId },
+          data: { passwordHash, passwordChangedAt: new Date(), failedLoginAttempts: 0, lockedUntil: null },
+        });
+        return { userId: otp.userId, email: user.email };
+      })
+      .catch((err: Error & { weak?: boolean }) => {
+        if (err.weak) return { error: 'weak' as const, message: err.message };
+        throw err;
       });
-      return { userId: otp.userId, email: user.email };
-    })
-    .catch((err: Error & { weak?: boolean }) => {
-      if (err.weak) return { error: 'weak' as const, message: err.message };
-      throw err;
-    });
-  if ('error' in result) {
-    return result.error === 'weak'
-      ? fail(res, 400, 'WEAK_PASSWORD', result.message ?? 'Choose a stronger password')
-      : fail(res, 401, 'TICKET_INVALID', 'Verification expired — start again');
-  }
-  await revokeAllForUser(db, result.userId, 'password_reset');
-  await sendNotice(
-    result.email,
-    'password changed',
-    'Your MediVault password was changed. If this was not you, contact your administrator immediately.',
-  );
-  return ok(res, { next: 'SIGN_IN' });
-});
+    if ('error' in result) {
+      return result.error === 'weak'
+        ? fail(res, 400, 'WEAK_PASSWORD', result.message ?? 'Choose a stronger password')
+        : fail(res, 401, 'TICKET_INVALID', 'Verification expired — start again');
+    }
+    await revokeAllForUser(db, result.userId, 'password_reset');
+    await sendNotice(
+      result.email,
+      'password changed',
+      'Your MediVault password was changed. If this was not you, contact your administrator immediately.',
+    );
+    return ok(res, { next: 'SIGN_IN' });
+  },
+);
 
 /** Re-exported for the invites module, which starts a session after acceptance. */
 export async function startInvitedSession(

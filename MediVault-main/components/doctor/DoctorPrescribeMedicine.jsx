@@ -5,7 +5,7 @@ import {
   FiEdit3, FiDownload, FiLock,
 } from "react-icons/fi";
 import { MdMedicalServices } from "react-icons/md";
-import apiClient, { errorMessage, errorCode, idempotencyKey } from "../../utils/api";
+import apiClient, { errorMessage, errorCode, fetchAllPages, idempotencyKey } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 import DoctorSignaturePad from "./DoctorSignaturePad";
@@ -263,7 +263,7 @@ export default function DoctorPrescribeMedicine() {
   useEffect(() => {
     if (!sessionDoctorId) return;
     apiClient
-      .get('/doctor/profile')
+      .get('/v1/doctors/me')
       .then((res) => {
         const data = res.data?.data || {};
         setDoctor({
@@ -302,10 +302,10 @@ export default function DoctorPrescribeMedicine() {
   const [patients, setPatients] = useState([]);
   useEffect(() => {
     if (!doctor.id) return;
-    apiClient
-      .get(`/doctor/${doctor.id}/patients`)
-      .then((res) => setPatients(res?.data?.data || []))
-      .catch(() => {});
+    fetchAllPages(`/v1/doctors/${encodeURIComponent(doctor.id)}/patients`)
+      .then(setPatients)
+      // The name suggestions are a convenience: the ID can still be typed.
+      .catch((err) => toast.error(errorMessage(err) || "Could not load your patient list"));
   }, [doctor.id]);
 
   function ageFromDob(dob) {

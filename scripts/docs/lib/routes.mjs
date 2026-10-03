@@ -33,7 +33,8 @@ export function parseFrontendCalls() {
   const calls = [];
   // apiClient / apiFetch paths are relative to its baseURL (/api): a leading /api there is a bug
   // (/api/api/...) and is kept so the call shows as unmatched. Other clients use absolute paths.
-  const callRe = /\b(apiClient|api|axios|client)\.(get|post|put|patch|delete)\(\s*([`'"])([^`'"]+)\3/g;
+  // `\s*` before the method: chained calls (apiClient\n  .get(...)) count too.
+  const callRe = /\b(apiClient|api|axios|client)\s*\.(get|post|put|patch|delete)\(\s*([`'"])([^`'"]+)\3/g;
   const fetchRe = /\b(apiFetch|fetch)\(\s*([`'"])([^`'"]+)\2(?:\s*,\s*\{[^}]*?method:\s*['"](\w+)['"])?/g;
   const normalise = (raw) =>
     '/api' +

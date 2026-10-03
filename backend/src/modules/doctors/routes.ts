@@ -90,6 +90,8 @@ const OwnDoctor = PublicDoctor.extend({
   clinicPincode: z.string().nullable(),
   clinicPhone: z.string().nullable(),
   hasSignature: z.boolean(),
+  /** The doctor's own signature image (printed on their prescriptions); never on public profiles. */
+  digitalSignatureUrl: z.string().nullable(),
   firstLoginCompleted: z.boolean(),
   version: z.number().int(),
 });
@@ -155,10 +157,9 @@ route(doctorsRouter, {
     const d = await db.doctor.findUnique({ where: { userId: actor?.userId as string }, select: ownSelect });
     if (!d) throw notFound('Doctor profile');
     const user = await db.user.findUnique({ where: { userId: actor?.userId as string }, select: { metadata: true } });
-    const { digitalSignatureUrl, ...rest } = d;
     return {
-      ...rest,
-      hasSignature: !!digitalSignatureUrl,
+      ...d,
+      hasSignature: !!d.digitalSignatureUrl,
       firstLoginCompleted: !!(user?.metadata as { firstLoginCompleted?: boolean } | null)?.firstLoginCompleted,
     };
   },
@@ -212,10 +213,9 @@ route(doctorsRouter, {
     }
     const d = await db.doctor.findUniqueOrThrow({ where: { userId: actor?.userId as string }, select: ownSelect });
     const user = await db.user.findUnique({ where: { userId: actor?.userId as string }, select: { metadata: true } });
-    const { digitalSignatureUrl, ...rest } = d;
     return {
-      ...rest,
-      hasSignature: !!digitalSignatureUrl,
+      ...d,
+      hasSignature: !!d.digitalSignatureUrl,
       firstLoginCompleted: !!(user?.metadata as { firstLoginCompleted?: boolean } | null)?.firstLoginCompleted,
     };
   },

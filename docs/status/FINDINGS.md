@@ -38,7 +38,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-32 | Pharmacy stock absolute write | 5 | FIXED | quantity changes only through append-only ledger movements applied atomically (never below zero); controlled dispensing records patient, prescriber, dispenser and a different-staff witness — `api-correctness.test.ts` › pharmacy stock ledger |
 | B-33 | Five indexes | 2 | FIXED | migration 9; reports/raw/phase2-explain.txt — 12 hot queries index-backed on 10k/100k load data |
 | B-34 | Rate limiting on 2/21 modules, in-process | 5 | IN_PROGRESS | Valkey-backed tiers + global default (`api-correctness.test.ts` › rate limiting); tiers assigned per module as they move |
-| B-35 | 3.1 % schema validation | 5 | IN_PROGRESS | strict zod on every v1 route (`api-correctness.test.ts` › strict validation); legacy routes remain until converted |
+| B-35 | 3.1 % schema validation | 5 | FIXED | 0 of 188 handlers without strict input schemas — builder routes plus `policy({ input })` on the auth flow, invites, break-glass and access log (`adversarial.test.ts` › validation count; › policy({ input }) on routes outside the builder) |
 | B-36 | Cannot run 2 replicas (5 blockers) | 7 | OPEN | — |
 | B-37 | No observability | 12 | OPEN | — |
 | B-38 | No CI/CD, no staging | 1, 12 | IN_PROGRESS | .github/workflows/ci.yml (lint, typecheck, knip, tests, build, docs:check, gitleaks); verify:full passes locally; staging/CD in Phase 12 |
@@ -53,7 +53,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-47 | Degraded mode bypasses controls/audit | 11 | OPEN | — |
 | B-48 | Embedding fallback corrupts retrieval | 11 | OPEN | — |
 | B-49 | No offline / network-failure handling | 8 | OPEN | — |
-| B-50 | Notifications to wrong identifier | 5 | IN_PROGRESS | outbox `notifyUser` addresses User.id only (`api-correctness.test.ts` › outbox drain); remaining legacy notify() calls go with their modules |
+| B-50 | Notifications to wrong identifier | 5 | IN_PROGRESS | outbox `notifyUser` addresses User.id only (`api-correctness.test.ts` › outbox drain); break-glass alerts moved to the outbox (`adversarial.test.ts` › break-glass); left: OTP delivery (auth/delivery.ts), reminders and the Fabric queue in the worker |
 | F-FE-6 | Refresh interceptor no mutex, hard navigation | 3, 8 | FIXED | single-flight `utils/authEvents.js`; 401/423/step-up open in-page prompts — `e2e/auth.spec.mjs` › expired session is renewed in place without leaving the page |
 | F-BE-3 | Prescription TypeError after persist → duplicates | 5 | FIXED | no `.length` on optional arrays; one prescription per appointment → 409 ALREADY_PRESCRIBED; idempotent replay returns the same prescription — `api-correctness.test.ts` › prescriptions |
 | F-FE-2 | Tokens and identity kept in localStorage (`mv_*`) | 3 | FIXED | HttpOnly `__Host-mv_sid`; all 41 files moved to session state; one-time purge — `e2e/auth.spec.mjs` › nothing in web storage; legacy keys purged |

@@ -26,7 +26,14 @@ interface RouteEntry {
   method: string;
   path: string;
   file: string;
-  spec: { action?: Action; resource?: [string, string] | 'self' | 'none'; public?: string; selfGuarded?: string };
+  spec: {
+    action?: Action;
+    resource?: [string, string] | 'self' | 'none';
+    public?: string;
+    selfGuarded?: string;
+    meta?: unknown;
+    input?: unknown;
+  };
 }
 
 let db: TestDb;
@@ -121,6 +128,29 @@ describe('route registry', () => {
     console.log(`routes in registry: ${routes.length}; mounted (incl. app-level): ${mounted}`);
     expect(routes.length).toBe(mounted - 2);
     expect(routes.length).toBeGreaterThan(150);
+  });
+
+  test('validation count: every route declares strict input schemas (Gate 5)', () => {
+    // Builder routes carry meta; the auth-flow routes declare policy({ input }).
+    const unvalidated = routes.filter((r) => !r.spec.meta && !r.spec.input).map((r) => `${r.method} ${r.path}`);
+    console.log(`handlers without schema validation: ${unvalidated.length} of ${routes.length}`);
+    expect(unvalidated).toEqual([]);
+  });
+});
+
+describe('policy({ input }) on routes outside the builder', () => {
+  test('unknown body keys, bad params and stray query strings are refused with 400', async () => {
+    const login = await request(app as never)
+      .post('/api/v1/auth/login')
+      .send({ identifier: 'someone@test.invalid', secret: 'x', role: 'admin' });
+    expect(login.status).toBe(400);
+    expect(login.body.error.code).toBe('VALIDATION_FAILED');
+    const logout = await request(app as never)
+      .post('/api/v1/auth/logout?next=evil')
+      .send({});
+    expect(logout.body.error.code).toBe('VALIDATION_FAILED');
+    // Anonymous callers of guarded routes still get 401 first.
+    expect((await request(app as never).delete('/api/v1/auth/sessions/not-a-uuid')).status).toBe(401);
   });
 });
 
@@ -386,10 +416,19 @@ describe('break-glass (§3.4) end to end', () => {
       2,
     );
 
-    const adminNotified = await db.su.notification.count({
-      where: { userId: A.users.hospital_admin.userId, type: 'alert' },
-    });
-    expect(adminNotified).toBeGreaterThan(0);
+    // Alerts are outbox rows committed with the session (delivered by the worker).
+    const alerted = (userId: string) =>
+      db.su.outboxEvent.count({
+        where: {
+          topic: 'notification',
+          AND: [
+            { payload: { path: ['userId'], equals: userId } },
+            { payload: { path: ['metadata', 'breakGlassId'], equals: id } },
+          ],
+        },
+      });
+    expect(await alerted(A.users.hospital_admin.userId)).toBe(1);
+    expect(await alerted(A.users.patient.userId)).toBe(1);
 
     const pharmacist = A.users.pharmacist;
     expect(

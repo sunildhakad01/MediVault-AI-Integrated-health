@@ -42,7 +42,7 @@ const auditSession = (appointmentId, appointment, action, userId) => {
     channel: 'audit', chaincode: 'audit', functionName: 'logAccess',
     args: [userId, appointment?.patientId || '', `telemedicine_${action}`, appointmentId, new Date().toISOString()],
     initiatedById: userId, initiatedByRole: 'system',
-  }).catch(() => {});
+  }).catch((err) => logger.warn(`telemedicine audit not queued: ${err.message}`));
 };
 
 const sessionUser = async (socket) => {

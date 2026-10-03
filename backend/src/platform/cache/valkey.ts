@@ -1,6 +1,7 @@
 // Shared Valkey client. Connects at startup and fails fast while down: callers
 // treat it as an optimisation and fall back to PostgreSQL — never fail open.
 import { Redis } from 'ioredis';
+import logger from '../../utils/logger.util.js';
 
 let client: Redis | null = null;
 let hadOutage = false;
@@ -25,7 +26,8 @@ export function valkey(): Redis | null {
       hadOutage = false;
       // Entries written before the outage may be stale (e.g. a session revoked
       // while the cache was unreachable): let every hook clear its keyspace.
-      for (const hook of reconnectHooks) hook(client).catch(() => undefined);
+      for (const hook of reconnectHooks)
+        hook(client).catch((err: Error) => logger.warn(`valkey reconnect hook failed: ${err.message}`));
     });
   }
   return client;
@@ -52,6 +54,6 @@ export async function deleteByPrefix(c: Redis, prefix: string): Promise<void> {
 }
 
 export async function closeValkey(): Promise<void> {
-  if (client) await client.quit().catch(() => undefined);
+  if (client) await client.quit().catch((err: Error) => logger.warn(`valkey quit failed: ${err.message}`));
   client = null;
 }

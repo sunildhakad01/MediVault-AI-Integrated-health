@@ -52,10 +52,12 @@ async function init(dim) {
       metadata     JSONB,
       tsv          tsvector GENERATED ALWAYS AS (to_tsvector('english', coalesce(embed_text, content))) STORED
     )`);
+  // Indexes only speed up search: without them (e.g. pgvector < 0.5 has no HNSW) queries still work.
+  const indexWarning = (e) => console.warn('[pgvector] index not created:', e.message);
   // HNSW index for fast ANN cosine search (pgvector >= 0.5).
-  await pool.query(`CREATE INDEX IF NOT EXISTS ${TABLE}_emb_idx ON ${TABLE} USING hnsw (embedding vector_cosine_ops)`).catch(() => {});
-  await pool.query(`CREATE INDEX IF NOT EXISTS ${TABLE}_tsv_idx ON ${TABLE} USING gin (tsv)`).catch(() => {});
-  await pool.query(`CREATE INDEX IF NOT EXISTS ${TABLE}_aud_idx ON ${TABLE} (audience)`).catch(() => {});
+  await pool.query(`CREATE INDEX IF NOT EXISTS ${TABLE}_emb_idx ON ${TABLE} USING hnsw (embedding vector_cosine_ops)`).catch(indexWarning);
+  await pool.query(`CREATE INDEX IF NOT EXISTS ${TABLE}_tsv_idx ON ${TABLE} USING gin (tsv)`).catch(indexWarning);
+  await pool.query(`CREATE INDEX IF NOT EXISTS ${TABLE}_aud_idx ON ${TABLE} (audience)`).catch(indexWarning);
 }
 
 /** Insert/upsert documents (each: { id, content, embed_text, embedding, metadata }). */

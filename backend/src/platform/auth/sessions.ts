@@ -122,7 +122,13 @@ async function usableCache() {
   return c;
 }
 
-onValkeyRecovered((c) => deleteByPrefix(c, CACHE_PREFIX));
+// If the flush fails the cache stays untrusted (bypassed) until a later flush succeeds.
+onValkeyRecovered((c) =>
+  deleteByPrefix(c, CACHE_PREFIX).catch((err: unknown) => {
+    distrust();
+    throw err;
+  }),
+);
 
 async function cacheGet(tokenHash: string): Promise<SessionView | null> {
   const c = await usableCache();

@@ -3,7 +3,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 
-const contractRoutes = require('./routes/contract.routes');
 const { errorHandler, requestId, sendError } = require('./platform/http/errors.ts');
 const { limiter } = require('./platform/http/rateLimit.ts');
 const logger = require('./utils/logger.util');
@@ -108,7 +107,6 @@ mount(app, '/api/v1/doctors', doctorsRouter);
 mount(app, '/api/v1/patients', patientsRouter);
 mount(app, '/api/v1/notifications', notificationsRouter);
 mount(app, '/api/v1/hospitals', hospitalsRouter);
-mount(app, '/api/contracts', contractRoutes);
 
 // API contract (OpenAPI 3.1, generated from the registry) — never served in production.
 if (process.env.NODE_ENV !== 'production') {

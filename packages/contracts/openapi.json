@@ -60,353 +60,6 @@
     }
   },
   "paths": {
-    "/api/contracts/appointments": {
-      "post": {
-        "operationId": "post_api_contracts_appointments",
-        "summary": "POST /api/contracts/appointments",
-        "tags": [
-          "contracts"
-        ],
-        "x-policy": {
-          "action": "platform.registries",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/doctor/{doctorID}": {
-      "get": {
-        "operationId": "get_api_contracts_doctor_doctorID",
-        "summary": "GET /api/contracts/doctor/:doctorID",
-        "tags": [
-          "contracts"
-        ],
-        "x-policy": {
-          "action": "platform.registries",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "doctorID",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/get-user-data": {
-      "get": {
-        "operationId": "get_api_contracts_get_user_data",
-        "summary": "GET /api/contracts/get-user-data",
-        "tags": [
-          "contracts"
-        ],
-        "x-policy": {
-          "action": "platform.registries",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/patient/{patientID}": {
-      "get": {
-        "operationId": "get_api_contracts_patient_patientID",
-        "summary": "GET /api/contracts/patient/:patientID",
-        "tags": [
-          "contracts"
-        ],
-        "x-policy": {
-          "action": "platform.registries",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "patientID",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/patient/{patientID}/history": {
-      "get": {
-        "operationId": "get_api_contracts_patient_patientID_history",
-        "summary": "GET /api/contracts/patient/:patientID/history",
-        "tags": [
-          "contracts"
-        ],
-        "x-policy": {
-          "action": "platform.registries",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "patientID",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/prescriptions": {
-      "post": {
-        "operationId": "post_api_contracts_prescriptions",
-        "summary": "POST /api/contracts/prescriptions",
-        "tags": [
-          "contracts"
-        ],
-        "x-policy": {
-          "action": "platform.registries",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/register-doctor": {
-      "post": {
-        "operationId": "post_api_contracts_register_doctor",
-        "summary": "POST /api/contracts/register-doctor",
-        "tags": [
-          "contracts"
-        ],
-        "x-policy": {
-          "action": "platform.registries",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/contracts/register-patient": {
-      "post": {
-        "operationId": "post_api_contracts_register_patient",
-        "summary": "POST /api/contracts/register-patient",
-        "tags": [
-          "contracts"
-        ],
-        "x-policy": {
-          "action": "platform.registries",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/announcements": {
       "get": {
         "operationId": "get_api_v1_announcements",
@@ -1898,20 +1551,41 @@
     "/api/v1/auth/active-hospital": {
       "post": {
         "operationId": "post_api_v1_auth_active_hospital",
-        "summary": "POST /api/v1/auth/active-hospital",
+        "summary": "Choose the hospital this session acts for",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hospitalId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "hospitalId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -1937,20 +1611,41 @@
     "/api/v1/auth/contact/initiate": {
       "post": {
         "operationId": "post_api_v1_auth_contact_initiate",
-        "summary": "POST /api/v1/auth/contact/initiate",
+        "summary": "Add a second contact: send a code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contactValue": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 254
+                  }
+                },
+                "required": [
+                  "contactValue"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -1976,20 +1671,46 @@
     "/api/v1/auth/contact/verify": {
       "post": {
         "operationId": "post_api_v1_auth_contact_verify",
-        "summary": "POST /api/v1/auth/contact/verify",
+        "summary": "Add a second contact: verify the code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "otpHandle": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "otpHandle",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2015,15 +1736,42 @@
     "/api/v1/auth/login": {
       "post": {
         "operationId": "post_api_v1_auth_login",
-        "summary": "POST /api/v1/auth/login",
+        "summary": "Sign in with an identifier and a PIN or password",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identifier": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  },
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "identifier",
+                  "secret"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2049,20 +1797,58 @@
     "/api/v1/auth/login/mfa": {
       "post": {
         "operationId": "post_api_v1_auth_login_mfa",
-        "summary": "POST /api/v1/auth/login/mfa",
+        "summary": "Second factor: authenticator or recovery code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^\\d{6}$"
+                      }
+                    },
+                    "required": [
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "recoveryCode": {
+                        "type": "string",
+                        "minLength": 10,
+                        "maxLength": 20
+                      }
+                    },
+                    "required": [
+                      "recoveryCode"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2088,20 +1874,46 @@
     "/api/v1/auth/login/otp": {
       "post": {
         "operationId": "post_api_v1_auth_login_otp",
-        "summary": "POST /api/v1/auth/login/otp",
+        "summary": "Confirm a new device with the one-time code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "otpHandle": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "otpHandle",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2127,14 +1939,14 @@
     "/api/v1/auth/logout": {
       "post": {
         "operationId": "post_api_v1_auth_logout",
-        "summary": "POST /api/v1/auth/logout",
+        "summary": "Sign out this session",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
         "responses": {
           "201": {
@@ -2161,14 +1973,14 @@
     "/api/v1/auth/me": {
       "get": {
         "operationId": "get_api_v1_auth_me",
-        "summary": "GET /api/v1/auth/me",
+        "summary": "The current session and account",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -2200,14 +2012,14 @@
     "/api/v1/auth/mfa": {
       "delete": {
         "operationId": "delete_api_v1_auth_mfa",
-        "summary": "DELETE /api/v1/auth/mfa",
+        "summary": "Turn off two-factor authentication where the role allows it",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -2239,14 +2051,14 @@
     "/api/v1/auth/mfa/recovery-codes": {
       "post": {
         "operationId": "post_api_v1_auth_mfa_recovery_codes",
-        "summary": "POST /api/v1/auth/mfa/recovery-codes",
+        "summary": "Issue new recovery codes (fresh step-up)",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -2278,20 +2090,40 @@
     "/api/v1/auth/mfa/totp/confirm": {
       "post": {
         "operationId": "post_api_v1_auth_mfa_totp_confirm",
-        "summary": "POST /api/v1/auth/mfa/totp/confirm",
+        "summary": "Confirm authenticator enrolment",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2317,14 +2149,14 @@
     "/api/v1/auth/mfa/totp/enroll": {
       "post": {
         "operationId": "post_api_v1_auth_mfa_totp_enroll",
-        "summary": "POST /api/v1/auth/mfa/totp/enroll",
+        "summary": "Start authenticator enrolment",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -2356,15 +2188,40 @@
     "/api/v1/auth/password-reset/complete": {
       "post": {
         "operationId": "post_api_v1_auth_password_reset_complete",
-        "summary": "POST /api/v1/auth/password-reset/complete",
+        "summary": "Password reset: set the new password",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 200
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ticket",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2390,15 +2247,36 @@
     "/api/v1/auth/password-reset/initiate": {
       "post": {
         "operationId": "post_api_v1_auth_password_reset_initiate",
-        "summary": "POST /api/v1/auth/password-reset/initiate",
+        "summary": "Password reset: send a code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identifier": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  }
+                },
+                "required": [
+                  "identifier"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2424,15 +2302,41 @@
     "/api/v1/auth/password-reset/verify": {
       "post": {
         "operationId": "post_api_v1_auth_password_reset_verify",
-        "summary": "POST /api/v1/auth/password-reset/verify",
+        "summary": "Password reset: verify the code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "otpHandle": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "otpHandle",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2458,15 +2362,40 @@
     "/api/v1/auth/pin-reset/complete": {
       "post": {
         "operationId": "post_api_v1_auth_pin_reset_complete",
-        "summary": "POST /api/v1/auth/pin-reset/complete",
+        "summary": "PIN reset: set the new PIN",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 200
+                  },
+                  "pin": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ticket",
+                  "pin"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2492,15 +2421,36 @@
     "/api/v1/auth/pin-reset/initiate": {
       "post": {
         "operationId": "post_api_v1_auth_pin_reset_initiate",
-        "summary": "POST /api/v1/auth/pin-reset/initiate",
+        "summary": "PIN reset: send a code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "identifier": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  }
+                },
+                "required": [
+                  "identifier"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2526,15 +2476,41 @@
     "/api/v1/auth/pin-reset/verify": {
       "post": {
         "operationId": "post_api_v1_auth_pin_reset_verify",
-        "summary": "POST /api/v1/auth/pin-reset/verify",
+        "summary": "PIN reset: verify the code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "otpHandle": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "otpHandle",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2560,15 +2536,51 @@
     "/api/v1/auth/register/complete": {
       "post": {
         "operationId": "post_api_v1_auth_register_complete",
-        "summary": "POST /api/v1/auth/register/complete",
+        "summary": "Patient registration: set the PIN and name",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 200
+                  },
+                  "pin": {
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "ticket",
+                  "pin",
+                  "firstName"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2594,15 +2606,44 @@
     "/api/v1/auth/register/initiate": {
       "post": {
         "operationId": "post_api_v1_auth_register_initiate",
-        "summary": "POST /api/v1/auth/register/initiate",
+        "summary": "Patient registration: send a code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contactMethod": {
+                    "type": "string",
+                    "enum": [
+                      "email",
+                      "mobile"
+                    ]
+                  },
+                  "contactValue": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 254
+                  }
+                },
+                "required": [
+                  "contactMethod",
+                  "contactValue"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2628,15 +2669,41 @@
     "/api/v1/auth/register/verify": {
       "post": {
         "operationId": "post_api_v1_auth_register_verify",
-        "summary": "POST /api/v1/auth/register/verify",
+        "summary": "Patient registration: verify the code",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "public": "authentication flow: sign-in, registration, PIN/password reset, sign-out"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "otpHandle": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 80
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "otpHandle",
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2662,20 +2729,40 @@
     "/api/v1/auth/secret/change": {
       "post": {
         "operationId": "post_api_v1_auth_secret_change",
-        "summary": "POST /api/v1/auth/secret/change",
+        "summary": "Change the PIN or password (fresh step-up)",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "secret": {
+                    "type": "string",
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "secret"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2701,20 +2788,39 @@
     "/api/v1/auth/session-pin": {
       "post": {
         "operationId": "post_api_v1_auth_session_pin",
-        "summary": "POST /api/v1/auth/session-pin",
+        "summary": "Set the quick-unlock PIN",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pin": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pin"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2740,14 +2846,14 @@
     "/api/v1/auth/sessions": {
       "get": {
         "operationId": "get_api_v1_auth_sessions",
-        "summary": "GET /api/v1/auth/sessions",
+        "summary": "My signed-in sessions",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -2779,14 +2885,14 @@
     "/api/v1/auth/sessions/{id}": {
       "delete": {
         "operationId": "delete_api_v1_auth_sessions_id",
-        "summary": "DELETE /api/v1/auth/sessions/:id",
+        "summary": "Sign out one of my sessions",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -2798,7 +2904,9 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           }
         ],
@@ -2827,14 +2935,14 @@
     "/api/v1/auth/sessions/revoke-others": {
       "post": {
         "operationId": "post_api_v1_auth_sessions_revoke_others",
-        "summary": "POST /api/v1/auth/sessions/revoke-others",
+        "summary": "Sign out all my other sessions",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -2866,20 +2974,50 @@
     "/api/v1/auth/step-up": {
       "post": {
         "operationId": "post_api_v1_auth_step_up",
-        "summary": "POST /api/v1/auth/step-up",
+        "summary": "Re-authenticate for sensitive actions",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  },
+                  "recoveryCode": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "secret"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2905,20 +3043,41 @@
     "/api/v1/auth/unlock": {
       "post": {
         "operationId": "post_api_v1_auth_unlock",
-        "summary": "POST /api/v1/auth/unlock",
+        "summary": "Unlock an idle-locked session",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "secret"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -2944,14 +3103,14 @@
     "/api/v1/auth/users/{userId}/mfa-reset": {
       "post": {
         "operationId": "post_api_v1_auth_users_userId_mfa_reset",
-        "summary": "POST /api/v1/auth/users/:userId/mfa-reset",
+        "summary": "Reset a user’s second factor (administrators, fresh step-up)",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -2963,7 +3122,9 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           }
         ],
@@ -2992,14 +3153,14 @@
     "/api/v1/auth/users/{userId}/sessions/revoke": {
       "post": {
         "operationId": "post_api_v1_auth_users_userId_sessions_revoke",
-        "summary": "POST /api/v1/auth/users/:userId/sessions/revoke",
+        "summary": "Sign a user out everywhere (administrators, fresh step-up)",
         "tags": [
           "auth"
         ],
         "x-policy": {
           "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -3011,7 +3172,9 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           }
         ],
@@ -4804,7 +4967,7 @@
     "/api/v1/break-glass": {
       "post": {
         "operationId": "post_api_v1_break_glass",
-        "summary": "POST /api/v1/break-glass",
+        "summary": "Start break-glass access to a patient (fresh step-up, reason required)",
         "tags": [
           "break-glass"
         ],
@@ -4813,13 +4976,50 @@
           "resource": "none",
           "stepUp": true
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "patientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "reasonCode": {
+                    "type": "string",
+                    "enum": [
+                      "EMERGENCY_TREATMENT",
+                      "PATIENT_UNCONSCIOUS",
+                      "IMMINENT_RISK_TO_LIFE",
+                      "OTHER"
+                    ]
+                  },
+                  "reasonText": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "patientId",
+                  "reasonCode",
+                  "reasonText"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -4845,7 +5045,7 @@
     "/api/v1/break-glass/{id}/end": {
       "post": {
         "operationId": "post_api_v1_break_glass_id_end",
-        "summary": "POST /api/v1/break-glass/:id/end",
+        "summary": "End my break-glass session",
         "tags": [
           "break-glass"
         ],
@@ -4856,7 +5056,7 @@
             "params.id"
           ]
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -4868,7 +5068,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           }
         ],
@@ -4897,7 +5100,7 @@
     "/api/v1/break-glass/{id}/review": {
       "post": {
         "operationId": "post_api_v1_break_glass_id_review",
-        "summary": "POST /api/v1/break-glass/:id/review",
+        "summary": "Record the review outcome of a break-glass session",
         "tags": [
           "break-glass"
         ],
@@ -4908,7 +5111,7 @@
             "params.id"
           ]
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -4920,10 +5123,43 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "JUSTIFIED",
+                      "NOT_JUSTIFIED",
+                      "ESCALATED"
+                    ]
+                  },
+                  "notes": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "notes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -4949,7 +5185,7 @@
     "/api/v1/break-glass/active": {
       "get": {
         "operationId": "get_api_v1_break_glass_active",
-        "summary": "GET /api/v1/break-glass/active",
+        "summary": "My active break-glass sessions",
         "tags": [
           "break-glass"
         ],
@@ -4957,7 +5193,7 @@
           "action": "breakglass.use",
           "resource": "none"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -4989,7 +5225,7 @@
     "/api/v1/break-glass/reviews": {
       "get": {
         "operationId": "get_api_v1_break_glass_reviews",
-        "summary": "GET /api/v1/break-glass/reviews",
+        "summary": "Break-glass sessions awaiting review (?all=true for all)",
         "tags": [
           "break-glass"
         ],
@@ -4997,13 +5233,26 @@
           "action": "breakglass.review",
           "resource": "none"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -10309,6 +10558,12 @@
                         "hasSignature": {
                           "type": "boolean"
                         },
+                        "digitalSignatureUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "firstLoginCompleted": {
                           "type": "boolean"
                         },
@@ -10352,6 +10607,7 @@
                         "clinicPincode",
                         "clinicPhone",
                         "hasSignature",
+                        "digitalSignatureUrl",
                         "firstLoginCompleted",
                         "version"
                       ],
@@ -10765,6 +11021,12 @@
                         "hasSignature": {
                           "type": "boolean"
                         },
+                        "digitalSignatureUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "firstLoginCompleted": {
                           "type": "boolean"
                         },
@@ -10808,6 +11070,7 @@
                         "clinicPincode",
                         "clinicPhone",
                         "hasSignature",
+                        "digitalSignatureUrl",
                         "firstLoginCompleted",
                         "version"
                       ],
@@ -16167,20 +16430,32 @@
     "/api/v1/invites": {
       "get": {
         "operationId": "get_api_v1_invites",
-        "summary": "GET /api/v1/invites",
+        "summary": "Invitations I may see",
         "tags": [
           "invites"
         ],
         "x-policy": {
           "sessionGuard": "session guard + invitation scope checks (mayInvite) in the handler chain"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "hospitalId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -16204,20 +16479,74 @@
       },
       "post": {
         "operationId": "post_api_v1_invites",
-        "summary": "POST /api/v1/invites",
+        "summary": "Invite a staff member or administrator (fresh step-up)",
         "tags": [
           "invites"
         ],
         "x-policy": {
           "sessionGuard": "session guard + invitation scope checks (mayInvite) in the handler chain"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "doctor",
+                      "nurse",
+                      "receptionist",
+                      "billing_staff",
+                      "pharmacist",
+                      "lab_technician",
+                      "hospital_admin",
+                      "platform_admin",
+                      "super_admin"
+                    ]
+                  },
+                  "hospitalId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "email",
+                  "role"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -16243,14 +16572,14 @@
     "/api/v1/invites/{id}/revoke": {
       "post": {
         "operationId": "post_api_v1_invites_id_revoke",
-        "summary": "POST /api/v1/invites/:id/revoke",
+        "summary": "Revoke a pending invitation",
         "tags": [
           "invites"
         ],
         "x-policy": {
           "sessionGuard": "session guard + invitation scope checks (mayInvite) in the handler chain"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
@@ -16262,7 +16591,10 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           }
         ],
@@ -16291,15 +16623,50 @@
     "/api/v1/invites/accept": {
       "post": {
         "operationId": "post_api_v1_invites_accept",
-        "summary": "POST /api/v1/invites/accept",
+        "summary": "Accept an invitation and create the account",
         "tags": [
           "invites"
         ],
         "x-policy": {
           "public": "invitation link: look up and accept a single-use invitation token"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 40,
+                    "maxLength": 64
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "firstName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "lastName": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "token",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -16325,20 +16692,41 @@
     "/api/v1/invites/accept-existing": {
       "post": {
         "operationId": "post_api_v1_invites_accept_existing",
-        "summary": "POST /api/v1/invites/accept-existing",
+        "summary": "Accept an invitation with an existing account (fresh step-up)",
         "tags": [
           "invites"
         ],
         "x-policy": {
           "sessionGuard": "session guard + invitation scope checks (mayInvite) in the handler chain"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 40,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -16364,15 +16752,36 @@
     "/api/v1/invites/lookup": {
       "post": {
         "operationId": "post_api_v1_invites_lookup",
-        "summary": "POST /api/v1/invites/lookup",
+        "summary": "Look up an invitation by its token",
         "tags": [
           "invites"
         ],
         "x-policy": {
           "public": "invitation link: look up and accept a single-use invitation token"
         },
-        "x-validated": false,
+        "x-validated": true,
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 40,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
@@ -19150,7 +19559,7 @@
     "/api/v1/me/access-log": {
       "get": {
         "operationId": "get_api_v1_me_access_log",
-        "summary": "GET /api/v1/me/access-log",
+        "summary": "Who accessed my record (last 1–365 days)",
         "tags": [
           "me"
         ],
@@ -19158,13 +19567,24 @@
           "action": "self.read",
           "resource": "self"
         },
-        "x-validated": false,
+        "x-validated": true,
         "security": [
           {
             "session": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",

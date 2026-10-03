@@ -140,7 +140,7 @@ async function fetchDocs({ datasets } = {}) {
       for (const f of (Array.isArray(files) ? files : [])) {
         const fileId = pick(f, ['id', 'file_id', 'fileId', 'name']);
         const fileName = pick(f, ['name', 'filename', 'title']) || String(fileId);
-        const dl = await getDownloadUrl(id, fileId).catch(() => null);
+        const dl = await getDownloadUrl(id, fileId).catch((e) => { console.warn(`[aikosh] ${id}/${fileId}: ${e.message}`); return null; });
         if (!dl) continue;
 
         if (STRUCTURED_EXT.test(fileName)) {

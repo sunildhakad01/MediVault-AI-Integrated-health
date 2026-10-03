@@ -7,6 +7,7 @@
 //   handlers inside ONE RLS-scoped transaction → audit ALLOW in that transaction
 //   → commit → only then send the response.
 import express, { type NextFunction, type Request, type RequestHandler, type Response, type Router } from 'express';
+import type { ZodType } from 'zod';
 import type { AuditAction, PrismaClient } from '@prisma/client';
 import prismaProxy from '../../config/prisma.js';
 import { authenticator } from '../auth/http.ts';
@@ -57,6 +58,20 @@ export interface PolicySpec {
   tx?: boolean;
   /** Set by the route builder (platform/http/route.ts): schemas and options for OpenAPI. */
   meta?: RouteMeta;
+  /**
+   * Strict input schemas for a route written without the builder (the auth flow, which
+   * writes its own responses and must keep failure counters outside a rolled-back
+   * transaction). Checked just before the final handler, after any guard in the chain;
+   * a part without a schema must be empty. The parsed body replaces req.body.
+   */
+  input?: InputSchemas;
+}
+
+export interface InputSchemas {
+  summary: string;
+  params?: ZodType;
+  query?: ZodType;
+  body?: ZodType;
 }
 
 export interface RouteMeta {
@@ -72,6 +87,34 @@ export interface RouteMeta {
   rateLimit?: string;
   upload?: { field: string; maxBytes: number };
   raw: boolean;
+}
+
+function inputValidator(input: InputSchemas): RequestHandler {
+  const parts = [
+    ['path parameters', input.params, (req: Request) => req.params],
+    ['query', input.query, (req: Request) => req.query],
+    ['body', input.body, (req: Request) => req.body],
+  ] as const;
+  return (req, res, next) => {
+    for (const [where, schema, read] of parts) {
+      const value: unknown = read(req);
+      if (!schema) {
+        const empty =
+          value === undefined ||
+          value === null ||
+          (typeof value === 'object' && Object.keys(value as object).length === 0);
+        if (!empty) return sendError(res, 400, 'VALIDATION_FAILED', `This endpoint takes no ${where}`);
+        continue;
+      }
+      const r = schema.safeParse(value);
+      if (!r.success) {
+        const details = r.error.issues.slice(0, 20).map((i) => ({ path: i.path.join('.'), message: i.message }));
+        return sendError(res, 400, 'VALIDATION_FAILED', r.error.issues[0]?.message ?? `Invalid ${where}`, details);
+      }
+      if (where === 'body') req.body = r.data;
+    }
+    return next();
+  };
 }
 
 const POLICY = Symbol('mv.policy');
@@ -140,7 +183,10 @@ export function guardedRouter(file: string): Router {
       const spec = first?.[POLICY];
       if (!spec) throw new Error(`${file}: ${method.toUpperCase()} ${path} has no policy(...)`);
       entry.routes.push({ method: method.toUpperCase(), path, spec });
-      return original(path, policed(spec, method.toUpperCase(), handlers.slice(1)));
+      const chain = handlers.slice(1);
+      // Input checks run after any guard in the chain (anonymous → 401 before 400).
+      if (spec.input) chain.splice(chain.length - 1, 0, inputValidator(spec.input));
+      return original(path, policed(spec, method.toUpperCase(), chain));
     };
   }
   (router as unknown as Record<string, unknown>).use = () => {

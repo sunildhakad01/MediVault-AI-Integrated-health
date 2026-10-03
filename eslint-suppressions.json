@@ -126,17 +126,6 @@
       "count": 1
     }
   },
-  "MediVault-main/components/admin/AdminAddMedicine.jsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
-    "jsx-a11y/label-has-associated-control": {
-      "count": 17
-    },
-    "no-unused-vars": {
-      "count": 7
-    }
-  },
   "MediVault-main/components/admin/AdminAnalytics.jsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -264,32 +253,6 @@
       "count": 2
     }
   },
-  "MediVault-main/components/chat/HealthcareChat.jsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
-    "jsx-a11y/click-events-have-key-events": {
-      "count": 3
-    },
-    "jsx-a11y/label-has-associated-control": {
-      "count": 1
-    },
-    "jsx-a11y/no-static-element-interactions": {
-      "count": 3
-    },
-    "no-undef": {
-      "count": 6
-    },
-    "no-unused-vars": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "MediVault-main/components/common/index.js": {
     "@next/next/no-img-element": {
       "count": 1
@@ -411,23 +374,6 @@
       "count": 2
     }
   },
-  "MediVault-main/components/doctor/DoctorsList.jsx": {
-    "@next/next/no-img-element": {
-      "count": 2
-    },
-    "no-unused-vars": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 3
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 3
-    },
-    "react-hooks/static-components": {
-      "count": 2
-    }
-  },
   "MediVault-main/components/hospital/HospitalBeds.jsx": {
     "jsx-a11y/label-has-associated-control": {
       "count": 10
@@ -508,26 +454,6 @@
       "count": 1
     }
   },
-  "MediVault-main/components/medicine/MedicineList.jsx": {
-    "@next/next/no-img-element": {
-      "count": 2
-    },
-    "jsx-a11y/label-has-associated-control": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 3
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    },
-    "react-hooks/static-components": {
-      "count": 1
-    }
-  },
   "MediVault-main/components/patient/PatientBookAppointment.jsx": {
     "@next/next/no-img-element": {
       "count": 1
@@ -567,39 +493,8 @@
       "count": 1
     }
   },
-  "MediVault-main/components/patient/PatientMedicines.jsx": {
-    "@next/next/no-img-element": {
-      "count": 2
-    },
-    "jsx-a11y/label-has-associated-control": {
-      "count": 4
-    },
-    "no-undef": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "MediVault-main/components/patient/PatientNotifications.jsx": {
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "MediVault-main/components/patient/PatientOrders.jsx": {
-    "@next/next/no-img-element": {
-      "count": 2
-    },
-    "jsx-a11y/label-has-associated-control": {
-      "count": 1
-    },
-    "no-unused-vars": {
-      "count": 3
-    },
-    "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },
@@ -627,11 +522,6 @@
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
-    }
-  },
-  "MediVault-main/hooks/useFabricAPI.js": {
-    "no-unused-vars": {
-      "count": 3
     }
   },
   "MediVault-main/pages/_app.js": {

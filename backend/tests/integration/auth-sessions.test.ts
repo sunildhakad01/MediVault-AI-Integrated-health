@@ -79,7 +79,7 @@ class Browser {
       if (!v || /Expires=Thu, 01 Jan 1970/.test(c)) this.jar.delete(k);
       else this.jar.set(k, v);
     }
-    const json = (await res.json().catch(() => null)) as {
+    const json = (res.headers.get('content-type')?.includes('json') ? await res.json() : null) as {
       data?: Record<string, unknown>;
       error?: { code: string };
     } | null;

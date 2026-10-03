@@ -4,6 +4,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { keyedHash } from '../crypto/secretbox.ts';
 import { valkey, valkeyReady } from '../cache/valkey.ts';
+import logger from '../../utils/logger.util.js';
 
 const WINDOW_S = 15 * 60;
 const PER_IDENTIFIER = () => Number(process.env.RATE_LIMIT_LOGIN_ATTEMPTS) || 5;
@@ -53,7 +54,9 @@ async function peek(key: string): Promise<number> {
 async function clear(key: string): Promise<void> {
   local.delete(key);
   const c = valkey();
-  if (c && valkeyReady()) await c.del(key).catch(() => undefined);
+  // A failed delete only leaves the window to expire (fails closed).
+  if (c && valkeyReady())
+    await c.del(key).catch((err: Error) => logger.warn(`throttle reset not stored in valkey: ${err.message}`));
 }
 
 const idKey = (identifier: string) => `rl:login:id:${keyedHash('throttle', identifier.trim().toLowerCase())}`;

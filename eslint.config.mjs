@@ -10,6 +10,15 @@ import next from '@next/eslint-plugin-next';
 
 const FRONTEND = 'MediVault-main/{pages,components,context,hooks,utils,lib,config,src,ai_vaidya/ui}/**/*.{js,jsx,ts,tsx}';
 
+// .catch handlers that drop the error, and success toasts inside a catch block.
+const SWALLOW = "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression";
+const NO_SWALLOW = [
+  { selector: `${SWALLOW}[body.type='BlockStatement'][body.body.length=0]`, message: 'Handle or log the error; do not swallow it.' },
+  { selector: `${SWALLOW}[body.type='Identifier'][body.name='undefined']`, message: 'Handle or log the error; do not swallow it.' },
+  { selector: `${SWALLOW}[body.type='Literal'][body.raw='null']`, message: 'Handle or log the error; do not swallow it.' },
+  { selector: "CatchClause CallExpression[callee.object.name='toast'][callee.property.name='success']", message: 'No success UI from an error path.' },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -90,12 +99,14 @@ export default tseslint.config(
       'security/detect-unsafe-regex': 'off',
     },
   },
+  // Brief §2.10 / Gate 5: errors are never swallowed, and a catch never shows success.
+  { rules: { 'no-restricted-syntax': ['error', ...NO_SWALLOW] } },
   // HTTP code must never reach the RLS-bypassing system context (brief §6 Phase 2.4).
   {
     files: ['backend/src/{routes,controllers,middlewares,modules}/**'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [{ group: ['**/platform/db/system*'], message: 'System (RLS bypass) context is for worker jobs only.' }] }],
-      'no-restricted-syntax': ['error', {
+      'no-restricted-syntax': ['error', ...NO_SWALLOW, {
         selector: "CallExpression[callee.name='require'][arguments.0.value=/platform.db.system/]",
         message: 'System (RLS bypass) context is for worker jobs only.',
       }],

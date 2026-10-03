@@ -87,7 +87,11 @@ const AdminDashboard = () => {
     setLoading(true);
     try {
       const [statsRes, hospitalsRes] = await Promise.all([
-        apiClient.get("/v1/platform/stats").catch(() => null),
+        // The hospital list still renders if the statistics fail; say so instead of showing blanks.
+        apiClient.get("/v1/platform/stats").catch((err) => {
+          toast.error(errorMessage(err) || "Could not load platform statistics");
+          return null;
+        }),
         apiClient.get("/v1/platform/hospitals", { params: { limit: 100 } }),
       ]);
 

@@ -265,7 +265,7 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
     // sessions within the same portal-audience scope (Roadmap A11).
     const semCacheEligible = !uploadedFile && !classification.needs_patient_records;
     if (semCacheEligible) {
-      const hit = await semanticCache.get(query, portalContext.portal_id).catch(() => null);
+      const hit = await semanticCache.get(query, portalContext.portal_id).catch((err) => { console.warn('[orchestrator] semantic cache read failed:', err.code || err.name); return null; });
       if (hit) {
         trace.finish({ cached: true });
         return { ...hit.result, session_id: sessionId, cached: true, cache_kind: hit.via };
@@ -435,7 +435,7 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
     // Cross-session semantic cache — ONLY for PHI-free general-knowledge answers
     // (needs_patient_records === false), scoped by portal audience (Roadmap A11).
     if (semCacheEligible && !filtered.blocked && classification.urgency !== 'emergency') {
-      await semanticCache.set(query, portalContext.portal_id, finalResult).catch(() => {});
+      await semanticCache.set(query, portalContext.portal_id, finalResult).catch((err) => console.warn('[orchestrator] semantic cache write failed:', err.code || err.name));
     }
 
     return finalResult;

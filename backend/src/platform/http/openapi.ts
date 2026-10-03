@@ -43,7 +43,7 @@ const ErrorEnvelope = {
 const toOpenApiPath = (p: string) => p.replace(/:(\w+)/g, '{$1}');
 
 function parameters(r: RegisteredRoute): Json[] {
-  const meta = r.spec.meta;
+  const meta = r.spec.meta ?? r.spec.input;
   const out: Json[] = [];
   const pathParams = [...r.path.matchAll(/:(\w+)/g)].map((m) => m[1] as string);
   const ps = toSchema(meta?.params, 'input') as { properties?: Record<string, Json> } | null;
@@ -52,7 +52,7 @@ function parameters(r: RegisteredRoute): Json[] {
   const qs = toSchema(meta?.query, 'input') as { properties?: Record<string, Json>; required?: string[] } | null;
   for (const [name, schema] of Object.entries(qs?.properties ?? {}))
     out.push({ name, in: 'query', required: qs?.required?.includes(name) ?? false, schema });
-  if (meta?.idempotent)
+  if (r.spec.meta?.idempotent)
     out.push({
       name: 'Idempotency-Key',
       in: 'header',
@@ -71,8 +71,9 @@ export function buildOpenApi(
   const sorted = [...routes].sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
   for (const r of sorted) {
     const meta = r.spec.meta;
+    const input = meta ?? r.spec.input;
     const method = r.method.toLowerCase();
-    const body = toSchema(meta?.body, 'input');
+    const body = toSchema(input?.body, 'input');
     const response = toSchema(meta?.response, 'output');
     const status = String(meta?.status ?? (r.method === 'POST' ? 201 : 200));
     const ok: Json = meta?.raw
@@ -99,7 +100,7 @@ export function buildOpenApi(
         };
     const op: Json = {
       operationId: `${method}_${r.path.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')}`,
-      summary: meta?.summary ?? `${r.method} ${r.path}`,
+      summary: input?.summary ?? `${r.method} ${r.path}`,
       tags: meta?.tags?.length
         ? meta.tags
         : [r.path.split('/').filter(Boolean)[r.path.startsWith('/api/v1') ? 2 : 1] ?? 'root'],
@@ -114,7 +115,7 @@ export function buildOpenApi(
                 ...(r.spec.action && actions[r.spec.action]?.phi && { phi: actions[r.spec.action]?.phi }),
                 ...(r.spec.stepUp && { stepUp: true }),
               },
-      'x-validated': !!meta,
+      'x-validated': !!input,
       ...(meta?.rateLimit && { 'x-rate-limit-tier': meta.rateLimit }),
       ...(r.spec.public === undefined && { security: [{ session: [] }] }),
       parameters: parameters(r),
