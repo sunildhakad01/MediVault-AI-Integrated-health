@@ -57,6 +57,9 @@ jobs:
       - name: Docs check
         run: npm run docs:check
 
+      - name: Route diff (every web call has an API route)
+        run: npm run routes:diff
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 10

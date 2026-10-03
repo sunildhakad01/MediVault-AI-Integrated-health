@@ -47,7 +47,6 @@ const PatientDashboard = () => {
   const [patientData, setPatientData] = useState(null);
   const [appointments, setAppointments] = useState([]);
   const [prescriptions] = useState([]);
-  const [orders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
     totalAppointments: 0,
@@ -628,79 +627,6 @@ const PatientDashboard = () => {
             )}
         </div>
       </Card>
-
-      {/* Enhanced Recent Orders */}
-      <Card className="bg-gradient-to-br from-orange-50 to-yellow-50 border-2 border-orange-200">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-            <MdLocalPharmacy className="h-6 w-6 text-orange-600" />
-            Recent Medicine Orders
-          </h2>
-          <Button
-            variant="outline"
-            size="small"
-            onClick={() => router.push("/patient/orders")}
-            className="border-2 border-orange-300 text-orange-700 hover:bg-orange-50"
-          >
-            View All
-          </Button>
-        </div>
-        <div className="space-y-4">
-          {orders.slice(0, 3).map((order, index) => (
-            <div
-              key={index}
-              className="flex items-center justify-between p-4 bg-white rounded-xl border border-orange-200 shadow-sm hover:shadow-md transition-shadow"
-            >
-              <div className="flex items-center space-x-4">
-                <div className="p-3 bg-gradient-to-r from-orange-100 to-yellow-100 rounded-xl">
-                  <FaPrescriptionBottleAlt className="h-5 w-5 text-orange-600" />
-                </div>
-                <div>
-                  <p className="font-semibold text-gray-900 flex items-center gap-2">
-                    <MdVaccines className="h-4 w-4 text-orange-600" />
-                    Medicine ID: #{order.medicineId?.toString()}
-                  </p>
-                  <div className="flex items-center space-x-4 text-sm text-gray-600">
-                    <span className="flex items-center gap-1">
-                      <FiActivity className="h-3 w-3" />
-                      Qty: {order.quantity?.toString()}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <FiClock className="h-3 w-3" />
-                      {formatDate(order.date)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="font-semibold text-gray-900 mb-1">
-                  {order.payAmount
-                    ? `${parseFloat(order.payAmount) / 1e18} ETH`
-                    : "N/A"}
-                </p>
-                <Badge className="bg-gradient-to-r from-emerald-500 to-green-500 text-white border-none">
-                  <MdVerifiedUser className="w-3 h-3 mr-1" />
-                  Completed
-                </Badge>
-              </div>
-            </div>
-          ))}
-          {orders.length === 0 && (
-            <div className="text-center py-8 bg-white rounded-xl border border-orange-200">
-              <div className="p-4 bg-orange-100 rounded-full w-fit mx-auto mb-4">
-                <MdLocalPharmacy className="h-8 w-8 text-orange-600" />
-              </div>
-              <h3 className="font-medium text-gray-900 mb-2">
-                No medicine orders yet
-              </h3>
-              <p className="text-sm text-gray-500">
-                Your pharmaceutical purchases will appear here
-              </p>
-            </div>
-          )}
-        </div>
-      </Card>
-
       {/* Enhanced Health Tips & Emergency Info */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <Card className="bg-gradient-to-br from-teal-50 to-cyan-50 border-2 border-teal-200">

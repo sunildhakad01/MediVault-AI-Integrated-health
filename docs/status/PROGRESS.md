@@ -57,12 +57,12 @@
 - [x] 4.9 Adversarial suite generated from the route registry
 
 ## Phase 5 tasks
-- [ ] 5.1 Modules under `modules/<domain>` on the route builder, TS, `/api/v1` ▶ — done: config, announcements, availability, ratings, beds, consultations, staff, invoices/payments, platform revenue, prescriptions, lab, records, consents, claims, pharmacy, appointments, doctors, patients, notifications, hospitals, platform administration; next: retire Fabric-era web features (`hooks/useFabricAPI.js` users) and `contract.routes.js` — the last 12 unmatched calls in the route diff
+- [ ] 5.1 Modules under `modules/<domain>` on the route builder, TS, `/api/v1` ▶ — done: config, announcements, availability, ratings, beds, consultations, staff, invoices/payments, platform revenue, prescriptions, lab, records, consents, claims, pharmacy, appointments, doctors, patients, notifications, hospitals, platform administration; Fabric-era wallet pages (chat, doctors list, medicine shop, orders) retired. Remaining legacy: `contract.routes.js` (goes with Fabric in Phase 6)
 - [x] Infrastructure: `route()` builder, error envelope + UUIDv7 ids, Valkey rate tiers, outbox + worker drain, idempotency keys, OpenAPI generator (`4583075`, tests/integration/api-correctness.test.ts)
 - [ ] 5.2 Validation on 100 % of inputs; 5.3 output schemas; 5.4 error envelope + request ids
 - [ ] 5.5 Transactions + outbox; 5.6 idempotency keys; 5.7 concurrency fixes (booking, beds, stock, payments, prescriptions)
 - [ ] 5.8 Pagination; 5.9 rate limiting on Valkey; 5.10 outbound timeouts; 5.11 notifications by user id
-- [ ] 5.12 Missing routes (route diff = 0); 5.13 duplicate-patient detection; 5.14 OpenAPI 3.1
+- [x] 5.12 Missing routes — route diff 0, enforced in CI (`npm run routes:diff`); 5.13 duplicate-patient detection; 5.14 OpenAPI 3.1
 
 ## Carried into Phase 5
 - Drop the legacy `req.user.userType` shim (`legacyUserType`) when routes become modules

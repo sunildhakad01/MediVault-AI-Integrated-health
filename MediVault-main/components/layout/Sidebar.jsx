@@ -5,9 +5,7 @@ import {
   FiCalendar,
   FiActivity,
   FiFileText,
-  FiMessageSquare,
   FiSettings,
-  FiPlusCircle,
   FiX,
   FiShield,
   FiClock,
@@ -55,18 +53,6 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
   const navigation = {
     guest: [
       { name: "Home", href: "/", icon: FiHome, color: "emerald" },
-      {
-        name: "View Medicines",
-        href: "/medicines",
-        icon: FaPrescriptionBottleAlt,
-        color: "blue",
-      },
-      {
-        name: "Find Doctors",
-        href: "/doctors",
-        icon: FaStethoscope,
-        color: "indigo",
-      },
     ],
     admin: [
       {
@@ -130,12 +116,6 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "emerald",
       },
       {
-        name: "Manage Medicines",
-        href: "/admin/medicines/add",
-        icon: MdLocalPharmacy,
-        color: "gray",
-      },
-      {
         name: "Admin Team",
         href: "/admin/team",
         icon: FiShield,
@@ -152,12 +132,6 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         href: "/admin/profile",
         icon: FiUser,
         color: "slate",
-      },
-      {
-        name: "Messages",
-        href: "/chat",
-        icon: FiMessageSquare,
-        color: "orange",
       },
     ],
     doctor: [
@@ -332,12 +306,6 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         href: "/patient/appointment",
         icon: FaStethoscope,
         color: "teal",
-      },
-      {
-        name: "Buy Medicine",
-        href: "/patient/medicines",
-        icon: FaPrescriptionBottleAlt,
-        color: "cyan",
       },
       {
         name: "Medical History",
@@ -672,17 +640,6 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
 
         {/* Quick actions footer — only for logged-in roles */}
         <div className="px-4 py-4 border-t border-emerald-100 bg-gradient-to-r from-emerald-25 to-teal-25 flex-shrink-0">
-          {currentRole === "admin" && (
-            <button
-              onClick={() => handleNavigation("/admin/medicines/add")}
-              className="w-full flex items-center justify-center px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-emerald-500 to-green-500 rounded-xl hover:from-emerald-600 hover:to-green-600 transition-all duration-200 transform hover:scale-105 shadow-lg"
-            >
-              <MdLocalPharmacy className="mr-2 h-5 w-5" />
-              Add Medicine
-              <FiPlusCircle className="ml-2 h-4 w-4" />
-            </button>
-          )}
-
           {currentRole === "doctor" && (
             <button
               onClick={() => handleNavigation("/doctor/prescribe")}

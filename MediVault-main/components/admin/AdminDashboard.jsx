@@ -4,7 +4,6 @@ import {
   FiCalendar,
   FiActivity,
   FiTrendingUp,
-  FiPlusCircle,
   FiEye,
   FiShield,
   FiCheckCircle,
@@ -607,18 +606,7 @@ const AdminDashboard = () => {
               </p>
             </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-            <Button
-              onClick={() => router.push("/admin/medicines/add")}
-              className="bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 text-white font-bold py-6 shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all duration-200 rounded-xl"
-            >
-              <div className="flex flex-col items-center space-y-2">
-                <div className="p-2 bg-white bg-opacity-20 rounded-lg">
-                  <FiPlusCircle className="h-6 w-6" />
-                </div>
-                <span>Add Medicine</span>
-              </div>
-            </Button>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <Button
               onClick={() => router.push("/admin/doctors")}
               className="bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-bold py-6 shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all duration-200 rounded-xl"

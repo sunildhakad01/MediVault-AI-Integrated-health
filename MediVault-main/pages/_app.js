@@ -28,10 +28,7 @@ const PROTECTED_PREFIXES = [
   "/doctor",
   "/hospital",
   "/admin",
-  "/chat",
   "/ai-vaidya",
-  "/medicines",
-  "/doctors",
 ];
 
 // ── Inner shell (needs to be inside AuthProvider to call useAuth) ─────────────

@@ -44,7 +44,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-38 | No CI/CD, no staging | 1, 12 | IN_PROGRESS | .github/workflows/ci.yml (lint, typecheck, knip, tests, build, docs:check, gitleaks); verify:full passes locally; staging/CD in Phase 12 |
 | B-39 | Consent re-grant erases revocation history | 2, 4 | FIXED | routes write consent_grants/consent_events only — `adversarial.test.ts` › consent lifecycle (revoked row kept, GRANTED/REVOKED/GRANTED events) |
 | B-40 | Success toast after failed save | 5, 8 | OPEN | — |
-| B-41 | Six pages call non-existent routes | 5 | IN_PROGRESS | route diff 12 unmatched (all in the Fabric-era `hooks/useFabricAPI.js`); admin screens on `/api/v1/platform` (`api-correctness.test.ts` › platform administration) |
+| B-41 | Six pages call non-existent routes | 5 | FIXED | route diff 0 unmatched, CI step `npm run routes:diff` exits 1 on any unmatched call; admin screens on `/api/v1/platform` (`api-correctness.test.ts` › platform administration); Fabric-era wallet pages retired |
 | B-42 | No patient identity banner; one-click destructive actions | 8 | OPEN | — |
 | B-43 | No autosave / unsaved-change guard | 8 | OPEN | — |
 | B-44 | Emergency detection is substring matching | 11 | OPEN | — |
