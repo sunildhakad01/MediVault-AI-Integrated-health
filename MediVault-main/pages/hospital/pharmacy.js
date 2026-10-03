@@ -1,27 +1,101 @@
 import { useState, useEffect, useCallback } from "react";
 import Head from "next/head";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorCode, errorMessage, fetchAllPages, idempotencyKey } from "../../utils/api";
+import { formatPaise, rupeesToPaise } from "../../utils/money";
 import toast from "react-hot-toast";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import { MdLocalPharmacy } from "react-icons/md";
-import { useAuth } from "../../context/AuthContext";
+
+const EMPTY_ITEM = { name: "", category: "medicine", controlled: false, batchNumber: "", expiryDate: "", openingQuantity: "", reorderLevel: "10", unitPrice: "" };
+const KINDS = [
+  { value: "receive", label: "Receive stock" },
+  { value: "dispense", label: "Dispense" },
+  { value: "return", label: "Return to stock" },
+  { value: "expire", label: "Expired / damaged" },
+  { value: "adjust", label: "Count correction" },
+];
+
+/** Stock movement form for one item (every change is a ledger entry). */
+function MovementForm({ item, onDone, onCancel }) {
+  const [m, setM] = useState({ kind: "receive", quantity: "", direction: "in", reason: "", patientId: "", prescriptionId: "", witnessUserId: "" });
+  const [saving, setSaving] = useState(false);
+  const [requestKey] = useState(idempotencyKey);
+  const set = (k, v) => setM((p) => ({ ...p, [k]: v }));
+  const controlledDispense = item.controlled && m.kind === "dispense";
+  const input = "border border-gray-200 rounded-lg px-2 py-1.5 text-sm";
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const quantity = Number(m.quantity);
+    if (!Number.isInteger(quantity) || quantity < 1) return toast.error("Enter a whole quantity of at least 1");
+    const clean = (v) => (v.trim() ? v.trim() : undefined);
+    setSaving(true);
+    try {
+      const { data } = await apiClient.post(
+        `/v1/pharmacy/items/${item.id}/movements`,
+        {
+          kind: m.kind,
+          quantity,
+          ...(m.kind === "adjust" && { direction: m.direction }),
+          reason: clean(m.reason),
+          patientId: clean(m.patientId),
+          prescriptionId: clean(m.prescriptionId),
+          witnessUserId: clean(m.witnessUserId),
+        },
+        { headers: { "Idempotency-Key": requestKey } },
+      );
+      toast.success(`Recorded. New balance: ${data.data.item.quantity}`);
+      onDone(data.data.item);
+    } catch (err) {
+      toast.error(errorCode(err) === "INSUFFICIENT_STOCK" ? errorMessage(err) : errorMessage(err) || "Nothing was recorded");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="bg-gray-50 rounded-xl p-3 mt-2 flex flex-wrap gap-2 items-end">
+      <select aria-label="Movement" className={input} value={m.kind} onChange={(e) => set("kind", e.target.value)}>
+        {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+      </select>
+      {m.kind === "adjust" && (
+        <select aria-label="Direction" className={input} value={m.direction} onChange={(e) => set("direction", e.target.value)}>
+          <option value="in">Add</option>
+          <option value="out">Remove</option>
+        </select>
+      )}
+      <input aria-label="Quantity" className={`${input} w-24`} type="number" min="1" placeholder="Qty" value={m.quantity} onChange={(e) => set("quantity", e.target.value)} />
+      <input aria-label="Reason" className={`${input} flex-1 min-w-40`} placeholder={m.kind === "receive" || m.kind === "dispense" ? "Note (optional)" : "Reason (required)"} value={m.reason} onChange={(e) => set("reason", e.target.value)} />
+      {m.kind === "dispense" && (
+        <>
+          <input aria-label="Patient MediVault ID" className={input} placeholder={controlledDispense ? "Patient MV ID *" : "Patient MV ID"} value={m.patientId} onChange={(e) => set("patientId", e.target.value)} />
+          <input aria-label="Prescription ID" className={input} placeholder={controlledDispense ? "Prescription ID *" : "Prescription ID"} value={m.prescriptionId} onChange={(e) => set("prescriptionId", e.target.value)} />
+        </>
+      )}
+      {controlledDispense && (
+        <input aria-label="Witness user ID" className={input} placeholder="Witness staff ID *" value={m.witnessUserId} onChange={(e) => set("witnessUserId", e.target.value)} />
+      )}
+      <button type="submit" disabled={saving} className="px-3 py-1.5 bg-teal-600 text-white rounded-lg text-sm disabled:opacity-50">
+        {saving ? "Saving…" : "Record"}
+      </button>
+      <button type="button" onClick={onCancel} className="px-3 py-1.5 text-gray-500 text-sm">Cancel</button>
+    </form>
+  );
+}
 
 export default function HospitalPharmacyPage() {
-  const [hospitalId, setHospitalId] = useState(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: "", category: "medicine", batchNumber: "", expiryDate: "", quantity: "", reorderLevel: "10", unitPrice: "" });
+  const [form, setForm] = useState(EMPTY_ITEM);
   const [saving, setSaving] = useState(false);
+  const [addKey, setAddKey] = useState(idempotencyKey);
+  const [movingId, setMovingId] = useState(null);
+  const [removing, setRemoving] = useState(null); // { id, reason }
 
-  const { user } = useAuth();
-  useEffect(() => { setHospitalId(user?.hospitalId ?? null); }, [user?.hospitalId]);
-
-  const load = useCallback(async (hid) => {
-    if (!hid) { setLoading(false); return; }
+  const load = useCallback(async () => {
     try {
-      const { data } = await apiClient.get(`/pharmacy/${hid}`);
-      setItems(data.data || []);
+      setItems(await fetchAllPages("/v1/pharmacy/items"));
     } catch (err) {
       toast.error(errorMessage(err) || "Failed to load inventory");
     } finally {
@@ -29,18 +103,34 @@ export default function HospitalPharmacyPage() {
     }
   }, []);
 
-  useEffect(() => { if (hospitalId) load(hospitalId); }, [hospitalId, load]);
+  useEffect(() => { load(); }, [load]);
 
   const addItem = async (e) => {
     e.preventDefault();
-    if (!form.name) return toast.error("Item name is required");
+    if (!form.name.trim()) return toast.error("Item name is required");
+    const unitPricePaise = form.unitPrice ? rupeesToPaise(form.unitPrice) : 0;
+    if (unitPricePaise === null) return toast.error("Enter a valid price (up to 2 decimals)");
     setSaving(true);
     try {
-      await apiClient.post(`/pharmacy/${hospitalId}`, form);
+      await apiClient.post(
+        "/v1/pharmacy/items",
+        {
+          name: form.name.trim(),
+          category: form.category,
+          controlled: form.controlled,
+          batchNumber: form.batchNumber.trim() || undefined,
+          expiryDate: form.expiryDate || undefined,
+          openingQuantity: Number(form.openingQuantity || 0),
+          reorderLevel: Number(form.reorderLevel || 0),
+          unitPricePaise,
+        },
+        { headers: { "Idempotency-Key": addKey } },
+      );
       toast.success("Item added");
-      setForm({ name: "", category: "medicine", batchNumber: "", expiryDate: "", quantity: "", reorderLevel: "10", unitPrice: "" });
+      setForm(EMPTY_ITEM);
+      setAddKey(idempotencyKey());
       setShowForm(false);
-      await load(hospitalId);
+      await load();
     } catch (err) {
       toast.error(errorMessage(err) || "Failed to add item");
     } finally {
@@ -48,24 +138,14 @@ export default function HospitalPharmacyPage() {
     }
   };
 
-  const adjustQty = async (item, delta) => {
-    const quantity = Math.max(0, item.quantity + delta);
+  const removeItem = async () => {
     try {
-      await apiClient.put(`/pharmacy/${hospitalId}/${item.id}`, { quantity });
-      setItems((list) => list.map((i) => (i.id === item.id ? { ...i, quantity, lowStock: quantity <= i.reorderLevel } : i)));
+      await apiClient.post(`/v1/pharmacy/items/${removing.id}/remove`, { reason: removing.reason.trim() });
+      setItems((list) => list.filter((i) => i.id !== removing.id));
+      setRemoving(null);
+      toast.success("Item removed (its history is kept)");
     } catch (err) {
-      toast.error("Failed to update stock");
-    }
-  };
-
-  const removeItem = async (item) => {
-    if (!window.confirm(`Remove "${item.name}" from inventory?`)) return;
-    try {
-      await apiClient.delete(`/pharmacy/${hospitalId}/${item.id}`);
-      setItems((list) => list.filter((i) => i.id !== item.id));
-      toast.success("Item removed");
-    } catch (err) {
-      toast.error("Failed to remove item");
+      toast.error(errorMessage(err) || "Failed to remove item");
     }
   };
 
@@ -86,33 +166,29 @@ export default function HospitalPharmacyPage() {
               </p>
             </div>
           </div>
-          <button onClick={() => setShowForm((s) => !s)}
-            className="flex items-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-xl text-sm font-medium">
+          <button onClick={() => setShowForm((s) => !s)} className="flex items-center gap-2 px-4 py-2 bg-teal-600 text-white rounded-xl text-sm font-medium">
             <FiPlus /> Add item
           </button>
         </div>
 
         {showForm && (
           <form onSubmit={addItem} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 mb-6 grid sm:grid-cols-3 gap-3">
-            <input className={`${input} sm:col-span-2`} placeholder="Item name *" value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <select className={input} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+            <input aria-label="Item name" className={`${input} sm:col-span-2`} placeholder="Item name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <select aria-label="Category" className={input} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
               <option value="medicine">Medicine</option>
               <option value="consumable">Consumable</option>
               <option value="equipment">Equipment</option>
             </select>
-            <input className={input} placeholder="Batch no." value={form.batchNumber}
-              onChange={(e) => setForm({ ...form, batchNumber: e.target.value })} />
-            <input className={input} type="date" value={form.expiryDate}
-              onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} />
-            <input className={input} type="number" min="0" placeholder="Quantity" value={form.quantity}
-              onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
-            <input className={input} type="number" min="0" placeholder="Reorder level" value={form.reorderLevel}
-              onChange={(e) => setForm({ ...form, reorderLevel: e.target.value })} />
-            <input className={input} type="number" min="0" step="0.01" placeholder="Unit price (₹)" value={form.unitPrice}
-              onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} />
-            <button type="submit" disabled={saving}
-              className="px-4 py-2 bg-teal-600 text-white rounded-xl text-sm font-medium disabled:opacity-50">
+            <input aria-label="Batch number" className={input} placeholder="Batch no." value={form.batchNumber} onChange={(e) => setForm({ ...form, batchNumber: e.target.value })} />
+            <input aria-label="Expiry date" className={input} type="date" value={form.expiryDate} onChange={(e) => setForm({ ...form, expiryDate: e.target.value })} />
+            <input aria-label="Opening quantity" className={input} type="number" min="0" placeholder="Opening quantity" value={form.openingQuantity} onChange={(e) => setForm({ ...form, openingQuantity: e.target.value })} />
+            <input aria-label="Reorder level" className={input} type="number" min="0" placeholder="Reorder level" value={form.reorderLevel} onChange={(e) => setForm({ ...form, reorderLevel: e.target.value })} />
+            <input aria-label="Unit price" className={input} type="text" inputMode="decimal" placeholder="Unit price (₹)" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} />
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={form.controlled} onChange={(e) => setForm({ ...form, controlled: e.target.checked })} />
+              Controlled substance (witnessed dispensing)
+            </label>
+            <button type="submit" disabled={saving} className="px-4 py-2 bg-teal-600 text-white rounded-xl text-sm font-medium disabled:opacity-50">
               {saving ? "Adding…" : "Add"}
             </button>
           </form>
@@ -120,8 +196,6 @@ export default function HospitalPharmacyPage() {
 
         {loading ? (
           <p className="text-gray-400 py-10 text-center">Loading inventory…</p>
-        ) : !hospitalId ? (
-          <p className="text-gray-400 py-10 text-center">Sign in as a hospital admin to manage the pharmacy.</p>
         ) : items.length === 0 ? (
           <p className="text-gray-400 py-10 text-center">No items yet — add your first stock item.</p>
         ) : (
@@ -139,29 +213,39 @@ export default function HospitalPharmacyPage() {
               <tbody className="divide-y divide-gray-50">
                 {items.map((i) => (
                   <tr key={i.id} className={i.lowStock ? "bg-red-50/40" : ""}>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 align-top">
                       <p className="font-medium text-gray-900">{i.name}</p>
-                      <p className="text-xs text-gray-400 capitalize">{i.category}</p>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-gray-500">
-                      {i.batchNumber || "—"}
-                      {i.expiryDate && (
-                        <span className={i.expiringSoon ? "text-amber-600 font-medium" : ""}>
-                          {" · exp "}{new Date(i.expiryDate).toLocaleDateString("en-IN")}
-                        </span>
+                      <p className="text-xs text-gray-400 capitalize">
+                        {i.category}{i.controlled && <span className="ml-1 text-purple-600 font-medium">· controlled</span>}
+                      </p>
+                      {movingId === i.id && (
+                        <MovementForm
+                          item={i}
+                          onCancel={() => setMovingId(null)}
+                          onDone={(updated) => { setItems((list) => list.map((x) => (x.id === updated.id ? updated : x))); setMovingId(null); }}
+                        />
+                      )}
+                      {removing?.id === i.id && (
+                        <div className="mt-2 flex flex-wrap gap-2 items-center bg-red-50 rounded-lg p-2">
+                          <input aria-label="Removal reason" className="border border-red-200 rounded-lg px-2 py-1 text-sm flex-1" placeholder="Reason for removing (required)"
+                            value={removing.reason} onChange={(e) => setRemoving({ ...removing, reason: e.target.value })} />
+                          <button onClick={removeItem} disabled={removing.reason.trim().length < 3} className="px-3 py-1 text-sm text-white bg-red-600 rounded-lg disabled:opacity-50">Remove</button>
+                          <button onClick={() => setRemoving(null)} className="px-3 py-1 text-sm text-gray-600">Cancel</button>
+                        </div>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => adjustQty(i, -1)} className="w-6 h-6 rounded-lg bg-gray-100 text-gray-600">−</button>
-                        <span className={`font-semibold ${i.lowStock ? "text-red-600" : "text-gray-800"}`}>{i.quantity}</span>
-                        <button onClick={() => adjustQty(i, +1)} className="w-6 h-6 rounded-lg bg-gray-100 text-gray-600">+</button>
-                        {i.lowStock && <span className="text-xs text-red-500 font-medium">low</span>}
-                      </div>
+                    <td className="px-4 py-3 text-xs text-gray-500 align-top">
+                      {i.batchNumber || "—"}
+                      {i.expiryDate && <span className={i.expiringSoon ? "text-amber-600 font-medium" : ""}>{" · exp "}{i.expiryDate}</span>}
                     </td>
-                    <td className="px-4 py-3 text-gray-600">₹{i.unitPrice}</td>
-                    <td className="px-4 py-3 text-right">
-                      <button onClick={() => removeItem(i)} className="text-gray-300 hover:text-red-500"><FiTrash2 /></button>
+                    <td className="px-4 py-3 align-top">
+                      <span className={`font-semibold ${i.lowStock ? "text-red-600" : "text-gray-800"}`}>{i.quantity}</span>
+                      {i.lowStock && <span className="ml-1 text-xs text-red-500 font-medium">low</span>}
+                      <button onClick={() => setMovingId(i.id)} className="ml-2 text-xs text-teal-700 underline">Stock movement</button>
+                    </td>
+                    <td className="px-4 py-3 text-gray-600 align-top">{formatPaise(i.unitPricePaise)}</td>
+                    <td className="px-4 py-3 text-right align-top">
+                      <button onClick={() => setRemoving({ id: i.id, reason: "" })} className="text-gray-300 hover:text-red-500" title="Remove item"><FiTrash2 /></button>
                     </td>
                   </tr>
                 ))}

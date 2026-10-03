@@ -963,6 +963,117 @@ describe('consents (§3.4)', () => {
   });
 });
 
+describe('pharmacy stock ledger (5.7, B-32) and claims (5.12)', () => {
+  const key = () => ({ 'Idempotency-Key': randomUUID() });
+
+  test('concurrent dispensing never goes below zero; every change is a ledger row', async () => {
+    const ph = A.users.pharmacist;
+    const item = await as(ph, 'post', '/api/v1/pharmacy/items')
+      .set(key())
+      .send({ name: 'Paracetamol 500 mg', openingQuantity: 10 });
+    expect(item.status).toBe(201);
+    expect(item.body.data.quantity).toBe(10);
+    const id = item.body.data.id;
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        as(ph, 'post', `/api/v1/pharmacy/items/${id}/movements`).set(key()).send({ kind: 'dispense', quantity: 3 }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(3);
+    for (const r of results.filter((x) => x.status !== 200)) expect(r.body.error.code).toBe('INSUFFICIENT_STOCK');
+    const row = await db.su.pharmacyItem.findUniqueOrThrow({ where: { id } });
+    expect(row.quantity).toBe(1);
+    const ledger = await db.su.pharmacyStockMovement.findMany({ where: { itemId: id } });
+    expect(ledger.reduce((s, m) => s + m.quantityDelta, 0)).toBe(1);
+    // Quantity cannot be written directly any more, and the ledger is append-only.
+    expect(
+      (await as(ph, 'put', `/api/v1/pharmacy/items/${id}`).send({ version: row.version, quantity: 99 })).status,
+    ).toBe(400);
+    await expect(
+      db.su.$executeRawUnsafe(`DELETE FROM pharmacy_stock_movements WHERE "itemId" = '${id}'`),
+    ).rejects.toThrow(/append-only/);
+    // Removal needs zero stock.
+    expect(
+      (await as(ph, 'post', `/api/v1/pharmacy/items/${id}/remove`).send({ reason: 'Discontinued' })).body.error.code,
+    ).toBe('STOCK_REMAINING');
+  });
+
+  test('controlled substances need patient, prescription and a different staff witness', async () => {
+    const ph = A.users.pharmacist;
+    const item = await as(ph, 'post', '/api/v1/pharmacy/items')
+      .set(key())
+      .send({ name: 'Tramadol 50 mg', controlled: true, openingQuantity: 20 });
+    const id = item.body.data.id;
+    const rx = await db.su.prescription.create({
+      data: {
+        id: `RX-${randomUUID().slice(0, 8)}`,
+        patientId: A.ids.patient as string,
+        doctorId: A.ids.doctor as string,
+        hospitalId: A.hospitalId,
+        medicines: [],
+      },
+    });
+    const dispense = (extra: object) =>
+      as(ph, 'post', `/api/v1/pharmacy/items/${id}/movements`)
+        .set(key())
+        .send({ kind: 'dispense', quantity: 2, ...extra });
+    expect((await dispense({})).status).toBe(400);
+    expect((await dispense({ prescriptionId: rx.id, witnessUserId: ph.userId })).status).toBe(400);
+    expect((await dispense({ prescriptionId: rx.id, witnessUserId: B.users.nurse.userId })).status).toBe(400);
+    const ok = await dispense({ prescriptionId: rx.id, witnessUserId: A.users.nurse.userId });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.movement).toMatchObject({
+      quantityDelta: -2,
+      balanceAfter: 18,
+      patientId: A.ids.patient,
+      prescriberDoctorId: A.ids.doctor,
+      dispensedBy: ph.userId,
+      witnessedBy: A.users.nurse.userId,
+    });
+  });
+
+  test('claims follow the state machine; rejection needs a reason; amounts bounded', async () => {
+    const billing = A.users.billing_staff;
+    const c = await as(billing, 'post', '/api/v1/claims')
+      .set(key())
+      .send({ tpaName: 'Synthetic TPA', policyNumber: 'POL-0001', claimAmountPaise: 100000 });
+    expect(c.status).toBe(201);
+    const t = (body: object) => as(billing, 'post', `/api/v1/claims/${c.body.data.id}/transition`).send(body);
+    expect((await t({ from: 'draft', to: 'approved' })).status).toBe(400);
+    expect((await t({ from: 'draft', to: 'submitted' })).status).toBe(200);
+    expect((await t({ from: 'draft', to: 'submitted' })).body.error.code).toBe('STATUS_CHANGED');
+    expect((await t({ from: 'submitted', to: 'in_review' })).status).toBe(200);
+    expect((await t({ from: 'in_review', to: 'rejected' })).status).toBe(400);
+    expect(
+      (
+        await t({
+          from: 'in_review',
+          to: 'partially_approved',
+          reason: 'Room rent capped',
+          approvedAmountPaise: 150000,
+        })
+      ).status,
+    ).toBe(400);
+    const part = await t({
+      from: 'in_review',
+      to: 'partially_approved',
+      reason: 'Room rent capped',
+      approvedAmountPaise: 80000,
+    });
+    expect(part.body.data).toMatchObject({ status: 'partially_approved', approvedAmountPaise: 80000 });
+    expect((await t({ from: 'partially_approved', to: 'settled' })).body.data.settledAt).toBeTruthy();
+    // Another hospital cannot touch it.
+    expect(
+      (
+        await as(B.users.billing_staff, 'post', `/api/v1/claims/${c.body.data.id}/transition`).send({
+          from: 'settled',
+          to: 'settled',
+        })
+      ).status,
+    ).toBe(404);
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

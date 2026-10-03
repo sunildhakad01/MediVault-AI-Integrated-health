@@ -440,17 +440,14 @@
     }
   },
   "MediVault-main/components/hospital/HospitalBilling.jsx": {
-    "jsx-a11y/label-has-associated-control": {
-      "count": 3
-    },
     "no-unused-vars": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/exhaustive-deps": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/immutability": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -693,7 +690,7 @@
   },
   "MediVault-main/pages/hospital/claims.js": {
     "react-hooks/set-state-in-effect": {
-      "count": 2
+      "count": 1
     }
   },
   "MediVault-main/pages/hospital/compliance.js": {
@@ -703,7 +700,7 @@
   },
   "MediVault-main/pages/hospital/pharmacy.js": {
     "react-hooks/set-state-in-effect": {
-      "count": 2
+      "count": 1
     }
   },
   "MediVault-main/pages/hospital/register.js": {

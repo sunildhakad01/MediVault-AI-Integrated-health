@@ -35,7 +35,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-29 | No idempotency keys | 5 | IN_PROGRESS | idempotency keys in the route builder (replay, 422 on reuse, one row under concurrency — `api-correctness.test.ts` › idempotency keys); applied to announcements, wards/beds, invoices, payments, prescriptions, staff; appointments, encounters, lab orders, uploads, consent next |
 | B-30 | Appointment double-booking | 2, 5 | IN_PROGRESS | partial unique index + 409 SLOT_TAKEN + free slots exclude bookings; contention test (k6) in Phase 5/13 |
 | B-31 | Bed admit/discharge race | 2, 5 | FIXED | admit/discharge lock the bed and write bed_admissions; 10 concurrent admits → one — `api-correctness.test.ts` › beds: contention and admission history |
-| B-32 | Pharmacy stock absolute write | 5 | OPEN | — |
+| B-32 | Pharmacy stock absolute write | 5 | FIXED | quantity changes only through append-only ledger movements applied atomically (never below zero); controlled dispensing records patient, prescriber, dispenser and a different-staff witness — `api-correctness.test.ts` › pharmacy stock ledger |
 | B-33 | Five indexes | 2 | FIXED | migration 9; reports/raw/phase2-explain.txt — 12 hot queries index-backed on 10k/100k load data |
 | B-34 | Rate limiting on 2/21 modules, in-process | 5 | IN_PROGRESS | Valkey-backed tiers + global default (`api-correctness.test.ts` › rate limiting); tiers assigned per module as they move |
 | B-35 | 3.1 % schema validation | 5 | IN_PROGRESS | strict zod on every v1 route (`api-correctness.test.ts` › strict validation); legacy routes remain until converted |

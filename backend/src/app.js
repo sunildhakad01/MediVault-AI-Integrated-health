@@ -29,6 +29,8 @@ const { prescriptionsRouter } = require('./modules/prescriptions/routes.ts');
 const { labRouter } = require('./modules/lab/routes.ts');
 const { recordsRouter } = require('./modules/records/routes.ts');
 const { consentsRouter } = require('./modules/consents/routes.ts');
+const { pharmacyRouter } = require('./modules/pharmacy/routes.ts');
+const { claimsRouter } = require('./modules/claims/routes.ts');
 const { assertEveryRoutePoliced, mount, policedHandler } = require('./platform/http/policy.ts');
 
 const app = express();
@@ -97,12 +99,13 @@ mount(app, '/api/v1/prescriptions', prescriptionsRouter);
 mount(app, '/api/v1/lab', labRouter);
 mount(app, '/api/v1/records', recordsRouter);
 mount(app, '/api/v1/consents', consentsRouter);
+mount(app, '/api/v1/pharmacy', pharmacyRouter);
+mount(app, '/api/v1/claims', claimsRouter);
 mount(app, '/api/contracts', contractRoutes);
 mount(app, '/api/admin', adminRoutes);
 mount(app, '/api/hospital', hospitalRoutes);
 mount(app, '/api/doctor', doctorRoutes);
 mount(app, '/api/patient', patientRoutes);
-mount(app, '/api', require('./routes/claimsPharmacy.routes'));
 
 // API contract (OpenAPI 3.1, generated from the registry) — never served in production.
 if (process.env.NODE_ENV !== 'production') {

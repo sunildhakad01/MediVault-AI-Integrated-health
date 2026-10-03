@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
 import {
   FiFileText,
@@ -59,16 +60,6 @@ const toView = (inv) => ({
 });
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-const CLAIM_STATUS_META = {
-  submitted:    { label: 'Submitted',    cls: 'bg-blue-100 text-blue-800'   },
-  under_review: { label: 'Under Review', cls: 'bg-yellow-100 text-yellow-800' },
-  approved:     { label: 'Approved',     cls: 'bg-green-100 text-green-800'  },
-  rejected:     { label: 'Rejected',     cls: 'bg-red-100 text-red-800'     },
-};
-
-
-const INSURERS = ['Star Health Insurance', 'HDFC ERGO Health', 'Bajaj Allianz Health', 'ICICI Lombard Health', 'New India Assurance', 'United India Insurance'];
 
 // ── Invoice Detail Modal ──────────────────────────────────────────────────────
 
@@ -447,164 +438,21 @@ function RecordPaymentModal({ invoice, onClose, onRecorded }) {
 
 // ── Insurance Claims Tab ──────────────────────────────────────────────────────
 
-function InsuranceClaimsTab({ hospitalId }) {
-  const [claims, setClaims]           = useState([]);
-  const [loading, setLoading]         = useState(true);
-  const [showModal, setShowModal]     = useState(false);
-  const [saving, setSaving]           = useState(false);
-  const [form, setForm] = useState({ invoiceId: '', insurer: '', claimAmount: '', attachment: null });
-
-  useEffect(() => { fetchClaims(); }, []);
-
-  const fetchClaims = async () => {
-    setLoading(true);
-    try {
-      const { data } = await apiClient.get('/invoices/claims', { params: { hospitalId } });
-      setClaims(data.data ?? data);
-    } catch (err) {
-      setClaims([]);
-      toast.error(errorMessage(err) || 'Could not load claims.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSubmitClaim = async (e) => {
-    e.preventDefault();
-    if (!form.invoiceId || !form.insurer || !form.claimAmount) {
-      toast.error('Fill all required fields.');
-      return;
-    }
-    setSaving(true);
-    try {
-      const fd = new FormData();
-      fd.append('hospitalId', hospitalId);
-      fd.append('invoiceId', form.invoiceId);
-      fd.append('insurer', form.insurer);
-      fd.append('claimAmount', form.claimAmount);
-      if (form.attachment) fd.append('attachment', form.attachment);
-      await apiClient.post('/invoices/claims', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-      toast.success('Insurance claim submitted.');
-      setShowModal(false);
-      fetchClaims();
-    } catch (err) {
-      toast.error(errorMessage(err) || 'Claim was not submitted.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
+function InsuranceClaimsTab() {
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <p className="text-sm text-gray-600">{claims.length} claim(s) on record</p>
-        <Button onClick={() => setShowModal(true)}>
-          <FiPlus className="mr-1.5 h-4 w-4" /> New Claim
-        </Button>
-      </div>
-
-      <Card padding="none">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-100">
-            <thead className="bg-teal-50">
-              <tr>
-                {['Claim ID', 'Patient', 'Invoice', 'Amount (₹)', 'Insurer', 'Status'].map((h) => (
-                  <th key={h} className="px-5 py-3.5 text-left text-xs font-semibold text-teal-700 uppercase tracking-wide">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {loading ? (
-                <tr><td colSpan={6} className="px-5 py-10 text-center text-gray-400">Loading claims…</td></tr>
-              ) : claims.length === 0 ? (
-                <tr><td colSpan={6} className="px-5 py-10 text-center text-gray-400">No claims found.</td></tr>
-              ) : claims.map((c) => {
-                const sm = CLAIM_STATUS_META[c.status] ?? CLAIM_STATUS_META.submitted;
-                return (
-                  <tr key={c.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-5 py-3.5 text-sm font-mono text-gray-700">{c.id}</td>
-                    <td className="px-5 py-3.5 text-sm font-medium text-gray-900">{c.patientName}</td>
-                    <td className="px-5 py-3.5 text-sm text-gray-600">{c.invoiceId}</td>
-                    <td className="px-5 py-3.5 text-sm text-gray-900">{fmtINR(c.amount)}</td>
-                    <td className="px-5 py-3.5 text-sm text-gray-700">{c.insurer}</td>
-                    <td className="px-5 py-3.5">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${sm.cls}`}>
-                        {sm.label}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      {/* New Claim Modal */}
-      <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Submit Insurance Claim" size="medium">
-        <form onSubmit={handleSubmitClaim} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Invoice ID <span className="text-red-500">*</span></label>
-            <select
-              value={form.invoiceId}
-              onChange={(e) => setForm((p) => ({ ...p, invoiceId: e.target.value }))}
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
-              required
-            >
-              <option value="">Select invoice…</option>
-              {/* Invoice lookup is wired to the API in Phase 5 (B-41). */}
-              <option value="" disabled>Invoice list not connected yet</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Insurer <span className="text-red-500">*</span></label>
-            <select
-              value={form.insurer}
-              onChange={(e) => setForm((p) => ({ ...p, insurer: e.target.value }))}
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
-              required
-            >
-              <option value="">Select insurer…</option>
-              {INSURERS.map((ins) => <option key={ins} value={ins}>{ins}</option>)}
-            </select>
-          </div>
-          <Input
-            label="Claim Amount (₹)"
-            type="number"
-            required
-            min="1"
-            placeholder="e.g. 15000"
-            value={form.claimAmount}
-            onChange={(e) => setForm((p) => ({ ...p, claimAmount: e.target.value }))}
-          />
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-gray-700">Attachment (PDF/Image)</label>
-            <label className="flex items-center gap-2 px-4 py-2.5 border border-gray-300 rounded-xl text-sm text-gray-700 hover:border-teal-400 hover:text-teal-700 cursor-pointer transition-colors w-fit">
-              <FiFileText className="h-4 w-4" />
-              {form.attachment ? form.attachment.name : 'Choose file'}
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                className="hidden"
-                onChange={(e) => setForm((p) => ({ ...p, attachment: e.target.files?.[0] ?? null }))}
-              />
-            </label>
-          </div>
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="secondary" type="button" onClick={() => setShowModal(false)}>Cancel</Button>
-            <Button type="submit" loading={saving}>
-              <MdOutlineHealthAndSafety className="mr-1.5 h-4 w-4" /> Submit Claim
-            </Button>
-          </div>
-        </form>
-      </Modal>
-    </div>
+    <Card className="py-10 text-center space-y-3">
+      <MdOutlineHealthAndSafety className="h-10 w-10 mx-auto text-teal-500" />
+      <p className="text-gray-700 font-medium">Insurance / TPA claims have their own screen.</p>
+      <Link href="/hospital/claims" className="inline-block px-4 py-2 bg-teal-600 text-white rounded-xl text-sm font-medium">
+        Open claims
+      </Link>
+    </Card>
   );
 }
 
 // ── Invoice List Tab ──────────────────────────────────────────────────────────
 
-function InvoiceListTab({ hospitalId, gstin }) {
+function InvoiceListTab() {
   const [invoices, setInvoices]         = useState([]);
   const [loading, setLoading]           = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -893,8 +741,8 @@ export default function HospitalBilling() {
           ))}
         </div>
 
-        {activeTab === 'invoices' && <InvoiceListTab hospitalId={hospitalId} gstin={gstin} />}
-        {activeTab === 'claims'   && <InsuranceClaimsTab hospitalId={hospitalId} />}
+        {activeTab === 'invoices' && <InvoiceListTab />}
+        {activeTab === 'claims'   && <InsuranceClaimsTab />}
         {activeTab === 'revenue'  && <RevenueTab hospitalId={hospitalId} />}
       </div>
     </div>
