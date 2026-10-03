@@ -13,7 +13,7 @@ import {
   FiShield,
 } from "react-icons/fi";
 import { MdBloodtype, MdEmergency, MdHealthAndSafety } from "react-icons/md";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -359,7 +359,7 @@ function RegisterForm({ onRegistered }) {
       toast.success("Profile created successfully!");
       onRegistered(res.data);
     } catch (err) {
-      toast.error(err?.response?.data?.error || err?.response?.data?.message || "Registration failed");
+      toast.error(errorMessage(err) || "Registration failed");
     } finally {
       setSubmitting(false);
     }
@@ -614,7 +614,7 @@ const PatientProfile = () => {
       setDraft(null);
       toast.success("Saved successfully!");
     } catch (err) {
-      toast.error(err?.response?.data?.message || err?.response?.data?.error || "Failed to save");
+      toast.error(err?.response?.data?.message || errorMessage(err) || "Failed to save");
     } finally {
       setSectionSaving(false);
     }
@@ -923,7 +923,7 @@ function AbhaHealthCard() {
       setLinkedAbha(data.data.abhaId);
       toast.success("ABHA ID linked — ABDM verification completes in Phase 2");
     } catch (err) {
-      toast.error(err.response?.data?.error || "ABHA linkage failed");
+      toast.error(errorMessage(err) || "ABHA linkage failed");
     } finally {
       setLinking(false);
     }
@@ -944,7 +944,7 @@ function AbhaHealthCard() {
       });
       toast.success("Health information saved — doctors will see these as clinical flags");
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to save health info");
+      toast.error(errorMessage(err) || "Failed to save health info");
     } finally {
       setSaving(false);
     }

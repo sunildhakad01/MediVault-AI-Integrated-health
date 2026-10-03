@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import Head from "next/head";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiFileText, FiPlus } from "react-icons/fi";
 import { useAuth } from "../../context/AuthContext";
@@ -30,7 +30,7 @@ export default function HospitalClaimsPage() {
       const { data } = await apiClient.get(`/claims/${hid}`);
       setClaims(data.data || []);
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to load claims");
+      toast.error(errorMessage(err) || "Failed to load claims");
     } finally {
       setLoading(false);
     }
@@ -50,7 +50,7 @@ export default function HospitalClaimsPage() {
       setShowForm(false);
       await load(hospitalId);
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to create claim");
+      toast.error(errorMessage(err) || "Failed to create claim");
     } finally {
       setSaving(false);
     }
@@ -62,7 +62,7 @@ export default function HospitalClaimsPage() {
       await load(hospitalId);
       toast.success(`Claim ${status.replace(/_/g, " ")}`);
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to update claim");
+      toast.error(errorMessage(err) || "Failed to update claim");
     }
   };
 

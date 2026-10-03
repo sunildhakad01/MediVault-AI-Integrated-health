@@ -9,8 +9,6 @@ import {
   FiX,
   FiCheck,
   FiSettings,
-  FiMail,
-  FiDollarSign,
   FiClock,
 } from "react-icons/fi";
 import {
@@ -18,7 +16,6 @@ import {
   MdHealthAndSafety,
   MdSecurity,
   MdMedicalServices,
-  MdNotifications,
 } from "react-icons/md";
 import {
   FaShieldAlt,
@@ -27,7 +24,7 @@ import {
 
 import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 
 // ─── Tab definitions ──────────────────────────────────────────────────────────
@@ -36,7 +33,6 @@ const TABS = [
   { id: "specializations", label: "Specializations", icon: MdMedicalServices },
   { id: "insurance", label: "Insurance Providers", icon: FaShieldAlt },
   { id: "slots", label: "Slot Config", icon: FiSettings },
-  { id: "templates", label: "Notification Templates", icon: MdNotifications },
 ];
 
 // ─── Inline editable row ──────────────────────────────────────────────────────
@@ -49,6 +45,7 @@ const EditableRow = ({ item, fields, onSave, onDelete, saving }) => {
     return initial;
   });
   const [deleting, setDeleting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const handleSave = async () => {
     await onSave(item.id, form);
@@ -56,10 +53,10 @@ const EditableRow = ({ item, fields, onSave, onDelete, saving }) => {
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`Delete "${item[fields[0].key]}"?`)) return;
     setDeleting(true);
     await onDelete(item.id);
     setDeleting(false);
+    setConfirming(false);
   };
 
   if (editing) {
@@ -121,17 +118,34 @@ const EditableRow = ({ item, fields, onSave, onDelete, saving }) => {
             <FiEdit2 className="h-3.5 w-3.5 mr-1" />
             Edit
           </Button>
-          <Button
-            variant="outline"
-            size="small"
-            onClick={handleDelete}
-            loading={deleting}
-            disabled={deleting}
-            className="border-red-300 text-red-600 hover:bg-red-50"
-          >
-            <FiTrash2 className="h-3.5 w-3.5 mr-1" />
-            Delete
-          </Button>
+          {confirming ? (
+            <>
+              <span className="text-xs text-gray-600">Deactivate?</span>
+              <Button
+                variant="outline"
+                size="small"
+                onClick={handleDelete}
+                loading={deleting}
+                disabled={deleting}
+                className="border-red-400 text-red-700 hover:bg-red-50"
+              >
+                Yes, deactivate
+              </Button>
+              <Button variant="outline" size="small" onClick={() => setConfirming(false)} disabled={deleting} className="border-gray-300">
+                Cancel
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="outline"
+              size="small"
+              onClick={() => setConfirming(true)}
+              className="border-red-300 text-red-600 hover:bg-red-50"
+            >
+              <FiTrash2 className="h-3.5 w-3.5 mr-1" />
+              Deactivate
+            </Button>
+          )}
         </div>
       </td>
     </tr>
@@ -310,9 +324,8 @@ const SpecializationsTab = () => {
   const fetch = useCallback(async () => {
     try {
       setLoading(true);
-      const { data } = await apiClient.get("/config/specializations");
-      const list = data?.specializations || data?.data || data || [];
-      setItems(Array.isArray(list) ? list : []);
+      const { data } = await apiClient.get("/v1/config/specializations");
+      setItems(data.data);
     } catch (err) {
       console.error(err);
       toast.error("Failed to load specializations.");
@@ -325,34 +338,33 @@ const SpecializationsTab = () => {
 
   const handleAdd = async (form) => {
     try {
-      const { data } = await apiClient.post("/config/specializations", form);
-      const newItem = data?.specialization || data?.data || { ...form, id: Date.now() };
-      setItems((prev) => [...prev, newItem]);
+      const { data } = await apiClient.post("/v1/config/specializations", { name: form.name });
+      setItems((prev) => [...prev, data.data]);
       toast.success("Specialization added.");
       return true;
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to add specialization.");
+      toast.error(errorMessage(err) || "Failed to add specialization.");
       return false;
     }
   };
 
   const handleSave = async (id, form) => {
     try {
-      await apiClient.put(`/config/specializations/${id}`, form);
-      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...form } : i)));
+      const { data } = await apiClient.put(`/v1/config/specializations/${id}`, { name: form.name });
+      setItems((prev) => prev.map((i) => (i.id === id ? data.data : i)));
       toast.success("Specialization updated.");
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to update specialization.");
+      toast.error(errorMessage(err) || "Failed to update specialization.");
     }
   };
 
   const handleDelete = async (id) => {
     try {
-      await apiClient.delete(`/config/specializations/${id}`);
+      await apiClient.delete(`/v1/config/specializations/${id}`);
       setItems((prev) => prev.filter((i) => i.id !== id));
-      toast.success("Specialization deleted.");
+      toast.success("Specialization deactivated.");
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to delete specialization.");
+      toast.error(errorMessage(err) || "Failed to deactivate specialization.");
     }
   };
 
@@ -376,6 +388,8 @@ const SpecializationsTab = () => {
 
 // ─── Tab: Insurance Providers ─────────────────────────────────────────────────
 
+const providerBody = (form) => ({ name: form.name, contactEmail: form.contactEmail?.trim() || null });
+
 const InsuranceTab = () => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -383,9 +397,8 @@ const InsuranceTab = () => {
   const fetch = useCallback(async () => {
     try {
       setLoading(true);
-      const { data } = await apiClient.get("/config/insurance-providers");
-      const list = data?.providers || data?.data || data || [];
-      setItems(Array.isArray(list) ? list : []);
+      const { data } = await apiClient.get("/v1/config/insurance-providers");
+      setItems(data.data);
     } catch (err) {
       console.error(err);
       toast.error("Failed to load insurance providers.");
@@ -398,41 +411,39 @@ const InsuranceTab = () => {
 
   const handleAdd = async (form) => {
     try {
-      const { data } = await apiClient.post("/config/insurance-providers", form);
-      const newItem = data?.provider || data?.data || { ...form, id: Date.now() };
-      setItems((prev) => [...prev, newItem]);
+      const { data } = await apiClient.post("/v1/config/insurance-providers", providerBody(form));
+      setItems((prev) => [...prev, data.data]);
       toast.success("Insurance provider added.");
       return true;
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to add provider.");
+      toast.error(errorMessage(err) || "Failed to add provider.");
       return false;
     }
   };
 
   const handleSave = async (id, form) => {
     try {
-      await apiClient.put(`/config/insurance-providers/${id}`, form);
-      setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...form } : i)));
+      const { data } = await apiClient.put(`/v1/config/insurance-providers/${id}`, providerBody(form));
+      setItems((prev) => prev.map((i) => (i.id === id ? data.data : i)));
       toast.success("Insurance provider updated.");
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to update provider.");
+      toast.error(errorMessage(err) || "Failed to update provider.");
     }
   };
 
   const handleDelete = async (id) => {
     try {
-      await apiClient.delete(`/config/insurance-providers/${id}`);
+      await apiClient.delete(`/v1/config/insurance-providers/${id}`);
       setItems((prev) => prev.filter((i) => i.id !== id));
-      toast.success("Insurance provider deleted.");
+      toast.success("Insurance provider deactivated.");
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to delete provider.");
+      toast.error(errorMessage(err) || "Failed to delete provider.");
     }
   };
 
   const fields = [
     { key: "name", label: "Provider Name", placeholder: "e.g. Star Health", required: true },
-    { key: "contact", label: "Contact", placeholder: "+91 XXXXX XXXXX" },
-    { key: "email", label: "Email", placeholder: "support@provider.com", type: "email" },
+    { key: "contactEmail", label: "Contact email", placeholder: "support@provider.com", type: "email" },
   ];
 
   return (
@@ -453,29 +464,17 @@ const InsuranceTab = () => {
 
 const SlotConfigTab = () => {
   const [slotDuration, setSlotDuration] = useState("30");
-  const [platformFee, setPlatformFee] = useState("");
   const [loading, setLoading] = useState(true);
   const [savingSlot, setSavingSlot] = useState(false);
-  const [savingFee, setSavingFee] = useState(false);
 
   useEffect(() => {
     const fetchConfigs = async () => {
       try {
         setLoading(true);
-        const [slotRes, feeRes] = await Promise.allSettled([
-          apiClient.get("/config/system?key=slot_duration"),
-          apiClient.get("/config/system?key=platform_fee"),
-        ]);
-        if (slotRes.status === "fulfilled") {
-          const val = slotRes.value.data?.value ?? slotRes.value.data?.data?.value;
-          if (val) setSlotDuration(String(val));
-        }
-        if (feeRes.status === "fulfilled") {
-          const val = feeRes.value.data?.value ?? feeRes.value.data?.data?.value;
-          if (val !== undefined) setPlatformFee(String(val));
-        }
+        const { data } = await apiClient.get("/v1/config/system");
+        if (data.data.default_slot_duration) setSlotDuration(String(data.data.default_slot_duration));
       } catch (err) {
-        console.error(err);
+        toast.error(errorMessage(err) || "Failed to load settings.");
       } finally {
         setLoading(false);
       }
@@ -486,29 +485,12 @@ const SlotConfigTab = () => {
   const handleSaveSlot = async () => {
     try {
       setSavingSlot(true);
-      await apiClient.put("/config/system?key=slot_duration", { value: slotDuration });
+      await apiClient.put("/v1/config/system/default_slot_duration", { value: Number(slotDuration) });
       toast.success("Slot duration updated.");
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to update slot duration.");
+      toast.error(errorMessage(err) || "Failed to update slot duration.");
     } finally {
       setSavingSlot(false);
-    }
-  };
-
-  const handleSaveFee = async () => {
-    const fee = parseFloat(platformFee);
-    if (isNaN(fee) || fee < 0) {
-      toast.error("Enter a valid fee amount.");
-      return;
-    }
-    try {
-      setSavingFee(true);
-      await apiClient.put("/config/system?key=platform_fee", { value: fee });
-      toast.success("Platform fee updated.");
-    } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to update platform fee.");
-    } finally {
-      setSavingFee(false);
     }
   };
 
@@ -577,204 +559,6 @@ const SlotConfigTab = () => {
           </div>
         </div>
       </Card>
-
-      {/* Platform Fee */}
-      <Card className="bg-white border-2 border-gray-100 shadow-xl overflow-hidden" padding="none">
-        <div className="p-6 border-b border-gray-100 bg-gradient-to-r from-purple-50 to-indigo-50 flex items-center space-x-3">
-          <div className="p-3 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-xl shadow-lg">
-            <FiDollarSign className="h-5 w-5 text-white" />
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-gray-900">Platform Fee</h3>
-            <p className="text-xs text-gray-500">Fee charged per appointment (₹ INR)</p>
-          </div>
-        </div>
-        <div className="p-6">
-          <div className="max-w-xs mb-6">
-            <label className="block text-sm font-bold text-gray-700 mb-2">
-              Platform Fee (₹)
-            </label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 font-bold text-base">₹</span>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={platformFee}
-                onChange={(e) => setPlatformFee(e.target.value)}
-                placeholder="e.g. 50"
-                className="w-full pl-9 pr-4 py-2.5 border-2 border-gray-300 rounded-xl shadow-sm text-gray-900
-                  focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-colors"
-              />
-            </div>
-            {platformFee && !isNaN(parseFloat(platformFee)) && (
-              <p className="text-xs text-gray-500 mt-1">
-                Patients will be charged ₹{parseFloat(platformFee).toFixed(2)} per booking.
-              </p>
-            )}
-          </div>
-          <div className="flex justify-end">
-            <Button
-              onClick={handleSaveFee}
-              loading={savingFee}
-              disabled={savingFee}
-              className="bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 hover:to-indigo-600 shadow-md"
-            >
-              <FiSave className="h-4 w-4 mr-2" />
-              Save Platform Fee
-            </Button>
-          </div>
-        </div>
-      </Card>
-    </div>
-  );
-};
-
-// ─── Tab: Notification Templates ──────────────────────────────────────────────
-
-const TemplatesTab = () => {
-  const [templates, setTemplates] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [editingId, setEditingId] = useState(null);
-  const [editBody, setEditBody] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    const fetchTemplates = async () => {
-      try {
-        setLoading(true);
-        const { data } = await apiClient.get("/config/templates");
-        const list = data?.templates || data?.data || data || [];
-        setTemplates(Array.isArray(list) ? list : []);
-      } catch (err) {
-        // Endpoint may not exist yet — show placeholder
-        setTemplates([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchTemplates();
-  }, []);
-
-  const handleEdit = (tpl) => {
-    setEditingId(tpl.id);
-    setEditBody(tpl.body || tpl.content || "");
-  };
-
-  const handleSave = async (id) => {
-    try {
-      setSaving(true);
-      await apiClient.put(`/config/templates/${id}`, { body: editBody });
-      setTemplates((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, body: editBody, content: editBody } : t))
-      );
-      toast.success("Template updated.");
-      setEditingId(null);
-    } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to update template.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <LoadingSpinner size="medium" />
-        <span className="ml-3 text-gray-500">Loading templates...</span>
-      </div>
-    );
-  }
-
-  if (templates.length === 0) {
-    return (
-      <Card className="bg-white border-2 border-gray-100 shadow-xl" padding="none">
-        <div className="p-6 border-b border-gray-100 bg-gradient-to-r from-indigo-50 to-purple-50 flex items-center space-x-3">
-          <div className="p-3 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-xl shadow-lg">
-            <MdNotifications className="h-5 w-5 text-white" />
-          </div>
-          <h3 className="text-lg font-bold text-gray-900">Notification Templates</h3>
-        </div>
-        <div className="text-center py-16">
-          <div className="p-6 bg-gradient-to-r from-indigo-100 to-purple-100 rounded-full w-fit mx-auto mb-4">
-            <MdNotifications className="h-10 w-10 text-indigo-400" />
-          </div>
-          <p className="text-lg font-bold text-gray-700 mb-2">No Templates Configured</p>
-          <p className="text-gray-500 text-sm max-w-sm mx-auto">
-            Notification templates will appear here once configured via the{" "}
-            <code className="bg-gray-100 px-1 rounded text-xs">/config/templates</code> API endpoint.
-          </p>
-        </div>
-      </Card>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {templates.map((tpl) => (
-        <Card key={tpl.id} className="bg-white border-2 border-gray-100 shadow-lg" padding="none">
-          <div className="p-5 border-b border-gray-100 bg-gradient-to-r from-indigo-50 to-purple-50 flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center space-x-3">
-              <div className="p-2.5 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-xl shadow-md">
-                <FiMail className="h-4 w-4 text-white" />
-              </div>
-              <div>
-                <h4 className="font-bold text-gray-900">{tpl.name || tpl.type || `Template #${tpl.id}`}</h4>
-                {tpl.event && (
-                  <p className="text-xs text-gray-500">Event: {tpl.event}</p>
-                )}
-              </div>
-            </div>
-            {editingId !== tpl.id ? (
-              <Button
-                variant="outline"
-                size="small"
-                onClick={() => handleEdit(tpl)}
-                className="border-indigo-300 text-indigo-700 hover:bg-indigo-50"
-              >
-                <FiEdit2 className="h-3.5 w-3.5 mr-1" />
-                Edit
-              </Button>
-            ) : (
-              <div className="flex space-x-2">
-                <Button
-                  size="small"
-                  onClick={() => handleSave(tpl.id)}
-                  loading={saving}
-                  disabled={saving}
-                  className="bg-gradient-to-r from-emerald-500 to-green-500 shadow-sm"
-                >
-                  <FiSave className="h-3.5 w-3.5 mr-1" />
-                  Save
-                </Button>
-                <Button
-                  variant="outline"
-                  size="small"
-                  onClick={() => setEditingId(null)}
-                  disabled={saving}
-                  className="border-gray-300"
-                >
-                  <FiX className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            )}
-          </div>
-          <div className="p-5">
-            {editingId === tpl.id ? (
-              <textarea
-                rows={5}
-                value={editBody}
-                onChange={(e) => setEditBody(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-indigo-300 rounded-xl text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 resize-y"
-              />
-            ) : (
-              <pre className="text-sm text-gray-700 bg-gray-50 rounded-xl p-4 whitespace-pre-wrap border border-gray-100 font-mono leading-relaxed">
-                {tpl.body || tpl.content || "(empty template)"}
-              </pre>
-            )}
-          </div>
-        </Card>
-      ))}
     </div>
   );
 };
@@ -793,8 +577,6 @@ const AdminConfig = () => {
         return <InsuranceTab />;
       case "slots":
         return <SlotConfigTab />;
-      case "templates":
-        return <TemplatesTab />;
       default:
         return null;
     }

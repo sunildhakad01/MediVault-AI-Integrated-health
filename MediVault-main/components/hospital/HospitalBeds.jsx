@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { FiPlus, FiX, FiRefreshCw, FiUser } from 'react-icons/fi';
 import { MdHotelClass, MdLocalHospital } from 'react-icons/md';
-import apiClient from '../../utils/api';
+import apiClient, { errorMessage } from '../../utils/api';
 import { useAuth } from "../../context/AuthContext";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ function AddWardModal({ hospitalId, onClose, onSaved }) {
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to create ward');
+      toast.error(errorMessage(err) || 'Failed to create ward');
     } finally { setSaving(false); }
   };
 
@@ -103,7 +103,7 @@ function AdmitModal({ bed, hospitalId, doctors, onClose, onSaved }) {
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Admission failed');
+      toast.error(errorMessage(err) || 'Admission failed');
     } finally { setSaving(false); }
   };
 
@@ -180,7 +180,7 @@ function DischargeModal({ bed, hospitalId, onClose, onSaved }) {
       onSaved();
       onClose();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Discharge failed');
+      toast.error(errorMessage(err) || 'Discharge failed');
     } finally { setSaving(false); }
   };
 

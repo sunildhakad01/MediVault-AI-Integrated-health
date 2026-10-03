@@ -58,8 +58,7 @@ for (const file of DESCRIPTIVE) {
 
 // 5. Generated files are current (the header line carries the SHA and is ignored).
 const body = (s) => s.split('\n').slice(1).join('\n');
-for (const [name, gen] of Object.entries(GENERATORS)) {
-  const file = `docs/generated/${name}`;
+for (const [file, gen] of Object.entries(GENERATORS)) {
   if (!existsSync(join(root, file))) {
     problems.push(`${file}: missing — run npm run docs:gen`);
     continue;

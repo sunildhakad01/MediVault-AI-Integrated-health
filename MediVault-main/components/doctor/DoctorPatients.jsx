@@ -23,7 +23,7 @@ import {
   MdBiotech,
 } from "react-icons/md";
 import toast from "react-hot-toast";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import { formatDateDMY } from "../../utils/helpers";
 
@@ -86,7 +86,7 @@ const ClinicalSummaryPanel = ({ patientId }) => {
       const needsConsent = err.response?.data?.code === "CONSENT_REQUIRED";
       setState({
         loading: false, data: null, needsConsent,
-        error: needsConsent ? null : (err.response?.data?.error || "Failed to load summary"),
+        error: needsConsent ? null : (errorMessage(err) || "Failed to load summary"),
       });
     }
   };

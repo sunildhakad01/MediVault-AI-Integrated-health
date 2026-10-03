@@ -29,7 +29,7 @@ import {
 import LoadingSpinner from "../common/LoadingSpinner";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -45,7 +45,7 @@ const apiFetch = async (path, options = {}) => {
     return res.data;
   } catch (err) {
     const status = err.response?.status;
-    throw Object.assign(new Error(err.response?.data?.error || `Request failed: ${status}`), { status });
+    throw Object.assign(new Error(errorMessage(err) || `Request failed: ${status}`), { status });
   }
 };
 

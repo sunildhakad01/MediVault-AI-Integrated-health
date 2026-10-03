@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiUpload, FiFile, FiShield, FiCheckCircle, FiExternalLink } from "react-icons/fi";
 import LoadingSpinner from "../common/LoadingSpinner";
@@ -33,7 +33,7 @@ export default function PatientRecordsVault() {
       const { data } = await apiClient.get("/records");
       setRecords(data.data || []);
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to load your vault");
+      toast.error(errorMessage(err) || "Failed to load your vault");
     } finally {
       setLoading(false);
     }
@@ -60,7 +60,7 @@ export default function PatientRecordsVault() {
       if (fileRef.current) fileRef.current.value = "";
       await load();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Upload failed");
+      toast.error(errorMessage(err) || "Upload failed");
     } finally {
       setUploading(false);
     }
@@ -73,7 +73,7 @@ export default function PatientRecordsVault() {
       if (data.data?.intact) toast.success("Integrity verified — document untampered ✅");
       else toast.error("HASH MISMATCH — document may have been altered!");
     } catch (err) {
-      toast.error(err.response?.data?.error || "Verification failed");
+      toast.error(errorMessage(err) || "Verification failed");
     } finally {
       setVerifyingId(null);
     }

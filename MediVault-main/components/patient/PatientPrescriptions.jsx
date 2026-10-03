@@ -4,7 +4,7 @@ import {
   FiAlertCircle, FiDownload,
 } from "react-icons/fi";
 import { MdMedicalServices, MdVerifiedUser } from "react-icons/md";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
 
@@ -105,7 +105,7 @@ const PrescriptionCard = ({ rx }) => {
       URL.revokeObjectURL(url);
       toast.success("PDF downloaded.");
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to download PDF.");
+      toast.error(errorMessage(err) || "Failed to download PDF.");
     } finally {
       setPdfLoading(false);
     }
@@ -253,7 +253,7 @@ const PatientPrescriptions = () => {
         );
         setPrescriptions(sorted);
       } catch (err) {
-        const msg = err.response?.data?.error || err.response?.data?.message || err.message || "Failed to load prescriptions";
+        const msg = errorMessage(err) || err.message || "Failed to load prescriptions";
         setError(msg);
         toast.error(msg);
       } finally {

@@ -42,7 +42,7 @@ import {
 import { Card, Badge, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { useRouter } from "next/router";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 
@@ -132,7 +132,7 @@ const AdminDashboard = () => {
       setHospitals((prev) => prev.map((h) => h.id === hospitalId ? { ...h, status: newStatus } : h));
       toast.success(action === 'approve' ? 'Hospital approved' : action === 'reject' ? 'Hospital rejected' : action === 'suspend' ? 'Hospital suspended' : 'Hospital reinstated');
     } catch (err) {
-      toast.error(err?.response?.data?.error || 'Action failed. Please try again.');
+      toast.error(errorMessage(err) || 'Action failed. Please try again.');
     } finally {
       setActionLoading(null);
     }

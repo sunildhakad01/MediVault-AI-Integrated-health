@@ -44,7 +44,7 @@ import {
   FiFileText,
   FiDroplet,
 } from 'react-icons/fi';
-import apiClient from '../../utils/api';
+import apiClient, { errorMessage } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import SecuritySettings from '../auth/SecuritySettings';
 import {
@@ -171,7 +171,7 @@ function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
       setShowSend(false);
       setSendForm({ title: '', body: '', channels: ['in_app'], audience: 'all' });
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to send notification');
+      toast.error(errorMessage(err) || 'Failed to send notification');
     } finally { setSending(false); }
   };
 
@@ -477,7 +477,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
         toast.success('Staff member added');
         setStaffForm({ fullName: '', role: 'receptionist', phone: '+91', email: '', department: '', shiftStart: '09:00', shiftEnd: '17:00' });
       })
-      .catch(err => toast.error(err.response?.data?.error || 'Failed to add staff'))
+      .catch(err => toast.error(errorMessage(err) || 'Failed to add staff'))
       .finally(() => setStaffSaving(false));
   };
 
@@ -591,7 +591,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       toast.success(`Dr. ${doctorName} approved`);
       fetchDoctors();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to approve doctor');
+      toast.error(errorMessage(err) || 'Failed to approve doctor');
     }
   };
 
@@ -610,7 +610,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       setRejectReason('');
       fetchDoctors();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to reject doctor');
+      toast.error(errorMessage(err) || 'Failed to reject doctor');
     } finally {
       setRejectSaving(false);
     }
@@ -642,7 +642,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       setRegDoctorForm({ fullName: '', email: '', phone: '+91', gender: 'Male', dateOfBirth: '', joiningDate: '', medicalCouncilRegNo: '', medicalCouncil: '', degree: 'MBBS', specialization: '', experienceYears: '', consultationFee: '', languagesSpoken: [], bio: '', department: '', designation: 'Consultant', _deptOther: '' });
       fetchDoctors();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Registration failed');
+      toast.error(errorMessage(err) || 'Registration failed');
     } finally {
       setRegDoctorSaving(false);
     }
@@ -665,7 +665,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       // Refresh invites list
       apiClient.get(`/hospital/${hospitalId}/invites`).then(r => setInvites(r.data?.data || [])).catch(() => {});
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to send invitation');
+      toast.error(errorMessage(err) || 'Failed to send invitation');
     } finally {
       setInviteSaving(false);
     }
@@ -688,7 +688,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       await apiClient.post(`/hospital/${hospitalId}/invites/${inviteId}/resend`);
       toast.success('Invite resent');
       apiClient.get(`/hospital/${hospitalId}/invites`).then(r => setInvites(r.data?.data || [])).catch(() => {});
-    } catch (err) { toast.error(err.response?.data?.error || 'Failed to resend invite'); }
+    } catch (err) { toast.error(errorMessage(err) || 'Failed to resend invite'); }
   };
 
   const handleToggleDoctorStatus = async (doctorId, currentStatus) => {
@@ -699,7 +699,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       await apiClient.put(`/hospital/${hospitalId}/doctors/${doctorId}/status`, { isActive: goingActive });
       toast.success(`Doctor ${goingActive ? 'activated' : 'deactivated'}`);
       fetchDoctors();
-    } catch (err) { toast.error(err.response?.data?.error || 'Failed to update status'); }
+    } catch (err) { toast.error(errorMessage(err) || 'Failed to update status'); }
   };
 
   // ── Department handlers ──
@@ -737,7 +737,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       setDeptForm({ name: '', description: '', headDoctorId: '', dailyCapacity: 20, defaultSlotMinutes: 20 });
       fetchDepartments();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to save department');
+      toast.error(errorMessage(err) || 'Failed to save department');
     } finally {
       setDeptSaving(false);
     }
@@ -751,7 +751,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       toast.success('Department removed');
       fetchDepartments();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to remove department');
+      toast.error(errorMessage(err) || 'Failed to remove department');
     }
   };
 
@@ -768,7 +768,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       apiClient.get(`/hospital/${hospitalId}/appointments`, { params })
         .then(res => setAppointments(res.data?.data || []));
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to update status');
+      toast.error(errorMessage(err) || 'Failed to update status');
     } finally { setApptStatusChanging(null); }
   };
 
@@ -799,7 +799,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       apiClient.get(`/hospital/${hospitalId}/appointments`, { params })
         .then(res => setAppointments(res.data?.data || []));
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to create appointment');
+      toast.error(errorMessage(err) || 'Failed to create appointment');
     } finally {
       setWalkInSaving(false);
     }

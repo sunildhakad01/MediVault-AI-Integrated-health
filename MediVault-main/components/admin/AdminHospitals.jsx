@@ -31,7 +31,7 @@ import {
 
 import { Card, Button, Badge, Input, Select } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { formatDateDMY } from "../../utils/helpers";
 import toast from "react-hot-toast";
 
@@ -540,7 +540,7 @@ const AdminHospitals = () => {
       setDetailModalOpen(false);
     } catch (err) {
       console.error("Approve error:", err);
-      toast.error(err?.response?.data?.error || "Failed to approve hospital.");
+      toast.error(errorMessage(err) || "Failed to approve hospital.");
     } finally {
       setActionLoading(false);
     }
@@ -564,7 +564,7 @@ const AdminHospitals = () => {
       setDetailModalOpen(false);
     } catch (err) {
       console.error("Reject error:", err);
-      toast.error(err?.response?.data?.error || "Failed to reject hospital.");
+      toast.error(errorMessage(err) || "Failed to reject hospital.");
     } finally {
       setActionLoading(false);
     }
@@ -588,7 +588,7 @@ const AdminHospitals = () => {
       setDetailModalOpen(false);
     } catch (err) {
       console.error("Suspend error:", err);
-      toast.error(err?.response?.data?.error || "Failed to suspend hospital.");
+      toast.error(errorMessage(err) || "Failed to suspend hospital.");
     } finally {
       setActionLoading(false);
     }
@@ -607,7 +607,7 @@ const AdminHospitals = () => {
       setDetailModalOpen(false);
     } catch (err) {
       console.error("Reinstate error:", err);
-      toast.error(err?.response?.data?.error || "Failed to reinstate hospital.");
+      toast.error(errorMessage(err) || "Failed to reinstate hospital.");
     } finally {
       setActionLoading(false);
     }

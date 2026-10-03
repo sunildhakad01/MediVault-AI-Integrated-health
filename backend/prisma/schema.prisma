@@ -169,6 +169,8 @@ model Hospital {
   ratings                Rating[]
   userInvites            UserInvite[]
   wards                  Ward[]
+  labTests               LabTest[]
+  stockMovements         PharmacyStockMovement[]
 
   @@map("hospitals")
 }
@@ -246,34 +248,34 @@ model Doctor {
 }
 
 model Patient {
-  id                  String               @id @default(cuid())
-  userId              String?              @unique
-  uniquePatientId     String               @unique @default(dbgenerated("mv_new_patient_id()"))
-  fullName            String               @db.VarChar(200)
-  phone               String?              @db.VarChar(20)
-  alternatePhone      String?              @db.VarChar(20)
-  email               String?              @db.VarChar(254)
-  dob                 DateTime?            @db.Date
-  gender              String?              @db.VarChar(20)
-  bloodGroup          String?              @db.VarChar(5)
-  address             String?              @db.VarChar(500)
-  city                String?              @db.VarChar(100)
-  state               String?              @db.VarChar(100)
-  pincode             String?              @db.VarChar(6)
-  aadhaarLast4        String?              @db.VarChar(4)
+  id                  String                  @id @default(cuid())
+  userId              String?                 @unique
+  uniquePatientId     String                  @unique @default(dbgenerated("mv_new_patient_id()"))
+  fullName            String                  @db.VarChar(200)
+  phone               String?                 @db.VarChar(20)
+  alternatePhone      String?                 @db.VarChar(20)
+  email               String?                 @db.VarChar(254)
+  dob                 DateTime?               @db.Date
+  gender              String?                 @db.VarChar(20)
+  bloodGroup          String?                 @db.VarChar(5)
+  address             String?                 @db.VarChar(500)
+  city                String?                 @db.VarChar(100)
+  state               String?                 @db.VarChar(100)
+  pincode             String?                 @db.VarChar(6)
+  aadhaarLast4        String?                 @db.VarChar(4)
   emergencyContact    Json?
   profilePhotoUrl     String?
-  isActive            Boolean              @default(true)
-  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
+  isActive            Boolean                 @default(true)
+  createdAt           DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                @updatedAt @db.Timestamptz(3)
   healthInfo          Json?
-  legacyPatientId     String?              @unique
-  abhaNumber          String?              @unique @db.VarChar(17)
-  abhaAddress         String?              @unique @db.VarChar(100)
-  deletedAt           DateTime?            @db.Timestamptz(3)
+  legacyPatientId     String?                 @unique
+  abhaNumber          String?                 @unique @db.VarChar(17)
+  abhaAddress         String?                 @unique @db.VarChar(100)
+  deletedAt           DateTime?               @db.Timestamptz(3)
   deletedBy           String?
-  deleteReason        String?              @db.VarChar(500)
-  version             Int                  @default(1)
+  deleteReason        String?                 @db.VarChar(500)
+  version             Int                     @default(1)
   appointments        Appointment[]
   bedAdmissions       BedAdmission[]
   beds                Bed[]
@@ -290,9 +292,10 @@ model Patient {
   labReports          LabReport[]
   medicalRecords      MedicalRecord[]
   medicationReminders MedicationReminder[]
-  user                User?                @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  user                User?                   @relation(fields: [userId], references: [userId], onDelete: Restrict)
   prescriptions       Prescription[]
   ratings             Rating[]
+  stockMovements      PharmacyStockMovement[]
 
   @@index([email])
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -882,22 +885,24 @@ model InsuranceClaim {
 }
 
 model PharmacyItem {
-  id             String           @id @default(cuid())
+  id             String                  @id @default(cuid())
   hospitalId     String
-  name           String           @db.VarChar(200)
-  category       PharmacyCategory @default(medicine)
-  batchNumber    String?          @db.VarChar(64)
-  expiryDate     DateTime?        @db.Timestamptz(3)
-  quantity       Int              @default(0)
-  reorderLevel   Int              @default(10)
-  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime         @updatedAt @db.Timestamptz(3)
-  unitPricePaise Int              @default(0)
-  deletedAt      DateTime?        @db.Timestamptz(3)
+  name           String                  @db.VarChar(200)
+  category       PharmacyCategory        @default(medicine)
+  batchNumber    String?                 @db.VarChar(64)
+  expiryDate     DateTime?               @db.Timestamptz(3)
+  quantity       Int                     @default(0)
+  reorderLevel   Int                     @default(10)
+  createdAt      DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(3)
+  unitPricePaise Int                     @default(0)
+  deletedAt      DateTime?               @db.Timestamptz(3)
   deletedBy      String?
-  deleteReason   String?          @db.VarChar(500)
-  version        Int              @default(1)
-  hospital       Hospital         @relation(fields: [hospitalId], references: [id])
+  deleteReason   String?                 @db.VarChar(500)
+  version        Int                     @default(1)
+  hospital       Hospital                @relation(fields: [hospitalId], references: [id])
+  controlled     Boolean                 @default(false)
+  stockMovements PharmacyStockMovement[]
 
   @@index([hospitalId])
   @@map("pharmacy_items")
@@ -1744,4 +1749,71 @@ enum ProfessionType {
   COUNSELLOR
   DIETITIAN
   PHYSIOTHERAPIST
+}
+
+/// A hospital's orderable lab tests (entered by the hospital; nothing is seeded).
+model LabTest {
+  id              String   @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId      String
+  code            String   @db.VarChar(32)
+  name            String   @db.VarChar(200)
+  pricePaise      Int
+  turnaroundHours Int
+  active          Boolean  @default(true)
+  createdBy       String
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+  version         Int      @default(1)
+  hospital        Hospital @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+
+  @@unique([hospitalId, code])
+  @@index([hospitalId, active])
+  @@map("lab_tests")
+}
+
+/// Append-only pharmacy stock ledger (B-32).
+model PharmacyStockMovement {
+  id                 String            @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId         String
+  itemId             String
+  kind               StockMovementKind
+  quantityDelta      Int
+  balanceAfter       Int
+  reason             String?           @db.VarChar(500)
+  patientId          String?
+  prescriptionId     String?
+  prescriberDoctorId String?
+  dispensedBy        String
+  witnessedBy        String?
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  hospital           Hospital          @relation(fields: [hospitalId], references: [id], onDelete: Restrict, map: "pharmacy_stock_movements_hospital_fkey")
+  item               PharmacyItem      @relation(fields: [itemId], references: [id], onDelete: Restrict, map: "pharmacy_stock_movements_item_fkey")
+  patient            Patient?          @relation(fields: [patientId], references: [id], onDelete: Restrict, map: "pharmacy_stock_movements_patient_fkey")
+
+  @@index([itemId, createdAt], map: "pharmacy_stock_movements_item_idx")
+  @@index([hospitalId, createdAt], map: "pharmacy_stock_movements_hospital_idx")
+  @@index([patientId], map: "pharmacy_stock_movements_patient_idx")
+  @@map("pharmacy_stock_movements")
+}
+
+model PaymentWebhookEvent {
+  id          String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  provider    String    @db.VarChar(40)
+  eventId     String    @db.VarChar(200)
+  event       String    @db.VarChar(100)
+  payloadHash String    @db.Char(64)
+  invoiceId   String?
+  receivedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  processedAt DateTime? @db.Timestamptz(3)
+
+  @@unique([provider, eventId])
+  @@map("payment_webhook_events")
+}
+
+enum StockMovementKind {
+  receive
+  dispense
+  adjust
+  expire
+  return
 }

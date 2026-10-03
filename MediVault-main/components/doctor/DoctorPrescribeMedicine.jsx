@@ -5,7 +5,7 @@ import {
   FiEdit3, FiDownload, FiLock,
 } from "react-icons/fi";
 import { MdMedicalServices } from "react-icons/md";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 import DoctorSignaturePad from "./DoctorSignaturePad";
@@ -274,7 +274,7 @@ export default function DoctorPrescribeMedicine() {
         });
         setSignatureUrl(data.digitalSignatureUrl || null);
       })
-      .catch((err) => toast.error(err.response?.data?.error || "Could not load your prescriber details"));
+      .catch((err) => toast.error(errorMessage(err) || "Could not load your prescriber details"));
   }, [sessionDoctorId]);
 
   // Form state
@@ -418,7 +418,7 @@ export default function DoctorPrescribeMedicine() {
       setLastSubmitData({ ...payload, doctor });
       toast.success(id ? `Prescription created! ID: ${id}` : "Prescription created successfully!");
     } catch (err) {
-      toast.error(err?.response?.data?.error || err?.message || "Failed to create prescription.");
+      toast.error(errorMessage(err) || err?.message || "Failed to create prescription.");
     } finally {
       setLoading(false);
     }
@@ -454,7 +454,7 @@ export default function DoctorPrescribeMedicine() {
       URL.revokeObjectURL(url);
       toast.success("PDF downloaded.");
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to download PDF.");
+      toast.error(errorMessage(err) || "Failed to download PDF.");
     } finally {
       setPdfLoading(false);
     }

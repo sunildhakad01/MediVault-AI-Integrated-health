@@ -8,8 +8,7 @@ import {
   FiArrowLeft, FiClock, FiMapPin, FiPhone, FiMail, FiGlobe, FiCheck,
   FiX, FiUpload, FiFileText, FiTrash2, FiAlertCircle,
 } from 'react-icons/fi';
-import apiClient from '../../../utils/api';
-
+import apiClient, { errorMessage } from '../../../utils/api';
 // ── Constants ──────────────────────────────────────────────────────────────────
 
 const INDIAN_STATES = [
@@ -171,7 +170,7 @@ export default function HospitalResubmitPage() {
         toast.success('Document uploaded');
       } else { throw new Error(res.data?.error); }
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Upload failed. Try again.');
+      toast.error(errorMessage(err) || 'Upload failed. Try again.');
       setDocFiles(p => ({ ...p, [docKey]: null }));
       if (e.target) e.target.value = '';
     } finally { setDocUploading(p => ({ ...p, [docKey]: false })); }
@@ -230,7 +229,7 @@ export default function HospitalResubmitPage() {
       toast.success('Application resubmitted successfully!');
       setDone(true);
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Resubmission failed. Please try again.');
+      toast.error(errorMessage(err) || 'Resubmission failed. Please try again.');
     } finally { setSubmitting(false); }
   };
 

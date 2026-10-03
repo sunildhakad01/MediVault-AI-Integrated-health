@@ -8,7 +8,7 @@ import { MdVerifiedUser,
 import { FaHospitalUser, FaHeartbeat, FaStethoscope } from "react-icons/fa";
 import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 
@@ -121,7 +121,7 @@ const PatientRegistration = () => {
       toast.success(`Profile created! Patient ID: ${data.data?.uniquePatientId}`);
       router.push("/patient/dashboard");
     } catch (err) {
-      toast.error(err.response?.data?.error || err.response?.data?.message || "Profile creation failed");
+      toast.error(errorMessage(err) || "Profile creation failed");
     } finally {
       setLoading(false);
     }

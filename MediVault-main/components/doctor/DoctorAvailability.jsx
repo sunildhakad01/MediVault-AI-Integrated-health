@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import apiClient from '../../utils/api';
+import apiClient, { errorMessage } from '../../utils/api';
 import { useAuth } from "../../context/AuthContext";
 import toast from 'react-hot-toast';
 import {
@@ -99,7 +99,7 @@ export default function DoctorAvailability() {
         toast.error(data.error || 'Failed to save schedule');
       }
     } catch (err) {
-      toast.error(err?.response?.data?.error || 'Failed to save schedule');
+      toast.error(errorMessage(err) || 'Failed to save schedule');
     } finally {
       setSavingSchedule(false);
     }
@@ -124,7 +124,7 @@ export default function DoctorAvailability() {
         toast.error(data.error || 'Failed to add leave');
       }
     } catch (err) {
-      toast.error(err?.response?.data?.error || 'Failed to add leave');
+      toast.error(errorMessage(err) || 'Failed to add leave');
     } finally {
       setAddingLeave(false);
     }

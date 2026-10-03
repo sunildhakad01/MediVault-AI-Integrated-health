@@ -6,7 +6,7 @@ import {
 import { MdAdminPanelSettings, MdSupervisedUserCircle } from "react-icons/md";
 import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import { formatDateDMY } from "../../utils/helpers";
 import toast from "react-hot-toast";
@@ -220,7 +220,7 @@ export default function AdminTeam() {
       }
       fetchAdmins();
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Action failed");
+      toast.error(errorMessage(err) || "Action failed");
       throw err;
     }
   };
@@ -233,7 +233,7 @@ export default function AdminTeam() {
       toast.success("Sub-admin deactivated");
       fetchAdmins();
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to deactivate");
+      toast.error(errorMessage(err) || "Failed to deactivate");
     } finally {
       setDeactivating(null);
     }

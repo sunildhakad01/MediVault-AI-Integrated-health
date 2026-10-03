@@ -183,7 +183,7 @@
   },
   "MediVault-main/components/admin/AdminConfig.jsx": {
     "jsx-a11y/label-has-associated-control": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/set-state-in-effect": {
       "count": 2
@@ -495,7 +495,7 @@
   },
   "MediVault-main/components/hospital/HospitalLab.jsx": {
     "react-hooks/exhaustive-deps": {
-      "count": 3
+      "count": 2
     },
     "react-hooks/immutability": {
       "count": 3

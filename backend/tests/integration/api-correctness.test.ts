@@ -1,0 +1,290 @@
+// Phase 5 (brief §6 Phase 5.2–5.9, 5.14) against a real PostgreSQL 17 with the
+// API on mv_app: error envelope + request ids, strict input validation, the rate
+// limiter, idempotency keys, optimistic concurrency, tenant isolation of the
+// lab-test catalogue, announcement targeting and the OpenAPI document.
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { createRequire } from 'node:module';
+import { randomBytes, randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { startTestDb, type TestDb } from './helpers/db.ts';
+import { buildTenant, type Session, type Tenant } from './helpers/world.ts';
+
+process.env.MV_KEK = randomBytes(32).toString('base64');
+// This file tests the limiter itself (the other suites run with it off).
+process.env.MV_RATE_LIMITS = 'on';
+delete process.env.REDIS_URL;
+const require = createRequire(import.meta.url);
+
+let db: TestDb;
+let A: Tenant;
+let B: Tenant;
+let app: unknown;
+
+const as = (who: Session, method: 'get' | 'post' | 'put' | 'delete', path: string) => {
+  const agent = request(app as never);
+  return agent[method](path).set('Cookie', who.cookie).set('X-CSRF-Token', who.csrf);
+};
+
+beforeAll(async () => {
+  db = await startTestDb();
+  process.env.DATABASE_URL = db.urlFor('mv_app');
+  A = await buildTenant(db.su, 'A');
+  B = await buildTenant(db.su, 'B');
+  app = require('../../src/app.js');
+}, 300_000);
+
+afterAll(async () => {
+  await db?.stop();
+});
+
+describe('error envelope and request ids (5.4)', () => {
+  test('every response carries a UUIDv7 X-Request-Id; errors use the envelope', async () => {
+    const res = await request(app as never).get('/api/v1/nope');
+    expect(res.status).toBe(404);
+    expect(res.headers['x-request-id']).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(res.body).toMatchObject({
+      success: false,
+      error: { code: 'ROUTE_NOT_FOUND', requestId: res.headers['x-request-id'] },
+    });
+  });
+
+  test('a well-formed incoming X-Request-Id is propagated, a malformed one replaced', async () => {
+    const id = randomUUID();
+    const ok = await request(app as never)
+      .get('/health')
+      .set('X-Request-Id', id);
+    expect(ok.headers['x-request-id']).toBe(id);
+    const bad = await request(app as never)
+      .get('/health')
+      .set('X-Request-Id', '<script>');
+    expect(bad.headers['x-request-id']).not.toBe('<script>');
+  });
+
+  test('malformed JSON is a 400 VALIDATION_FAILED, never a stack trace', async () => {
+    const res = await as(A.users.hospital_admin, 'post', '/api/v1/config/lab-tests')
+      .set('Content-Type', 'application/json')
+      .send('{"code": ');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    expect(JSON.stringify(res.body)).not.toMatch(/at .*\.(js|ts):\d+/);
+  });
+});
+
+describe('strict validation (5.2)', () => {
+  test('unknown query keys, unknown body keys and out-of-range values are rejected', async () => {
+    const q = await request(app as never).get('/api/v1/config/departments?hospitalId=x&extra=1');
+    expect(q.status).toBe(400);
+    expect(q.body.error.details[0].message).toMatch(/Unrecognized key/);
+
+    const extra = await as(A.users.hospital_admin, 'post', '/api/v1/config/lab-tests').send({
+      code: 'CBC',
+      name: 'Complete blood count',
+      pricePaise: 25000,
+      turnaroundHours: 24,
+      hospitalId: B.hospitalId,
+    });
+    expect(extra.status).toBe(400);
+
+    const negative = await as(A.users.hospital_admin, 'post', '/api/v1/config/lab-tests').send({
+      code: 'CBC',
+      name: 'Complete blood count',
+      pricePaise: -1,
+      turnaroundHours: 24,
+    });
+    expect(negative.status).toBe(400);
+    expect(negative.body.error.details[0].path).toBe('pricePaise');
+  });
+
+  test('unknown platform settings are rejected; known ones are typed', async () => {
+    const admin = A.users.platform_admin;
+    expect((await as(admin, 'put', '/api/v1/config/system/anything').send({ value: 1 })).status).toBe(400);
+    expect((await as(admin, 'put', '/api/v1/config/system/default_slot_duration').send({ value: 500 })).status).toBe(
+      400,
+    );
+    const ok = await as(admin, 'put', '/api/v1/config/system/default_slot_duration').send({ value: 20 });
+    expect(ok.status).toBe(200);
+    const read = await as(admin, 'get', '/api/v1/config/system');
+    expect(read.body.data.default_slot_duration).toBe(20);
+  });
+});
+
+describe('lab-test catalogue: tenancy and optimistic concurrency (5.12)', () => {
+  test('hospital A’s tests are invisible to hospital B, even at the database (RLS)', async () => {
+    const created = await as(A.users.hospital_admin, 'post', '/api/v1/config/lab-tests').send({
+      code: 'lft',
+      name: 'Liver function tests',
+      pricePaise: 45050,
+      turnaroundHours: 12,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({ code: 'LFT', pricePaise: 45050, version: 1 });
+    const id = created.body.data.id as string;
+
+    const mine = await as(A.users.doctor, 'get', '/api/v1/config/lab-tests');
+    expect(mine.body.data.map((t: { id: string }) => t.id)).toContain(id);
+    const theirs = await as(B.users.hospital_admin, 'get', '/api/v1/config/lab-tests');
+    expect(theirs.body.data.map((t: { id: string }) => t.id)).not.toContain(id);
+
+    const steal = await as(B.users.hospital_admin, 'put', `/api/v1/config/lab-tests/${id}`).send({
+      name: 'Hijacked',
+      version: 1,
+    });
+    expect(steal.status).toBe(404);
+    const hide = await as(B.users.hospital_admin, 'delete', `/api/v1/config/lab-tests/${id}`);
+    expect(hide.status).toBe(404);
+
+    const dup = await as(A.users.hospital_admin, 'post', '/api/v1/config/lab-tests').send({
+      code: 'LFT',
+      name: 'Duplicate',
+      pricePaise: 1,
+      turnaroundHours: 1,
+    });
+    expect(dup.status).toBe(409);
+  });
+
+  test('a stale version is a 409 STALE_VERSION and changes nothing', async () => {
+    const created = await as(A.users.hospital_admin, 'post', '/api/v1/config/lab-tests').send({
+      code: 'TSH',
+      name: 'Thyroid stimulating hormone',
+      pricePaise: 30000,
+      turnaroundHours: 24,
+    });
+    const id = created.body.data.id as string;
+    const first = await as(A.users.hospital_admin, 'put', `/api/v1/config/lab-tests/${id}`).send({
+      pricePaise: 32000,
+      version: 1,
+    });
+    expect(first.status).toBe(200);
+    expect(first.body.data.version).toBe(2);
+    const stale = await as(A.users.hospital_admin, 'put', `/api/v1/config/lab-tests/${id}`).send({
+      pricePaise: 1,
+      version: 1,
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error.code).toBe('STALE_VERSION');
+    const row = await db.su.labTest.findUniqueOrThrow({ where: { id } });
+    expect(row.pricePaise).toBe(32000);
+  });
+
+  test('a failed builder route keeps nothing it wrote (rollback on 4xx)', async () => {
+    const before = await db.su.labTest.count();
+    const res = await as(A.users.hospital_admin, 'put', `/api/v1/config/lab-tests/${randomUUID()}`).send({
+      name: 'x y',
+      version: 1,
+    });
+    expect(res.status).toBe(404);
+    expect(await db.su.labTest.count()).toBe(before);
+  });
+});
+
+describe('idempotency keys (5.6)', () => {
+  const body = {
+    title: 'Planned maintenance',
+    message: 'The platform is read-only on Sunday 02:00–03:00 IST.',
+    targets: ['all'],
+  };
+
+  test('missing key → 400; same key + same body → the original response, one row', async () => {
+    const admin = A.users.platform_admin;
+    expect((await as(admin, 'post', '/api/v1/announcements').send(body)).status).toBe(400);
+
+    const key = randomUUID();
+    const first = await as(admin, 'post', '/api/v1/announcements').set('Idempotency-Key', key).send(body);
+    expect(first.status).toBe(201);
+    const again = await as(admin, 'post', '/api/v1/announcements').set('Idempotency-Key', key).send(body);
+    expect(again.status).toBe(201);
+    expect(again.headers['idempotent-replayed']).toBe('true');
+    expect(again.body.data.id).toBe(first.body.data.id);
+    expect(await db.su.announcement.count({ where: { title: body.title } })).toBe(1);
+    expect(await db.su.adminAudit.count({ where: { targetId: first.body.data.id } })).toBe(1);
+  });
+
+  test('same key with a different body → 422 IDEMPOTENCY_KEY_REUSED', async () => {
+    const admin = A.users.platform_admin;
+    const key = randomUUID();
+    await as(admin, 'post', '/api/v1/announcements')
+      .set('Idempotency-Key', key)
+      .send({ ...body, title: 'First title' });
+    const reuse = await as(admin, 'post', '/api/v1/announcements')
+      .set('Idempotency-Key', key)
+      .send({ ...body, title: 'Other title' });
+    expect(reuse.status).toBe(422);
+    expect(reuse.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  test('concurrent duplicates create one row', async () => {
+    const admin = A.users.platform_admin;
+    const key = randomUUID();
+    const b = { ...body, title: 'Concurrent announcement' };
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => as(admin, 'post', '/api/v1/announcements').set('Idempotency-Key', key).send(b)),
+    );
+    for (const r of results) expect([201, 409]).toContain(r.status);
+    expect(await db.su.announcement.count({ where: { title: b.title } })).toBe(1);
+  });
+});
+
+describe('announcements are delivered by audience', () => {
+  test('patients see "patients" and "all", not "hospitals"; scheduled ones stay hidden', async () => {
+    const admin = A.users.platform_admin;
+    const post = (title: string, targets: string[], scheduledAt?: string) =>
+      as(admin, 'post', '/api/v1/announcements')
+        .set('Idempotency-Key', randomUUID())
+        .send({ title, message: 'Synthetic message', targets, scheduledAt });
+    await post('For patients', ['patients']);
+    await post('For hospitals', ['hospitals']);
+    await post('Later for all', ['all'], new Date(Date.now() + 86_400_000).toISOString());
+    const seen = await as(A.users.patient, 'get', '/api/v1/announcements?limit=100');
+    const titles = seen.body.data.map((a: { title: string }) => a.title);
+    expect(titles).toContain('For patients');
+    expect(titles).not.toContain('For hospitals');
+    expect(titles).not.toContain('Later for all');
+    const all = await as(admin, 'get', '/api/v1/announcements?limit=100');
+    expect(all.body.data.map((a: { title: string }) => a.title)).toContain('Later for all');
+  });
+
+  test('cursor pagination: limit ≤ 100, nextCursor walks the list without repeats', async () => {
+    const admin = A.users.platform_admin;
+    expect((await as(admin, 'get', '/api/v1/announcements?limit=101')).status).toBe(400);
+    const seen = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const res = await as(admin, 'get', `/api/v1/announcements?limit=2${cursor ? `&cursor=${cursor}` : ''}`);
+      expect(res.status).toBe(200);
+      for (const a of res.body.data as Array<{ id: string }>) {
+        expect(seen.has(a.id)).toBe(false);
+        seen.add(a.id);
+      }
+      cursor = res.body.meta.nextCursor;
+    } while (cursor);
+    expect(seen.size).toBe(await db.su.announcement.count());
+  });
+});
+
+describe('OpenAPI 3.1 (5.14)', () => {
+  test('served outside production and lists the builder routes with schemas', async () => {
+    const res = await request(app as never).get('/api/v1/openapi.json');
+    expect(res.status).toBe(200);
+    expect(res.body.openapi).toBe('3.1.0');
+    const op = res.body.paths['/api/v1/config/lab-tests'].post;
+    expect(op['x-validated']).toBe(true);
+    expect(op.requestBody.content['application/json'].schema.additionalProperties).toBe(false);
+  });
+});
+
+// Last: it exhausts the "search" tier for this client.
+describe('rate limiting (5.9)', () => {
+  test('a tier answers 429 RATE_LIMITED with standard headers once exhausted', async () => {
+    let limited: request.Response | null = null;
+    for (let i = 0; i < 70 && !limited; i++) {
+      const res = await request(app as never).get('/api/v1/config/specializations');
+      if (res.status === 429) limited = res;
+      else expect(res.status).toBe(200);
+    }
+    expect(limited).not.toBeNull();
+    expect(limited?.body.error.code).toBe('RATE_LIMITED');
+    expect(limited?.headers['ratelimit-policy'] ?? limited?.headers['ratelimit']).toBeDefined();
+  }, 60_000);
+});

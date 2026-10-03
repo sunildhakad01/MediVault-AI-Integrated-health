@@ -117,8 +117,9 @@ afterAll(async () => {
 
 describe('route registry', () => {
   test('every mounted route is in the policy registry (count printed)', () => {
-    console.log(`routes in registry: ${routes.length}; mounted (incl. /health): ${mounted}`);
-    expect(routes.length).toBe(mounted - 1);
+    // App-level routes outside the routers: /health and (outside production) /api/v1/openapi.json.
+    console.log(`routes in registry: ${routes.length}; mounted (incl. app-level): ${mounted}`);
+    expect(routes.length).toBe(mounted - 2);
     expect(routes.length).toBeGreaterThan(150);
   });
 });

@@ -8,7 +8,7 @@ import {
 import { MdPersonalInjury } from "react-icons/md";
 import { Card, Button, Badge } from "../../components/common";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { formatDateDMY } from "../../utils/helpers";
 import toast from "react-hot-toast";
 
@@ -62,7 +62,7 @@ export default function AdminPatientsPage() {
       setPatients((prev) => prev.map((p) => p.id === patient.id ? { ...p, status } : p));
       toast.success(`Patient ${status === "inactive" ? "deactivated" : "activated"}`);
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Action failed");
+      toast.error(errorMessage(err) || "Action failed");
     } finally {
       setActionLoading(null);
     }
@@ -77,7 +77,7 @@ export default function AdminPatientsPage() {
       setPatients((prev) => prev.map((p) => p.id === patient.id ? { ...p, status: "flagged" } : p));
       toast.success("Patient flagged for review");
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to flag");
+      toast.error(errorMessage(err) || "Failed to flag");
     } finally {
       setActionLoading(null);
     }

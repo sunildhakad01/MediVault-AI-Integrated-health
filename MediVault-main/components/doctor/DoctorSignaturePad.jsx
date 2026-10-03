@@ -13,7 +13,7 @@
  */
 import { useRef, useState, useEffect, useCallback } from "react";
 import { FiSave, FiTrash2, FiUpload, FiEdit3, FiX } from "react-icons/fi";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 
 const CANVAS_W = 520;
@@ -140,7 +140,7 @@ export default function DoctorSignaturePad({ initialUrl, doctorId, onSaved, onCl
       setPreview(dataUrl);
       if (onSaved) onSaved(dataUrl);
     } catch (err) {
-      const msg = err?.response?.data?.error || err?.message || "Failed to save signature.";
+      const msg = errorMessage(err) || err?.message || "Failed to save signature.";
       toast.error(msg);
     } finally {
       setSaving(false);

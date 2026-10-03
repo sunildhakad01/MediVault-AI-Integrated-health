@@ -55,4 +55,28 @@ apiClient.interceptors.response.use(
   },
 );
 
+/**
+ * The human-readable message of a failed request (API envelope
+ * `{ error: { code, message } }`, or an older `{ error: "text" }`), or undefined
+ * so callers can supply their own fallback: `errorMessage(err) || "Failed to save"`.
+ */
+export function errorMessage(err) {
+  const data = err?.response?.data;
+  if (!data) return undefined;
+  if (typeof data.error === 'string') return data.error;
+  return data.error?.message || (typeof data.message === 'string' ? data.message : undefined);
+}
+
+/** The stable machine code of a failed request (e.g. SLOT_TAKEN), or undefined. */
+export function errorCode(err) {
+  return err?.response?.data?.error?.code || err?.response?.data?.code;
+}
+
+/** A fresh Idempotency-Key for one user action (reuse it when retrying that action). */
+export function idempotencyKey() {
+  return typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 export default apiClient;

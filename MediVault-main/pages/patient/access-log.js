@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { FiEye, FiAlertTriangle, FiShield } from "react-icons/fi";
-import apiClient from "../../utils/api";
-
+import apiClient, { errorMessage } from "../../utils/api";
 // "Who accessed my record" (brief §6 Phase 4.9): every access to the patient's
 // records by someone else, one line per person per day, with how access was
 // granted. Read from the tamper-evident access audit.
@@ -24,7 +23,7 @@ export default function AccessLogPage() {
     apiClient
       .get("/v1/me/access-log", { params: { days } })
       .then((res) => alive && (setRows(res.data.data || []), setError("")))
-      .catch((err) => alive && setError(err.response?.data?.error?.message || err.response?.data?.error || "Could not load the access log"));
+      .catch((err) => alive && setError(err.response?.data?.error?.message || errorMessage(err) || "Could not load the access log"));
     return () => {
       alive = false;
     };

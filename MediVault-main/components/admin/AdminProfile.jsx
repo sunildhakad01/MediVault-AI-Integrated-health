@@ -6,7 +6,7 @@ import {
 import { MdAdminPanelSettings } from "react-icons/md";
 import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import SecuritySettings from "../auth/SecuritySettings";
 import toast from "react-hot-toast";
@@ -43,7 +43,7 @@ export default function AdminProfile() {
           });
         }
       } catch (err) {
-        toast.error(err?.response?.data?.error || "Could not load your profile");
+        toast.error(errorMessage(err) || "Could not load your profile");
       } finally {
         setLoading(false);
       }
@@ -71,7 +71,7 @@ export default function AdminProfile() {
         toast.success("Profile photo updated");
       }
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Photo upload failed");
+      toast.error(errorMessage(err) || "Photo upload failed");
     } finally {
       setPhotoUploading(false);
     }
@@ -92,7 +92,7 @@ export default function AdminProfile() {
       await refresh();
       toast.success("Profile updated successfully");
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to save profile");
+      toast.error(errorMessage(err) || "Failed to save profile");
     } finally {
       setSaving(false);
     }

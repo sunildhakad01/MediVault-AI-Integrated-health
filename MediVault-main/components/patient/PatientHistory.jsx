@@ -8,7 +8,7 @@ import {
   FiAlertCircle,
 } from "react-icons/fi";
 import { MdMedicalServices, MdVerifiedUser } from "react-icons/md";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
 
@@ -95,7 +95,7 @@ const RateDoctor = ({ appointmentId }) => {
       toast.success("Thanks for your feedback!");
       setDone(true);
     } catch (err) {
-      const msg = err.response?.data?.error || "Could not submit rating";
+      const msg = errorMessage(err) || "Could not submit rating";
       if (err.response?.status === 409) setDone(true);
       toast.error(msg);
     } finally {

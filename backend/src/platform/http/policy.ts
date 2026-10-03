@@ -6,7 +6,6 @@
 //   authenticate → step-up → actor → resource → authorize → audit DENY | run the
 //   handlers inside ONE RLS-scoped transaction → audit ALLOW in that transaction
 //   → commit → only then send the response.
-import { randomUUID } from 'node:crypto';
 import express, { type NextFunction, type Request, type RequestHandler, type Response, type Router } from 'express';
 import type { AuditAction, PrismaClient } from '@prisma/client';
 import prismaProxy from '../../config/prisma.js';
@@ -26,6 +25,7 @@ import { recordAccess } from '../audit/access.ts';
 import { recordAdmin } from '../audit/admin.ts';
 import type { DbContext } from '../db/rls.ts';
 import { runInTx } from '../db/requestTx.ts';
+import { sendError, uuidv7 } from './errors.ts';
 
 // The client without the request-transaction proxy (the policy layer opens the transaction).
 const db = (prismaProxy as unknown as { $unscoped: PrismaClient }).$unscoped;
@@ -36,8 +36,11 @@ type ContextClient = PrismaClient & {
 export interface PolicySpec {
   /** What the route does (platform/authz/actions.ts). Required unless `public`. */
   action?: Action;
-  /** Where the target comes from, e.g. ['appointment', 'params.id']; 'self' / 'none' for collections. */
-  resource?: [ResourceKind, string] | 'self' | 'none';
+  /**
+   * Where the target comes from, e.g. ['appointment', 'params.id']; 'self' / 'none' for
+   * collections; 'tenant' = the actor's active hospital (full tenant checks, 409 when none).
+   */
+  resource?: [ResourceKind, string] | 'self' | 'none' | 'tenant';
   /** Anonymous access, with the reason (listed in docs/generated/endpoints.md). */
   public?: string;
   /**
@@ -52,6 +55,23 @@ export interface PolicySpec {
   audit?: AuditAction;
   /** false for routes that stream or manage their own transaction (auth flow, file downloads). */
   tx?: boolean;
+  /** Set by the route builder (platform/http/route.ts): schemas and options for OpenAPI. */
+  meta?: RouteMeta;
+}
+
+export interface RouteMeta {
+  summary: string;
+  tags: string[];
+  params?: unknown;
+  query?: unknown;
+  body?: unknown;
+  response: unknown;
+  status: number;
+  idempotent: boolean;
+  paginated: boolean;
+  rateLimit?: string;
+  upload?: { field: string; maxBytes: number };
+  raw: boolean;
 }
 
 const POLICY = Symbol('mv.policy');
@@ -185,6 +205,8 @@ declare module 'express-serve-static-core' {
     authz?: { resource: Resource; decision: Extract<Decision, { allow: true }> };
     /** Set when the handler wrote its own admin-audit row. */
     adminAudited?: boolean;
+    /** Set by the route builder when the handler failed: nothing it wrote is kept. */
+    mvRollback?: boolean;
   }
 }
 
@@ -201,10 +223,7 @@ const ADMIN_ACTIONS = new Set<string>([
 const authenticate = authenticator(db)();
 
 // `code` is repeated at the top level for screens written before the Phase 5 envelope.
-const deny = (res: Response, status: number, code: string, message: string) =>
-  res
-    .status(status)
-    .json({ success: false, code, error: { code, message, requestId: res.getHeader('X-Request-Id') }, message });
+const deny = (res: Response, status: number, code: string, message: string) => sendError(res, status, code, message);
 
 function pick(req: Request, from: string): string | null {
   const [where, key] = from.split('.') as [string, string];
@@ -337,8 +356,8 @@ async function runTransactional(
         runInTx(tx as never, async () => {
           const c = await runChain(handlers, req, res);
           if (afterHandlers) await afterHandlers(tx as PrismaClient, c);
-          // A server error inside the handler: keep nothing it wrote.
-          if (res.statusCode >= 500) throw new Rollback(c);
+          // A server error or a failed builder route: keep nothing it wrote.
+          if (res.statusCode >= 500 || req.mvRollback) throw new Rollback(c);
           return c;
         }),
       { timeoutMs: 20_000 },
@@ -353,7 +372,7 @@ async function runTransactional(
 function policed(spec: PolicySpec, method: string, handlers: RequestHandler[]): RequestHandler {
   const run: RequestHandler = async (req, res, next) => {
     try {
-      req.id ??= randomUUID();
+      req.id ??= uuidv7();
       res.setHeader('X-Request-Id', req.id);
 
       if (spec.selfGuarded !== undefined) {
@@ -394,14 +413,28 @@ function policed(spec: PolicySpec, method: string, handlers: RequestHandler[]): 
 
       const action = spec.action as Action;
       const def = ACTIONS[action] as { phi?: string; audit?: boolean };
-      const [kind, from] =
+      const [kind, from]: readonly [ResourceKind, string] =
         spec.resource === undefined || spec.resource === 'none'
           ? (['none', ''] as const)
           : spec.resource === 'self'
             ? (['self', ''] as const)
-            : spec.resource;
-      const id = from ? pick(req, from) : null;
-      if (from && !id) return deny(res, 400, 'VALIDATION_FAILED', `${from.split('.')[1]} is required`);
+            : spec.resource === 'tenant'
+              ? (['hospital', 'actor.activeHospitalId'] as const)
+              : spec.resource;
+      const id = from === 'actor.activeHospitalId' ? actor.activeHospitalId : from ? pick(req, from) : null;
+      if (from === 'actor.activeHospitalId' && !id) {
+        // The role check still comes first: a role without the grant gets 403, not 409.
+        const roleCheck = await authorize(
+          db,
+          actor,
+          spec.action as Action,
+          (await resolveResource(db, 'none', null, actor)) as Resource,
+        );
+        if (!roleCheck.allow) return deny(res, roleCheck.status, roleCheck.code, roleCheck.message);
+        return deny(res, 409, 'HOSPITAL_NOT_SELECTED', 'Select your hospital first');
+      }
+      if (from && !id && from !== 'actor.activeHospitalId')
+        return deny(res, 400, 'VALIDATION_FAILED', `${from.split('.')[1]} is required`);
       const resource = await resolveResource(db, kind, id, actor);
       if (!resource) return deny(res, 404, 'NOT_FOUND', 'Not found');
 

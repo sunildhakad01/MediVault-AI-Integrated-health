@@ -3,7 +3,7 @@ import { useRouter } from "next/router";
 import Head from "next/head";
 import toast from "react-hot-toast";
 import { io } from "socket.io-client";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import {
   FiMic, FiMicOff, FiVideo, FiVideoOff, FiPhoneOff, FiSend, FiUserCheck,
@@ -185,7 +185,7 @@ export default function ConsultRoomPage() {
       await apiClient.post("/consultations", { appointmentId, note: notes.trim() });
       toast.success("Consultation note saved");
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to save note");
+      toast.error(errorMessage(err) || "Failed to save note");
     } finally {
       setSavingNotes(false);
     }

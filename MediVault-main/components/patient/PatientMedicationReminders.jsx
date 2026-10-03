@@ -20,7 +20,7 @@ import {
   FiBell, FiBellOff, FiPlus, FiTrash2, FiCheck, FiX, FiClock,
 } from "react-icons/fi";
 import { MdNotifications, MdMedicalServices } from "react-icons/md";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 
 // ── Default reminder times by frequency ──────────────────────────────────────
@@ -117,7 +117,7 @@ function ReminderForm({ medicine, prescriptionId, existingReminder, onSaved, onC
       toast.success(`Reminder set for ${medicine.name}`);
       onSaved?.();
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to save reminder.");
+      toast.error(errorMessage(err) || "Failed to save reminder.");
     } finally {
       setSaving(false);
     }

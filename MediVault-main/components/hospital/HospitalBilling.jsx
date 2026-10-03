@@ -15,7 +15,7 @@ import {
   MdOutlineHealthAndSafety,
   MdOutlineAttachMoney,
 } from 'react-icons/md';
-import apiClient from '../../utils/api';
+import apiClient, { errorMessage } from '../../utils/api';
 import { Button, Card, Modal, Badge, Input } from '../common';
 import { formatDateDMY } from '../../utils/helpers';
 import { useAuth } from "../../context/AuthContext";
@@ -247,7 +247,7 @@ function CreateInvoiceModal({ hospitalId, gstin, onClose, onCreated }) {
       onCreated();
       onClose();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Invoice was not created.');
+      toast.error(errorMessage(err) || 'Invoice was not created.');
     } finally {
       setSaving(false);
     }
@@ -417,7 +417,7 @@ function InsuranceClaimsTab({ hospitalId }) {
       setClaims(data.data ?? data);
     } catch (err) {
       setClaims([]);
-      toast.error(err.response?.data?.error || 'Could not load claims.');
+      toast.error(errorMessage(err) || 'Could not load claims.');
     } finally {
       setLoading(false);
     }
@@ -442,7 +442,7 @@ function InsuranceClaimsTab({ hospitalId }) {
       setShowModal(false);
       fetchClaims();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Claim was not submitted.');
+      toast.error(errorMessage(err) || 'Claim was not submitted.');
     } finally {
       setSaving(false);
     }
@@ -581,7 +581,7 @@ function InvoiceListTab({ hospitalId, gstin }) {
       setInvoices(data.data ?? data);
     } catch (err) {
       setInvoices([]);
-      toast.error(err.response?.data?.error || 'Could not load invoices.');
+      toast.error(errorMessage(err) || 'Could not load invoices.');
     } finally {
       setLoading(false);
     }

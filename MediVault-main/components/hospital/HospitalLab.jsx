@@ -12,15 +12,14 @@ import {
   FiSave,
 } from 'react-icons/fi';
 import { MdScience, MdOutlineCloudUpload } from 'react-icons/md';
-import apiClient from '../../utils/api';
+import apiClient, { errorMessage } from '../../utils/api';
 import { Button, Card, Modal, Badge, Input } from '../common';
 import { formatDateDMY } from '../../utils/helpers';
+import { formatPaise, paiseToRupeesText, rupeesToPaise } from '../../utils/money';
 import { useAuth } from "../../context/AuthContext";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-const fmtINR = (n) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n ?? 0);
 
 const STATUS_META = {
   ordered:          { label: 'Ordered',          variant: 'default' },
@@ -61,7 +60,7 @@ function StatusBadge({ status }) {
 
 // ── Tab 1: Test Catalog ───────────────────────────────────────────────────────
 
-function TestCatalogTab({ hospitalId }) {
+function TestCatalogTab() {
   const [tests, setTests]         = useState([]);
   const [loading, setLoading]     = useState(true);
   const [search, setSearch]       = useState('');
@@ -69,6 +68,7 @@ function TestCatalogTab({ hospitalId }) {
   const [editing, setEditing]     = useState(null);
   const [saving, setSaving]       = useState(false);
   const [deleting, setDeleting]   = useState(null);
+  const [confirmingId, setConfirmingId] = useState(null);
 
   const emptyForm = { name: '', code: '', price: '', tatHours: '', active: true };
   const [form, setForm] = useState(emptyForm);
@@ -78,18 +78,18 @@ function TestCatalogTab({ hospitalId }) {
   const fetchTests = async () => {
     setLoading(true);
     try {
-      const { data } = await apiClient.get('/config/lab-tests', { params: { hospitalId } });
-      setTests(data.data ?? data);
+      const { data } = await apiClient.get('/v1/config/lab-tests', { params: { includeInactive: 'true' } });
+      setTests(data.data);
     } catch (err) {
       setTests([]);
-      toast.error(err.response?.data?.error || 'Could not load lab tests.');
+      toast.error(errorMessage(err) || 'Could not load lab tests.');
     } finally {
       setLoading(false);
     }
   };
 
   const openAdd = () => { setEditing(null); setForm(emptyForm); setShowModal(true); };
-  const openEdit = (t) => { setEditing(t); setForm({ name: t.name, code: t.code, price: t.price, tatHours: t.tatHours, active: t.active }); setShowModal(true); };
+  const openEdit = (t) => { setEditing(t); setForm({ name: t.name, code: t.code, price: paiseToRupeesText(t.pricePaise), tatHours: String(t.turnaroundHours), active: t.active }); setShowModal(true); };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -99,35 +99,41 @@ function TestCatalogTab({ hospitalId }) {
     }
     setSaving(true);
     try {
-      const payload = { ...form, price: Number(form.price), tatHours: Number(form.tatHours), hospitalId };
+      const pricePaise = rupeesToPaise(form.price);
+      const turnaroundHours = Number(form.tatHours);
+      if (pricePaise === null || !Number.isInteger(turnaroundHours) || turnaroundHours < 1) {
+        toast.error('Enter a valid price (up to 2 decimals) and whole hours.');
+        return;
+      }
+      const payload = { code: form.code.trim(), name: form.name.trim(), pricePaise, turnaroundHours, active: form.active };
       if (editing) {
-        await apiClient.put(`/config/lab-tests/${editing.id}`, payload);
+        await apiClient.put(`/v1/config/lab-tests/${editing.id}`, { ...payload, version: editing.version });
         toast.success('Test updated.');
       } else {
-        await apiClient.post('/config/lab-tests', payload);
+        await apiClient.post('/v1/config/lab-tests', payload);
         toast.success('Test added.');
       }
       setShowModal(false);
       fetchTests();
     } catch (err) {
       // Never report success for a save the server did not confirm (B-40).
-      toast.error(err.response?.data?.error || 'Could not save the test. Nothing was changed.');
+      toast.error(errorMessage(err) || 'Could not save the test. Nothing was changed.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (test) => {
-    if (!confirm(`Delete test "${test.name}"?`)) return;
     setDeleting(test.id);
     try {
-      await apiClient.delete(`/config/lab-tests/${test.id}`);
-      toast.success('Test deleted.');
+      await apiClient.delete(`/v1/config/lab-tests/${test.id}`);
+      toast.success('Test deactivated.');
       fetchTests();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Test was not deleted.');
+      toast.error(errorMessage(err) || 'Test was not deactivated.');
     } finally {
       setDeleting(null);
+      setConfirmingId(null);
     }
   };
 
@@ -175,8 +181,8 @@ function TestCatalogTab({ hospitalId }) {
                 <tr key={t.id} className="hover:bg-gray-50 transition-colors">
                   <td className="px-5 py-3.5 text-sm font-medium text-gray-900">{t.name}</td>
                   <td className="px-5 py-3.5 text-sm text-gray-600 font-mono">{t.code}</td>
-                  <td className="px-5 py-3.5 text-sm text-gray-900">{fmtINR(t.price)}</td>
-                  <td className="px-5 py-3.5 text-sm text-gray-600">{t.tatHours}h</td>
+                  <td className="px-5 py-3.5 text-sm text-gray-900">{formatPaise(t.pricePaise)}</td>
+                  <td className="px-5 py-3.5 text-sm text-gray-600">{t.turnaroundHours}h</td>
                   <td className="px-5 py-3.5">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${t.active ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-500'}`}>
                       {t.active ? 'Active' : 'Inactive'}
@@ -187,14 +193,28 @@ function TestCatalogTab({ hospitalId }) {
                       <button onClick={() => openEdit(t)} className="p-1.5 text-teal-600 hover:bg-teal-50 rounded-lg transition-colors" title="Edit">
                         <FiEdit2 className="h-4 w-4" />
                       </button>
-                      <button
-                        onClick={() => handleDelete(t)}
-                        disabled={deleting === t.id}
-                        className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40"
-                        title="Delete"
-                      >
-                        <FiTrash2 className="h-4 w-4" />
-                      </button>
+                      {!t.active ? null : confirmingId === t.id ? (
+                        <>
+                          <button
+                            onClick={() => handleDelete(t)}
+                            disabled={deleting === t.id}
+                            className="px-2 py-1 text-xs text-red-700 border border-red-300 hover:bg-red-50 rounded-lg disabled:opacity-40"
+                          >
+                            Deactivate
+                          </button>
+                          <button onClick={() => setConfirmingId(null)} className="px-2 py-1 text-xs text-gray-600 hover:bg-gray-50 rounded-lg">
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmingId(t.id)}
+                          className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                          title="Deactivate"
+                        >
+                          <FiTrash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -282,7 +302,7 @@ function LabOrdersTab({ hospitalId }) {
       setOrders(data.data ?? data);
     } catch (err) {
       setOrders([]);
-      toast.error(err.response?.data?.error || 'Could not load lab orders.');
+      toast.error(errorMessage(err) || 'Could not load lab orders.');
     } finally {
       setLoading(false);
     }
@@ -392,7 +412,7 @@ function UploadReportTab({ hospitalId }) {
       setOrders(data.data ?? data);
     } catch (err) {
       setOrders([]);
-      toast.error(err.response?.data?.error || 'Could not load completed orders.');
+      toast.error(errorMessage(err) || 'Could not load completed orders.');
     } finally {
       setLoading(false);
     }
@@ -431,7 +451,7 @@ function UploadReportTab({ hospitalId }) {
       toast.success('Report uploaded successfully.');
     } catch (err) {
       setUploads((prev) => ({ ...prev, [order.id]: { ...prev[order.id], progress: 0, done: false } }));
-      toast.error(err.response?.data?.error || 'Report upload failed. Nothing was saved.');
+      toast.error(errorMessage(err) || 'Report upload failed. Nothing was saved.');
     }
   };
 
@@ -567,7 +587,7 @@ export default function HospitalLab() {
         </div>
 
         {/* Tab content */}
-        {activeTab === 'catalog' && <TestCatalogTab hospitalId={hospitalId} />}
+        {activeTab === 'catalog' && <TestCatalogTab />}
         {activeTab === 'orders'  && <LabOrdersTab   hospitalId={hospitalId} />}
         {activeTab === 'upload'  && <UploadReportTab hospitalId={hospitalId} />}
       </div>

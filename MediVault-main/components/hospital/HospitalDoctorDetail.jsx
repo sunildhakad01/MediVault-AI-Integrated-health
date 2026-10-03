@@ -8,7 +8,7 @@ import {
 } from 'react-icons/fi';
 import { FaUserMd } from 'react-icons/fa';
 import { MdVerifiedUser, MdBlock } from 'react-icons/md';
-import apiClient from '../../utils/api';
+import apiClient, { errorMessage } from '../../utils/api';
 import { useAuth } from "../../context/AuthContext";
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-300 text-gray-800';
@@ -80,7 +80,7 @@ export default function HospitalDoctorDetail() {
       setEditingSettings(false);
       toast.success('Hospital settings saved');
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to save settings');
+      toast.error(errorMessage(err) || 'Failed to save settings');
     } finally {
       setSettingsSaving(false);
     }
@@ -100,7 +100,7 @@ export default function HospitalDoctorDetail() {
       setDoctor(d => ({ ...d, isActive: true, status: 'approved' }));
       toast.success('Doctor activated');
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to update status');
+      toast.error(errorMessage(err) || 'Failed to update status');
     } finally {
       setStatusSaving(false);
     }
@@ -118,7 +118,7 @@ export default function HospitalDoctorDetail() {
       setDeactivateReason('');
       toast.success('Doctor deactivated');
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to deactivate doctor');
+      toast.error(errorMessage(err) || 'Failed to deactivate doctor');
     } finally {
       setStatusSaving(false);
     }
@@ -130,7 +130,7 @@ export default function HospitalDoctorDetail() {
       const res = await apiClient.post(`/hospital/${hospitalId}/doctors/${doctorId}/resend-credentials`);
       toast.success(res.data.message || 'Credentials resent');
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to resend credentials');
+      toast.error(errorMessage(err) || 'Failed to resend credentials');
     } finally {
       setResendSaving(false);
     }

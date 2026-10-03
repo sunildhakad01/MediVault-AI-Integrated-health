@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiShield, FiUserCheck, FiUserX, FiClock } from "react-icons/fi";
 import { Card, Button, Badge, Select } from "../common";
@@ -30,7 +30,7 @@ export default function PatientConsents() {
       const { data } = await apiClient.get("/consents");
       setConsents(data.data || []);
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to load consents");
+      toast.error(errorMessage(err) || "Failed to load consents");
     } finally {
       setLoading(false);
     }
@@ -63,7 +63,7 @@ export default function PatientConsents() {
       setIncludeCareTeam(false);
       await loadConsents();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to grant access");
+      toast.error(errorMessage(err) || "Failed to grant access");
     } finally {
       setGranting(false);
     }
@@ -76,7 +76,7 @@ export default function PatientConsents() {
       toast.success("Access revoked. The doctor can no longer view your records.");
       await loadConsents();
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to revoke access");
+      toast.error(errorMessage(err) || "Failed to revoke access");
     } finally {
       setRevokingId(null);
     }

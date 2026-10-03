@@ -5,12 +5,11 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { root } from './lib/routes.mjs';
 import { CAPABILITIES, ROLES } from '../../backend/src/platform/authz/permissions.ts';
 import { ENV } from '../../backend/src/platform/config/spec.ts';
 
-const outDir = join(root, 'docs', 'generated');
 const sha = (() => {
   try {
     return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim();
@@ -28,7 +27,16 @@ function registry() {
   require('../../backend/src/app.js');
   const { registeredRoutes } = require('../../backend/src/platform/http/policy.ts');
   const { ACTIONS } = require('../../backend/src/platform/authz/actions.ts');
-  return { routes: registeredRoutes(), ACTIONS };
+  const { buildOpenApi } = require('../../backend/src/platform/http/openapi.ts');
+  return { routes: registeredRoutes(), ACTIONS, buildOpenApi };
+}
+
+// OpenAPI 3.1 (brief §6 Phase 5.14). Versioned by the API package, not the commit,
+// so the file only changes when the API does.
+function openapi() {
+  const { routes, ACTIONS, buildOpenApi } = registry();
+  const { version } = JSON.parse(readFileSync(join(root, 'backend', 'package.json'), 'utf8'));
+  return JSON.stringify(buildOpenApi(routes, ACTIONS, version), null, 2).split('\n');
 }
 
 function endpoints() {
@@ -41,6 +49,7 @@ function endpoints() {
     ...header('API endpoints'),
     'Source: the policy registry (`backend/src/platform/http/policy.ts`). The app refuses to start if a route has no policy.',
     `${routes.length} routes: ${routes.length - pub.length - guarded.length} by declared action, ${guarded.length} with the auth module's own session guard, **${pub.length} public** (justified below).`,
+    `${routes.filter((r) => r.spec.meta).length} of ${routes.length} validate input and output with schemas (route builder); the full contract is \`packages/contracts/openapi.json\`.`,
     '',
     '## Public routes',
     '',
@@ -50,12 +59,12 @@ function endpoints() {
     '',
     '## All routes',
     '',
-    '| Method | Path | Policy | Resource (tenant from) | PHI | Step-up |',
-    '|---|---|---|---|---|---|',
+    '| Method | Path | Policy | Resource (tenant from) | PHI | Step-up | Schemas |',
+    '|---|---|---|---|---|---|---|',
     ...routes.map((r) => {
       const def = r.spec.action ? ACTIONS[r.spec.action] : null;
       const policy = r.spec.public !== undefined ? '**public**' : r.spec.selfGuarded !== undefined ? 'session guard (auth module)' : `\`${r.spec.action}\``;
-      return `| ${r.method} | \`${r.path}\` | ${policy} | ${cell(resource(r.spec))} | ${def?.phi ?? ''} | ${r.spec.stepUp ? 'yes' : ''} |`;
+      return `| ${r.method} | \`${r.path}\` | ${policy} | ${cell(resource(r.spec))} | ${def?.phi ?? ''} | ${r.spec.stepUp ? 'yes' : ''} | ${r.spec.meta ? 'yes' : ''} |`;
     }),
   ];
 }
@@ -117,17 +126,24 @@ function env() {
   ];
 }
 
-export const GENERATORS = { 'endpoints.md': endpoints, 'schema.md': schema, 'permissions.md': permissions, 'env.md': env };
+// Output path (from the repo root) → generator. The first line of each output is ignored by docs:check.
+export const GENERATORS = {
+  'docs/generated/endpoints.md': endpoints,
+  'docs/generated/schema.md': schema,
+  'docs/generated/permissions.md': permissions,
+  'docs/generated/env.md': env,
+  'packages/contracts/openapi.json': openapi,
+};
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop())) {
   const only = process.argv.indexOf('--stdout');
   if (only !== -1) {
     process.stdout.write(GENERATORS[process.argv[only + 1]]().join('\n') + '\n');
   } else {
-    mkdirSync(outDir, { recursive: true });
-    for (const [name, gen] of Object.entries(GENERATORS)) {
-      writeFileSync(join(outDir, name), gen().join('\n') + '\n');
-      console.log(`wrote docs/generated/${name}`);
+    for (const [file, gen] of Object.entries(GENERATORS)) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), gen().join('\n') + '\n');
+      console.log(`wrote ${file}`);
     }
   }
 }

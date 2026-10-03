@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import Head from "next/head";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import { MdLocalPharmacy } from "react-icons/md";
@@ -23,7 +23,7 @@ export default function HospitalPharmacyPage() {
       const { data } = await apiClient.get(`/pharmacy/${hid}`);
       setItems(data.data || []);
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to load inventory");
+      toast.error(errorMessage(err) || "Failed to load inventory");
     } finally {
       setLoading(false);
     }
@@ -42,7 +42,7 @@ export default function HospitalPharmacyPage() {
       setShowForm(false);
       await load(hospitalId);
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to add item");
+      toast.error(errorMessage(err) || "Failed to add item");
     } finally {
       setSaving(false);
     }

@@ -13,18 +13,19 @@ const labReportRoutes = require('./routes/labReport.routes');
 const invoiceRoutes = require('./routes/invoice.routes');
 const availabilityRoutes = require('./routes/availability.routes');
 const consultationRoutes = require('./routes/consultation.routes');
-const announcementRoutes = require('./routes/announcement.routes');
 const staffRoutes = require('./routes/staff.routes');
-const configRoutes = require('./routes/config.routes');
 const bedRoutes = require('./routes/bed.routes');
 const paymentRoutes = require('./routes/payment.routes');
-const errorMiddleware = require('./middlewares/error.middleware');
+const { errorHandler, requestId, sendError } = require('./platform/http/errors.ts');
+const { limiter } = require('./platform/http/rateLimit.ts');
 const logger = require('./utils/logger.util');
 const { csrfGuard } = require('./platform/auth/http.ts');
 const { authRouter } = require('./modules/auth/routes.ts');
 const { invitesRouter } = require('./modules/invites/routes.ts');
 const { breakGlassRouter } = require('./modules/breakglass/routes.ts');
 const { accessLogRouter } = require('./modules/accesslog/routes.ts');
+const { configRouter } = require('./modules/config/routes.ts');
+const { announcementsRouter } = require('./modules/announcements/routes.ts');
 const { assertEveryRoutePoliced, mount, policedHandler } = require('./platform/http/policy.ts');
 
 const app = express();
@@ -32,12 +33,16 @@ const app = express();
 // trust their X-Forwarded-For so per-IP throttling sees the real client.
 app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
+// ── Request id (UUIDv7, echoed as X-Request-Id and in every error) ────────────
+app.use(requestId);
+
 // ── Security middlewares ──────────────────────────────────────────────────────
 app.use(helmet());
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:3000',
   credentials: true,
-  allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'X-Activity', 'Idempotency-Key'],
+  allowedHeaders: ['Content-Type', 'X-CSRF-Token', 'X-Activity', 'Idempotency-Key', 'X-Request-Id'],
+  exposedHeaders: ['X-Request-Id', 'RateLimit', 'RateLimit-Policy', 'Retry-After', 'Idempotent-Replayed'],
 }));
 
 // ── Request logging ───────────────────────────────────────────────────────────
@@ -56,6 +61,9 @@ app.use((req, _res, next) => {
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/health', policedHandler({ public: 'liveness probe for the orchestrator', tx: false }, (_req, res) => res.json({ status: 'ok', version: '2.0.0' })));
 
+// ── Global rate limit (Valkey-backed; stricter tiers are set per route) ───────
+app.use(limiter('default'));
+
 // ── CSRF (double-submit, bound to the session) on every unsafe method ─────────
 app.use(csrfGuard);
 
@@ -66,6 +74,8 @@ mount(app, '/api/v1/auth', authRouter);
 mount(app, '/api/v1/invites', invitesRouter);
 mount(app, '/api/v1/break-glass', breakGlassRouter);
 mount(app, '/api/v1/me', accessLogRouter);
+mount(app, '/api/v1/config', configRouter);
+mount(app, '/api/v1/announcements', announcementsRouter);
 mount(app, '/api/contracts', contractRoutes);
 mount(app, '/api/admin', adminRoutes);
 mount(app, '/api/hospital', hospitalRoutes);
@@ -76,9 +86,7 @@ mount(app, '/api/lab', labReportRoutes);
 mount(app, '/api/invoices', invoiceRoutes);
 mount(app, '/api/availability', availabilityRoutes);
 mount(app, '/api/consultations', consultationRoutes);
-mount(app, '/api/admin/announcements', announcementRoutes);
 mount(app, '/api/hospital/staff', staffRoutes);
-mount(app, '/api/config', configRoutes);
 mount(app, '/api/beds', bedRoutes);
 mount(app, '/api/payments', paymentRoutes);
 mount(app, '/api/consents', require('./routes/consent.routes'));
@@ -86,13 +94,26 @@ mount(app, '/api/ratings', require('./routes/rating.routes'));
 mount(app, '/api/records', require('./routes/record.routes'));
 mount(app, '/api', require('./routes/claimsPharmacy.routes'));
 
+// API contract (OpenAPI 3.1, generated from the registry) — never served in production.
+if (process.env.NODE_ENV !== 'production') {
+  const { registeredRoutes } = require('./platform/http/policy.ts');
+  const { buildOpenApi } = require('./platform/http/openapi.ts');
+  const { ACTIONS } = require('./platform/authz/actions.ts');
+  const { version } = require('../package.json');
+  let spec = null;
+  app.get('/api/v1/openapi.json', policedHandler({ public: 'API contract for developers (non-production only)', tx: false }, (_req, res) => {
+    spec ??= buildOpenApi(registeredRoutes(), ACTIONS, version);
+    res.json(spec);
+  }));
+}
+
 // Boot refuses to continue if any route lacks a policy (brief §6 Phase 4.2).
 assertEveryRoutePoliced(app);
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
-app.use((_req, res) => res.status(404).json({ success: false, message: 'Route not found' }));
+app.use((_req, res) => sendError(res, 404, 'ROUTE_NOT_FOUND', 'Route not found'));
 
 // ── Error handler ─────────────────────────────────────────────────────────────
-app.use(errorMiddleware);
+app.use(errorHandler);
 
 module.exports = app;

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import Head from "next/head";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 import { FiShield, FiCheckCircle, FiAlertTriangle, FiClock } from "react-icons/fi";
 import { useAuth } from "../../context/AuthContext";
@@ -22,7 +22,7 @@ export default function HospitalCompliancePage() {
     if (!hospitalId) { setLoading(false); return; }
     apiClient.get(`/hospital/${hospitalId}/compliance`)
       .then(({ data }) => setReport(data.data))
-      .catch((err) => toast.error(err.response?.data?.error || "Failed to load compliance report"))
+      .catch((err) => toast.error(errorMessage(err) || "Failed to load compliance report"))
       .finally(() => setLoading(false));
   }, [sessionHospitalId]);
 

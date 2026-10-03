@@ -12,7 +12,7 @@ import {
   FiFileText, FiTrash2,
 } from 'react-icons/fi';
 import { FaHospital } from 'react-icons/fa';
-import apiClient from '../../utils/api';
+import apiClient, { errorMessage } from '../../utils/api';
 import { UPLOADS_UNAVAILABLE_MESSAGE } from '../../utils/legacyGateway';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -254,7 +254,7 @@ export default function HospitalRegisterPage() {
       toast.success('Registration submitted for verification!');
       setStep('pending');
     } catch (err) {
-      const msg = err.response?.data?.error || 'Registration failed. Please try again.';
+      const msg = errorMessage(err) || 'Registration failed. Please try again.';
       toast.error(msg);
     } finally {
       setLoading(false);

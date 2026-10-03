@@ -3,6 +3,8 @@
 //   audit.seal          every 5 s   hash-chain new audit rows (as mv_audit_sealer)
 //   reminders           every 60 s  medication reminders; 09:00 IST daily digest
 //   breakglass.overdue  hourly      alert hospital admins about unreviewed emergency access
+//   outbox.drain        every 2 s   deliver committed side effects (notifications, SMS, e-mail)
+//   idempotency.expire  hourly      drop idempotency keys past their 24 h window
 //   fabric.retry        every 30 s  retired ledger queue (removed in Phase 6)
 // Jobs that read across tenants run in the SYSTEM context (platform/db/system.ts).
 import { PrismaClient } from '@prisma/client';
@@ -14,6 +16,8 @@ import fabricQueue from '../services/fabricQueue.service.js';
 import { AUDIT_TABLES, sealBatch } from '../platform/audit/chain.ts';
 import { withSystemContext } from '../platform/db/system.ts';
 import { runInTx } from '../platform/db/requestTx.ts';
+import { claim, markDone, markFailed } from '../platform/outbox/outbox.ts';
+import { deliver } from '../platform/outbox/deliver.ts';
 
 const db = (prismaProxy as unknown as { $unscoped: PrismaClient }).$unscoped;
 const sealer = process.env.AUDIT_SEALER_DATABASE_URL
@@ -99,10 +103,45 @@ every('breakglass.overdue', 3_600_000, () =>
   }),
 );
 
+// ── outbox.drain ─────────────────────────────────────────────────────────────
+// Claim (lease) in one short transaction, then deliver each event in its own,
+// so one failing event never blocks or rolls back the others.
+every('outbox.drain', 2_000, async () => {
+  for (;;) {
+    const batch = await withSystemContext(db, 'outbox.claim', (tx) => claim(tx, 25), 15_000);
+    if (!batch.length) return;
+    for (const e of batch) {
+      try {
+        await withSystemContext(
+          db,
+          'outbox.deliver',
+          (tx) => runInTx(tx, () => deliver(tx as PrismaClient, e)),
+          60_000,
+        );
+        await markDone(db, e.id);
+      } catch (err) {
+        logger.warn(
+          `[worker] outbox event ${e.id} (${e.topic}) attempt ${e.attempts} failed: ${(err as Error).message}`,
+        );
+        await markFailed(db, e, (err as Error).message ?? 'failed');
+      }
+    }
+    if (batch.length < 25 || stopping) return;
+  }
+});
+
+// ── idempotency.expire ───────────────────────────────────────────────────────
+every('idempotency.expire', 3_600_000, async () => {
+  const { count } = await db.idempotencyKey.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  if (count) logger.info(`[worker] idempotency.expire removed ${count} key(s)`);
+});
+
 // ── fabric.retry (retired ledger) ────────────────────────────────────────────
 every('fabric.retry', 30_000, () => fabricQueue.retryPending());
 
-logger.info('[worker] started: audit.seal, reminders, breakglass.overdue, fabric.retry');
+logger.info(
+  '[worker] started: audit.seal, reminders, breakglass.overdue, outbox.drain, idempotency.expire, fabric.retry',
+);
 
 async function shutdown() {
   stopping = true;

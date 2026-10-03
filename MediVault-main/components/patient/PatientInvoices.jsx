@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 import {
   FiFileText,
@@ -137,7 +137,7 @@ const PaymentModal = ({ invoice, onClose, onSuccess }) => {
       toast.success("Payment successful!");
       onSuccess({ ...result, status: "paid" });
     } catch (err) {
-      toast.error(err?.response?.data?.message || err?.response?.data?.error || "Payment failed. Please try again.");
+      toast.error(err?.response?.data?.message || errorMessage(err) || "Payment failed. Please try again.");
       setStage("upi");
     } finally {
       setPaying(false);
@@ -165,7 +165,7 @@ const PaymentModal = ({ invoice, onClose, onSuccess }) => {
       toast.success("Payment successful!");
       onSuccess({ ...result, status: "paid" });
     } catch (err) {
-      toast.error(err?.response?.data?.message || err?.response?.data?.error || "Payment failed. Please try again.");
+      toast.error(err?.response?.data?.message || errorMessage(err) || "Payment failed. Please try again.");
       setStage("select");
     } finally {
       setPaying(false);
@@ -219,7 +219,7 @@ const PaymentModal = ({ invoice, onClose, onSuccess }) => {
       const rzp = new window.Razorpay(options);
       rzp.open();
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to initiate payment.");
+      toast.error(errorMessage(err) || "Failed to initiate payment.");
       setPaying(false);
     }
   };
@@ -243,7 +243,7 @@ const PaymentModal = ({ invoice, onClose, onSuccess }) => {
         await handleRazorpayCheckout();
       }
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to create order.");
+      toast.error(errorMessage(err) || "Failed to create order.");
     }
   };
 

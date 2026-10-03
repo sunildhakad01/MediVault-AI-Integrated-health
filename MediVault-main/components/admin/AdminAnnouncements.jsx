@@ -17,7 +17,7 @@ import {
 import { FaHospital, FaUserMd, FaHospitalUser } from "react-icons/fa";
 import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage, idempotencyKey } from "../../utils/api";
 import toast from "react-hot-toast";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -42,7 +42,7 @@ const TARGET_OPTIONS = [
 ];
 
 const STATUS_STYLES = {
-  sent: "bg-gradient-to-r from-emerald-500 to-green-500 text-white border-none",
+  published: "bg-gradient-to-r from-emerald-500 to-green-500 text-white border-none",
   scheduled:
     "bg-gradient-to-r from-indigo-500 to-purple-500 text-white border-none",
   draft: "bg-gradient-to-r from-gray-400 to-gray-500 text-white border-none",
@@ -70,9 +70,8 @@ const AdminAnnouncements = () => {
   // ── Fetch past announcements ──────────────────────────────────────────────
   const loadAnnouncements = async () => {
     try {
-      const res = await apiClient.get("/admin/announcements");
-      const data = res.data?.data ?? res.data ?? [];
-      setAnnouncements(Array.isArray(data) ? data : []);
+      const res = await apiClient.get("/v1/announcements", { params: { limit: 50 } });
+      setAnnouncements(res.data.data);
     } catch (err) {
       toast.error("Failed to load announcements");
     } finally {
@@ -113,15 +112,15 @@ const AdminAnnouncements = () => {
 
     setSubmitting(true);
     try {
-      await apiClient.post("/admin/announcements", {
+      await apiClient.post("/v1/announcements", {
         title: title.trim(),
         message: message.trim(),
         targets,
         scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null,
-      });
+      }, { headers: { "Idempotency-Key": idempotencyKey() } });
 
       const isScheduled = scheduledAt && new Date(scheduledAt) > new Date();
-      toast.success(isScheduled ? "Announcement scheduled!" : "Announcement sent!");
+      toast.success(isScheduled ? "Announcement scheduled." : "Announcement published.");
 
       // Reset form
       setTitle("");
@@ -132,7 +131,7 @@ const AdminAnnouncements = () => {
       await loadAnnouncements();
     } catch (err) {
       toast.error(
-        err?.response?.data?.error ?? "Failed to send announcement"
+        errorMessage(err) ?? "Failed to send announcement"
       );
     } finally {
       setSubmitting(false);
@@ -394,7 +393,7 @@ const AdminAnnouncements = () => {
                 const displayAt =
                   ann.status === "scheduled"
                     ? fmtDateTime(ann.scheduledAt)
-                    : fmtDateTime(ann.sentAt ?? ann.createdAt);
+                    : fmtDateTime(ann.publishedAt);
 
                 return (
                   <div
