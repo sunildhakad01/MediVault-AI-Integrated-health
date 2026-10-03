@@ -16,8 +16,7 @@ import fabricQueue from '../services/fabricQueue.service.js';
 import { AUDIT_TABLES, sealBatch } from '../platform/audit/chain.ts';
 import { withSystemContext } from '../platform/db/system.ts';
 import { runInTx } from '../platform/db/requestTx.ts';
-import { claim, markDone, markFailed } from '../platform/outbox/outbox.ts';
-import { deliver } from '../platform/outbox/deliver.ts';
+import { drainOutbox } from '../platform/outbox/drain.ts';
 
 const db = (prismaProxy as unknown as { $unscoped: PrismaClient }).$unscoped;
 const sealer = process.env.AUDIT_SEALER_DATABASE_URL
@@ -104,30 +103,9 @@ every('breakglass.overdue', 3_600_000, () =>
 );
 
 // ── outbox.drain ─────────────────────────────────────────────────────────────
-// Claim (lease) in one short transaction, then deliver each event in its own,
-// so one failing event never blocks or rolls back the others.
 every('outbox.drain', 2_000, async () => {
-  for (;;) {
-    const batch = await withSystemContext(db, 'outbox.claim', (tx) => claim(tx, 25), 15_000);
-    if (!batch.length) return;
-    for (const e of batch) {
-      try {
-        await withSystemContext(
-          db,
-          'outbox.deliver',
-          (tx) => runInTx(tx, () => deliver(tx as PrismaClient, e)),
-          60_000,
-        );
-        await markDone(db, e.id);
-      } catch (err) {
-        logger.warn(
-          `[worker] outbox event ${e.id} (${e.topic}) attempt ${e.attempts} failed: ${(err as Error).message}`,
-        );
-        await markFailed(db, e, (err as Error).message ?? 'failed');
-      }
-    }
-    if (batch.length < 25 || stopping) return;
-  }
+  const { delivered, failed } = await drainOutbox(db, () => stopping);
+  if (delivered || failed) logger.info(`[worker] outbox.drain delivered ${delivered}, failed ${failed}`);
 });
 
 // ── idempotency.expire ───────────────────────────────────────────────────────

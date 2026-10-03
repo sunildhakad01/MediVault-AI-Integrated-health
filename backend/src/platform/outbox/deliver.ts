@@ -2,9 +2,13 @@
 // is keyed by the outbox event id, so a retry after a failed e-mail does not
 // create a second one.
 import type { PrismaClient } from '@prisma/client';
-import notifications from '../../services/notification.service.js';
+import { sendEmailStrict, sendSmsStrict } from '../outbound/messaging.ts';
 import { legacyUserType } from '../auth/policy.ts';
-import type { Claimed, NotificationEvent } from './outbox.ts';
+import type { Role } from '@prisma/client';
+import { open } from '../crypto/secretbox.ts';
+import { inviteLink } from '../auth/invites.ts';
+import { inviteEmail } from '../../modules/auth/delivery.ts';
+import { INVITE_CONTEXT, type Claimed, type InviteEmailEvent, type NotificationEvent } from './outbox.ts';
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -32,14 +36,24 @@ async function deliverNotification(db: PrismaClient, eventId: string, n: Notific
   if (!user.isActive) return;
   if (n.sms) {
     const phone = user.mobile ?? user.patient?.phone;
-    if (phone) await notifications.sendSMS(phone, n.message);
+    if (phone) await sendSmsStrict(phone, n.message);
   }
   if (n.email && user.email) {
-    await notifications.sendEmail(user.email, n.email.subject, n.email.html ?? `<p>${escape(n.message)}</p>`);
+    await sendEmailStrict(user.email, n.email.subject, n.email.html ?? `<p>${escape(n.message)}</p>`);
   }
+}
+
+async function deliverInviteEmail(db: PrismaClient, e: InviteEmailEvent) {
+  const token = open(Buffer.from(e.sealedToken, 'base64'), INVITE_CONTEXT).toString('utf8');
+  const hospital = e.hospitalId
+    ? await db.hospital.findUnique({ where: { id: e.hospitalId }, select: { name: true } })
+    : null;
+  const { subject, html } = inviteEmail(inviteLink(token), e.role as Role, hospital?.name ?? null);
+  await sendEmailStrict(e.email, subject, html);
 }
 
 export async function deliver(db: PrismaClient, e: Claimed): Promise<void> {
   if (e.topic === 'notification') return deliverNotification(db, e.id, e.payload as NotificationEvent);
+  if (e.topic === 'invite.email') return deliverInviteEmail(db, e.payload as InviteEmailEvent);
   throw new Error(`unknown outbox topic ${e.topic}`);
 }

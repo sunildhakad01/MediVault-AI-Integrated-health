@@ -4,10 +4,11 @@
 // fire-and-forget. A rolled-back request therefore sends nothing.
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { currentTx } from '../db/requestTx.ts';
+import { seal } from '../crypto/secretbox.ts';
 
 type Tx = Prisma.TransactionClient | PrismaClient;
 
-export type Topic = 'notification';
+export type Topic = 'notification' | 'invite.email';
 
 export interface NotificationEvent {
   /** User.id only — contact details are resolved at delivery (B-50). */
@@ -29,6 +30,24 @@ export async function enqueue(db: Tx, topic: Topic, payload: object, hospitalId:
 
 export const notifyUser = (db: Tx, n: NotificationEvent, hospitalId: string | null = null) =>
   enqueue(db, 'notification', n, hospitalId);
+
+export const INVITE_CONTEXT = 'outbox:invite.email';
+
+export interface InviteEmailEvent {
+  /** The single-use invite token, sealed under the KEK (never stored in clear). */
+  sealedToken: string;
+  keyId: string;
+  email: string;
+  role: string;
+  hospitalId: string | null;
+}
+
+/** Queues the invitation e-mail; the worker sends it only if the request commits. */
+export function queueInviteEmail(db: Tx, token: string, email: string, role: string, hospitalId: string | null) {
+  const { ciphertext, keyId } = seal(token, INVITE_CONTEXT);
+  const event: InviteEmailEvent = { sealedToken: ciphertext.toString('base64'), keyId, email, role, hospitalId };
+  return enqueue(db, 'invite.email', event, hospitalId);
+}
 
 const BACKOFF_MS = [5_000, 30_000, 120_000, 600_000, 1_800_000];
 export const MAX_ATTEMPTS = BACKOFF_MS.length;

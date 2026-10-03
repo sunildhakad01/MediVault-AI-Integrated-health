@@ -3309,226 +3309,6 @@
         }
       }
     },
-    "/api/hospital/staff/{hospitalId}": {
-      "get": {
-        "operationId": "get_api_hospital_staff_hospitalId",
-        "summary": "GET /api/hospital/staff/:hospitalId",
-        "tags": [
-          "hospital"
-        ],
-        "x-policy": {
-          "action": "staff.read",
-          "resource": [
-            "hospital",
-            "params.hospitalId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "post_api_hospital_staff_hospitalId",
-        "summary": "POST /api/hospital/staff/:hospitalId",
-        "tags": [
-          "hospital"
-        ],
-        "x-policy": {
-          "action": "staff.manage",
-          "resource": [
-            "hospital",
-            "params.hospitalId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/hospital/staff/{hospitalId}/{staffId}": {
-      "delete": {
-        "operationId": "delete_api_hospital_staff_hospitalId_staffId",
-        "summary": "DELETE /api/hospital/staff/:hospitalId/:staffId",
-        "tags": [
-          "hospital"
-        ],
-        "x-policy": {
-          "action": "staff.manage",
-          "resource": [
-            "staff",
-            "params.staffId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "staffId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "put_api_hospital_staff_hospitalId_staffId",
-        "summary": "PUT /api/hospital/staff/:hospitalId/:staffId",
-        "tags": [
-          "hospital"
-        ],
-        "x-policy": {
-          "action": "staff.manage",
-          "resource": [
-            "staff",
-            "params.staffId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "staffId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/invoices": {
       "post": {
         "operationId": "post_api_invoices",
@@ -11813,6 +11593,947 @@
                         ],
                         "additionalProperties": false
                       }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff": {
+      "get": {
+        "operationId": "get_api_v1_staff",
+        "summary": "Staff of the active hospital",
+        "tags": [
+          "staff"
+        ],
+        "x-policy": {
+          "action": "staff.read",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "receptionist",
+                "nurse",
+                "lab_technician",
+                "billing_staff",
+                "pharmacist"
+              ]
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "receptionist",
+                              "nurse",
+                              "lab_technician",
+                              "billing_staff",
+                              "pharmacist"
+                            ]
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "department": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "shiftStart": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "shiftEnd": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "workingDays": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "isActive": {
+                            "type": "boolean"
+                          },
+                          "hasAccount": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {},
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "fullName",
+                          "role",
+                          "phone",
+                          "email",
+                          "department",
+                          "shiftStart",
+                          "shiftEnd",
+                          "workingDays",
+                          "isActive",
+                          "hasAccount",
+                          "createdAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_staff",
+        "summary": "Add a staff member and send them a sign-in invitation",
+        "tags": [
+          "staff"
+        ],
+        "x-policy": {
+          "action": "staff.manage",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "receptionist",
+                      "nurse",
+                      "lab_technician",
+                      "billing_staff",
+                      "pharmacist"
+                    ]
+                  },
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+91[2-9]\\d{9}$"
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "department": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "shiftStart": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "shiftEnd": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "workingDays": {
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Mon",
+                        "Tue",
+                        "Wed",
+                        "Thu",
+                        "Fri",
+                        "Sat",
+                        "Sun"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "fullName",
+                  "role",
+                  "phone",
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "receptionist",
+                            "nurse",
+                            "lab_technician",
+                            "billing_staff",
+                            "pharmacist"
+                          ]
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "department": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "shiftStart": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "shiftEnd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "workingDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "isActive": {
+                          "type": "boolean"
+                        },
+                        "hasAccount": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "inviteExpiresAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "fullName",
+                        "role",
+                        "phone",
+                        "email",
+                        "department",
+                        "shiftStart",
+                        "shiftEnd",
+                        "workingDays",
+                        "isActive",
+                        "hasAccount",
+                        "createdAt",
+                        "version",
+                        "inviteExpiresAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/{staffId}": {
+      "put": {
+        "operationId": "put_api_v1_staff_staffId",
+        "summary": "Change role, department or shift (contact details are fixed by the invite)",
+        "tags": [
+          "staff"
+        ],
+        "x-policy": {
+          "action": "staff.manage",
+          "resource": [
+            "staff",
+            "params.staffId"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "staffId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "receptionist",
+                      "nurse",
+                      "lab_technician",
+                      "billing_staff",
+                      "pharmacist"
+                    ]
+                  },
+                  "department": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "shiftStart": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "shiftEnd": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workingDays": {
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Mon",
+                        "Tue",
+                        "Wed",
+                        "Thu",
+                        "Fri",
+                        "Sat",
+                        "Sun"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "receptionist",
+                            "nurse",
+                            "lab_technician",
+                            "billing_staff",
+                            "pharmacist"
+                          ]
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "department": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "shiftStart": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "shiftEnd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "workingDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "isActive": {
+                          "type": "boolean"
+                        },
+                        "hasAccount": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fullName",
+                        "role",
+                        "phone",
+                        "email",
+                        "department",
+                        "shiftStart",
+                        "shiftEnd",
+                        "workingDays",
+                        "isActive",
+                        "hasAccount",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/{staffId}/deactivate": {
+      "post": {
+        "operationId": "post_api_v1_staff_staffId_deactivate",
+        "summary": "Deactivate a staff member (signs them out everywhere)",
+        "tags": [
+          "staff"
+        ],
+        "x-policy": {
+          "action": "staff.manage",
+          "resource": [
+            "staff",
+            "params.staffId"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "staffId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "receptionist",
+                            "nurse",
+                            "lab_technician",
+                            "billing_staff",
+                            "pharmacist"
+                          ]
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "department": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "shiftStart": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "shiftEnd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "workingDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "isActive": {
+                          "type": "boolean"
+                        },
+                        "hasAccount": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fullName",
+                        "role",
+                        "phone",
+                        "email",
+                        "department",
+                        "shiftStart",
+                        "shiftEnd",
+                        "workingDays",
+                        "isActive",
+                        "hasAccount",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/{staffId}/reactivate": {
+      "post": {
+        "operationId": "post_api_v1_staff_staffId_reactivate",
+        "summary": "Reactivate a staff member",
+        "tags": [
+          "staff"
+        ],
+        "x-policy": {
+          "action": "staff.manage",
+          "resource": [
+            "staff",
+            "params.staffId"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "staffId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "receptionist",
+                            "nurse",
+                            "lab_technician",
+                            "billing_staff",
+                            "pharmacist"
+                          ]
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "department": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "shiftStart": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "shiftEnd": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "workingDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "isActive": {
+                          "type": "boolean"
+                        },
+                        "hasAccount": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fullName",
+                        "role",
+                        "phone",
+                        "email",
+                        "department",
+                        "shiftStart",
+                        "shiftEnd",
+                        "workingDays",
+                        "isActive",
+                        "hasAccount",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
                     }
                   }
                 }

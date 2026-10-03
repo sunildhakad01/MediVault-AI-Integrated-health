@@ -500,6 +500,107 @@ describe('consultation note drafts (5.12)', () => {
   });
 });
 
+describe('staff and the transactional outbox (5.5)', () => {
+  test('adding staff queues a sealed invite e-mail; a refused add queues nothing', async () => {
+    const admin = A.users.hospital_admin;
+    const before = await db.su.outboxEvent.count({ where: { topic: 'invite.email' } });
+    const email = `nurse.${randomUUID().slice(0, 6)}@test.invalid`;
+    const res = await as(admin, 'post', '/api/v1/staff')
+      .set('Idempotency-Key', randomUUID())
+      .send({ fullName: 'Synthetic Nurse', role: 'nurse', phone: '+919876543210', email });
+    expect(res.status).toBe(201);
+    const events = await db.su.outboxEvent.findMany({
+      where: { topic: 'invite.email' },
+      orderBy: { seq: 'desc' },
+      take: 1,
+    });
+    expect(await db.su.outboxEvent.count({ where: { topic: 'invite.email' } })).toBe(before + 1);
+    const payload = events[0]?.payload as { sealedToken: string; email: string };
+    expect(payload.email).toBe(email);
+    // The token is only stored sealed: the live invite's hash must not be derivable from the row.
+    const invite = await db.su.userInvite.findFirstOrThrow({ where: { email }, orderBy: { createdAt: 'desc' } });
+    expect(JSON.stringify(payload)).not.toContain(invite.tokenHash);
+    const { open } = await import('../../src/platform/crypto/secretbox.ts');
+    const { INVITE_CONTEXT } = await import('../../src/platform/outbox/outbox.ts');
+    const token = open(Buffer.from(payload.sealedToken, 'base64'), INVITE_CONTEXT).toString('utf8');
+    expect(token.length).toBeGreaterThan(20);
+
+    // Same e-mail again → 409 and no new outbox row (the request rolled back).
+    await db.su.user.create({
+      data: {
+        userId: `MV-X-${randomUUID().slice(0, 6)}`,
+        role: 'nurse',
+        email: `taken.${email}`,
+        passwordHash: 'x'.repeat(60),
+      },
+    });
+    const dup = await as(admin, 'post', '/api/v1/staff')
+      .set('Idempotency-Key', randomUUID())
+      .send({ fullName: 'Duplicate', role: 'nurse', phone: '+919876543211', email: `taken.${email}` });
+    expect(dup.status).toBe(409);
+    expect(await db.su.outboxEvent.count({ where: { topic: 'invite.email' } })).toBe(before + 1);
+    expect(await db.su.hospitalStaff.count({ where: { fullName: 'Duplicate' } })).toBe(0);
+  });
+
+  test('deactivating a staff member ends the membership and revokes their sessions', async () => {
+    const admin = A.users.hospital_admin;
+    const nurse = A.users.nurse;
+    const staff = await db.su.hospitalStaff.create({
+      data: {
+        hospitalId: A.hospitalId,
+        userId: nurse.userId,
+        fullName: 'Linked Nurse',
+        role: 'nurse',
+        phone: '+919811111111',
+      },
+    });
+    const off = await as(admin, 'post', `/api/v1/staff/${staff.id}/deactivate`);
+    expect(off.status).toBe(200);
+    expect(off.body.data.isActive).toBe(false);
+    expect((await as(nurse, 'get', '/api/v1/beds')).status).toBe(401);
+    const membership = await db.su.hospitalMembership.findFirstOrThrow({
+      where: { userId: nurse.userId, hospitalId: A.hospitalId },
+    });
+    expect(membership.status).toBe('ENDED');
+    expect(await db.su.adminAudit.count({ where: { targetId: staff.id, action: 'staff.deactivate' } })).toBe(1);
+    // Restore for later tests.
+    expect((await as(admin, 'post', `/api/v1/staff/${staff.id}/reactivate`)).status).toBe(200);
+    A.users.nurse = await (await import('./helpers/world.ts')).sessionFor(db.su, nurse.userId, 'nurse', A.hospitalId);
+  });
+});
+
+describe('outbox drain (worker)', () => {
+  test('delivers committed events once; failures back off and keep their error', async () => {
+    const { drainOutbox } = await import('../../src/platform/outbox/drain.ts');
+    const { notifyUser } = await import('../../src/platform/outbox/outbox.ts');
+    const worker = (require('../../src/config/prisma.js') as { $unscoped: import('@prisma/client').PrismaClient })
+      .$unscoped;
+    // Leave earlier events (invites with no mail server configured here) out of the counts.
+    await db.su.outboxEvent.updateMany({ where: { processedAt: null }, data: { processedAt: new Date() } });
+
+    await notifyUser(db.su, {
+      userId: A.users.patient.userId,
+      type: 'info',
+      title: 'Drain test',
+      message: 'Synthetic notice',
+    });
+    await notifyUser(db.su, { userId: 'MV-NOBODY', type: 'info', title: 'Lost', message: 'No such user' });
+
+    const first = await drainOutbox(worker);
+    expect(first).toEqual({ delivered: 1, failed: 1 });
+    expect(await db.su.notification.count({ where: { userId: A.users.patient.userId, title: 'Drain test' } })).toBe(1);
+
+    const bad = await db.su.outboxEvent.findFirstOrThrow({ where: { processedAt: null } });
+    expect(bad.attempts).toBe(1);
+    expect(bad.lastError).toMatch(/unknown user/);
+    expect(bad.availableAt.getTime()).toBeGreaterThan(Date.now());
+
+    // Nothing is due now: a second pass delivers nothing and creates no duplicate.
+    expect(await drainOutbox(worker)).toEqual({ delivered: 0, failed: 0 });
+    expect(await db.su.notification.count({ where: { userId: A.users.patient.userId, title: 'Drain test' } })).toBe(1);
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

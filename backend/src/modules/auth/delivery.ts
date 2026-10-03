@@ -32,20 +32,30 @@ export async function sendNotice(email: string | null, subject: string, text: st
   await notifications.sendEmail(email, `${APP} — ${subject}`, `<p>${escape(text)}</p>`);
 }
 
+/** Subject and body of an invitation e-mail. */
+export function inviteEmail(
+  link: string,
+  role: string,
+  hospitalName: string | null,
+): { subject: string; html: string } {
+  const where = hospitalName ? ` at ${escape(hospitalName)}` : '';
+  return {
+    subject: `${APP} — you have been invited`,
+    html:
+      `<p>You have been invited to ${APP} as <strong>${escape(role.replace(/_/g, ' '))}</strong>${where}.</p>` +
+      `<p><a href="${escape(link)}">Accept the invitation</a> (valid for 72 hours, single use).</p>` +
+      `<p>If you were not expecting this, ignore this message.</p>`,
+  };
+}
+
 export async function sendInviteEmail(
   email: string,
   link: string,
   role: string,
   hospitalName: string | null,
 ): Promise<void> {
-  const where = hospitalName ? ` at ${escape(hospitalName)}` : '';
-  await notifications.sendEmail(
-    email,
-    `${APP} — you have been invited`,
-    `<p>You have been invited to ${APP} as <strong>${escape(role.replace(/_/g, ' '))}</strong>${where}.</p>` +
-      `<p><a href="${escape(link)}">Accept the invitation</a> (valid for 72 hours, single use).</p>` +
-      `<p>If you were not expecting this, ignore this message.</p>`,
-  );
+  const { subject, html } = inviteEmail(link, role, hospitalName);
+  await notifications.sendEmail(email, subject, html);
 }
 
 export const maskContact = (contact: string) =>

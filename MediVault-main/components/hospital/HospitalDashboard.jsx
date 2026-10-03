@@ -44,7 +44,7 @@ import {
   FiFileText,
   FiDroplet,
 } from 'react-icons/fi';
-import apiClient, { errorMessage } from '../../utils/api';
+import apiClient, { errorMessage, fetchAllPages, idempotencyKey } from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 import SecuritySettings from '../auth/SecuritySettings';
 import {
@@ -421,9 +421,9 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setStaffLoading(true);
-    apiClient.get(`/hospital/staff/${hospitalId}`)
-      .then(res => setStaff(res.data?.data || []))
-      .catch(() => setStaff([]))
+    fetchAllPages('/v1/staff')
+      .then(setStaff)
+      .catch((err) => { setStaff([]); toast.error(errorMessage(err) || 'Failed to load staff'); })
       .finally(() => setStaffLoading(false));
   }, [activeSection, sessionHospitalId]);
 
@@ -468,13 +468,19 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   const handleAddStaff = () => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
-    if (!staffForm.fullName || !staffForm.phone) { toast.error('Name and phone are required'); return; }
+    if (!staffForm.fullName || !staffForm.phone || !staffForm.email) { toast.error('Name, phone and e-mail are required'); return; }
     setStaffSaving(true);
-    apiClient.post(`/hospital/staff/${hospitalId}`, staffForm)
+    const body = {
+      fullName: staffForm.fullName.trim(), role: staffForm.role, phone: staffForm.phone.trim(), email: staffForm.email.trim(),
+      ...(staffForm.department?.trim() && { department: staffForm.department.trim() }),
+      ...(staffForm.shiftStart && { shiftStart: staffForm.shiftStart }),
+      ...(staffForm.shiftEnd && { shiftEnd: staffForm.shiftEnd }),
+    };
+    apiClient.post('/v1/staff', body, { headers: { 'Idempotency-Key': idempotencyKey() } })
       .then(res => {
-        setStaff(prev => [...prev, res.data?.data || staffForm]);
+        setStaff(prev => [...prev, res.data.data]);
         setShowAddStaff(false);
-        toast.success('Staff member added');
+        toast.success('Staff member added. An invitation e-mail is on its way.');
         setStaffForm({ fullName: '', role: 'receptionist', phone: '+91', email: '', department: '', shiftStart: '09:00', shiftEnd: '17:00' });
       })
       .catch(err => toast.error(errorMessage(err) || 'Failed to add staff'))
@@ -484,12 +490,12 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   const handleToggleStaff = (staffId, current) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
-    apiClient.put(`/hospital/staff/${hospitalId}/${staffId}`, { isActive: !current })
-      .then(() => {
-        setStaff(prev => prev.map(s => s.id === staffId ? { ...s, isActive: !current } : s));
+    apiClient.post(`/v1/staff/${staffId}/${current ? 'deactivate' : 'reactivate'}`)
+      .then((res) => {
+        setStaff(prev => prev.map(s => s.id === staffId ? res.data.data : s));
         toast.success(current ? 'Staff deactivated' : 'Staff activated');
       })
-      .catch(() => toast.error('Failed to update staff status'));
+      .catch((err) => toast.error(errorMessage(err) || 'Failed to update staff status'));
   };
 
   // ── Profile handler ──
