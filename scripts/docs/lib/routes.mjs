@@ -31,22 +31,36 @@ const walk = (dir, out = []) => {
 
 export function parseFrontendCalls() {
   const calls = [];
-  const callRe = /\b(?:apiClient|api|axios|client)\.(get|post|put|patch|delete)\(\s*([`'"])([^`'"]+)\2/g;
+  // apiClient / apiFetch paths are relative to its baseURL (/api): a leading /api there is a bug
+  // (/api/api/...) and is kept so the call shows as unmatched. Other clients use absolute paths.
+  const callRe = /\b(apiClient|api|axios|client)\.(get|post|put|patch|delete)\(\s*([`'"])([^`'"]+)\3/g;
+  const fetchRe = /\b(apiFetch|fetch)\(\s*([`'"])([^`'"]+)\2(?:\s*,\s*\{[^}]*?method:\s*['"](\w+)['"])?/g;
+  const normalise = (raw) =>
+    '/api' +
+    raw
+      .split('?')[0]
+      .replace(/([^/])\$\{[^}]+\}$/, '$1')
+      .replace(/\$\{[^}]+\}/g, ':x')
+      .replace(/\/+$/, '');
   for (const file of walk(frontend)) {
     const src = readFileSync(file, 'utf8');
+    const at = (m) => `${rel(file)}:${src.slice(0, m.index).split('\n').length}`;
     for (const m of src.matchAll(callRe)) {
-      let raw = m[3];
+      let raw = m[4];
       if (/^https?:/.test(raw) && !raw.includes('${API')) continue;
-      raw = raw.replace(/^\$\{[^}]*API[^}]*\}/, '').replace(/^\/api(?=\/)/, '');
+      raw = raw.replace(/^\$\{[^}]*API[^}]*\}/, '');
+      if (m[1] !== 'apiClient') raw = raw.replace(/^\/api(?=\/)/, '');
       if (!raw.startsWith('/')) continue;
-      const path =
-        '/api' +
-        raw
-          .split('?')[0]
-          .replace(/([^/])\$\{[^}]+\}$/, '$1')
-          .replace(/\$\{[^}]+\}/g, ':x')
-          .replace(/\/+$/, '');
-      calls.push({ method: m[1].toUpperCase(), path, at: `${rel(file)}:${src.slice(0, m.index).split('\n').length}` });
+      calls.push({ method: m[2].toUpperCase(), path: normalise(raw), at: at(m) });
+    }
+    for (const m of src.matchAll(fetchRe)) {
+      let raw = m[3];
+      if (m[1] === 'fetch') {
+        if (!raw.startsWith('/api/')) continue;
+        raw = raw.slice(4);
+      }
+      if (!raw.startsWith('/')) continue;
+      calls.push({ method: (m[4] || 'GET').toUpperCase(), path: normalise(raw), at: at(m) });
     }
   }
   return calls;

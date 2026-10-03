@@ -79,4 +79,19 @@ export function idempotencyKey() {
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
+/**
+ * Every item of a cursor-paginated v1 list (`{ data, meta: { nextCursor } }`),
+ * fetched 100 at a time, up to `max` items.
+ */
+export async function fetchAllPages(path, params = {}, max = 2000) {
+  const items = [];
+  let cursor;
+  do {
+    const { data } = await apiClient.get(path, { params: { ...params, limit: 100, ...(cursor && { cursor }) } });
+    items.push(...data.data);
+    cursor = data.meta?.nextCursor;
+  } while (cursor && items.length < max);
+  return items;
+}
+
 export default apiClient;

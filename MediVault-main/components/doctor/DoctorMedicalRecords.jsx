@@ -49,13 +49,6 @@ const apiFetch = async (path, options = {}) => {
   }
 };
 
-/** Non-blocking Fabric access log */
-const logFabricAccess = (patientId, recordId, recordType) => {
-  apiFetch("/consultations/log-access", {
-    method: "POST",
-    body: JSON.stringify({ patientId, recordId, recordType }),
-  }).catch(() => {});
-};
 
 
 const maskPatientId = (id) => {
@@ -99,7 +92,6 @@ const FabricTxBox = ({ txId }) => (
 // ─── Past Record Row ──────────────────────────────────────────────────────────
 const PastRecordRow = ({ appt, onViewFabric }) => {
   const handleView = () => {
-    logFabricAccess(appt.patientId, appt.id, "AppointmentRecord");
     if (appt.fabricTxId) onViewFabric(appt.id);
   };
 
@@ -307,14 +299,12 @@ const DoctorMedicalRecords = () => {
     });
     setExistingNote(null);
 
-    // Non-blocking fabric log for viewing patient record
-    logFabricAccess(appt.patientId, appt.id, "AppointmentRecord");
 
-    // Try to load existing consultation note
+    // Load the existing consultation note (every read is recorded in the access audit by the API)
     try {
-      const res = await apiFetch(`/api/consultations/appointment/${appt.id}`);
-      if (res.success && res.data) {
-        const n = res.data;
+      const res = await apiFetch(`/v1/consultations/${appt.id}`);
+      if (res.data.note) {
+        const n = res.data.note;
         setExistingNote(n);
         setConsultationForm({
           chiefComplaint: n.chiefComplaint || appt.reason || "",
@@ -325,8 +315,8 @@ const DoctorMedicalRecords = () => {
           referral: n.referral || "",
         });
       }
-    } catch {
-      // Not critical — proceed without existing note
+    } catch (err) {
+      toast.error(err.message || "Could not load the existing note; saving now may be refused");
     }
   };
 
@@ -335,16 +325,20 @@ const DoctorMedicalRecords = () => {
     if (!activeAppointment) return;
     try {
       setSavingNotes(true);
+      const blank = (v) => (v && String(v).trim() ? String(v).trim() : null);
       const payload = {
-        appointmentId: activeAppointment.id,
-        patientId: activeAppointment.patientId,
-        ...consultationForm,
+        chiefComplaint: blank(consultationForm.chiefComplaint),
+        examinationFindings: blank(consultationForm.examinationFindings),
+        diagnosis: blank(consultationForm.diagnosis),
+        treatmentPlan: blank(consultationForm.treatmentPlan),
+        followUpDate: blank(consultationForm.followUpDate),
+        referral: blank(consultationForm.referral),
+        ...(existingNote?.version && { version: existingNote.version }),
       };
-      const res = await apiFetch("/consultations", {
-        method: "POST",
+      const res = await apiFetch(`/v1/consultations/${activeAppointment.id}`, {
+        method: "PUT",
         body: JSON.stringify(payload),
       });
-      if (!res.success) throw new Error(res.error || "Save failed");
       toast.success("Consultation notes saved successfully");
       setExistingNote(res.data);
       // Refresh past records to pick up any updated fabricTxId

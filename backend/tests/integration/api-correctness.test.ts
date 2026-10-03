@@ -8,6 +8,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { startTestDb, type TestDb } from './helpers/db.ts';
 import { buildTenant, type Session, type Tenant } from './helpers/world.ts';
+import { grantConsent } from '../../src/platform/consent/grants.ts';
 
 process.env.MV_KEK = randomBytes(32).toString('base64');
 // This file tests the limiter itself (the other suites run with it off).
@@ -361,6 +362,141 @@ describe('ratings', () => {
       createdAt: expect.any(String),
     });
     expect(JSON.stringify(pub.body)).not.toContain(A.ids.patient as string);
+  });
+});
+
+describe('beds: contention and admission history (5.7, B-31)', () => {
+  const key = () => ({ 'Idempotency-Key': randomUUID() });
+
+  test('10 concurrent admissions to one bed → exactly one succeeds; one patient cannot hold two beds', async () => {
+    const nurse = A.users.nurse;
+    const ward = await as(A.users.hospital_admin, 'post', '/api/v1/beds/wards')
+      .set(key())
+      .send({ name: 'Contention Ward', type: 'general', totalBeds: 3 });
+    expect(ward.status).toBe(201);
+    const beds = await as(nurse, 'get', `/api/v1/beds?wardId=${ward.body.data.id}`);
+    const [b1, b2] = beds.body.data as Array<{ id: string }>;
+
+    // Ten different registered patients race for bed 1.
+    const patients = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        db.su.patient.create({
+          data: { fullName: `Synthetic Contender ${i}`, phone: `+9190000000${String(i).padStart(2, '0')}` },
+        }),
+      ),
+    );
+    const results = await Promise.all(
+      patients.map((p) =>
+        as(nurse, 'post', `/api/v1/beds/${b1?.id}/admit`)
+          .set(key())
+          .send({ patientId: p.uniquePatientId, reason: 'Observation' }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    for (const r of results.filter((x) => x.status !== 200)) expect(r.body.error.code).toBe('BED_NOT_AVAILABLE');
+    expect(await db.su.bedAdmission.count({ where: { bedId: b1?.id, dischargedAt: null } })).toBe(1);
+
+    // The admitted patient cannot be admitted to bed 2 as well.
+    const winner = results.find((r) => r.status === 200)?.body.data.admission.patient.uniquePatientId;
+    const second = await as(nurse, 'post', `/api/v1/beds/${b2?.id}/admit`)
+      .set(key())
+      .send({ patientId: winner, reason: 'Observation' });
+    expect(second.status).toBe(409);
+    expect(second.body.error.code).toBe('PATIENT_ALREADY_ADMITTED');
+
+    // Occupied beds cannot be flipped by hand; discharge closes the admission.
+    expect(
+      (await as(nurse, 'put', `/api/v1/beds/${b1?.id}/status`).send({ status: 'available' })).body.error.code,
+    ).toBe('BED_OCCUPIED');
+    const out = await as(nurse, 'post', `/api/v1/beds/${b1?.id}/discharge`)
+      .set(key())
+      .send({ summary: 'Recovered', condition: 'improved' });
+    expect(out.status).toBe(200);
+    expect(out.body.data.status).toBe('available');
+    const history = await db.su.bedAdmission.findFirstOrThrow({ where: { id: out.body.data.discharged.admissionId } });
+    expect(history.dischargedAt).not.toBeNull();
+    expect(history.admissionReason).toBe('Observation');
+    // Discharging an empty bed is refused.
+    const again = await as(nurse, 'post', `/api/v1/beds/${b1?.id}/discharge`)
+      .set(key())
+      .send({ summary: 'x y z', condition: 'stable' });
+    expect(again.body.error.code).toBe('BED_NOT_OCCUPIED');
+  }, 60_000);
+
+  test('totalBeds is bounded and another hospital’s bed is not found', async () => {
+    const big = await as(A.users.hospital_admin, 'post', '/api/v1/beds/wards')
+      .set(key())
+      .send({ name: 'Huge', type: 'general', totalBeds: 501 });
+    expect(big.status).toBe(400);
+    const ward = await as(A.users.hospital_admin, 'post', '/api/v1/beds/wards')
+      .set(key())
+      .send({ name: 'Tenant Ward', type: 'icu', totalBeds: 1 });
+    const bed = (await as(A.users.nurse, 'get', `/api/v1/beds?wardId=${ward.body.data.id}`)).body.data[0];
+    const swap = await as(B.users.nurse, 'put', `/api/v1/beds/${bed.id}/status`).send({ status: 'maintenance' });
+    expect(swap.status).toBe(404);
+  });
+});
+
+describe('consultation note drafts (5.12)', () => {
+  test('the appointment’s doctor writes with optimistic concurrency; quick notes append', async () => {
+    const appt = await db.su.appointment.create({
+      data: {
+        patientId: A.ids.patient as string,
+        doctorId: A.ids.doctor as string,
+        hospitalId: A.hospitalId,
+        startsAt: new Date(Date.now() + 3_600_000),
+        endsAt: new Date(Date.now() + 5_400_000),
+        status: 'confirmed',
+        reason: 'Sore throat',
+      },
+    });
+    // Booking grants the treating clinician consent by default (patient.routes booking).
+    await grantConsent(db.su, {
+      patientId: A.ids.patient as string,
+      granteeUserId: A.users.doctor.userId,
+      sourceAppointmentId: appt.id,
+      actorUserId: A.ids.patientUser as string,
+    });
+    const path = `/api/v1/consultations/${appt.id}`;
+    const pre = await as(A.users.doctor, 'get', path);
+    expect(pre.status).toBe(200);
+    expect(pre.body.data).toMatchObject({ appointment: { reason: 'Sore throat' }, note: null });
+
+    const first = await as(A.users.doctor, 'put', path).send({ chiefComplaint: 'Sore throat for 3 days' });
+    expect(first.status).toBe(200);
+    expect(first.body.data.version).toBe(1);
+    // Saving again without the version is refused (someone may have saved meanwhile).
+    expect((await as(A.users.doctor, 'put', path).send({ diagnosis: 'x' })).body.error.code).toBe('VERSION_REQUIRED');
+    const second = await as(A.users.doctor, 'put', path).send({ diagnosis: 'Pharyngitis', version: 1 });
+    expect(second.body.data).toMatchObject({
+      version: 2,
+      chiefComplaint: 'Sore throat for 3 days',
+      diagnosis: 'Pharyngitis',
+    });
+    expect((await as(A.users.doctor, 'put', path).send({ diagnosis: 'Other', version: 1 })).body.error.code).toBe(
+      'STALE_VERSION',
+    );
+
+    const q1 = await as(A.users.doctor, 'post', `${path}/quick-note`).send({ note: 'Tonsils enlarged' });
+    const q2 = await as(A.users.doctor, 'post', `${path}/quick-note`).send({ note: 'No fever' });
+    expect(q2.status).toBe(200);
+    expect(q1.body.data.examinationFindings).toMatch(/Tonsils enlarged$/);
+    expect(q2.body.data.examinationFindings.split('\n')).toHaveLength(2);
+
+    // Another doctor of the same hospital cannot write it.
+    const other = await db.su.doctor.findUniqueOrThrow({ where: { id: A.ids.otherDoctor } });
+    const otherSession = await (
+      await import('./helpers/world.ts')
+    ).sessionFor(db.su, other.userId as string, 'doctor', A.hospitalId);
+    const foreign = await as(otherSession, 'put', path).send({ diagnosis: 'Hijack', version: 3 });
+    expect([403, 404]).toContain(foreign.status);
+    expect((await db.su.consultationNote.findUniqueOrThrow({ where: { appointmentId: appt.id } })).diagnosis).toBe(
+      'Pharyngitis',
+    );
+
+    // Every read of the note is in the access audit with its basis.
+    const audited = await db.su.accessAudit.count({ where: { resourceId: appt.id, decision: 'ALLOW' } });
+    expect(audited).toBeGreaterThan(0);
   });
 });
 

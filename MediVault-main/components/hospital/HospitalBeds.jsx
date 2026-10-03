@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { FiPlus, FiX, FiRefreshCw, FiUser } from 'react-icons/fi';
 import { MdHotelClass, MdLocalHospital } from 'react-icons/md';
-import apiClient, { errorMessage } from '../../utils/api';
+import apiClient, { errorMessage, fetchAllPages, idempotencyKey } from '../../utils/api';
 import { useAuth } from "../../context/AuthContext";
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ const selectCls = inputCls;
 
 // ── Add Ward Modal ─────────────────────────────────────────────────────────────
 
-function AddWardModal({ hospitalId, onClose, onSaved }) {
+function AddWardModal({ onClose, onSaved }) {
   const [form, setForm] = useState({ name: '', type: 'general', totalBeds: '' });
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -34,7 +34,7 @@ function AddWardModal({ hospitalId, onClose, onSaved }) {
     }
     setSaving(true);
     try {
-      await apiClient.post(`/beds/${hospitalId}/wards`, { name: form.name.trim(), type: form.type, totalBeds: parseInt(form.totalBeds) });
+      await apiClient.post('/v1/beds/wards', { name: form.name.trim(), type: form.type, totalBeds: parseInt(form.totalBeds, 10) }, { headers: { 'Idempotency-Key': idempotencyKey() } });
       toast.success('Ward created with beds');
       onSaved();
       onClose();
@@ -85,20 +85,24 @@ function AddWardModal({ hospitalId, onClose, onSaved }) {
 
 // ── Admit Patient Modal ────────────────────────────────────────────────────────
 
-function AdmitModal({ bed, hospitalId, doctors, onClose, onSaved }) {
-  const [form, setForm] = useState({ patientId: '', patientName: '', doctorId: '', admissionDate: new Date().toISOString().slice(0,10), admissionTime: '', reason: '', admissionType: 'elective' });
+function AdmitModal({ bed, doctors, onClose, onSaved }) {
+  const [form, setForm] = useState({ patientId: '', doctorId: '', reason: '', admissionType: 'elective' });
   const [saving, setSaving] = useState(false);
+  // One key per admission attempt: a retried click cannot admit twice.
+  const [requestKey] = useState(idempotencyKey);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const handleAdmit = async () => {
+    if (!form.patientId.trim()) { toast.error('Enter the patient’s MediVault ID (register new patients first)'); return; }
     if (!form.reason.trim()) { toast.error('Reason for admission is required'); return; }
     setSaving(true);
     try {
-      await apiClient.put(`/beds/${hospitalId}/beds/${bed.id}/admit`, {
-        patientId: form.patientId || `WALKIN-${Date.now()}`,
+      await apiClient.post(`/v1/beds/${bed.id}/admit`, {
+        patientId: form.patientId.trim(),
         admittingDoctorId: form.doctorId || null,
-        admissionNotes: JSON.stringify({ reason: form.reason, type: form.admissionType, patientName: form.patientName }),
-      });
+        admissionType: form.admissionType,
+        reason: form.reason.trim(),
+      }, { headers: { 'Idempotency-Key': requestKey } });
       toast.success('Patient admitted');
       onSaved();
       onClose();
@@ -119,12 +123,8 @@ function AdmitModal({ bed, hospitalId, doctors, onClose, onSaved }) {
         </div>
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Patient ID (optional)</label>
-            <input value={form.patientId} onChange={e => set('patientId', e.target.value)} placeholder="PT-XXXX if registered" className={inputCls} />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Patient Name</label>
-            <input value={form.patientName} onChange={e => set('patientName', e.target.value)} placeholder="Full name" className={inputCls} />
+            <label className="block text-xs font-semibold text-gray-600 mb-1">Patient MediVault ID</label>
+            <input value={form.patientId} onChange={e => set('patientId', e.target.value)} placeholder="MV-XXXXXXXXXX (register new patients first)" className={inputCls} />
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-600 mb-1">Admitting Doctor</label>
@@ -138,7 +138,8 @@ function AdmitModal({ bed, hospitalId, doctors, onClose, onSaved }) {
             <select value={form.admissionType} onChange={e => set('admissionType', e.target.value)} className={selectCls}>
               <option value="elective">Elective</option>
               <option value="emergency">Emergency</option>
-              <option value="referral">Referral</option>
+              <option value="transfer">Transfer in</option>
+              <option value="day_care">Day care</option>
             </select>
           </div>
           <div>
@@ -164,18 +165,21 @@ function AdmitModal({ bed, hospitalId, doctors, onClose, onSaved }) {
 
 // ── Discharge Modal ────────────────────────────────────────────────────────────
 
-function DischargeModal({ bed, hospitalId, onClose, onSaved }) {
+function DischargeModal({ bed, onClose, onSaved }) {
   const [form, setForm] = useState({ summary: '', condition: 'stable', followUpDate: '' });
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const [requestKey] = useState(idempotencyKey);
 
   const handleDischarge = async () => {
     if (!form.summary.trim()) { toast.error('Discharge summary is required'); return; }
     setSaving(true);
     try {
-      await apiClient.put(`/beds/${hospitalId}/beds/${bed.id}/discharge`, {
-        dischargeNotes: JSON.stringify({ summary: form.summary, condition: form.condition, followUpDate: form.followUpDate }),
-      });
+      await apiClient.post(`/v1/beds/${bed.id}/discharge`, {
+        summary: form.summary.trim(),
+        condition: form.condition,
+        followUpDate: form.followUpDate || null,
+      }, { headers: { 'Idempotency-Key': requestKey } });
       toast.success('Patient discharged');
       onSaved();
       onClose();
@@ -190,7 +194,7 @@ function DischargeModal({ bed, hospitalId, onClose, onSaved }) {
         <div className="flex items-center justify-between mb-5">
           <div>
             <h3 className="text-lg font-bold text-gray-900">Discharge Patient</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Bed: {bed.bedNumber} · Patient: {bed.patientId}</p>
+            <p className="text-xs text-gray-400 mt-0.5">Bed: {bed.bedNumber} · Patient: {bed.admission?.patient.fullName} ({bed.admission?.patient.uniquePatientId})</p>
           </div>
           <button onClick={onClose} className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors"><FiX className="h-5 w-5" /></button>
         </div>
@@ -240,7 +244,7 @@ function BedGrid({ beds, onAdmit, onDischarge, onStatusChange }) {
           <div
             key={bed.id}
             className={`relative p-2 rounded-xl border-2 cursor-pointer transition-all text-center ${meta.cls} ring-1`}
-            title={bed.status === 'occupied' ? `Patient: ${bed.patientId}` : meta.label}
+            title={bed.status === 'occupied' ? `Patient: ${bed.admission?.patient.fullName ?? ''}` : meta.label}
           >
             <div className={`w-2 h-2 rounded-full ${meta.dot} mx-auto mb-1`} />
             <p className="text-xs font-bold truncate">{bed.bedNumber}</p>
@@ -301,10 +305,9 @@ export default function HospitalBeds() {
     if (!hospitalId) return;
     setLoading(true);
     try {
-      const { data } = await apiClient.get(`/beds/${hospitalId}/wards`);
-      setWards(data.data || []);
-    } catch {
-      toast.error('Failed to load wards');
+      setWards(await fetchAllPages('/v1/beds/wards'));
+    } catch (err) {
+      toast.error(errorMessage(err) || 'Failed to load wards');
     } finally { setLoading(false); }
   }, [hospitalId]);
 
@@ -312,10 +315,9 @@ export default function HospitalBeds() {
     if (!hospitalId) return;
     setBedsLoading(true);
     try {
-      const { data } = await apiClient.get(`/beds/${hospitalId}/beds`, { params: { wardId } });
-      setBeds(data.data || []);
-    } catch {
-      toast.error('Failed to load beds');
+      setBeds(await fetchAllPages('/v1/beds', { wardId }));
+    } catch (err) {
+      toast.error(errorMessage(err) || 'Failed to load beds');
     } finally { setBedsLoading(false); }
   }, [hospitalId]);
 
@@ -324,7 +326,10 @@ export default function HospitalBeds() {
     try {
       const { data } = await apiClient.get(`/hospital/${hospitalId}/doctors`, { params: { status: 'approved' } });
       setDoctors(data.data || []);
-    } catch { /* ignore */ }
+    } catch (err) {
+      // Admission still works without the list (the doctor is optional); say why it is empty.
+      toast.error(errorMessage(err) || 'Could not load the doctor list');
+    }
   }, [hospitalId]);
 
   useEffect(() => { fetchWards(); fetchDoctors(); }, [fetchWards, fetchDoctors]);
@@ -336,10 +341,10 @@ export default function HospitalBeds() {
 
   const handleStatusChange = async (bed, newStatus) => {
     try {
-      await apiClient.put(`/beds/${hospitalId}/beds/${bed.id}/status`, { status: newStatus });
+      await apiClient.put(`/v1/beds/${bed.id}/status`, { status: newStatus });
       fetchBeds(selectedWard?.id);
-    } catch {
-      toast.error('Failed to update bed status');
+    } catch (err) {
+      toast.error(errorMessage(err) || 'Failed to update bed status');
     }
   };
 
@@ -506,9 +511,9 @@ export default function HospitalBeds() {
       </div>
 
       {/* Modals */}
-      {showAddWard && <AddWardModal hospitalId={hospitalId} onClose={() => setShowAddWard(false)} onSaved={fetchWards} />}
-      {admitBed && <AdmitModal bed={admitBed} hospitalId={hospitalId} doctors={doctors} onClose={() => setAdmitBed(null)} onSaved={() => { fetchBeds(selectedWard?.id); fetchWards(); }} />}
-      {dischargeBed && <DischargeModal bed={dischargeBed} hospitalId={hospitalId} onClose={() => setDischargeBed(null)} onSaved={() => { fetchBeds(selectedWard?.id); fetchWards(); }} />}
+      {showAddWard && <AddWardModal onClose={() => setShowAddWard(false)} onSaved={fetchWards} />}
+      {admitBed && <AdmitModal bed={admitBed} doctors={doctors} onClose={() => setAdmitBed(null)} onSaved={() => { fetchBeds(selectedWard?.id); fetchWards(); }} />}
+      {dischargeBed && <DischargeModal bed={dischargeBed} onClose={() => setDischargeBed(null)} onSaved={() => { fetchBeds(selectedWard?.id); fetchWards(); }} />}
     </div>
   );
 }

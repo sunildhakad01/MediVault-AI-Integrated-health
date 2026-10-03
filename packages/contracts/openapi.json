@@ -946,340 +946,6 @@
         }
       }
     },
-    "/api/beds/{hospitalId}/beds": {
-      "get": {
-        "operationId": "get_api_beds_hospitalId_beds",
-        "summary": "GET /api/beds/:hospitalId/beds",
-        "tags": [
-          "beds"
-        ],
-        "x-policy": {
-          "action": "beds.read",
-          "resource": [
-            "hospital",
-            "params.hospitalId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/beds/{hospitalId}/beds/{bedId}/admit": {
-      "put": {
-        "operationId": "put_api_beds_hospitalId_beds_bedId_admit",
-        "summary": "PUT /api/beds/:hospitalId/beds/:bedId/admit",
-        "tags": [
-          "beds"
-        ],
-        "x-policy": {
-          "action": "beds.write",
-          "resource": [
-            "bed",
-            "params.bedId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "bedId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/beds/{hospitalId}/beds/{bedId}/discharge": {
-      "put": {
-        "operationId": "put_api_beds_hospitalId_beds_bedId_discharge",
-        "summary": "PUT /api/beds/:hospitalId/beds/:bedId/discharge",
-        "tags": [
-          "beds"
-        ],
-        "x-policy": {
-          "action": "beds.write",
-          "resource": [
-            "bed",
-            "params.bedId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "bedId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/beds/{hospitalId}/beds/{bedId}/status": {
-      "put": {
-        "operationId": "put_api_beds_hospitalId_beds_bedId_status",
-        "summary": "PUT /api/beds/:hospitalId/beds/:bedId/status",
-        "tags": [
-          "beds"
-        ],
-        "x-policy": {
-          "action": "beds.write",
-          "resource": [
-            "bed",
-            "params.bedId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "bedId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/beds/{hospitalId}/wards": {
-      "get": {
-        "operationId": "get_api_beds_hospitalId_wards",
-        "summary": "GET /api/beds/:hospitalId/wards",
-        "tags": [
-          "beds"
-        ],
-        "x-policy": {
-          "action": "beds.read",
-          "resource": [
-            "hospital",
-            "params.hospitalId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "post_api_beds_hospitalId_wards",
-        "summary": "POST /api/beds/:hospitalId/wards",
-        "tags": [
-          "beds"
-        ],
-        "x-policy": {
-          "action": "beds.write",
-          "resource": [
-            "hospital",
-            "params.hospitalId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "hospitalId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/claims/{hospitalId}": {
       "get": {
         "operationId": "get_api_claims_hospitalId",
@@ -1746,143 +1412,6 @@
         ],
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/consultations": {
-      "post": {
-        "operationId": "post_api_consultations",
-        "summary": "POST /api/consultations",
-        "tags": [
-          "consultations"
-        ],
-        "x-policy": {
-          "action": "encounter.write",
-          "resource": [
-            "appointment",
-            "body.appointmentId"
-          ],
-          "phi": "ENCOUNTERS"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/consultations/appointment/{appointmentId}": {
-      "get": {
-        "operationId": "get_api_consultations_appointment_appointmentId",
-        "summary": "GET /api/consultations/appointment/:appointmentId",
-        "tags": [
-          "consultations"
-        ],
-        "x-policy": {
-          "action": "encounter.read",
-          "resource": [
-            "appointment",
-            "params.appointmentId"
-          ],
-          "phi": "ENCOUNTERS"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "appointmentId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/consultations/log-access": {
-      "post": {
-        "operationId": "post_api_consultations_log_access",
-        "summary": "POST /api/consultations/log-access",
-        "tags": [
-          "consultations"
-        ],
-        "x-policy": {
-          "action": "account.self",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
             "description": "Success",
             "content": {
               "application/json": {
@@ -8156,6 +7685,1144 @@
         }
       }
     },
+    "/api/v1/beds": {
+      "get": {
+        "operationId": "get_api_v1_beds",
+        "summary": "Beds of the active hospital (filter by ward / status)",
+        "tags": [
+          "beds"
+        ],
+        "x-policy": {
+          "action": "beds.read",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "wardId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "available",
+                "occupied",
+                "maintenance",
+                "reserved"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "wardId": {
+                            "type": "string"
+                          },
+                          "bedNumber": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "available",
+                              "occupied",
+                              "maintenance",
+                              "reserved"
+                            ]
+                          },
+                          "admission": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "admittedAt": {},
+                                  "admissionType": {
+                                    "type": "string"
+                                  },
+                                  "admittingDoctorId": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "patient": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string"
+                                      },
+                                      "uniquePatientId": {
+                                        "type": "string"
+                                      },
+                                      "fullName": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "uniquePatientId",
+                                      "fullName"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "admittedAt",
+                                  "admissionType",
+                                  "admittingDoctorId",
+                                  "patient"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "wardId",
+                          "bedNumber",
+                          "status",
+                          "admission",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/beds/{bedId}/admit": {
+      "post": {
+        "operationId": "post_api_v1_beds_bedId_admit",
+        "summary": "Admit a registered patient to an available bed",
+        "tags": [
+          "beds"
+        ],
+        "x-policy": {
+          "action": "beds.write",
+          "resource": [
+            "bed",
+            "params.bedId"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bedId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "patientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$",
+                    "description": "Patient id or MediVault patient id (MV-…)"
+                  },
+                  "admittingDoctorId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "pattern": "^[A-Za-z0-9_.:-]+$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "admissionType": {
+                    "default": "elective",
+                    "type": "string",
+                    "enum": [
+                      "elective",
+                      "emergency",
+                      "day_care",
+                      "transfer"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "patientId",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "wardId": {
+                          "type": "string"
+                        },
+                        "bedNumber": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "occupied",
+                            "maintenance",
+                            "reserved"
+                          ]
+                        },
+                        "admission": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "admittedAt": {},
+                                "admissionType": {
+                                  "type": "string"
+                                },
+                                "admittingDoctorId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "patient": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "uniquePatientId": {
+                                      "type": "string"
+                                    },
+                                    "fullName": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "uniquePatientId",
+                                    "fullName"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "admittedAt",
+                                "admissionType",
+                                "admittingDoctorId",
+                                "patient"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "wardId",
+                        "bedNumber",
+                        "status",
+                        "admission",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/beds/{bedId}/discharge": {
+      "post": {
+        "operationId": "post_api_v1_beds_bedId_discharge",
+        "summary": "Discharge the patient in an occupied bed",
+        "tags": [
+          "beds"
+        ],
+        "x-policy": {
+          "action": "beds.write",
+          "resource": [
+            "bed",
+            "params.bedId"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bedId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "summary": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 3500
+                  },
+                  "condition": {
+                    "type": "string",
+                    "enum": [
+                      "stable",
+                      "improved",
+                      "referred",
+                      "deceased"
+                    ]
+                  },
+                  "followUpDate": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "summary",
+                  "condition"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "wardId": {
+                          "type": "string"
+                        },
+                        "bedNumber": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "occupied",
+                            "maintenance",
+                            "reserved"
+                          ]
+                        },
+                        "admission": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "admittedAt": {},
+                                "admissionType": {
+                                  "type": "string"
+                                },
+                                "admittingDoctorId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "patient": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "uniquePatientId": {
+                                      "type": "string"
+                                    },
+                                    "fullName": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "uniquePatientId",
+                                    "fullName"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "admittedAt",
+                                "admissionType",
+                                "admittingDoctorId",
+                                "patient"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "discharged": {
+                          "type": "object",
+                          "properties": {
+                            "admissionId": {
+                              "type": "string"
+                            },
+                            "dischargedAt": {},
+                            "admittedAt": {
+                              "anyOf": [
+                                {},
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "admissionId",
+                            "dischargedAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "wardId",
+                        "bedNumber",
+                        "status",
+                        "admission",
+                        "version",
+                        "discharged"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/beds/{bedId}/status": {
+      "put": {
+        "operationId": "put_api_v1_beds_bedId_status",
+        "summary": "Mark an unoccupied bed available, under maintenance or reserved",
+        "tags": [
+          "beds"
+        ],
+        "x-policy": {
+          "action": "beds.write",
+          "resource": [
+            "bed",
+            "params.bedId"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "bedId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "maintenance",
+                      "reserved"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "wardId": {
+                          "type": "string"
+                        },
+                        "bedNumber": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "occupied",
+                            "maintenance",
+                            "reserved"
+                          ]
+                        },
+                        "admission": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "admittedAt": {},
+                                "admissionType": {
+                                  "type": "string"
+                                },
+                                "admittingDoctorId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "patient": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "uniquePatientId": {
+                                      "type": "string"
+                                    },
+                                    "fullName": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "uniquePatientId",
+                                    "fullName"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "admittedAt",
+                                "admissionType",
+                                "admittingDoctorId",
+                                "patient"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "wardId",
+                        "bedNumber",
+                        "status",
+                        "admission",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/beds/wards": {
+      "get": {
+        "operationId": "get_api_v1_beds_wards",
+        "summary": "Wards of the active hospital with bed counts by status",
+        "tags": [
+          "beds"
+        ],
+        "x-policy": {
+          "action": "beds.read",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "totalBeds": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "counts": {
+                            "type": "object",
+                            "properties": {
+                              "available": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "occupied": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "maintenance": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "reserved": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "available",
+                              "occupied",
+                              "maintenance",
+                              "reserved"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "type",
+                          "totalBeds",
+                          "counts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_beds_wards",
+        "summary": "Create a ward and its numbered beds",
+        "tags": [
+          "beds"
+        ],
+        "x-policy": {
+          "action": "beds.write",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "general",
+                      "icu",
+                      "semi_private",
+                      "private",
+                      "emergency"
+                    ]
+                  },
+                  "totalBeds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 500
+                  },
+                  "bedPrefix": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]{1,6}$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "type",
+                  "totalBeds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "totalBeds": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "available": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "occupied": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "maintenance": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "reserved": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "available",
+                            "occupied",
+                            "maintenance",
+                            "reserved"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "type",
+                        "totalBeds",
+                        "counts"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/break-glass": {
       "post": {
         "operationId": "post_api_v1_break_glass",
@@ -9970,6 +10637,584 @@
                       "required": [
                         "key",
                         "value",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consultations/{appointmentId}": {
+      "get": {
+        "operationId": "get_api_v1_consultations_appointmentId",
+        "summary": "The appointment, patient summary and consultation note (pre-consult view)",
+        "tags": [
+          "consultations"
+        ],
+        "x-policy": {
+          "action": "encounter.read",
+          "resource": [
+            "appointment",
+            "params.appointmentId"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "appointment": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "startsAt": {},
+                            "status": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "consultationType": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "startsAt",
+                            "status",
+                            "reason",
+                            "consultationType"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "patient": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "uniquePatientId": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            },
+                            "gender": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "dob": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "bloodGroup": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "uniquePatientId",
+                            "fullName",
+                            "gender",
+                            "dob",
+                            "bloodGroup"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "note": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "chiefComplaint": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "examinationFindings": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "diagnosis": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "treatmentPlan": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "followUpDate": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "referral": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "updatedAt": {}
+                              },
+                              "required": [
+                                "id",
+                                "chiefComplaint",
+                                "examinationFindings",
+                                "diagnosis",
+                                "treatmentPlan",
+                                "followUpDate",
+                                "referral",
+                                "version",
+                                "updatedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "appointment",
+                        "patient",
+                        "note"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_v1_consultations_appointmentId",
+        "summary": "Save the consultation note draft (create, or update at the given version)",
+        "tags": [
+          "consultations"
+        ],
+        "x-policy": {
+          "action": "encounter.write",
+          "resource": [
+            "appointment",
+            "params.appointmentId"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "chiefComplaint": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "examinationFindings": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 20000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "diagnosis": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "treatmentPlan": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 20000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "followUpDate": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "referral": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "chiefComplaint": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "examinationFindings": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "diagnosis": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "treatmentPlan": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "followUpDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "referral": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "chiefComplaint",
+                        "examinationFindings",
+                        "diagnosis",
+                        "treatmentPlan",
+                        "followUpDate",
+                        "referral",
+                        "version",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consultations/{appointmentId}/quick-note": {
+      "post": {
+        "operationId": "post_api_v1_consultations_appointmentId_quick_note",
+        "summary": "Append a timestamped line to the examination findings (teleconsultation notes)",
+        "tags": [
+          "consultations"
+        ],
+        "x-policy": {
+          "action": "encounter.write",
+          "resource": [
+            "appointment",
+            "params.appointmentId"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "note"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "chiefComplaint": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "examinationFindings": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "diagnosis": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "treatmentPlan": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "followUpDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "referral": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "chiefComplaint",
+                        "examinationFindings",
+                        "diagnosis",
+                        "treatmentPlan",
+                        "followUpDate",
+                        "referral",
+                        "version",
                         "updatedAt"
                       ],
                       "additionalProperties": false

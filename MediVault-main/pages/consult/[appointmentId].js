@@ -182,8 +182,9 @@ export default function ConsultRoomPage() {
     if (!notes.trim()) return;
     setSavingNotes(true);
     try {
-      await apiClient.post("/consultations", { appointmentId, note: notes.trim() });
-      toast.success("Consultation note saved");
+      await apiClient.post(`/v1/consultations/${appointmentId}/quick-note`, { note: notes.trim() });
+      toast.success("Added to the consultation note");
+      setNotes("");
     } catch (err) {
       toast.error(errorMessage(err) || "Failed to save note");
     } finally {

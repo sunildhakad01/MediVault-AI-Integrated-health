@@ -436,7 +436,7 @@
   },
   "MediVault-main/components/hospital/HospitalBeds.jsx": {
     "jsx-a11y/label-has-associated-control": {
-      "count": 11
+      "count": 10
     },
     "react-hooks/set-state-in-effect": {
       "count": 1

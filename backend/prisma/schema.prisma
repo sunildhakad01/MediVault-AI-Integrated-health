@@ -1034,23 +1034,25 @@ model AuthSession {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model BedAdmission {
-  id                String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  id                String        @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
   hospitalId        String
   bedId             String
   patientId         String
   admittingDoctorId String?
-  admittedAt        DateTime  @default(now()) @db.Timestamptz(3)
+  admittedAt        DateTime      @default(now()) @db.Timestamptz(3)
   admittedBy        String
-  dischargedAt      DateTime? @db.Timestamptz(3)
+  dischargedAt      DateTime?     @db.Timestamptz(3)
   dischargedBy      String?
-  dischargeNotes    String?   @db.VarChar(4000)
-  version           Int       @default(1)
-  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
-  admittingDoctor   Doctor?   @relation(fields: [admittingDoctorId], references: [id], onDelete: Restrict)
-  bed               Bed       @relation(fields: [bedId], references: [id])
-  hospital          Hospital  @relation(fields: [hospitalId], references: [id])
-  patient           Patient   @relation(fields: [patientId], references: [id])
+  dischargeNotes    String?       @db.VarChar(4000)
+  admissionReason   String?       @db.VarChar(2000)
+  admissionType     AdmissionType @default(elective)
+  version           Int           @default(1)
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @db.Timestamptz(3)
+  admittingDoctor   Doctor?       @relation(fields: [admittingDoctorId], references: [id], onDelete: Restrict)
+  bed               Bed           @relation(fields: [bedId], references: [id])
+  hospital          Hospital      @relation(fields: [hospitalId], references: [id])
+  patient           Patient       @relation(fields: [patientId], references: [id])
 
   @@index([admittingDoctorId])
   @@index([hospitalId, admittedAt])
@@ -1816,4 +1818,11 @@ enum StockMovementKind {
   adjust
   expire
   return
+}
+
+enum AdmissionType {
+  elective
+  emergency
+  day_care
+  transfer
 }

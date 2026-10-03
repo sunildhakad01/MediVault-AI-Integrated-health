@@ -57,7 +57,7 @@
 - [x] 4.9 Adversarial suite generated from the route registry
 
 ## Phase 5 tasks
-- [ ] 5.1 Modules under `modules/<domain>` on the route builder, TS, `/api/v1` ▶ — done: config, announcements; next: ratings, availability, consultations, beds, staff, invoices/payments, records, prescriptions, lab, consents, claims/pharmacy, doctor, patient, hospital, admin
+- [ ] 5.1 Modules under `modules/<domain>` on the route builder, TS, `/api/v1` ▶ — done: config, announcements, availability, ratings, beds, consultations; next: staff, invoices/payments, records, prescriptions, lab, consents, claims/pharmacy, doctor, patient, hospital, admin
 - [x] Infrastructure: `route()` builder, error envelope + UUIDv7 ids, Valkey rate tiers, outbox + worker drain, idempotency keys, OpenAPI generator (`4583075`, tests/integration/api-correctness.test.ts)
 - [ ] 5.2 Validation on 100 % of inputs; 5.3 output schemas; 5.4 error envelope + request ids
 - [ ] 5.5 Transactions + outbox; 5.6 idempotency keys; 5.7 concurrency fixes (booking, beds, stock, payments, prescriptions)

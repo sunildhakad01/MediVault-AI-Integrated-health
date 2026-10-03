@@ -18,12 +18,11 @@ import {
 import {
   MdMedicalServices,
   MdLocalHospital,
-  MdNotes,
 } from "react-icons/md";
 import { FaStethoscope, FaAllergies, FaPills, FaHistory } from "react-icons/fa";
 import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -111,15 +110,15 @@ export default function DoctorConsultation({ appointmentId }) {
     chiefComplaint: "",
     findings: "",
     diagnosis: "",
-    icd10Code: "",
     treatmentPlan: "",
-    followUpDate: "",   // native input: yyyy-mm-dd; sent as DD/MM/YYYY
+    followUpDate: "",   // native input and API: YYYY-MM-DD
     referral: false,
     referralDepartment: "",
     referralDoctorName: "",
     referralNotes: "",
-    notes: "",           // internal notes
   });
+  // Version of the saved note (optimistic concurrency); null until first saved.
+  const [noteVersion, setNoteVersion] = useState(null);
 
   // UI state
   const [saving, setSaving] = useState(false);    // "draft" | "complete" | false
@@ -135,23 +134,28 @@ export default function DoctorConsultation({ appointmentId }) {
       setPreLoading(true);
       setPreError(null);
       try {
-        const res = await apiClient.get(`/consultation/pre-consult/${appointmentId}`);
-        const data = res.data?.data ?? res.data ?? {};
-        setPreConsult(data);
-
-        // Pre-fill chief complaint from booking if available
-        const bookingComplaint =
-          data.chiefComplaint ??
-          data.complaint ??
-          data.appointment?.chiefComplaint ??
-          data.booking?.chiefComplaint ??
-          "";
-        if (bookingComplaint) {
-          setForm((prev) => ({ ...prev, chiefComplaint: bookingComplaint }));
+        const res = await apiClient.get(`/v1/consultations/${appointmentId}`);
+        const data = res.data.data;
+        setPreConsult({ ...data, bookingComplaint: data.appointment.reason });
+        const note = data.note;
+        if (note) {
+          setNoteVersion(note.version);
+          setForm((prev) => ({
+            ...prev,
+            chiefComplaint: note.chiefComplaint ?? "",
+            findings: note.examinationFindings ?? "",
+            diagnosis: note.diagnosis ?? "",
+            treatmentPlan: note.treatmentPlan ?? "",
+            followUpDate: note.followUpDate ?? "",
+            referral: !!note.referral,
+            referralNotes: note.referral ?? "",
+          }));
+        } else if (data.appointment.reason) {
+          // Pre-fill the chief complaint from the booking reason.
+          setForm((prev) => ({ ...prev, chiefComplaint: data.appointment.reason }));
         }
       } catch (err) {
-        const msg =
-          err?.response?.data?.message ?? err?.message ?? "Failed to load patient info";
+        const msg = errorMessage(err) || "Failed to load patient info";
         setPreError(msg);
         toast.error(msg);
       } finally {
@@ -170,24 +174,33 @@ export default function DoctorConsultation({ appointmentId }) {
 
   // ── Build payload ──────────────────────────────────────────────────────────
 
-  const buildPayload = (status) => ({
-    appointmentId,
-    chiefComplaint: form.chiefComplaint.trim(),
-    findings: form.findings.trim(),
-    diagnosis: form.diagnosis.trim(),
-    icd10Code: form.icd10Code.trim() || undefined,
-    treatmentPlan: form.treatmentPlan.trim(),
-    followUpDate: form.followUpDate ? isoToDdmmyyyy(form.followUpDate) : undefined,
-    referral: form.referral
-      ? {
-          department: form.referralDepartment.trim(),
-          doctorName: form.referralDoctorName.trim(),
-          notes: form.referralNotes.trim(),
-        }
-      : null,
-    notes: form.notes.trim() || undefined,
-    status,
-  });
+  const buildPayload = () => {
+    const text = (v) => (v && v.trim() ? v.trim() : null);
+    const referral = form.referral
+      ? [
+          form.referralDepartment.trim() && `Department: ${form.referralDepartment.trim()}`,
+          form.referralDoctorName.trim() && `Doctor: ${form.referralDoctorName.trim()}`,
+          form.referralNotes.trim(),
+        ]
+          .filter(Boolean)
+          .join("; ")
+      : null;
+    return {
+      chiefComplaint: text(form.chiefComplaint),
+      examinationFindings: text(form.findings),
+      diagnosis: text(form.diagnosis),
+      treatmentPlan: text(form.treatmentPlan),
+      followUpDate: form.followUpDate || null,
+      referral: referral || null,
+      ...(noteVersion && { version: noteVersion }),
+    };
+  };
+
+  /** Saves the draft and remembers the new version; throws on failure. */
+  const saveNote = async () => {
+    const { data } = await apiClient.put(`/v1/consultations/${appointmentId}`, buildPayload());
+    setNoteVersion(data.data.version);
+  };
 
   // ── Save draft ─────────────────────────────────────────────────────────────
 
@@ -198,11 +211,10 @@ export default function DoctorConsultation({ appointmentId }) {
     }
     setSaving(true);
     try {
-      await apiClient.post("/consultation", buildPayload("draft"));
+      await saveNote();
       toast.success("Draft saved successfully");
     } catch (err) {
-      const msg = err?.response?.data?.message ?? err?.message ?? "Failed to save draft";
-      toast.error(msg);
+      toast.error(errorMessage(err) || "Failed to save draft");
     } finally {
       setSaving(false);
     }
@@ -226,10 +238,8 @@ export default function DoctorConsultation({ appointmentId }) {
 
     setCompleting(true);
     try {
-      // 1) Save consultation
-      await apiClient.post("/consultation", buildPayload("completed"));
-
-      // 2) Mark appointment as completed
+      // 1) Save the note, 2) mark the appointment completed — success only after both.
+      await saveNote();
       await apiClient.put(`/doctor/appointments/${appointmentId}/status`, {
         status: "completed",
       });
@@ -237,8 +247,7 @@ export default function DoctorConsultation({ appointmentId }) {
       toast.success("Consultation completed successfully!");
       setTimeout(() => router.push("/doctor/appointments"), 1200);
     } catch (err) {
-      const msg = err?.response?.data?.message ?? err?.message ?? "Failed to complete consultation";
-      toast.error(msg);
+      toast.error(errorMessage(err) || "Failed to complete consultation");
     } finally {
       setCompleting(false);
     }
@@ -253,12 +262,11 @@ export default function DoctorConsultation({ appointmentId }) {
     }
     setGoingToRx(true);
     try {
-      // Save draft first
-      await apiClient.post("/consultation", buildPayload("draft"));
+      // Save the draft first; do not leave the page with unsaved notes.
+      await saveNote();
       router.push(`/doctor/prescribe?appointmentId=${appointmentId}`);
-    } catch {
-      // Even if save fails, still navigate
-      router.push(`/doctor/prescribe?appointmentId=${appointmentId}`);
+    } catch (err) {
+      toast.error(errorMessage(err) || "The note was not saved, so you are still on this page");
     } finally {
       setGoingToRx(false);
     }
@@ -644,20 +652,6 @@ export default function DoctorConsultation({ appointmentId }) {
                     onChange={(e) => handleChange("diagnosis", e.target.value)}
                   />
                 </div>
-                <div className="sm:col-span-1">
-                  <FormLabel htmlFor="icd10Code">
-                    ICD-10 Code{" "}
-                    <span className="text-gray-400 font-normal text-xs">(optional)</span>
-                  </FormLabel>
-                  <input
-                    id="icd10Code"
-                    type="text"
-                    className={inputCls}
-                    placeholder="e.g. J02.9"
-                    value={form.icd10Code}
-                    onChange={(e) => handleChange("icd10Code", e.target.value)}
-                  />
-                </div>
               </div>
 
               {/* Treatment Plan */}
@@ -750,30 +744,6 @@ export default function DoctorConsultation({ appointmentId }) {
                     </div>
                   </div>
                 )}
-              </div>
-
-              {/* Internal Notes */}
-              <div>
-                <FormLabel htmlFor="internalNotes">
-                  Internal Notes{" "}
-                  <span className="text-gray-400 font-normal text-xs">
-                    (not visible to patient)
-                  </span>
-                </FormLabel>
-                <div className="relative">
-                  <textarea
-                    id="internalNotes"
-                    className={`${textareaCls} h-20 pr-10`}
-                    placeholder="Private observations, reminders for next visit…"
-                    value={form.notes}
-                    onChange={(e) => handleChange("notes", e.target.value)}
-                  />
-                  <MdNotes className="absolute top-3 right-3 h-5 w-5 text-gray-300 pointer-events-none" />
-                </div>
-                <p className="text-xs text-amber-600 font-medium mt-1 flex items-center gap-1">
-                  <FiInfo className="h-3.5 w-3.5" />
-                  These notes are internal only and will not be shared with the patient.
-                </p>
               </div>
 
               {/* ── Action Buttons ── */}
