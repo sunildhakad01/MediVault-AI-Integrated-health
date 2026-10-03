@@ -3309,401 +3309,6 @@
         }
       }
     },
-    "/api/lab/orders": {
-      "get": {
-        "operationId": "get_api_lab_orders",
-        "summary": "GET /api/lab/orders",
-        "tags": [
-          "lab"
-        ],
-        "x-policy": {
-          "action": "lab.read",
-          "resource": [
-            "hospital",
-            "query.hospitalId"
-          ],
-          "phi": "LAB"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "post_api_lab_orders",
-        "summary": "POST /api/lab/orders",
-        "tags": [
-          "lab"
-        ],
-        "x-policy": {
-          "action": "lab.order",
-          "resource": [
-            "patient",
-            "body.patientId"
-          ],
-          "phi": "LAB"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/lab/orders/{id}/status": {
-      "put": {
-        "operationId": "put_api_lab_orders_id_status",
-        "summary": "PUT /api/lab/orders/:id/status",
-        "tags": [
-          "lab"
-        ],
-        "x-policy": {
-          "action": "lab.result",
-          "resource": [
-            "lab_order",
-            "params.id"
-          ],
-          "phi": "LAB"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/lab/orders/patient/{patientId}": {
-      "get": {
-        "operationId": "get_api_lab_orders_patient_patientId",
-        "summary": "GET /api/lab/orders/patient/:patientId",
-        "tags": [
-          "lab"
-        ],
-        "x-policy": {
-          "action": "lab.read",
-          "resource": [
-            "patient",
-            "params.patientId"
-          ],
-          "phi": "LAB"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "patientId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/lab/reports": {
-      "post": {
-        "operationId": "post_api_lab_reports",
-        "summary": "POST /api/lab/reports",
-        "tags": [
-          "lab"
-        ],
-        "x-policy": {
-          "action": "lab.result",
-          "resource": [
-            "patient",
-            "body.patientId"
-          ],
-          "phi": "LAB"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/lab/reports/{id}": {
-      "get": {
-        "operationId": "get_api_lab_reports_id",
-        "summary": "GET /api/lab/reports/:id",
-        "tags": [
-          "lab"
-        ],
-        "x-policy": {
-          "action": "lab.read",
-          "resource": [
-            "lab_report",
-            "params.id"
-          ],
-          "phi": "LAB"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/lab/reports/{id}/verify": {
-      "get": {
-        "operationId": "get_api_lab_reports_id_verify",
-        "summary": "GET /api/lab/reports/:id/verify",
-        "tags": [
-          "lab"
-        ],
-        "x-policy": {
-          "action": "lab.read",
-          "resource": [
-            "lab_report",
-            "params.id"
-          ],
-          "phi": "LAB"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/lab/reports/patient/{patientId}": {
-      "get": {
-        "operationId": "get_api_lab_reports_patient_patientId",
-        "summary": "GET /api/lab/reports/patient/:patientId",
-        "tags": [
-          "lab"
-        ],
-        "x-policy": {
-          "action": "lab.read",
-          "resource": [
-            "patient",
-            "params.patientId"
-          ],
-          "phi": "LAB"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "patientId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/patient/abha/link": {
       "post": {
         "operationId": "post_api_patient_abha_link",
@@ -4608,190 +4213,6 @@
           },
           {
             "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/records": {
-      "get": {
-        "operationId": "get_api_records",
-        "summary": "GET /api/records",
-        "tags": [
-          "records"
-        ],
-        "x-policy": {
-          "action": "self.read",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "post_api_records",
-        "summary": "POST /api/records",
-        "tags": [
-          "records"
-        ],
-        "x-policy": {
-          "action": "self.write",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/records/{id}/verify": {
-      "get": {
-        "operationId": "get_api_records_id_verify",
-        "summary": "GET /api/records/:id/verify",
-        "tags": [
-          "records"
-        ],
-        "x-policy": {
-          "action": "documents.read",
-          "resource": [
-            "medical_record",
-            "params.id"
-          ],
-          "phi": "DOCUMENTS"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/records/patient/{patientId}": {
-      "get": {
-        "operationId": "get_api_records_patient_patientId",
-        "summary": "GET /api/records/patient/:patientId",
-        "tags": [
-          "records"
-        ],
-        "x-policy": {
-          "action": "documents.read",
-          "resource": [
-            "patient",
-            "params.patientId"
-          ],
-          "phi": "DOCUMENTS"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "patientId",
             "in": "path",
             "required": true,
             "schema": {
@@ -12013,6 +11434,1413 @@
         }
       }
     },
+    "/api/v1/lab/orders": {
+      "get": {
+        "operationId": "get_api_v1_lab_orders",
+        "summary": "Lab orders of the active hospital — only patients whose consent (or break-glass) covers LAB for you",
+        "tags": [
+          "lab"
+        ],
+        "x-policy": {
+          "action": "lab.read",
+          "resource": "tenant",
+          "phi": "LAB"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ordered",
+                "sample_collected",
+                "processing",
+                "completed",
+                "report_uploaded"
+              ]
+            }
+          },
+          {
+            "name": "withoutReport",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "patient": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "uniquePatientId": {
+                                "type": "string"
+                              },
+                              "fullName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "uniquePatientId",
+                              "fullName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "doctor": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "fullName": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "fullName"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "hospitalId": {
+                            "type": "string"
+                          },
+                          "appointmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "tests": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "labTestId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "code": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "labTestId",
+                                "code",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "urgency": {
+                            "type": "string",
+                            "enum": [
+                              "routine",
+                              "urgent",
+                              "stat"
+                            ]
+                          },
+                          "clinicalNotes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fastingRequired": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ordered",
+                              "sample_collected",
+                              "processing",
+                              "completed",
+                              "report_uploaded"
+                            ]
+                          },
+                          "createdAt": {},
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "patient",
+                          "doctor",
+                          "hospitalId",
+                          "appointmentId",
+                          "tests",
+                          "urgency",
+                          "clinicalNotes",
+                          "fastingRequired",
+                          "status",
+                          "createdAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_lab_orders",
+        "summary": "Order lab tests for a patient (doctors; LAB consent)",
+        "tags": [
+          "lab"
+        ],
+        "x-policy": {
+          "action": "lab.order",
+          "resource": [
+            "patient",
+            "body.patientId"
+          ],
+          "phi": "LAB"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "patientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$",
+                    "description": "Patient id or MediVault id (MV-…)"
+                  },
+                  "appointmentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  },
+                  "tests": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "labTestId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100,
+                              "pattern": "^[A-Za-z0-9_.:-]+$"
+                            }
+                          },
+                          "required": [
+                            "labTestId"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 2,
+                              "maxLength": 200
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  },
+                  "urgency": {
+                    "default": "routine",
+                    "type": "string",
+                    "enum": [
+                      "routine",
+                      "urgent",
+                      "stat"
+                    ]
+                  },
+                  "clinicalNotes": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "fastingRequired": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "patientId",
+                  "tests"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patient": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "uniquePatientId": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "uniquePatientId",
+                            "fullName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "doctor": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "fullName": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "fullName"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hospitalId": {
+                          "type": "string"
+                        },
+                        "appointmentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tests": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "labTestId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "code": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "labTestId",
+                              "code",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "urgency": {
+                          "type": "string",
+                          "enum": [
+                            "routine",
+                            "urgent",
+                            "stat"
+                          ]
+                        },
+                        "clinicalNotes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "fastingRequired": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ordered",
+                            "sample_collected",
+                            "processing",
+                            "completed",
+                            "report_uploaded"
+                          ]
+                        },
+                        "createdAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "patient",
+                        "doctor",
+                        "hospitalId",
+                        "appointmentId",
+                        "tests",
+                        "urgency",
+                        "clinicalNotes",
+                        "fastingRequired",
+                        "status",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/orders/{id}/advance": {
+      "post": {
+        "operationId": "post_api_v1_lab_orders_id_advance",
+        "summary": "Move an order to its next status (lab staff); fails if someone else moved it first",
+        "tags": [
+          "lab"
+        ],
+        "x-policy": {
+          "action": "lab.result",
+          "resource": [
+            "lab_order",
+            "params.id"
+          ],
+          "phi": "LAB"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "enum": [
+                      "ordered",
+                      "sample_collected",
+                      "processing"
+                    ]
+                  }
+                },
+                "required": [
+                  "from"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patient": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "uniquePatientId": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "uniquePatientId",
+                            "fullName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "doctor": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "fullName": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "fullName"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "hospitalId": {
+                          "type": "string"
+                        },
+                        "appointmentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tests": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "labTestId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "code": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "labTestId",
+                              "code",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "urgency": {
+                          "type": "string",
+                          "enum": [
+                            "routine",
+                            "urgent",
+                            "stat"
+                          ]
+                        },
+                        "clinicalNotes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "fastingRequired": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ordered",
+                            "sample_collected",
+                            "processing",
+                            "completed",
+                            "report_uploaded"
+                          ]
+                        },
+                        "createdAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "patient",
+                        "doctor",
+                        "hospitalId",
+                        "appointmentId",
+                        "tests",
+                        "urgency",
+                        "clinicalNotes",
+                        "fastingRequired",
+                        "status",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/orders/{id}/report": {
+      "post": {
+        "operationId": "post_api_v1_lab_orders_id_report",
+        "summary": "Attach a report file to a completed order (needs the encrypted file store)",
+        "tags": [
+          "lab"
+        ],
+        "x-policy": {
+          "action": "lab.result",
+          "resource": [
+            "lab_order",
+            "params.id"
+          ],
+          "phi": "LAB"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "upload",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "testName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 300
+                  },
+                  "reportDate": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "labOrderId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "hospitalId": {
+                          "type": "string"
+                        },
+                        "testName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reportDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hasFile": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "labOrderId",
+                        "patientId",
+                        "hospitalId",
+                        "testName",
+                        "reportDate",
+                        "hasFile",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/orders/patient/{patientId}": {
+      "get": {
+        "operationId": "get_api_v1_lab_orders_patient_patientId",
+        "summary": "A patient’s lab orders (LAB consent, break-glass, or the patient)",
+        "tags": [
+          "lab"
+        ],
+        "x-policy": {
+          "action": "lab.read",
+          "resource": [
+            "patient",
+            "params.patientId"
+          ],
+          "phi": "LAB"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "patient": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "uniquePatientId": {
+                                "type": "string"
+                              },
+                              "fullName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "uniquePatientId",
+                              "fullName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "doctor": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "fullName": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "fullName"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "hospitalId": {
+                            "type": "string"
+                          },
+                          "appointmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "tests": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "labTestId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "code": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "labTestId",
+                                "code",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "urgency": {
+                            "type": "string",
+                            "enum": [
+                              "routine",
+                              "urgent",
+                              "stat"
+                            ]
+                          },
+                          "clinicalNotes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fastingRequired": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ordered",
+                              "sample_collected",
+                              "processing",
+                              "completed",
+                              "report_uploaded"
+                            ]
+                          },
+                          "createdAt": {},
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "patient",
+                          "doctor",
+                          "hospitalId",
+                          "appointmentId",
+                          "tests",
+                          "urgency",
+                          "clinicalNotes",
+                          "fastingRequired",
+                          "status",
+                          "createdAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/reports/{id}": {
+      "get": {
+        "operationId": "get_api_v1_lab_reports_id",
+        "summary": "One lab report",
+        "tags": [
+          "lab"
+        ],
+        "x-policy": {
+          "action": "lab.read",
+          "resource": [
+            "lab_report",
+            "params.id"
+          ],
+          "phi": "LAB"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "labOrderId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "hospitalId": {
+                          "type": "string"
+                        },
+                        "testName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reportDate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hasFile": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "labOrderId",
+                        "patientId",
+                        "hospitalId",
+                        "testName",
+                        "reportDate",
+                        "hasFile",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/reports/patient/{patientId}": {
+      "get": {
+        "operationId": "get_api_v1_lab_reports_patient_patientId",
+        "summary": "A patient’s lab reports (LAB consent, break-glass, or the patient)",
+        "tags": [
+          "lab"
+        ],
+        "x-policy": {
+          "action": "lab.read",
+          "resource": [
+            "patient",
+            "params.patientId"
+          ],
+          "phi": "LAB"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "labOrderId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "hospitalId": {
+                            "type": "string"
+                          },
+                          "testName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reportDate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "hasFile": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {}
+                        },
+                        "required": [
+                          "id",
+                          "labOrderId",
+                          "patientId",
+                          "hospitalId",
+                          "testName",
+                          "reportDate",
+                          "hasFile",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/access-log": {
       "get": {
         "operationId": "get_api_v1_me_access_log",
@@ -13687,6 +14515,414 @@
                           "doctor"
                         ],
                         "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records": {
+      "get": {
+        "operationId": "get_api_v1_records",
+        "summary": "My documents",
+        "tags": [
+          "records"
+        ],
+        "x-policy": {
+          "action": "self.read",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "report",
+                              "prescription",
+                              "scan",
+                              "insurance",
+                              "other"
+                            ]
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "mimeType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sha256": {
+                            "type": "string"
+                          },
+                          "createdAt": {}
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "category",
+                          "size",
+                          "mimeType",
+                          "sha256",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_records",
+        "summary": "Upload a document to my vault (needs the encrypted file store)",
+        "tags": [
+          "records"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "upload",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "category": {
+                    "default": "other",
+                    "type": "string",
+                    "enum": [
+                      "report",
+                      "prescription",
+                      "scan",
+                      "insurance",
+                      "other"
+                    ]
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "report",
+                            "prescription",
+                            "scan",
+                            "insurance",
+                            "other"
+                          ]
+                        },
+                        "size": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "mimeType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sha256": {
+                          "type": "string"
+                        },
+                        "createdAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "title",
+                        "category",
+                        "size",
+                        "mimeType",
+                        "sha256",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/patient/{patientId}": {
+      "get": {
+        "operationId": "get_api_v1_records_patient_patientId",
+        "summary": "A patient’s documents (DOCUMENTS consent, break-glass, or the patient)",
+        "tags": [
+          "records"
+        ],
+        "x-policy": {
+          "action": "documents.read",
+          "resource": [
+            "patient",
+            "params.patientId"
+          ],
+          "phi": "DOCUMENTS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "report",
+                              "prescription",
+                              "scan",
+                              "insurance",
+                              "other"
+                            ]
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "mimeType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "sha256": {
+                            "type": "string"
+                          },
+                          "createdAt": {}
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "category",
+                          "size",
+                          "mimeType",
+                          "sha256",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
                       }
                     }
                   }

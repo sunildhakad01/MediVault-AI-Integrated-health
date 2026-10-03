@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
 import toast from "react-hot-toast";
-import { FiUpload, FiFile, FiShield, FiCheckCircle, FiExternalLink } from "react-icons/fi";
+import { FiUpload, FiFile, FiShield } from "react-icons/fi";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { UPLOADS_UNAVAILABLE_MESSAGE } from "../../utils/legacyGateway";
 
@@ -23,15 +23,13 @@ export default function PatientRecordsVault() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [verifyingId, setVerifyingId] = useState(null);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("report");
   const fileRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
-      const { data } = await apiClient.get("/records");
-      setRecords(data.data || []);
+      setRecords(await fetchAllPages("/v1/records"));
     } catch (err) {
       toast.error(errorMessage(err) || "Failed to load your vault");
     } finally {
@@ -54,8 +52,8 @@ export default function PatientRecordsVault() {
 
     setUploading(true);
     try {
-      await apiClient.post("/records", form, { headers: { "Content-Type": "multipart/form-data" } });
-      toast.success("Uploaded to IPFS and anchored to the blockchain");
+      await apiClient.post("/v1/records", form, { headers: { "Content-Type": "multipart/form-data" } });
+      toast.success("Uploaded to your vault");
       setTitle("");
       if (fileRef.current) fileRef.current.value = "";
       await load();
@@ -63,19 +61,6 @@ export default function PatientRecordsVault() {
       toast.error(errorMessage(err) || "Upload failed");
     } finally {
       setUploading(false);
-    }
-  };
-
-  const handleVerify = async (rec) => {
-    setVerifyingId(rec.id);
-    try {
-      const { data } = await apiClient.get(`/records/${rec.id}/verify`);
-      if (data.data?.intact) toast.success("Integrity verified — document untampered ✅");
-      else toast.error("HASH MISMATCH — document may have been altered!");
-    } catch (err) {
-      toast.error(errorMessage(err) || "Verification failed");
-    } finally {
-      setVerifyingId(null);
     }
   };
 
@@ -88,8 +73,7 @@ export default function PatientRecordsVault() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Records Vault</h1>
           <p className="text-sm text-gray-500">
-            Your documents are stored on IPFS; only the content hash is anchored on-chain.
-            Doctors see them only with your consent.
+            Doctors see your documents only with your consent, and every view is recorded.
           </p>
         </div>
       </div>
@@ -148,25 +132,10 @@ export default function PatientRecordsVault() {
                     <p className="font-medium text-gray-900 truncate">{r.title}</p>
                     <p className="text-xs text-gray-500">
                       {CATEGORIES.find((c) => c.value === r.category)?.label || r.category} · {fmtDate(r.createdAt)}
-                      {r.fabricTxId ? " · ⛓ anchored" : " · anchoring…"}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <a
-                    href={r.url} target="_blank" rel="noreferrer"
-                    className="px-3 py-1.5 text-xs font-medium border border-gray-200 rounded-lg text-gray-600 hover:border-teal-300 inline-flex items-center gap-1"
-                  >
-                    <FiExternalLink /> View
-                  </a>
-                  <button
-                    onClick={() => handleVerify(r)}
-                    disabled={verifyingId === r.id}
-                    className="px-3 py-1.5 text-xs font-medium bg-teal-50 text-teal-700 rounded-lg hover:bg-teal-100 disabled:opacity-50 inline-flex items-center gap-1"
-                  >
-                    {verifyingId === r.id ? "Checking…" : <><FiCheckCircle /> Verify integrity</>}
-                  </button>
-                </div>
+                <span className="text-xs text-gray-400">Viewing returns with the encrypted file store</span>
               </li>
             ))}
           </ul>

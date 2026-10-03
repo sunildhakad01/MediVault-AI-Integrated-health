@@ -492,7 +492,7 @@
   },
   "MediVault-main/components/hospital/HospitalLab.jsx": {
     "react-hooks/exhaustive-deps": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/immutability": {
       "count": 3

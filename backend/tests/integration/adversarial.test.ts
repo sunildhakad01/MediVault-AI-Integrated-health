@@ -258,20 +258,17 @@ describe('consent lifecycle (B-06, B-39)', () => {
 describe('IDOR and mass assignment', () => {
   test("another doctor's patient and prescription lists → 404", async () => {
     const doctor = A.users.doctor;
-    expect(
-      (
-        await request(app as never)
-          .get(`/api/doctor/${A.ids.otherDoctor}/patients`)
-          .set('Cookie', doctor.cookie)
-      ).status,
-    ).toBe(404);
-    expect(
-      (
-        await request(app as never)
-          .get(`/api/prescriptions/doctor/${A.ids.otherDoctor}`)
-          .set('Cookie', doctor.cookie)
-      ).status,
-    ).toBe(404);
+    // The authorization layer must answer (code NOT_FOUND), not a missing route (ROUTE_NOT_FOUND).
+    for (const path of [
+      `/api/doctor/${A.ids.otherDoctor}/patients`,
+      `/api/v1/prescriptions/doctor/${A.ids.otherDoctor}`,
+    ]) {
+      const res = await request(app as never)
+        .get(path)
+        .set('Cookie', doctor.cookie);
+      expect(res.status, path).toBe(404);
+      expect(res.body.error.code, path).toBe('NOT_FOUND');
+    }
   });
 
   test('userId / role / hospitalId / status / professionType in bodies are ignored', async () => {
@@ -348,7 +345,7 @@ describe('break-glass (§3.4) end to end', () => {
     const nurse = A.users.nurse;
     const reports = () =>
       request(app as never)
-        .get(`/api/lab/reports/patient/${A.ids.patient}`)
+        .get(`/api/v1/lab/reports/patient/${A.ids.patient}`)
         .set('Cookie', nurse.cookie);
     expect((await reports()).status).toBe(403);
 

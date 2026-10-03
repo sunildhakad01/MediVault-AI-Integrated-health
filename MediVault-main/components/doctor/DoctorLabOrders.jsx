@@ -1,5 +1,5 @@
 import { useState } from "react";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages, idempotencyKey } from "../../utils/api";
 import toast from "react-hot-toast";
 import {
   FiSearch,
@@ -136,7 +136,7 @@ const LabOrderCard = ({ order }) => {
                 key={i}
                 className="bg-teal-50 text-teal-700 text-xs px-2 py-0.5 rounded-full border border-teal-200"
               >
-                {t}
+                {t.name ?? t}
               </span>
             ))}
             {order.tests.length > 3 && (
@@ -162,7 +162,7 @@ const LabOrderCard = ({ order }) => {
                     key={i}
                     className="bg-white text-teal-700 text-xs px-2.5 py-1 rounded-full border border-teal-200"
                   >
-                    {t}
+                    {t.name ?? t}
                   </span>
                 ))}
               </div>
@@ -222,6 +222,8 @@ const DoctorLabOrders = () => {
     fastingRequired: false,
   });
   const [submitting, setSubmitting] = useState(false);
+  // One key per order attempt: a retried submit cannot order twice.
+  const [requestKey, setRequestKey] = useState(idempotencyKey);
 
   // ── Search patient orders ────────────────────────────────────────────────────
 
@@ -233,14 +235,9 @@ const DoctorLabOrders = () => {
     try {
       setSearching(true);
       setPatientOrders(null);
-      const { data } = await apiClient.get(
-        `/lab-orders/patient/${searchPatientId.trim()}`
-      );
-      setPatientOrders(data?.data || data || []);
+      setPatientOrders(await fetchAllPages(`/v1/lab/orders/patient/${encodeURIComponent(searchPatientId.trim())}`));
     } catch (err) {
-      toast.error(
-        err?.response?.data?.message || "Failed to fetch lab orders"
-      );
+      toast.error(errorMessage(err) || "Failed to fetch lab orders");
       setPatientOrders([]);
     } finally {
       setSearching(false);
@@ -306,14 +303,19 @@ const DoctorLabOrders = () => {
 
     try {
       setSubmitting(true);
-      await apiClient.post("/lab/orders", {
-        patientId: form.patientId.trim(),
-        appointmentId: form.appointmentId.trim() || undefined,
-        tests: form.selectedTests,
-        urgency: form.urgency,
-        clinicalNotes: form.clinicalNotes.trim() || undefined,
-        fastingRequired: form.fastingRequired,
-      });
+      await apiClient.post(
+        "/v1/lab/orders",
+        {
+          patientId: form.patientId.trim(),
+          appointmentId: form.appointmentId.trim() || undefined,
+          tests: form.selectedTests.map((name) => ({ name })),
+          urgency: form.urgency,
+          clinicalNotes: form.clinicalNotes.trim() || undefined,
+          fastingRequired: form.fastingRequired,
+        },
+        { headers: { "Idempotency-Key": requestKey } },
+      );
+      setRequestKey(idempotencyKey());
       toast.success("Lab order created successfully");
       resetForm();
       setShowForm(false);
@@ -325,9 +327,7 @@ const DoctorLabOrders = () => {
         handleSearch();
       }
     } catch (err) {
-      toast.error(
-        err?.response?.data?.message || "Failed to create lab order"
-      );
+      toast.error(errorMessage(err) || "Failed to create lab order");
     } finally {
       setSubmitting(false);
     }
@@ -434,7 +434,7 @@ const DoctorLabOrders = () => {
                       key={i}
                       className="inline-flex items-center gap-1.5 bg-teal-100 text-teal-800 text-xs font-semibold px-3 py-1 rounded-full"
                     >
-                      {t}
+                      {t.name ?? t}
                       <button
                         type="button"
                         onClick={() => removeTest(t)}

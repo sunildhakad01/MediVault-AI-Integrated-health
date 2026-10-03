@@ -8,7 +8,6 @@ const adminRoutes = require('./routes/admin.routes');
 const hospitalRoutes = require('./routes/hospital.routes');
 const doctorRoutes = require('./routes/doctor.routes');
 const patientRoutes = require('./routes/patient.routes');
-const labReportRoutes = require('./routes/labReport.routes');
 const { errorHandler, requestId, sendError } = require('./platform/http/errors.ts');
 const { limiter } = require('./platform/http/rateLimit.ts');
 const logger = require('./utils/logger.util');
@@ -27,6 +26,8 @@ const { staffRouter } = require('./modules/staff/routes.ts');
 const { invoicesRouter, paymentsRouter } = require('./modules/billing/routes.ts');
 const { platformRouter } = require('./modules/platform/routes.ts');
 const { prescriptionsRouter } = require('./modules/prescriptions/routes.ts');
+const { labRouter } = require('./modules/lab/routes.ts');
+const { recordsRouter } = require('./modules/records/routes.ts');
 const { assertEveryRoutePoliced, mount, policedHandler } = require('./platform/http/policy.ts');
 
 const app = express();
@@ -92,14 +93,14 @@ mount(app, '/api/v1/invoices', invoicesRouter);
 mount(app, '/api/v1/payments', paymentsRouter);
 mount(app, '/api/v1/platform', platformRouter);
 mount(app, '/api/v1/prescriptions', prescriptionsRouter);
+mount(app, '/api/v1/lab', labRouter);
+mount(app, '/api/v1/records', recordsRouter);
 mount(app, '/api/contracts', contractRoutes);
 mount(app, '/api/admin', adminRoutes);
 mount(app, '/api/hospital', hospitalRoutes);
 mount(app, '/api/doctor', doctorRoutes);
 mount(app, '/api/patient', patientRoutes);
-mount(app, '/api/lab', labReportRoutes);
 mount(app, '/api/consents', require('./routes/consent.routes'));
-mount(app, '/api/records', require('./routes/record.routes'));
 mount(app, '/api', require('./routes/claimsPharmacy.routes'));
 
 // API contract (OpenAPI 3.1, generated from the registry) — never served in production.

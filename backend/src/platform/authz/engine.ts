@@ -195,6 +195,28 @@ async function consentGrant(
   return rows[0]?.id ?? null;
 }
 
+/**
+ * Row-level filter for hospital-wide clinical lists: of `patientIds`, those this
+ * clinician may see for `category` — the same consent / break-glass rules as a
+ * single-record read. Non-clinical roles are not filtered here (their access is
+ * decided by the action's grant and tenancy).
+ */
+export async function consentedPatientIds(
+  db: PrismaClient,
+  actor: ActorContext,
+  category: ConsentCategory,
+  patientIds: readonly string[],
+): Promise<Set<string>> {
+  const unique = [...new Set(patientIds)];
+  if (!CLINICAL_ROLES.includes(actor.role)) return new Set(unique);
+  const allowed = new Set<string>();
+  for (const id of unique) {
+    if ((await consentGrant(db, id, actor, category, DEFAULT_PURPOSES)) || (await breakGlass(db, id, actor)))
+      allowed.add(id);
+  }
+  return allowed;
+}
+
 async function breakGlass(db: PrismaClient, patientId: string, actor: ActorContext) {
   if (!actor.activeHospitalId || (actor.role !== 'doctor' && actor.role !== 'nurse')) return null;
   const rows = await db.$queryRaw<Array<{ id: string | null }>>`

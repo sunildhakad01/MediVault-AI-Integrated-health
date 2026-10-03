@@ -12,11 +12,10 @@ import {
   FiSave,
 } from 'react-icons/fi';
 import { MdScience, MdOutlineCloudUpload } from 'react-icons/md';
-import apiClient, { errorMessage } from '../../utils/api';
+import apiClient, { errorMessage, fetchAllPages } from '../../utils/api';
 import { Button, Card, Modal, Badge, Input } from '../common';
 import { formatDateDMY } from '../../utils/helpers';
 import { formatPaise, paiseToRupeesText, rupeesToPaise } from '../../utils/money';
-import { useAuth } from "../../context/AuthContext";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -41,6 +40,15 @@ const NEXT_STATUS = {
   processing:       { action: 'Mark Completed',        next: 'completed'        },
 };
 
+
+/** v1 lab order -> the row shape these tabs show. */
+const toOrderRow = (o) => ({
+  ...o,
+  patientName: `${o.patient.fullName} (${o.patient.uniquePatientId})`,
+  testName: o.tests.map((t) => t.name).join(', '),
+  doctorName: o.doctor?.fullName ?? '—',
+  orderedDate: o.createdAt,
+});
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
@@ -285,7 +293,7 @@ function TestCatalogTab() {
 
 // ── Tab 2: Lab Orders ─────────────────────────────────────────────────────────
 
-function LabOrdersTab({ hospitalId }) {
+function LabOrdersTab() {
   const [orders, setOrders]         = useState([]);
   const [loading, setLoading]       = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -296,10 +304,8 @@ function LabOrdersTab({ hospitalId }) {
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const params = { hospitalId, status: 'active' };
-      if (statusFilter !== 'all') params.statusFilter = statusFilter;
-      const { data } = await apiClient.get('/lab/orders', { params });
-      setOrders(data.data ?? data);
+      const params = statusFilter !== 'all' ? { status: statusFilter } : {};
+      setOrders((await fetchAllPages('/v1/lab/orders', params)).map(toOrderRow));
     } catch (err) {
       setOrders([]);
       toast.error(errorMessage(err) || 'Could not load lab orders.');
@@ -311,13 +317,13 @@ function LabOrdersTab({ hospitalId }) {
   const handleStatusUpdate = async (order, nextStatus) => {
     setUpdating(order.id);
     try {
-      await apiClient.put(`/lab/orders/${order.id}/status`, { status: nextStatus });
-      toast.success(`Order ${order.id} status updated.`);
-      fetchOrders();
-    } catch {
-      setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: nextStatus } : o)));
+      // Compare-and-set: refused if someone else already moved this order.
+      await apiClient.post(`/v1/lab/orders/${order.id}/advance`, { from: order.status });
       toast.success(`Status updated to ${STATUS_META[nextStatus]?.label ?? nextStatus}.`);
+    } catch (err) {
+      toast.error(errorMessage(err) || 'The status was not changed.');
     } finally {
+      fetchOrders();
       setUpdating(null);
     }
   };
@@ -397,7 +403,7 @@ function LabOrdersTab({ hospitalId }) {
 
 // ── Tab 3: Upload Report ──────────────────────────────────────────────────────
 
-function UploadReportTab({ hospitalId }) {
+function UploadReportTab() {
   const [orders, setOrders]       = useState([]);
   const [loading, setLoading]     = useState(true);
   const [uploads, setUploads]     = useState({}); // orderId -> { file, progress, done, error }
@@ -408,8 +414,7 @@ function UploadReportTab({ hospitalId }) {
   const fetchCompletedOrders = async () => {
     setLoading(true);
     try {
-      const { data } = await apiClient.get('/lab/orders', { params: { hospitalId, status: 'completed', noReport: true } });
-      setOrders(data.data ?? data);
+      setOrders((await fetchAllPages('/v1/lab/orders', { status: 'completed', withoutReport: 'true' })).map(toOrderRow));
     } catch (err) {
       setOrders([]);
       toast.error(errorMessage(err) || 'Could not load completed orders.');
@@ -435,11 +440,11 @@ function UploadReportTab({ hospitalId }) {
 
     try {
       const formData = new FormData();
-      formData.append('labOrderId', order.id);
+      formData.append('testName', order.testName.slice(0, 300));
       formData.append('reportDate', new Date().toISOString().split('T')[0]);
       formData.append('file', up.file);
 
-      await apiClient.post('/lab/reports', formData, {
+      await apiClient.post(`/v1/lab/orders/${order.id}/report`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
         onUploadProgress: (e) => {
           const pct = Math.round((e.loaded * 90) / (e.total || 1));
@@ -460,7 +465,8 @@ function UploadReportTab({ hospitalId }) {
       <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex items-start gap-3">
         <MdOutlineCloudUpload className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
         <p className="text-sm text-emerald-800">
-          Upload PDF lab reports for completed orders.
+          Upload PDF lab reports for completed orders. Report files are accepted once the encrypted file store is
+          in place; until then the upload is refused and nothing is saved.
         </p>
       </div>
 
@@ -550,10 +556,6 @@ const TABS = [
 export default function HospitalLab() {
   const [activeTab, setActiveTab] = useState('catalog');
 
-  // Active hospital from the signed-in session
-  const { user } = useAuth();
-  const hospitalId = user?.hospitalId ?? '';
-
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -588,8 +590,8 @@ export default function HospitalLab() {
 
         {/* Tab content */}
         {activeTab === 'catalog' && <TestCatalogTab />}
-        {activeTab === 'orders'  && <LabOrdersTab   hospitalId={hospitalId} />}
-        {activeTab === 'upload'  && <UploadReportTab hospitalId={hospitalId} />}
+        {activeTab === 'orders'  && <LabOrdersTab />}
+        {activeTab === 'upload'  && <UploadReportTab />}
       </div>
     </div>
   );

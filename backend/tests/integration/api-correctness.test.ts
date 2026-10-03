@@ -834,6 +834,98 @@ describe('prescriptions (5.7, F-BE-3)', () => {
   });
 });
 
+describe('lab orders and records (5.7, 5.12)', () => {
+  test('orders: consent-gated, catalogue snapshot, clinicians see only their own, status compare-and-set', async () => {
+    const patient = await db.su.patient.findUniqueOrThrow({ where: { id: A.ids.patient } });
+    const cat = await as(A.users.hospital_admin, 'post', '/api/v1/config/lab-tests').send({
+      code: 'HB',
+      name: 'Haemoglobin',
+      pricePaise: 15000,
+      turnaroundHours: 6,
+    });
+    const order = (who: Session, tests: object[]) =>
+      as(who, 'post', '/api/v1/lab/orders')
+        .set('Idempotency-Key', randomUUID())
+        .send({ patientId: patient.uniquePatientId, tests });
+
+    // The other doctor at the same hospital has no LAB consent for this patient.
+    const other = await db.su.doctor.findUniqueOrThrow({ where: { id: A.ids.otherDoctor } });
+    const otherSession = await (
+      await import('./helpers/world.ts')
+    ).sessionFor(db.su, other.userId as string, 'doctor', A.hospitalId);
+    expect((await order(otherSession, [{ name: 'Urine routine' }])).status).toBe(403);
+
+    await grantConsent(db.su, {
+      patientId: patient.id,
+      granteeUserId: A.users.doctor.userId,
+      actorUserId: A.ids.patientUser as string,
+    });
+    const created = await order(A.users.doctor, [{ labTestId: cat.body.data.id }, { name: 'Peripheral smear' }]);
+    expect(created.status).toBe(201);
+    expect(created.body.data.tests).toEqual([
+      { labTestId: cat.body.data.id, code: 'HB', name: 'Haemoglobin' },
+      { labTestId: null, code: null, name: 'Peripheral smear' },
+    ]);
+    // A test from another hospital's catalogue is refused.
+    const bCat = await as(B.users.hospital_admin, 'post', '/api/v1/config/lab-tests').send({
+      code: 'BX',
+      name: 'B only',
+      pricePaise: 1,
+      turnaroundHours: 1,
+    });
+    expect((await order(A.users.doctor, [{ labTestId: bCat.body.data.id }])).status).toBe(400);
+
+    // Hospital-wide list: filtered per row by consent. No care-team grant yet → not listed.
+    const listIds = async (who: Session) =>
+      (await as(who, 'get', '/api/v1/lab/orders?limit=100')).body.data.map((o: { id: string }) => o.id);
+    expect(await listIds(A.users.lab_technician)).not.toContain(created.body.data.id);
+    const otherList = await as(otherSession, 'get', '/api/v1/lab/orders?limit=100');
+    expect(otherList.body.data.map((o: { id: string }) => o.id)).not.toContain(created.body.data.id);
+
+    // Lab staff act under the patient's care-team (hospital-level) grant, not the doctor's.
+    const id = created.body.data.id;
+    expect(
+      (await as(A.users.lab_technician, 'post', `/api/v1/lab/orders/${id}/advance`).send({ from: 'ordered' })).body
+        .error.code,
+    ).toBe('CONSENT_REQUIRED');
+    await grantConsent(db.su, {
+      patientId: patient.id,
+      granteeHospitalId: A.hospitalId,
+      actorUserId: A.ids.patientUser as string,
+    });
+    expect(await listIds(A.users.lab_technician)).toContain(created.body.data.id);
+    // Two technicians advance the same order at once: one wins, one gets STATUS_CHANGED.
+    const [r1, r2] = await Promise.all([
+      as(A.users.lab_technician, 'post', `/api/v1/lab/orders/${id}/advance`).send({ from: 'ordered' }),
+      as(A.users.lab_technician, 'post', `/api/v1/lab/orders/${id}/advance`).send({ from: 'ordered' }),
+    ]);
+    expect([r1.status, r2.status].sort(), JSON.stringify([r1.body, r2.body])).toEqual([200, 409]);
+    expect((await db.su.labOrder.findUniqueOrThrow({ where: { id } })).status).toBe('sample_collected');
+    // A doctor cannot record results.
+    expect(
+      (await as(A.users.doctor, 'post', `/api/v1/lab/orders/${id}/advance`).send({ from: 'sample_collected' })).status,
+    ).toBe(403);
+
+    const upload = await as(A.users.lab_technician, 'post', `/api/v1/lab/orders/${id}/report`)
+      .field('testName', 'Haemoglobin')
+      .attach('file', Buffer.from('%PDF-1.4 synthetic'), { filename: 'r.pdf', contentType: 'application/pdf' });
+    expect(upload.body.error.code).toBe('UPLOAD_UNAVAILABLE');
+  });
+
+  test('records: the patient’s own list; clinicians only with DOCUMENTS consent', async () => {
+    const mine = await as(A.users.patient, 'get', '/api/v1/records');
+    expect(mine.status).toBe(200);
+    expect(Array.isArray(mine.body.data)).toBe(true);
+    expect((await as(B.users.doctor, 'get', `/api/v1/records/patient/${A.ids.patient}`)).body.error.code).toBe(
+      'CONSENT_REQUIRED',
+    );
+    const upload = await as(A.users.patient, 'post', '/api/v1/records')
+      .field('category', 'report')
+      .attach('file', Buffer.from('%PDF-1.4 synthetic'), { filename: 'x.pdf', contentType: 'application/pdf' });
+    expect(upload.body.error.code).toBe('UPLOAD_UNAVAILABLE');
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

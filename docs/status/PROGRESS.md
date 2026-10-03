@@ -57,7 +57,7 @@
 - [x] 4.9 Adversarial suite generated from the route registry
 
 ## Phase 5 tasks
-- [ ] 5.1 Modules under `modules/<domain>` on the route builder, TS, `/api/v1` ▶ — done: config, announcements, availability, ratings, beds, consultations, staff, invoices/payments, platform revenue, prescriptions; next: records, lab, consents, claims/pharmacy, doctor, patient, hospital, admin
+- [ ] 5.1 Modules under `modules/<domain>` on the route builder, TS, `/api/v1` ▶ — done: config, announcements, availability, ratings, beds, consultations, staff, invoices/payments, platform revenue, prescriptions, lab, records; next: consents, claims/pharmacy, doctor, patient, hospital, admin
 - [x] Infrastructure: `route()` builder, error envelope + UUIDv7 ids, Valkey rate tiers, outbox + worker drain, idempotency keys, OpenAPI generator (`4583075`, tests/integration/api-correctness.test.ts)
 - [ ] 5.2 Validation on 100 % of inputs; 5.3 output schemas; 5.4 error envelope + request ids
 - [ ] 5.5 Transactions + outbox; 5.6 idempotency keys; 5.7 concurrency fixes (booking, beds, stock, payments, prescriptions)
@@ -67,7 +67,7 @@
 ## Carried into Phase 5
 - Drop the legacy `req.user.userType` shim (`legacyUserType`) when routes become modules
 - Notifications / Fabric queue writes run outside the request transaction: replace with the outbox (5.5)
-- Hospital-wide clinical lists (e.g. `GET /api/lab/orders`) are tenant-scoped but not filtered per patient consent: per-row filtering with the module rewrite
+- Hospital-wide clinical lists: per-row consent filter (`consentedPatientIds`) applied to `GET /api/v1/lab/orders`; apply to each remaining list as its module moves
 - Doctor registration UI: let the hospital admin set `professionType` explicitly (degree-derived today)
 
 ## Next session starts with
