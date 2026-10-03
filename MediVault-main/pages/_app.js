@@ -76,7 +76,7 @@ function AppShell({ Component, pageProps, router }) {
       if (!hospitalId) return;
 
       import('../utils/api').then(({ default: apiClient }) => {
-        apiClient.get(`/hospital/${hospitalId}/status`)
+        apiClient.get(`/v1/hospitals/applications/${hospitalId}`)
           .then(res => {
             const status = res.data?.data?.status;
             if (status && status !== 'approved') {

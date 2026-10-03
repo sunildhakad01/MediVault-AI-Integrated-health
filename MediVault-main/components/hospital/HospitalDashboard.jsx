@@ -44,7 +44,9 @@ import {
   FiFileText,
   FiDroplet,
 } from 'react-icons/fi';
-import apiClient, { errorMessage, fetchAllPages, idempotencyKey } from '../../utils/api';
+import apiClient, { errorMessage, fetchAllPages, idempotencyKey, errorCode } from '../../utils/api';
+import { rupeesToPaise } from '../../utils/money';
+import { setAppointmentStatus, toApptRow } from '../../utils/appointments';
 import { useAuth } from '../../context/AuthContext';
 import SecuritySettings from '../auth/SecuritySettings';
 import {
@@ -76,14 +78,6 @@ const NAV_ITEMS = [
   { id: 'settings',       label: 'Settings',              icon: FiSettings },
 ];
 
-const INDIAN_STATES = [
-  'Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat',
-  'Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh',
-  'Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan',
-  'Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal',
-  'Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu',
-  'Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry',
-];
 
 const MEDICAL_COUNCILS = [
   'National Medical Commission (NMC)',
@@ -122,6 +116,88 @@ const NOTIF_TYPE_META = {
   verification:{ cls: 'bg-blue-100 text-blue-700',     label: 'Verification' },
 };
 
+/**
+ * Walk-in patient: enter a MediVault ID, or register a new patient. Possible
+ * duplicates (same phone + date of birth, or a similar name) come back from the
+ * server for reception to check with the patient before creating a new record.
+ */
+function WalkInPatientPicker({ patientId, onPatientId, inputCls }) {
+  const [mode, setMode] = useState('existing');
+  const [form, setForm] = useState({ fullName: '', phone: '+91', dob: '', gender: '' });
+  const [candidates, setCandidates] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [requestKey, setRequestKey] = useState(idempotencyKey);
+
+  const register = async (confirmedNotDuplicate) => {
+    if (!form.fullName.trim() || !/^\+91[2-9]\d{9}$/.test(form.phone.trim())) {
+      toast.error('Name and a valid +91 phone number are required');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data } = await apiClient.post(
+        '/v1/hospitals/me/patients',
+        {
+          fullName: form.fullName.trim(),
+          phone: form.phone.trim(),
+          ...(form.dob && { dob: form.dob }),
+          ...(form.gender && { gender: form.gender }),
+          confirmedNotDuplicate,
+        },
+        { headers: { 'Idempotency-Key': `${requestKey}-${confirmedNotDuplicate ? 'new' : 'check'}` } },
+      );
+      onPatientId(data.data.uniquePatientId);
+      setCandidates(null);
+      setMode('existing');
+      setRequestKey(idempotencyKey());
+      toast.success(`Registered ${data.data.fullName} (${data.data.uniquePatientId})`);
+    } catch (err) {
+      if (errorCode(err) === 'POSSIBLE_DUPLICATE') setCandidates(err.response.data.error.details.candidates);
+      else toast.error(errorMessage(err) || 'The patient was not registered');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (mode === 'existing') {
+    return (
+      <div>
+        <label htmlFor="walkin-patient" className="block text-xs font-semibold text-gray-600 mb-1">Patient MediVault ID *</label>
+        <input id="walkin-patient" value={patientId} onChange={(e) => onPatientId(e.target.value)} placeholder="MV-XXXXXXXXXX" className={inputCls} />
+        <button type="button" onClick={() => setMode('new')} className="mt-1 text-xs text-teal-700 underline">New patient? Register them</button>
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-gray-200 p-3 space-y-2">
+      <p className="text-xs font-semibold text-gray-600">Register a new patient</p>
+      <input aria-label="Full name" value={form.fullName} onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))} placeholder="Full name *" className={inputCls} />
+      <input aria-label="Phone" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="+91XXXXXXXXXX *" className={inputCls} />
+      <input aria-label="Date of birth" type="date" value={form.dob} onChange={(e) => setForm((f) => ({ ...f, dob: e.target.value }))} className={inputCls} />
+      <select aria-label="Gender" value={form.gender} onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value }))} className={inputCls}>
+        <option value="">Gender (optional)</option>
+        {['Male', 'Female', 'Other', 'Prefer not to say'].map((g) => <option key={g} value={g}>{g}</option>)}
+      </select>
+      {candidates && (
+        <div role="alert" className="rounded-lg bg-amber-50 border border-amber-300 p-2 space-y-1">
+          <p className="text-xs font-semibold text-amber-900">Possible existing records — check with the patient:</p>
+          {candidates.map((c) => (
+            <div key={c.uniquePatientId} className="flex items-center justify-between text-xs">
+              <span>{c.fullName} · {c.uniquePatientId} · {c.matchedOn === 'phone_and_dob' ? 'same phone and date of birth' : `similar name (${c.nameSimilarity})`}</span>
+              <button type="button" onClick={() => { onPatientId(c.uniquePatientId); setCandidates(null); setMode('existing'); }} className="text-teal-700 underline">Use this</button>
+            </div>
+          ))}
+          <button type="button" onClick={() => register(true)} disabled={saving} className="text-xs text-amber-900 underline">None of these — register as a new patient</button>
+        </div>
+      )}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => register(false)} disabled={saving} className="px-3 py-1.5 text-xs bg-teal-600 text-white rounded-lg disabled:opacity-50">Register</button>
+        <button type="button" onClick={() => { setMode('existing'); setCandidates(null); }} className="px-3 py-1.5 text-xs text-gray-600">Cancel</button>
+      </div>
+    </div>
+  );
+}
+
 function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -134,19 +210,21 @@ function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
     if (!hospitalId) return;
     setLoading(true);
     try {
-      const { data } = await apiClient.get(`/hospital/${hospitalId}/notifications`);
-      setNotifications(data.data || []);
-      setUnread(data.unread || 0);
-      onUnreadChange?.(data.unread || 0);
-    } catch { /* ignore */ }
-    finally { setLoading(false); }
+      const list = await fetchAllPages('/v1/notifications', {}, 200);
+      const unreadCount = list.filter((x) => !x.read).length;
+      setNotifications(list);
+      setUnread(unreadCount);
+      onUnreadChange?.(unreadCount);
+    } catch (err) {
+      toast.error(errorMessage(err) || 'Failed to load notifications');
+    } finally { setLoading(false); }
   }, [hospitalId, onUnreadChange]);
 
   useEffect(() => { fetchNotifications(); }, [fetchNotifications]);
 
   const markAllRead = async () => {
     try {
-      await apiClient.put(`/hospital/${hospitalId}/notifications/read-all`);
+      await apiClient.post('/v1/notifications/read-all');
       setNotifications(n => n.map(x => ({ ...x, read: true })));
       setUnread(0);
       onUnreadChange?.(0);
@@ -155,19 +233,25 @@ function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
 
   const markRead = async (id) => {
     try {
-      await apiClient.put(`/hospital/${hospitalId}/notifications/${id}/read`);
+      await apiClient.post(`/v1/notifications/${id}/read`);
       setNotifications(n => n.map(x => x.id === id ? { ...x, read: true } : x));
       setUnread(u => Math.max(0, u - 1));
       onUnreadChange?.(Math.max(0, unread - 1));
-    } catch { /* ignore */ }
+    } catch (err) {
+      toast.error(errorMessage(err) || 'Failed to mark as read');
+    }
   };
 
   const handleSend = async () => {
     if (!sendForm.title.trim() || !sendForm.body.trim()) { toast.error('Title and message are required'); return; }
     setSending(true);
     try {
-      const res = await apiClient.post(`/hospital/${hospitalId}/notifications/send`, sendForm);
-      toast.success(res.data?.message || 'Notification sent');
+      const res = await apiClient.post(
+        '/v1/hospitals/me/notices',
+        { audience: sendForm.audience === 'doctors' || sendForm.audience === 'staff' ? sendForm.audience : 'all', title: sendForm.title.trim(), message: sendForm.body.trim() },
+        { headers: { 'Idempotency-Key': idempotencyKey() } },
+      );
+      toast.success(`Notice sent to ${res.data.data.recipients} people`);
       setShowSend(false);
       setSendForm({ title: '', body: '', channels: ['in_app'], audience: 'all' });
     } catch (err) {
@@ -365,8 +449,6 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   const [showWalkInModal, setShowWalkInModal]   = useState(false);
   const [walkIn, setWalkIn] = useState({ patientSearch: '', patientId: '', patientName: '', doctorId: '', date: '', time: '' });
   const [walkInSaving, setWalkInSaving] = useState(false);
-  const [walkInPatients, setWalkInPatients] = useState([]);
-  const [walkInDoctors,  setWalkInDoctors]  = useState([]);
   const [apptStatusChanging, setApptStatusChanging] = useState(null);
 
   // ── Staff state ──
@@ -384,21 +466,23 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileEditMode, setProfileEditMode] = useState(false);
   const [profileForm, setProfileForm]       = useState({});
+  // Suspending a doctor needs a reason, collected in a small modal.
+  const [suspendModal, setSuspendModal] = useState({ open: false, doctorId: null, name: '', reason: '' });
   const [profileSaving, setProfileSaving]   = useState(false);
   const [profileTab, setProfileTab]         = useState('basic');
   const [profileWorkingHours, setProfileWorkingHours] = useState({});
   const [profileLogoUploading, setProfileLogoUploading] = useState(false);
   const [adminForm, setAdminForm]           = useState({ adminName:'' });
-  const [adminSaving, setAdminSaving]       = useState(false);
+  const [adminSaving]       = useState(false);
   const profileLogoRef = useRef(null);
 
   // ── Fetch unread notification count on mount ──
   useEffect(() => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
-    apiClient.get(`/hospital/${hospitalId}/notifications`, { params: { limit: 1 } })
-      .then(res => setNotifUnread(res.data?.unread || 0))
-      .catch(() => {});
+    fetchAllPages('/v1/notifications', { unread: 'true' }, 200)
+      .then((list) => setNotifUnread(list.length))
+      .catch(() => setNotifUnread(0));
   }, [sessionHospitalId]);
 
   // ── Fetch appointments when section becomes active ──
@@ -409,9 +493,9 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     setApptLoading(true);
     const params = {};
     if (apptStatusFilter) params.status = apptStatusFilter;
-    apiClient.get(`/hospital/${hospitalId}/appointments`, { params })
-      .then(res => setAppointments(res.data?.data || []))
-      .catch(() => setAppointments([]))
+    fetchAllPages('/v1/hospitals/me/appointments', params, 500)
+      .then((list) => setAppointments(list.map(toApptRow)))
+      .catch((err) => { setAppointments([]); toast.error(errorMessage(err) || 'Failed to load appointments'); })
       .finally(() => setApptLoading(false));
   }, [activeSection, apptStatusFilter, sessionHospitalId]);
 
@@ -433,9 +517,9 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setProfileLoading(true);
-    apiClient.get(`/hospital/${hospitalId}`)
+    apiClient.get('/v1/hospitals/me')
       .then(res => {
-        const h = res.data?.data || {};
+        const h = res.data.data;
         setProfileData(h);
         setProfileForm({
           name: h.name || '', hospitalType: h.hospitalType || '',
@@ -456,7 +540,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
         // Pre-fill admin form with stored admin name
         setAdminForm(prev => ({ ...prev, adminName: h.adminName || '' }));
       })
-      .catch(() => {})
+      .catch((err) => toast.error(errorMessage(err) || 'Failed to load the hospital profile'))
       .finally(() => setProfileLoading(false));
   }, [activeSection, sessionHospitalId]);
 
@@ -503,13 +587,27 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setProfileSaving(true);
-    apiClient.put(`/hospital/${hospitalId}`, profileForm)
+    const orNull = (v) => (v === undefined || v === null || String(v).trim() === '' ? null : String(v).trim());
+    const toList = (v) => (Array.isArray(v) ? v : String(v || '').split(',').map((x) => x.trim()).filter(Boolean));
+    apiClient.put('/v1/hospitals/me', {
+      version: profileData.version,
+      addressLine2: orNull(profileForm.addressLine2),
+      altPhone: orNull(profileForm.altPhone),
+      emergencyPhone: orNull(profileForm.emergencyPhone),
+      website: orNull(profileForm.website),
+      gstin: orNull(profileForm.gstin),
+      numberOfBeds: orNull(profileForm.numberOfBeds) === null ? null : Number(profileForm.numberOfBeds),
+      landmark: orNull(profileForm.landmark),
+      googleMapsLink: orNull(profileForm.googleMapsLink),
+      emergencyAvailable: !!profileForm.emergencyAvailable,
+      specialisations: toList(profileForm.specialisations),
+    })
       .then(res => {
-        setProfileData(res.data?.data || profileData);
+        setProfileData(res.data.data);
         setProfileEditMode(false);
         toast.success('Profile saved');
       })
-      .catch(() => toast.error('Failed to save profile'))
+      .catch((err) => toast.error(errorMessage(err) || 'Failed to save profile'))
       .finally(() => setProfileSaving(false));
   };
 
@@ -517,50 +615,26 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setProfileSaving(true);
-    apiClient.put(`/hospital/${hospitalId}`, { workingHours: profileWorkingHours })
-      .then(() => {
-        setProfileData(p => ({ ...p, workingHours: profileWorkingHours }));
+    apiClient.put('/v1/hospitals/me', { version: profileData.version, workingHours: profileWorkingHours })
+      .then((res) => {
+        setProfileData(res.data.data);
         toast.success('Working hours saved');
       })
-      .catch(() => toast.error('Failed to save working hours'))
+      .catch((err) => toast.error(errorMessage(err) || 'Failed to save working hours'))
       .finally(() => setProfileSaving(false));
   };
 
   const handleLogoUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) { toast.error('Logo too large (max 2 MB)'); return; }
-    const hospitalId = sessionHospitalId;
-    if (!hospitalId) return;
-    setProfileLogoUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('docType', 'logo');
-      const res = await apiClient.post('/hospital/document-upload', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      if (res.data?.success) {
-        await apiClient.put(`/hospital/${hospitalId}`, { logoUrl: res.data.url });
-        setProfileData(p => ({ ...p, logoUrl: res.data.url }));
-        toast.success('Logo updated');
-      }
-    } catch { toast.error('Logo upload failed'); }
-    finally { setProfileLogoUploading(false); if (profileLogoRef.current) profileLogoRef.current.value = ''; }
+    // Logos are stored once the encrypted file store is in place; nothing is uploaded today.
+    if (profileLogoRef.current) profileLogoRef.current.value = '';
+    toast.error('Logo upload will be available once the file store is in place.');
+    if (e?.target) e.target.value = '';
+    setProfileLogoUploading(false);
   };
 
   const handleSaveAdminAccount = () => {
-    const hospitalId = sessionHospitalId;
-    if (!hospitalId) return;
-    if (!adminForm.adminName.trim()) { toast.error('Admin name is required'); return; }
-    setAdminSaving(true);
-    apiClient.put(`/hospital/${hospitalId}`, { adminName: adminForm.adminName.trim() })
-      .then(() => {
-        setProfileData(p => ({ ...p, adminName: adminForm.adminName.trim() }));
-        toast.success('Admin account updated');
-      })
-      .catch(() => toast.error('Failed to update admin account'))
-      .finally(() => setAdminSaving(false));
+    // The administrator's name is their own account detail (Security settings), not hospital data.
+    toast('Change your name from your account settings.', { icon: 'ℹ️' });
   };
 
   // ── Doctor handlers ──
@@ -571,9 +645,9 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const params = {};
     if (doctorStatusFilter) params.status = doctorStatusFilter;
     if (doctorSearch) params.search = doctorSearch;
-    apiClient.get(`/hospital/${hospitalId}/doctors`, { params })
-      .then(res => setDoctors(res.data?.data || []))
-      .catch(() => setDoctors([]))
+    fetchAllPages('/v1/hospitals/me/doctors', params, 1000)
+      .then(setDoctors)
+      .catch((err) => { setDoctors([]); toast.error(errorMessage(err) || 'Failed to load doctors'); })
       .finally(() => setDoctorsLoading(false));
   }, [doctorStatusFilter, doctorSearch, sessionHospitalId]);
 
@@ -582,9 +656,9 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       fetchDoctors();
       const hospitalId = sessionHospitalId;
       if (hospitalId) {
-        apiClient.get(`/hospital/${hospitalId}/invites`)
-          .then(r => setInvites(r.data?.data || []))
-          .catch(() => {});
+        fetchAllPages('/v1/hospitals/me/doctor-invites')
+          .then(setInvites)
+          .catch((err) => toast.error(errorMessage(err) || 'Failed to load invitations'));
       }
     }
   }, [activeSection, fetchDoctors, sessionHospitalId]);
@@ -593,7 +667,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     try {
-      await apiClient.put(`/hospital/${hospitalId}/doctors/${doctorId}/verify`, { action: 'approve' });
+      await apiClient.post(`/v1/hospitals/me/doctors/${doctorId}/verify`, { decision: 'approve' });
       toast.success(`Dr. ${doctorName} approved`);
       fetchDoctors();
     } catch (err) {
@@ -610,7 +684,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     }
     setRejectSaving(true);
     try {
-      await apiClient.put(`/hospital/${hospitalId}/doctors/${rejectModal.doctorId}/verify`, { action: 'reject', reason: rejectReason.trim() });
+      await apiClient.post(`/v1/hospitals/me/doctors/${rejectModal.doctorId}/verify`, { decision: 'reject', reason: rejectReason.trim() });
       toast.success(`Dr. ${rejectModal.name} rejected`);
       setRejectModal({ open: false, doctorId: null, name: '' });
       setRejectReason('');
@@ -633,22 +707,34 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     }
     setRegDoctorSaving(true);
     try {
+      const consultationFeePaise = rupeesToPaise(f.consultationFee);
+      if (consultationFeePaise === null) throw new Error('Enter a valid consultation fee (up to 2 decimals)');
       const payload = {
-        ...f,
+        fullName: f.fullName.trim(),
+        email: f.email.trim(),
+        phone: f.phone.trim(),
+        ...(f.gender && { gender: f.gender }),
+        ...(f.dateOfBirth && { dateOfBirth: f.dateOfBirth }),
+        ...(f.joiningDate && { joiningDate: f.joiningDate }),
+        medicalCouncil: f.medicalCouncil.trim(),
+        medicalCouncilRegNo: f.medicalCouncilRegNo.trim(),
+        degree: f.degree.trim(),
+        ...(f.professionType && { professionType: f.professionType }),
+        specialization: f.specialization.trim(),
+        experienceYears: parseInt(f.experienceYears, 10) || 0,
+        consultationFeePaise,
+        languagesSpoken: f.languagesSpoken || [],
+        ...(f.bio?.trim() && { bio: f.bio.trim() }),
         department: resolvedDept,
-        consultationFee: parseFloat(f.consultationFee),
-        experienceYears: parseInt(f.experienceYears) || 0,
-        dateOfBirth: f.dateOfBirth || null,
-        joiningDate: f.joiningDate || null,
+        designation: f.designation || 'Consultant',
       };
-      delete payload._deptOther;
-      const res = await apiClient.post(`/hospital/${hospitalId}/doctors/register`, payload);
-      toast.success(res.data.message || 'Doctor registered successfully');
+      const res = await apiClient.post('/v1/hospitals/me/doctors', payload, { headers: { 'Idempotency-Key': idempotencyKey() } });
+      toast.success(`Dr. ${res.data.data.fullName} registered. A sign-in invitation is on its way.`);
       setShowRegisterDoctor(false);
       setRegDoctorForm({ fullName: '', email: '', phone: '+91', gender: 'Male', dateOfBirth: '', joiningDate: '', medicalCouncilRegNo: '', medicalCouncil: '', degree: 'MBBS', specialization: '', experienceYears: '', consultationFee: '', languagesSpoken: [], bio: '', department: '', designation: 'Consultant', _deptOther: '' });
       fetchDoctors();
     } catch (err) {
-      toast.error(errorMessage(err) || 'Registration failed');
+      toast.error(errorMessage(err) || err?.message || 'Registration failed');
     } finally {
       setRegDoctorSaving(false);
     }
@@ -664,14 +750,24 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     }
     setInviteSaving(true);
     try {
-      const res = await apiClient.post(`/hospital/${hospitalId}/invite-doctor`, f);
-      toast.success(res.data.message || 'Invitation sent');
+      const consultationFeePaise = rupeesToPaise(f.consultationFee);
+      if (consultationFeePaise === null) throw new Error('Enter a valid consultation fee (up to 2 decimals)');
+      await apiClient.post(
+        '/v1/hospitals/me/doctor-invites',
+        {
+          fullName: f.fullName.trim(), email: f.email.trim(), phone: f.phone.trim(),
+          department: f.department.trim(), designation: f.designation.trim(), consultationFeePaise,
+          ...(f.message?.trim() && { message: f.message.trim() }),
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey() } },
+      );
+      toast.success(`Invitation sent to Dr. ${f.fullName.trim()}`);
       setShowInviteDoctor(false);
       setInviteForm({ fullName: '', email: '', phone: '+91', department: '', designation: 'Consultant', consultationFee: '', message: '' });
       // Refresh invites list
-      apiClient.get(`/hospital/${hospitalId}/invites`).then(r => setInvites(r.data?.data || [])).catch(() => {});
+      setInvites(await fetchAllPages('/v1/hospitals/me/doctor-invites'));
     } catch (err) {
-      toast.error(errorMessage(err) || 'Failed to send invitation');
+      toast.error(errorMessage(err) || err?.message || 'Failed to send invitation');
     } finally {
       setInviteSaving(false);
     }
@@ -681,29 +777,33 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     try {
-      await apiClient.delete(`/hospital/${hospitalId}/invites/${inviteId}`);
-      setInvites(prev => prev.map(i => i.id === inviteId ? { ...i, status: 'cancelled' } : i));
+      const res = await apiClient.post(`/v1/hospitals/me/doctor-invites/${inviteId}/cancel`);
+      setInvites(prev => prev.map(i => (i.id === inviteId ? res.data.data : i)));
       toast.success('Invite cancelled');
-    } catch (_) { toast.error('Failed to cancel invite'); }
+    } catch (err) { toast.error(errorMessage(err) || 'Failed to cancel invite'); }
   };
 
   const handleResendInvite = async (inviteId) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     try {
-      await apiClient.post(`/hospital/${hospitalId}/invites/${inviteId}/resend`);
+      const res = await apiClient.post(`/v1/hospitals/me/doctor-invites/${inviteId}/resend`);
+      setInvites(prev => prev.map(i => (i.id === inviteId ? res.data.data : i)));
       toast.success('Invite resent');
-      apiClient.get(`/hospital/${hospitalId}/invites`).then(r => setInvites(r.data?.data || [])).catch(() => {});
     } catch (err) { toast.error(errorMessage(err) || 'Failed to resend invite'); }
   };
 
-  const handleToggleDoctorStatus = async (doctorId, currentStatus) => {
-    const hospitalId = sessionHospitalId;
-    if (!hospitalId) return;
+  const handleToggleDoctorStatus = async (doctorId, currentStatus, reason) => {
     const goingActive = currentStatus !== 'approved';
+    if (!goingActive && !reason) {
+      const doc = doctors.find((d) => d.id === doctorId);
+      setSuspendModal({ open: true, doctorId, name: doc?.fullName || '', reason: '' });
+      return;
+    }
     try {
-      await apiClient.put(`/hospital/${hospitalId}/doctors/${doctorId}/status`, { isActive: goingActive });
-      toast.success(`Doctor ${goingActive ? 'activated' : 'deactivated'}`);
+      await apiClient.post(`/v1/hospitals/me/doctors/${doctorId}/status`, { active: goingActive, ...(reason && { reason }) });
+      toast.success(`Doctor ${goingActive ? 'reinstated' : 'suspended'}`);
+      setSuspendModal({ open: false, doctorId: null, name: '', reason: '' });
       fetchDoctors();
     } catch (err) { toast.error(errorMessage(err) || 'Failed to update status'); }
   };
@@ -713,9 +813,9 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     setDeptLoading(true);
-    apiClient.get(`/hospital/${hospitalId}/departments`)
-      .then(res => setDepartments(res.data?.data || []))
-      .catch(() => setDepartments([]))
+    fetchAllPages('/v1/hospitals/me/departments')
+      .then(setDepartments)
+      .catch((err) => { setDepartments([]); toast.error(errorMessage(err) || 'Failed to load departments'); })
       .finally(() => setDeptLoading(false));
   }, [sessionHospitalId]);
 
@@ -731,11 +831,18 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     if (!hospitalId || !deptForm.name.trim()) { toast.error('Department name is required'); return; }
     setDeptSaving(true);
     try {
+      const body = {
+        name: deptForm.name.trim(),
+        description: deptForm.description?.trim() || null,
+        headDoctorId: deptForm.headDoctorId || null,
+        dailyCapacity: Number(deptForm.dailyCapacity) || 20,
+        defaultSlotMinutes: Number(deptForm.defaultSlotMinutes) || 20,
+      };
       if (editDept) {
-        await apiClient.put(`/hospital/${hospitalId}/departments/${editDept.id}`, deptForm);
+        await apiClient.put(`/v1/hospitals/me/departments/${editDept.id}`, { ...body, version: editDept.version });
         toast.success('Department updated');
       } else {
-        await apiClient.post(`/hospital/${hospitalId}/departments`, deptForm);
+        await apiClient.post('/v1/hospitals/me/departments', body);
         toast.success('Department created');
       }
       setShowAddDept(false);
@@ -753,7 +860,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
     try {
-      await apiClient.delete(`/hospital/${hospitalId}/departments/${deptId}`);
+      await apiClient.post(`/v1/hospitals/me/departments/${deptId}/deactivate`);
       toast.success('Department removed');
       fetchDepartments();
     } catch (err) {
@@ -767,12 +874,13 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     if (!hospitalId) return;
     setApptStatusChanging(apptId);
     try {
-      await apiClient.put(`/hospital/${hospitalId}/appointments/${apptId}/status`, { newStatus, changedBy: hospitalId });
+      const current = appointments.find((a) => a.id === apptId);
+      if (!current) return;
+      const updated = newStatus === 'cancelled'
+        ? toApptRow((await apiClient.post(`/v1/appointments/${apptId}/cancel`, { reason: 'Cancelled by the hospital' })).data.data)
+        : await setAppointmentStatus(current, newStatus);
+      setAppointments((prev) => prev.map((a) => (a.id === apptId ? updated : a)));
       toast.success(`Appointment marked as ${newStatus.replace('_', ' ')}`);
-      const params = {};
-      if (apptStatusFilter) params.status = apptStatusFilter;
-      apiClient.get(`/hospital/${hospitalId}/appointments`, { params })
-        .then(res => setAppointments(res.data?.data || []));
     } catch (err) {
       toast.error(errorMessage(err) || 'Failed to update status');
     } finally { setApptStatusChanging(null); }
@@ -782,28 +890,24 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   const handleWalkIn = async () => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
-    if (!walkIn.patientName || !walkIn.doctorId || !walkIn.date || !walkIn.time) {
-      toast.error('Patient name, doctor, date and time are required');
+    if (!walkIn.patientId || !walkIn.doctorId || !walkIn.date || !walkIn.time) {
+      toast.error('Patient MediVault ID, doctor, date and time are required (register new patients first)');
       return;
     }
     setWalkInSaving(true);
     try {
-      await apiClient.post(`/hospital/${hospitalId}/appointments/walk-in`, {
-        patientName: walkIn.patientName,
-        patientId: walkIn.patientId || undefined,
-        doctorId: walkIn.doctorId,
-        appointmentDate: walkIn.date,
-        slotStart: walkIn.time,
-        type: 'walk_in',
-      });
+      await apiClient.post(
+        '/v1/hospitals/me/appointments/walk-in',
+        { patientId: walkIn.patientId.trim(), doctorId: walkIn.doctorId, date: walkIn.date, time: walkIn.time },
+        { headers: { 'Idempotency-Key': idempotencyKey() } },
+      );
       toast.success('Walk-in appointment created');
       setShowWalkInModal(false);
-      setWalkIn({ patientSearch: '', patientId: '', patientName: '', doctorId: '', date: '', time: '' });
+      setWalkIn({ patientId: '', doctorId: '', date: '', time: '' });
       // Reload appointments
       const params = {};
       if (apptStatusFilter) params.status = apptStatusFilter;
-      apiClient.get(`/hospital/${hospitalId}/appointments`, { params })
-        .then(res => setAppointments(res.data?.data || []));
+      setAppointments((await fetchAllPages('/v1/hospitals/me/appointments', params, 500)).map(toApptRow));
     } catch (err) {
       toast.error(errorMessage(err) || 'Failed to create appointment');
     } finally {
@@ -866,10 +970,10 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   // AUDIT FIX [Step 9]: On mount, fetch hospital profile AND seed overview data (doctors + today's appointments).
   useEffect(() => {
     const hospitalId = sessionHospitalId;
-    if (!hospitalId) { setHospitalStatus('approved'); return; }
+    if (!hospitalId) return;
 
     // Fetch hospital profile
-    apiClient.get(`/hospital/${hospitalId}`)
+    apiClient.get('/v1/hospitals/me')
       .then(res => {
         const h = res.data?.data;
         if (h) {
@@ -879,17 +983,18 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
           setSuspensionReason(h.suspensionReason || '');
         }
       })
-      .catch(() => setHospitalStatus('approved'));
+      // Never assume "approved" when the status could not be read (the server enforces it anyway).
+      .catch((err) => { setHospitalStatus(null); toast.error(errorMessage(err) || 'Failed to load the hospital status'); });
 
     // Pre-load doctors and today's appointments for overview stats
-    apiClient.get(`/hospital/${hospitalId}/doctors`)
-      .then(res => setDoctors(res.data?.data || []))
-      .catch(() => {});
+    fetchAllPages('/v1/hospitals/me/doctors', {}, 1000)
+      .then(setDoctors)
+      .catch(() => setDoctors([]));
 
-    const today = new Date().toISOString().slice(0, 10);
-    apiClient.get(`/hospital/${hospitalId}/appointments`, { params: { date: today } })
-      .then(res => setAppointments(res.data?.data || []))
-      .catch(() => {});
+    const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+    fetchAllPages('/v1/hospitals/me/appointments', { date: today }, 500)
+      .then((list) => setAppointments(list.map(toApptRow)))
+      .catch(() => setAppointments([]));
   }, [sessionHospitalId]);
 
   return (
@@ -1344,6 +1449,33 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
               </div>
 
               {/* Reject reason modal */}
+              {suspendModal.open && (
+                <div className="fixed inset-0 bg-black bg-opacity-40 z-50 flex items-center justify-center p-4">
+                  <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+                    <h3 className="text-lg font-bold text-gray-900 mb-1">Suspend Doctor</h3>
+                    <p className="text-sm text-gray-500 mb-4">Dr. {suspendModal.name} will be signed out and cannot work at this hospital until reinstated.</p>
+                    <textarea
+                      aria-label="Reason for suspension"
+                      value={suspendModal.reason}
+                      onChange={e => setSuspendModal(m => ({ ...m, reason: e.target.value }))}
+                      placeholder="Reason (required)"
+                      rows={3}
+                      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-300 resize-none"
+                    />
+                    <div className="flex gap-3 mt-4">
+                      <button onClick={() => setSuspendModal({ open: false, doctorId: null, name: '', reason: '' })} className="flex-1 px-4 py-2.5 border border-gray-200 text-gray-600 text-sm font-medium rounded-xl hover:bg-gray-50">Cancel</button>
+                      <button
+                        onClick={() => handleToggleDoctorStatus(suspendModal.doctorId, 'approved', suspendModal.reason.trim())}
+                        disabled={suspendModal.reason.trim().length < 5}
+                        className="flex-1 px-4 py-2.5 bg-red-500 text-white text-sm font-semibold rounded-xl hover:bg-red-600 disabled:opacity-50"
+                      >
+                        Confirm Suspend
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {rejectModal.open && (
                 <div className="fixed inset-0 bg-black bg-opacity-40 z-50 flex items-center justify-center p-4">
                   <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
@@ -1959,24 +2091,11 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                       </button>
                     </div>
                     <div className="space-y-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Patient Name *</label>
-                        <input
-                          value={walkIn.patientName}
-                          onChange={e => setWalkIn(w => ({ ...w, patientName: e.target.value }))}
-                          placeholder="e.g. Ramesh Kumar"
-                          className={inputCls}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Patient ID (optional)</label>
-                        <input
-                          value={walkIn.patientId}
-                          onChange={e => setWalkIn(w => ({ ...w, patientId: e.target.value }))}
-                          placeholder="PT-XXXX (if registered)"
-                          className={inputCls}
-                        />
-                      </div>
+                      <WalkInPatientPicker
+                        patientId={walkIn.patientId}
+                        onPatientId={(id) => setWalkIn(w => ({ ...w, patientId: id }))}
+                        inputCls={inputCls}
+                      />
                       <div>
                         <label className="block text-xs font-semibold text-gray-600 mb-1">Doctor *</label>
                         <select
@@ -2312,12 +2431,12 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         </div>
 
                         {[
-                          { label:'Hospital Name',     key:'name',           editable:true },
+                          { label:'Hospital Name',     key:'name',           editable:false },
                           { label:'Hospital Type',     key:'hospitalType',   editable:false },
                           { label:'Registration No.',  key:'registrationNumber', editable:false },
-                          { label:'License Number',    key:'licenseNumber',  editable:true },
+                          { label:'License Number',    key:'licenseNumber',  editable:false },
                           { label:'GSTIN',             key:'gstin',          editable:true },
-                          { label:'Year Established',  key:'yearEstablished',editable:true, type:'number' },
+                          { label:'Year Established',  key:'yearEstablished',editable:false, type:'number' },
                           { label:'Number of Beds',    key:'numberOfBeds',   editable:true, type:'number' },
                           { label:'Website',           key:'website',        editable:true },
                           { label:'Specialisations',   key:'specialisations',editable:true },
@@ -2373,8 +2492,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           </button>
                         </div>
                         {[
-                          { label:'Official Email',   key:'email',         icon:FiMail,  editable:true },
-                          { label:'Official Phone',   key:'phone',         icon:FiPhone, editable:true },
+                          { label:'Official Email',   key:'email',         icon:FiMail,  editable:false },
+                          { label:'Official Phone',   key:'phone',         icon:FiPhone, editable:false },
                           { label:'Alternate Phone',  key:'altPhone',      icon:FiPhone, editable:true },
                           { label:'Emergency Phone',  key:'emergencyPhone',icon:FiPhone, editable:true },
                         ].map(({ label, key, icon: Icon, editable }) => (
@@ -2414,9 +2533,9 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           </button>
                         </div>
                         {[
-                          { label:'Address Line 1', key:'addressLine1', editable:true },
+                          { label:'Address Line 1', key:'addressLine1', editable:false },
                           { label:'Address Line 2', key:'addressLine2', editable:true },
-                          { label:'City',           key:'city',         editable:true },
+                          { label:'City',           key:'city',         editable:false },
                           { label:'State',          key:'state',        editable:false },
                           { label:'Pincode',        key:'pincode',      editable:false },
                           { label:'Landmark',       key:'landmark',     editable:true },

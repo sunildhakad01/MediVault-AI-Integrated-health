@@ -205,14 +205,9 @@ export default function HospitalRegisterPage() {
       return;
     }
 
-    // Build documents array
-    const documents = DOCS_CONFIG
-      .filter(d => docUrls[d.key])
-      .map(d => ({ type: d.key, label: d.label, url: docUrls[d.key] }));
-
     setLoading(true);
     try {
-      const res = await apiClient.post('/hospital/register', {
+      const res = await apiClient.post('/v1/hospitals/applications', {
         // Basic
         name:               form.name.trim(),
         hospitalType:       form.hospitalType,
@@ -222,7 +217,7 @@ export default function HospitalRegisterPage() {
         yearEstablished:    form.yearEstablished       ? parseInt(form.yearEstablished) : undefined,
         numberOfBeds:       form.numberOfBeds          ? parseInt(form.numberOfBeds)    : undefined,
         website:            form.website.trim()        || undefined,
-        specialisations:    form.specialisations.trim()|| undefined,
+        specialisations:    form.specialisations.split(',').map((x) => x.trim()).filter(Boolean),
         // Contact
         email:              form.email.trim(),
         phone:              form.phone.trim(),
@@ -239,15 +234,13 @@ export default function HospitalRegisterPage() {
         // Working hours & emergency
         workingHours,
         emergencyAvailable: form.emergencyAvailable,
-        // Documents
-        documents,
         // Admin credentials
         adminName:          form.adminName.trim(),
         adminEmail:         form.adminEmail.trim(),
         adminPhone:         form.adminPhone.trim(),
       });
 
-      const id = res.data.data?.id || '';
+      const id = res.data.data.id;
       setHospitalId(id);
 
 

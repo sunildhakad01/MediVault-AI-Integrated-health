@@ -9,6 +9,7 @@ import {
 import { FaUserMd } from 'react-icons/fa';
 import { MdVerifiedUser, MdBlock } from 'react-icons/md';
 import apiClient, { errorMessage } from '../../utils/api';
+import { paiseToRupeesText, rupeesToPaise } from '../../utils/money';
 import { useAuth } from "../../context/AuthContext";
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-300 text-gray-800';
@@ -58,37 +59,43 @@ export default function HospitalDoctorDetail() {
   useEffect(() => {
     if (!doctorId || !hospitalId) return;
     setLoading(true);
-    apiClient.get(`/hospital/${hospitalId}/doctors/${doctorId}`)
+    apiClient.get(`/v1/hospitals/me/doctors/${doctorId}`)
       .then(res => {
         const d = res.data.data;
         setDoctor(d);
         setSettingsForm({
           department: d.department || '',
           designation: d.designation || 'Consultant',
-          consultationFee: d.consultationFee || '',
+          consultationFee: d.consultationFeePaise != null ? paiseToRupeesText(d.consultationFeePaise) : '',
         });
       })
-      .catch(() => toast.error('Failed to load doctor'))
+      .catch((err) => toast.error(errorMessage(err) || 'Failed to load doctor'))
       .finally(() => setLoading(false));
   }, [doctorId, hospitalId]);
 
   const handleSaveSettings = async () => {
     setSettingsSaving(true);
     try {
-      await apiClient.put(`/hospital/${hospitalId}/doctors/${doctorId}/hospital-settings`, settingsForm);
-      setDoctor(d => ({ ...d, ...settingsForm }));
+      const consultationFeePaise = settingsForm.consultationFee === '' ? undefined : rupeesToPaise(settingsForm.consultationFee);
+      if (consultationFeePaise === null) throw new Error('Enter a valid fee (up to 2 decimals)');
+      const res = await apiClient.put(`/v1/hospitals/me/doctors/${doctorId}/settings`, {
+        version: doctor.version,
+        ...(settingsForm.department.trim() && { department: settingsForm.department.trim() }),
+        ...(settingsForm.designation.trim() && { designation: settingsForm.designation.trim() }),
+        ...(consultationFeePaise !== undefined && { consultationFeePaise }),
+      });
+      setDoctor(d => ({ ...d, ...res.data.data }));
       setEditingSettings(false);
       toast.success('Hospital settings saved');
     } catch (err) {
-      toast.error(errorMessage(err) || 'Failed to save settings');
+      toast.error(errorMessage(err) || err?.message || 'Failed to save settings');
     } finally {
       setSettingsSaving(false);
     }
   };
 
   const handleToggleStatus = async () => {
-    if (doctor?.status === 'force_suspended') return;
-    const goingActive = doctor?.status !== 'approved' || doctor?.isActive === false;
+    const goingActive = doctor?.status === 'suspended';
     if (!goingActive) {
       setShowDeactivateModal(true);
       return;
@@ -96,9 +103,9 @@ export default function HospitalDoctorDetail() {
     // Activate
     setStatusSaving(true);
     try {
-      await apiClient.put(`/hospital/${hospitalId}/doctors/${doctorId}/status`, { isActive: true });
-      setDoctor(d => ({ ...d, isActive: true, status: 'approved' }));
-      toast.success('Doctor activated');
+      const res = await apiClient.post(`/v1/hospitals/me/doctors/${doctorId}/status`, { active: true });
+      setDoctor(d => ({ ...d, ...res.data.data }));
+      toast.success('Doctor reinstated');
     } catch (err) {
       toast.error(errorMessage(err) || 'Failed to update status');
     } finally {
@@ -109,16 +116,14 @@ export default function HospitalDoctorDetail() {
   const handleDeactivate = async () => {
     setStatusSaving(true);
     try {
-      await apiClient.put(`/hospital/${hospitalId}/doctors/${doctorId}/status`, {
-        isActive: false,
-        reason: deactivateReason.trim() || undefined,
-      });
-      setDoctor(d => ({ ...d, isActive: false, status: 'inactive' }));
+      if (deactivateReason.trim().length < 5) throw new Error('Give the reason for suspending (at least 5 characters)');
+      const res = await apiClient.post(`/v1/hospitals/me/doctors/${doctorId}/status`, { active: false, reason: deactivateReason.trim() });
+      setDoctor(d => ({ ...d, ...res.data.data }));
       setShowDeactivateModal(false);
       setDeactivateReason('');
-      toast.success('Doctor deactivated');
+      toast.success('Doctor suspended');
     } catch (err) {
-      toast.error(errorMessage(err) || 'Failed to deactivate doctor');
+      toast.error(errorMessage(err) || err?.message || 'Failed to suspend doctor');
     } finally {
       setStatusSaving(false);
     }
@@ -127,8 +132,8 @@ export default function HospitalDoctorDetail() {
   const handleResendCredentials = async () => {
     setResendSaving(true);
     try {
-      const res = await apiClient.post(`/hospital/${hospitalId}/doctors/${doctorId}/resend-credentials`);
-      toast.success(res.data.message || 'Credentials resent');
+      await apiClient.post(`/v1/hospitals/me/doctors/${doctorId}/resend-invite`);
+      toast.success('A new sign-in invitation is on its way');
     } catch (err) {
       toast.error(errorMessage(err) || 'Failed to resend credentials');
     } finally {

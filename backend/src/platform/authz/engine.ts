@@ -284,8 +284,9 @@ export async function authorize(
   }
   const hospitalCtx: DbContext = { ...base, hospitalId: actor.activeHospitalId };
 
-  // own-level grants: the doctor's own records / schedule / profile
-  if (level === 'own' && resource.id && resource.kind !== 'self') {
+  // own-level grants: the doctor's own records / schedule / profile. For a hospital
+  // resource "own hospital" is the tenant check above (member + active hospital).
+  if (level === 'own' && resource.id && resource.kind !== 'self' && resource.kind !== 'hospital') {
     const mine = (resource.doctorId && resource.doctorId === actor.doctorId) || resource.ownerUserId === actor.userId;
     if (!mine) return deny(404, 'NOT_FOUND', 'Not found');
   }

@@ -158,6 +158,19 @@ describe('tenancy', () => {
     const d = await authorize(dbWith(), actor('doctor'), 'appointment.write', res({ doctorId: 'D9' }));
     expect(d).toMatchObject({ allow: false, status: 404 });
   });
+  test('own-hospital grants (audit reports) mean the actor’s active hospital, nothing else', async () => {
+    const hospital = res({ kind: 'hospital', id: 'H1', patientId: null, doctorId: null });
+    expect(await authorize(dbWith(), actor('hospital_admin'), 'audit.report', hospital)).toMatchObject({ allow: true });
+    const other = res({ kind: 'hospital', id: 'H2', hospitalId: 'H2', patientId: null, doctorId: null });
+    expect(await authorize(dbWith(), actor('hospital_admin'), 'audit.report', other)).toMatchObject({
+      allow: false,
+      status: 404,
+    });
+    expect(await authorize(dbWith(), actor('nurse'), 'audit.report', hospital)).toMatchObject({
+      allow: false,
+      status: 403,
+    });
+  });
   test('the RLS context carries the active hospital', async () => {
     const d = await authorize(dbWith({ consent: 'G1' }), actor('doctor'), 'encounter.read', res());
     expect(d).toMatchObject({ allow: true, context: { hospitalId: 'H1', authorizedPatientId: 'P1' } });

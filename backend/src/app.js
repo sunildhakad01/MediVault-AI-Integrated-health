@@ -5,7 +5,6 @@ const morgan = require('morgan');
 
 const contractRoutes = require('./routes/contract.routes');
 const adminRoutes = require('./routes/admin.routes');
-const hospitalRoutes = require('./routes/hospital.routes');
 const { errorHandler, requestId, sendError } = require('./platform/http/errors.ts');
 const { limiter } = require('./platform/http/rateLimit.ts');
 const logger = require('./utils/logger.util');
@@ -33,6 +32,7 @@ const { appointmentsRouter } = require('./modules/appointments/routes.ts');
 const { doctorsRouter } = require('./modules/doctors/routes.ts');
 const { patientsRouter } = require('./modules/patients/routes.ts');
 const { notificationsRouter } = require('./modules/notifications/routes.ts');
+const { hospitalsRouter } = require('./modules/hospitals/routes.ts');
 const { assertEveryRoutePoliced, mount, policedHandler } = require('./platform/http/policy.ts');
 
 const app = express();
@@ -107,9 +107,9 @@ mount(app, '/api/v1/appointments', appointmentsRouter);
 mount(app, '/api/v1/doctors', doctorsRouter);
 mount(app, '/api/v1/patients', patientsRouter);
 mount(app, '/api/v1/notifications', notificationsRouter);
+mount(app, '/api/v1/hospitals', hospitalsRouter);
 mount(app, '/api/contracts', contractRoutes);
 mount(app, '/api/admin', adminRoutes);
-mount(app, '/api/hospital', hospitalRoutes);
 
 // API contract (OpenAPI 3.1, generated from the registry) — never served in production.
 if (process.env.NODE_ENV !== 'production') {

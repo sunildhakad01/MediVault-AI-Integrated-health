@@ -316,7 +316,7 @@ describe('factors and policy', () => {
         .data.next,
     ).toBe('DONE');
     // Fresh sign-in counts as a step-up: the request reaches the handler (which then refuses on its own rules).
-    expect((await b.call(B, 'POST', '/api/prescriptions', { patientId: 'none', medicines: [] })).code).not.toBe(
+    expect((await b.call(B, 'POST', '/api/v1/prescriptions', { patientId: 'none', medicines: [] })).code).not.toBe(
       'STEP_UP_REQUIRED',
     );
     await db.su.authSession.updateMany({
@@ -324,7 +324,7 @@ describe('factors and policy', () => {
       data: { stepUpAt: new Date(Date.now() - 6 * 60_000) },
     });
     await redis.flushall();
-    const stale = await b.call(B, 'POST', '/api/prescriptions', { patientId: 'none', medicines: [] });
+    const stale = await b.call(B, 'POST', '/api/v1/prescriptions', { patientId: 'none', medicines: [] });
     expect(stale.status).toBe(403);
     expect(stale.code).toBe('STEP_UP_REQUIRED');
   });

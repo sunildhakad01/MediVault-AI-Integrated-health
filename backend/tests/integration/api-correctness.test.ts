@@ -1212,6 +1212,157 @@ describe('appointments, doctors, patients (B-30, 5.8, 5.13)', () => {
   });
 });
 
+describe('hospitals (5.12, 5.13)', () => {
+  const key = () => ({ 'Idempotency-Key': randomUUID() });
+
+  test('application: pending hospital, sealed admin invite and platform-admin notices; public status lookup', async () => {
+    const before = await db.su.outboxEvent.count();
+    const tag = randomUUID().slice(0, 6);
+    const res = await request(app as never)
+      .post('/api/v1/hospitals/applications')
+      .send({
+        name: `Synthetic Care ${tag}`,
+        hospitalType: 'Multi-speciality',
+        addressLine1: '1 Test Road',
+        city: 'Pune',
+        state: 'Maharashtra',
+        pincode: '411001',
+        phone: '+919822200011',
+        email: `apply.${tag}@test.invalid`,
+        registrationNumber: `REG-${tag}`,
+        adminName: 'Synthetic Admin',
+        adminEmail: `admin.${tag}@test.invalid`,
+        adminPhone: `+9198${String(Date.now()).slice(-8)}`,
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.data.status).toBe('pending');
+    expect(await db.su.outboxEvent.count()).toBeGreaterThan(before);
+    const st = await request(app as never).get(`/api/v1/hospitals/applications/${res.body.data.id}`);
+    expect(st.body.data).toMatchObject({ status: 'pending' });
+    expect(JSON.stringify(st.body)).not.toContain('admin.');
+    // The public directory lists approved hospitals only.
+    const dir = await request(app as never).get('/api/v1/hospitals?limit=100');
+    expect(dir.body.data.map((h: { id: string }) => h.id)).not.toContain(res.body.data.id);
+  });
+
+  test('profile edits are version-checked and audited; identity fields cannot be changed', async () => {
+    const admin = A.users.hospital_admin;
+    const me = (await as(admin, 'get', '/api/v1/hospitals/me')).body.data;
+    expect((await as(admin, 'put', '/api/v1/hospitals/me').send({ version: me.version, name: 'Renamed' })).status).toBe(
+      400,
+    );
+    const ok = await as(admin, 'put', '/api/v1/hospitals/me').send({ version: me.version, numberOfBeds: 42 });
+    expect(ok.body.data.numberOfBeds).toBe(42);
+    expect(
+      (await as(admin, 'put', '/api/v1/hospitals/me').send({ version: me.version, numberOfBeds: 7 })).body.error.code,
+    ).toBe('STALE_VERSION');
+    expect(
+      await db.su.adminAudit.count({ where: { action: 'hospital.update', targetId: A.hospitalId } }),
+    ).toBeGreaterThan(0);
+  });
+
+  test('doctor registration with an explicit profession; suspension needs a reason and signs them out', async () => {
+    const admin = A.users.hospital_admin;
+    const tag = randomUUID().slice(0, 6);
+    const reg = await as(admin, 'post', '/api/v1/hospitals/me/doctors')
+      .set(key())
+      .send({
+        fullName: 'Synthetic Dietitian',
+        email: `diet.${tag}@test.invalid`,
+        phone: `+9197${String(Date.now()).slice(-8)}`,
+        medicalCouncil: 'Indian Dietetic Association',
+        medicalCouncilRegNo: `IDA-${tag}`,
+        degree: 'MSc Nutrition',
+        professionType: 'DIETITIAN',
+        specialization: 'Clinical nutrition',
+        consultationFeePaise: 50000,
+        department: 'Nutrition',
+      });
+    expect(reg.status).toBe(201);
+    expect(reg.body.data).toMatchObject({ professionType: 'DIETITIAN', status: 'approved', hasAccount: false });
+
+    // Suspend the fixture doctor: reason required; sessions revoked.
+    expect(
+      (await as(admin, 'post', `/api/v1/hospitals/me/doctors/${A.ids.doctor}/status`).send({ active: false })).status,
+    ).toBe(400);
+    const off = await as(admin, 'post', `/api/v1/hospitals/me/doctors/${A.ids.doctor}/status`).send({
+      active: false,
+      reason: 'Licence renewal pending',
+    });
+    expect(off.body.data.status).toBe('suspended');
+    expect((await as(A.users.doctor, 'get', '/api/v1/doctors/me')).status).toBe(401);
+    expect(
+      (await as(admin, 'post', `/api/v1/hospitals/me/doctors/${A.ids.doctor}/status`).send({ active: true })).body.data
+        .status,
+    ).toBe('approved');
+    A.users.doctor = await (
+      await import('./helpers/world.ts')
+    ).sessionFor(db.su, A.users.doctor.userId, 'doctor', A.hospitalId);
+    // Another hospital cannot touch this doctor.
+    expect(
+      (
+        await as(B.users.hospital_admin, 'post', `/api/v1/hospitals/me/doctors/${A.ids.doctor}/status`).send({
+          active: false,
+          reason: 'not mine to do',
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  test('walk-in: duplicates are offered before a new patient is created; walk-in needs a registered patient', async () => {
+    const rec = A.users.receptionist;
+    await db.su.patient.create({
+      data: { fullName: 'Sunita Devi Verma', phone: '+919833344455', dob: new Date('1975-02-10') },
+    });
+    const dup = await as(rec, 'post', '/api/v1/hospitals/me/patients')
+      .set(key())
+      .send({ fullName: 'Sunita Devi Varma', phone: '+919811100000' });
+    expect(dup.status).toBe(409);
+    expect(dup.body.error.code).toBe('POSSIBLE_DUPLICATE');
+    expect(dup.body.error.details.candidates[0].fullName).toBe('Sunita Devi Verma');
+    const created = await as(rec, 'post', '/api/v1/hospitals/me/patients')
+      .set(key())
+      .send({ fullName: 'Sunita Devi Varma', phone: '+919811100000', confirmedNotDuplicate: true });
+    expect(created.status).toBe(201);
+
+    const date = new Date(Date.now() + 5.5 * 3600000 + 86_400_000).toISOString().slice(0, 10);
+    expect(
+      (
+        await as(rec, 'post', '/api/v1/hospitals/me/appointments/walk-in')
+          .set(key())
+          .send({ patientId: 'MV-NOPE00000', doctorId: A.ids.doctor, date, time: '09:15' })
+      ).status,
+    ).toBe(404);
+    const walk = await as(rec, 'post', '/api/v1/hospitals/me/appointments/walk-in')
+      .set(key())
+      .send({ patientId: created.body.data.uniquePatientId, doctorId: A.ids.doctor, date, time: '09:15' });
+    expect(walk.status).toBe(201);
+    expect(walk.body.data).toMatchObject({ status: 'walk_in', slotStart: '09:15' });
+    const list = await as(rec, 'get', `/api/v1/hospitals/me/appointments?date=${date}`);
+    expect(list.body.data.map((a: { id: string }) => a.id)).toContain(walk.body.data.id);
+  });
+
+  test('departments in use cannot be removed; notices reach staff through the outbox', async () => {
+    const admin = A.users.hospital_admin;
+    const d = await as(admin, 'post', '/api/v1/hospitals/me/departments').send({ name: 'Nutrition' });
+    expect([201, 409]).toContain(d.status);
+    const depts = (await as(admin, 'get', '/api/v1/hospitals/me/departments')).body.data;
+    const nutrition = depts.find((x: { name: string }) => x.name === 'Nutrition');
+    expect(nutrition.doctorCount).toBeGreaterThan(0);
+    expect(
+      (await as(admin, 'post', `/api/v1/hospitals/me/departments/${nutrition.id}/deactivate`)).body.error.code,
+    ).toBe('DEPARTMENT_IN_USE');
+    const notice = await as(admin, 'post', '/api/v1/hospitals/me/notices')
+      .set(key())
+      .send({ audience: 'all', title: 'Fire drill', message: 'Fire drill at 3 pm today.' });
+    expect(notice.status).toBe(201);
+    expect(notice.body.data.recipients).toBeGreaterThan(0);
+    const compliance = await as(admin, 'get', '/api/v1/hospitals/me/compliance');
+    expect(compliance.status, JSON.stringify(compliance.body)).toBe(200);
+    expect(compliance.body.data.note).toMatch(/not a certification/);
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

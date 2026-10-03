@@ -600,25 +600,17 @@ function InvoiceListTab() {
 
 // ── Revenue Tab ───────────────────────────────────────────────────────────────
 
-function RevenueTab({ hospitalId }) {
+function RevenueTab() {
   const [revenue, setRevenue] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!hospitalId) return;
     setLoading(true);
-    apiClient.get(`/hospital/${hospitalId}/revenue`)
-      .then(res => setRevenue(res.data?.data || null))
-      .catch(() => setRevenue(null))
+    apiClient.get('/v1/hospitals/me/revenue')
+      .then((res) => setRevenue(res.data.data))
+      .catch((err) => { setRevenue(null); toast.error(errorMessage(err) || 'Could not load revenue'); })
       .finally(() => setLoading(false));
-  }, [hospitalId]);
-
-  const STAT_CARDS = revenue ? [
-    { label: 'Today', value: fmtINR(revenue.today),       sub: 'Collected today',       cls: 'from-cyan-500 to-teal-500' },
-    { label: 'This Week', value: fmtINR(revenue.week),    sub: 'Current week',           cls: 'from-teal-500 to-emerald-500' },
-    { label: 'This Month', value: fmtINR(revenue.month),  sub: 'Current month',          cls: 'from-emerald-500 to-green-500' },
-    { label: 'Outstanding', value: fmtINR(revenue.outstanding), sub: 'Pending payments', cls: 'from-amber-400 to-orange-500' },
-  ] : [];
+  }, []);
 
   if (loading) {
     return (
@@ -627,61 +619,50 @@ function RevenueTab({ hospitalId }) {
       </div>
     );
   }
-
-  if (!revenue) {
+  if (!revenue || revenue.invoices === 0) {
     return (
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-6 py-12 text-center">
         <MdOutlineAttachMoney className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-        <p className="text-sm text-gray-500">No revenue data available yet.</p>
-        <p className="text-xs text-gray-400 mt-1">Data appears once invoices are marked as paid.</p>
+        <p className="text-sm text-gray-500">No paid invoices this month yet.</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {STAT_CARDS.map(s => (
-          <div key={s.label} className={`bg-gradient-to-br ${s.cls} rounded-2xl p-5 text-white`}>
-            <p className="text-sm font-medium text-white text-opacity-80">{s.label}</p>
-            <p className="text-2xl font-bold mt-1">{s.value}</p>
-            <p className="text-xs mt-1 text-white text-opacity-70">{s.sub}</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="bg-gradient-to-br from-cyan-500 to-teal-500 rounded-2xl p-5 text-white">
+          <p className="text-sm font-medium">Collected this month</p>
+          <p className="text-2xl font-bold mt-1">{formatPaise(revenue.totalPaise)}</p>
+          <p className="text-xs mt-1">{revenue.from} – {revenue.to}</p>
+        </div>
+        <div className="bg-gradient-to-br from-emerald-500 to-green-500 rounded-2xl p-5 text-white">
+          <p className="text-sm font-medium">Paid invoices</p>
+          <p className="text-2xl font-bold mt-1">{revenue.invoices}</p>
+        </div>
       </div>
-
-      {/* Daily Breakdown Table */}
-      {revenue.dailyBreakdown && revenue.dailyBreakdown.length > 0 && (
-        <Card padding="none">
-          <div className="px-5 py-4 border-b border-gray-50">
-            <h3 className="font-semibold text-gray-900">Monthly Paid Invoices</h3>
-            <p className="text-xs text-gray-400 mt-0.5">All paid invoices for the current month</p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-100">
-              <thead className="bg-teal-50">
-                <tr>
-                  {['Date', 'Doctor ID', 'Amount (₹)'].map(h => (
-                    <th key={h} className="px-5 py-3.5 text-left text-xs font-semibold text-teal-700 uppercase tracking-wide">{h}</th>
-                  ))}
+      {[
+        { title: 'By day', rows: revenue.byDay.map((r) => ({ key: r.day, label: r.day, ...r })) },
+        { title: 'By doctor', rows: revenue.byDoctor.map((r) => ({ key: r.doctorId || 'none', label: r.doctorName || 'No doctor', ...r })) },
+      ].map((t) => (
+        <Card key={t.title} padding="none">
+          <div className="px-5 py-4 border-b border-gray-50"><h3 className="font-semibold text-gray-900">{t.title}</h3></div>
+          <table className="min-w-full divide-y divide-gray-100">
+            <thead className="bg-teal-50">
+              <tr>{['', 'Invoices', 'Collected'].map((h) => <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-teal-700 uppercase">{h}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {t.rows.map((r) => (
+                <tr key={r.key}>
+                  <td className="px-5 py-3 text-sm text-gray-700">{r.label}</td>
+                  <td className="px-5 py-3 text-sm text-gray-600">{r.invoices}</td>
+                  <td className="px-5 py-3 text-sm font-semibold text-gray-900">{formatPaise(r.paidPaise)}</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {revenue.dailyBreakdown.map((row, i) => (
-                  <tr key={i} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-5 py-3 text-sm text-gray-700">
-                      {row.paidAt ? new Date(row.paidAt).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '—'}
-                    </td>
-                    <td className="px-5 py-3 text-sm font-mono text-gray-500">{row.doctorId || '—'}</td>
-                    <td className="px-5 py-3 text-sm font-semibold text-gray-900">{fmtINR(row.totalAmount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </Card>
-      )}
+      ))}
     </div>
   );
 }
@@ -704,7 +685,7 @@ export default function HospitalBilling() {
   useEffect(() => {
     if (!hospitalId || user?.role !== 'hospital_admin') return;
     apiClient
-      .get(`/hospital/${hospitalId}`)
+      .get('/v1/hospitals/me')
       .then((res) => setGstin(res.data?.data?.gstin || ''))
       .catch((err) => console.warn('Hospital profile unavailable:', err.message));
   }, [hospitalId, user?.role]);
@@ -743,7 +724,7 @@ export default function HospitalBilling() {
 
         {activeTab === 'invoices' && <InvoiceListTab />}
         {activeTab === 'claims'   && <InsuranceClaimsTab />}
-        {activeTab === 'revenue'  && <RevenueTab hospitalId={hospitalId} />}
+        {activeTab === 'revenue'  && <RevenueTab />}
       </div>
     </div>
   );

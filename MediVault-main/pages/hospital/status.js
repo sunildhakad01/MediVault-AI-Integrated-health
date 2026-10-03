@@ -190,7 +190,7 @@ export default function HospitalStatusPage() {
     const hospitalId = user?.hospitalId;
     if (!hospitalId) return;
 
-    apiClient.get(`/hospital/${hospitalId}/status`)
+    apiClient.get(`/v1/hospitals/applications/${hospitalId}`)
       .then(res => {
         const h = res.data?.data;
         if (!h) { setError('Hospital not found'); return; }

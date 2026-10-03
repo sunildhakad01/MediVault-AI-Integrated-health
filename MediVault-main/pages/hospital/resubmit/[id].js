@@ -85,13 +85,13 @@ export default function HospitalResubmitPage() {
   const [workingHours, setWorkingHours] = useState(DEFAULT_HOURS);
   const [docFiles,     setDocFiles]     = useState({});
   const [docUrls,      setDocUrls]      = useState({});
-  const [docUploading, setDocUploading] = useState({});
+  const [docUploading] = useState({});
   const fileRefs = useRef({});
 
   // ── Fetch existing hospital data ──
   useEffect(() => {
     if (!id) return;
-    apiClient.get(`/hospital/${id}`)
+    apiClient.get('/v1/hospitals/me')
       .then(res => {
         const h = res.data?.data;
         if (!h) { setFetchError('Hospital not found'); return; }
@@ -156,24 +156,9 @@ export default function HospitalResubmitPage() {
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { toast.error('File too large (max 10 MB)'); e.target.value = ''; return; }
 
-    setDocFiles(p => ({ ...p, [docKey]: file }));
-    setDocUploading(p => ({ ...p, [docKey]: true }));
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('docType', docKey);
-      const res = await apiClient.post('/hospital/document-upload', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      if (res.data?.success) {
-        setDocUrls(p => ({ ...p, [docKey]: res.data.url }));
-        toast.success('Document uploaded');
-      } else { throw new Error(res.data?.error); }
-    } catch (err) {
-      toast.error(errorMessage(err) || 'Upload failed. Try again.');
-      setDocFiles(p => ({ ...p, [docKey]: null }));
-      if (e.target) e.target.value = '';
-    } finally { setDocUploading(p => ({ ...p, [docKey]: false })); }
+    // Documents are accepted once the encrypted file store is in place; nothing is uploaded today.
+    toast.error('Document upload will be available once the file store is in place.');
+    if (e.target) e.target.value = '';
   };
 
   const removeDoc = (docKey) => {
@@ -198,9 +183,6 @@ export default function HospitalResubmitPage() {
     if (!form.pincode.trim())      e.pincode       = 'Pincode is required';
     else if (!validatePincode(form.pincode)) e.pincode = 'Pincode must be 6 digits';
     if (form.gstin && !validateGSTIN(form.gstin)) e.gstin = 'Invalid GSTIN format';
-    DOCS_CONFIG.filter(d => d.required).forEach(d => {
-      if (!docUrls[d.key]) e[d.key] = `${d.label} is required`;
-    });
     return e;
   };
 
@@ -214,17 +196,21 @@ export default function HospitalResubmitPage() {
       return;
     }
 
-    const documents = DOCS_CONFIG
-      .filter(d => docUrls[d.key])
-      .map(d => ({ type: d.key, label: d.label, url: docUrls[d.key] }));
-
     setSubmitting(true);
     try {
-      await apiClient.put(`/hospital/${id}/resubmit`, {
-        ...form,
-        yearEstablished: form.yearEstablished ? parseInt(form.yearEstablished) : undefined,
-        numberOfBeds:    form.numberOfBeds    ? parseInt(form.numberOfBeds)    : undefined,
-        workingHours, documents,
+      const t = (v) => (v && String(v).trim() ? String(v).trim() : undefined);
+      await apiClient.post('/v1/hospitals/me/resubmit', {
+        name: t(form.name), hospitalType: t(form.hospitalType),
+        licenseNumber: t(form.licenseNumber), gstin: t(form.gstin),
+        yearEstablished: form.yearEstablished ? parseInt(form.yearEstablished, 10) : undefined,
+        numberOfBeds: form.numberOfBeds ? parseInt(form.numberOfBeds, 10) : undefined,
+        website: t(form.website),
+        specialisations: form.specialisations ? String(form.specialisations).split(',').map((x) => x.trim()).filter(Boolean) : undefined,
+        email: t(form.email), phone: t(form.phone), altPhone: t(form.altPhone), emergencyPhone: t(form.emergencyPhone),
+        addressLine1: t(form.addressLine1), addressLine2: t(form.addressLine2), city: t(form.city), state: t(form.state),
+        pincode: t(form.pincode), landmark: t(form.landmark), googleMapsLink: t(form.googleMapsLink),
+        workingHours,
+        emergencyAvailable: !!form.emergencyAvailable,
       });
       toast.success('Application resubmitted successfully!');
       setDone(true);

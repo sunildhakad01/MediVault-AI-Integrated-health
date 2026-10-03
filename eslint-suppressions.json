@@ -458,16 +458,13 @@
       "count": 5
     },
     "jsx-a11y/label-has-associated-control": {
-      "count": 36
+      "count": 34
     },
     "jsx-a11y/no-static-element-interactions": {
       "count": 5
     },
-    "no-unused-vars": {
-      "count": 5
-    },
     "react-hooks/set-state-in-effect": {
-      "count": 7
+      "count": 6
     },
     "react/no-unescaped-entities": {
       "count": 8

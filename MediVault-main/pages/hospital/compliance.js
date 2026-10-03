@@ -20,7 +20,7 @@ export default function HospitalCompliancePage() {
   useEffect(() => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) { setLoading(false); return; }
-    apiClient.get(`/hospital/${hospitalId}/compliance`)
+    apiClient.get('/v1/hospitals/me/compliance')
       .then(({ data }) => setReport(data.data))
       .catch((err) => toast.error(errorMessage(err) || "Failed to load compliance report"))
       .finally(() => setLoading(false));

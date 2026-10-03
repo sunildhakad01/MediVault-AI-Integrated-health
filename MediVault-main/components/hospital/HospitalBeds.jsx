@@ -324,8 +324,7 @@ export default function HospitalBeds() {
   const fetchDoctors = useCallback(async () => {
     if (!hospitalId) return;
     try {
-      const { data } = await apiClient.get(`/hospital/${hospitalId}/doctors`, { params: { status: 'approved' } });
-      setDoctors(data.data || []);
+      setDoctors(await fetchAllPages('/v1/hospitals/me/doctors', { status: 'approved' }, 1000));
     } catch (err) {
       // Admission still works without the list (the doctor is optional); say why it is empty.
       toast.error(errorMessage(err) || 'Could not load the doctor list');
