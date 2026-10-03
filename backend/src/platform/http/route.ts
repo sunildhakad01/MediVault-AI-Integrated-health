@@ -242,7 +242,8 @@ export function route<P extends AnyObject, Q extends AnyObject, B extends z.ZodT
     } catch (err) {
       req.mvRollback = true;
       const e = toAppError(err);
-      if (e.status >= 500)
+      // Deliberate 5xx answers (AppError, e.g. 503 PAYMENTS_UNAVAILABLE) are expected; only surprises get a stack.
+      if (e.status >= 500 && !(err instanceof AppError))
         logger.error(`[${req.method}] ${req.originalUrl} ${req.id ?? ''} ${(err as Error)?.message ?? err}`, {
           stack: (err as Error)?.stack,
         });

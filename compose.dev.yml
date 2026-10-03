@@ -22,6 +22,8 @@ services:
       target: dev
     environment:
       NODE_ENV: development
+      # Online payments run as labelled TEST payments in dev (refused when NODE_ENV=production).
+      PAYMENTS_MODE: mock
       # Every dev email and SMS (OTPs included) lands in Mailpit: http://127.0.0.1:8025
       EMAIL_HOST: mailpit
       EMAIL_PORT: 1025

@@ -13,7 +13,6 @@ import {
   FiShield,
   FiClock,
   FiCheckCircle,
-  FiAlertCircle,
 } from "react-icons/fi";
 import {
   MdLocalHospital,
@@ -45,14 +44,6 @@ const fmtINR = (amount) =>
     maximumFractionDigits: 2,
   }).format(amount ?? 0);
 
-const fmtDate = (iso) => {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yyyy = d.getFullYear();
-  return `${dd}/${mm}/${yyyy}`;
-};
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
@@ -162,30 +153,23 @@ const AdminAnalytics = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [stats, setStats] = useState(null);
   const [revenue, setRevenue] = useState(null);
-  const [failedInvoices, setFailedInvoices] = useState([]);
-  const [retrying, setRetrying] = useState({});
   const router = useRouter();
 
   const loadData = async () => {
     try {
       const [statsRes, revenueRes] = await Promise.all([
         apiClient.get("/admin/stats"),
-        apiClient.get("/invoices/admin/revenue"),
+        apiClient.get("/v1/platform/revenue"),
       ]);
 
       const statsData = statsRes.data?.data ?? statsRes.data ?? {};
-      const revenueData = revenueRes.data?.data ?? revenueRes.data ?? {};
+      // Aggregates in paise (platform administrators never see invoice rows).
+      const r = revenueRes.data.data;
+      const revenueData = { today: r.todayPaise / 100, thisWeek: r.last7DaysPaise / 100, thisMonth: r.monthPaise / 100 };
 
       setStats(statsData);
       setRevenue(revenueData);
 
-      // Extract failed invoices from revenue payload if present
-      const failed =
-        revenueData.failedInvoices ??
-        revenueData.failed ??
-        statsData.failedInvoices ??
-        [];
-      setFailedInvoices(Array.isArray(failed) ? failed : []);
     } catch (error) {
       console.error("Error fetching analytics data:", error);
       toast.error("Failed to load analytics data");
@@ -205,19 +189,6 @@ const AdminAnalytics = () => {
       toast.success("Analytics data refreshed");
     } finally {
       setRefreshing(false);
-    }
-  };
-
-  const handleRetryPayment = async (invoiceId) => {
-    setRetrying((prev) => ({ ...prev, [invoiceId]: true }));
-    try {
-      await apiClient.post(`/invoices/${invoiceId}/retry`);
-      toast.success("Payment retry initiated");
-      await loadData();
-    } catch (err) {
-      toast.error("Retry failed — please try again");
-    } finally {
-      setRetrying((prev) => ({ ...prev, [invoiceId]: false }));
     }
   };
 
@@ -607,72 +578,6 @@ const AdminAnalytics = () => {
           </div>
         </Card>
       </div>
-
-      {/* Failed Payments */}
-      <Card className="bg-gradient-to-br from-red-50 to-pink-50 border-2 border-red-200">
-        <div className="p-6">
-          <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-            <FiAlertCircle className="h-6 w-6 text-red-600" />
-            Failed Payments
-            {failedInvoices.length > 0 && (
-              <Badge className="bg-red-500 text-white border-none ml-2">
-                {failedInvoices.length}
-              </Badge>
-            )}
-          </h3>
-
-          {failedInvoices.length === 0 ? (
-            <div className="text-center py-10 bg-white rounded-xl border border-red-200">
-              <FiCheckCircle className="h-12 w-12 text-emerald-500 mx-auto mb-3" />
-              <p className="text-gray-600 font-medium">
-                No failed payments — all invoices are clear.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {failedInvoices.map((inv) => (
-                <div
-                  key={inv.id ?? inv._id}
-                  className="flex items-center justify-between p-4 bg-white rounded-xl border-2 border-red-200 hover:shadow-md transition-all duration-200"
-                >
-                  <div className="flex-1">
-                    <p className="font-bold text-gray-900">
-                      Invoice #{inv.invoiceNumber ?? inv.id ?? inv._id}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      Patient:{" "}
-                      <span className="font-medium">
-                        {inv.patientName ?? inv.patient?.name ?? "—"}
-                      </span>
-                      &nbsp;·&nbsp;Amount:{" "}
-                      <span className="font-medium text-red-600">
-                        {fmtINR(inv.amount ?? inv.totalAmount)}
-                      </span>
-                    </p>
-                    <p className="text-xs text-gray-500 mt-1">
-                      Date: {fmtDate(inv.createdAt ?? inv.date)}
-                      &nbsp;·&nbsp;Reason:{" "}
-                      {inv.failureReason ?? inv.reason ?? "Unknown"}
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => handleRetryPayment(inv.id ?? inv._id)}
-                    disabled={retrying[inv.id ?? inv._id]}
-                    className="ml-4 bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white text-sm"
-                  >
-                    {retrying[inv.id ?? inv._id] ? (
-                      <FiRefreshCw className="h-4 w-4 animate-spin mr-1" />
-                    ) : (
-                      <FiRefreshCw className="h-4 w-4 mr-1" />
-                    )}
-                    Retry
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </Card>
 
       {/* System Status */}
       <Card className="bg-gradient-to-br from-emerald-50 to-green-50 border-2 border-emerald-200">

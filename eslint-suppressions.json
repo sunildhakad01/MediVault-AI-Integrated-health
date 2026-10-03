@@ -240,9 +240,6 @@
     "jsx-a11y/label-has-associated-control": {
       "count": 2
     },
-    "no-unused-vars": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 2
     }
@@ -450,13 +447,13 @@
       "count": 2
     },
     "react-hooks/exhaustive-deps": {
-      "count": 3
+      "count": 2
     },
     "react-hooks/immutability": {
       "count": 2
     },
     "react-hooks/set-state-in-effect": {
-      "count": 2
+      "count": 1
     }
   },
   "MediVault-main/components/hospital/HospitalDashboard.jsx": {
@@ -563,11 +560,6 @@
   },
   "MediVault-main/components/patient/PatientHistory.jsx": {
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "MediVault-main/components/patient/PatientInvoices.jsx": {
-    "jsx-a11y/label-has-associated-control": {
       "count": 1
     }
   },

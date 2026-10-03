@@ -360,6 +360,8 @@ model Prescription {
   updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
   handwrittenCid      String?
   handwrittenUrl      String?
+  /// Warnings shown, reason, actor and time when the prescriber proceeded despite safety warnings.
+  safetyOverride      Json?
   deletedAt           DateTime?            @db.Timestamptz(3)
   deletedBy           String?
   deleteReason        String?              @db.VarChar(500)

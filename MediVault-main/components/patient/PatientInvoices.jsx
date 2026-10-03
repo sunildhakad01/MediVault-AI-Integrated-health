@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
 import toast from "react-hot-toast";
 import {
   FiFileText,
@@ -12,7 +12,6 @@ import {
 import {
   MdPayment,
   MdReceiptLong,
-  MdAccountBalanceWallet,
 } from "react-icons/md";
 import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
@@ -84,366 +83,175 @@ const loadRazorpayScript = () =>
   });
 
 // ─── Payment modal ────────────────────────────────────────────────────────────
+// The server decides the mode. "mock" (development only) is shown as a TEST
+// PAYMENT: no money moves, and the server signs the test confirmation itself.
+
+/** v1 invoice (paise) -> the shape this screen shows (rupees, display only). */
+const toPatientView = (inv) => ({
+  _id: inv.id,
+  invoiceId: inv.invoiceNumber,
+  hospitalName: inv.hospitalName,
+  createdAt: inv.createdAt,
+  status: inv.status === 'sent' ? 'pending' : inv.status,
+  subtotal: inv.subtotalPaise / 100,
+  gst: inv.gstAmountPaise / 100,
+  gstRate: inv.gstRateBp / 100,
+  total: inv.totalPaise / 100,
+  gstin: inv.gstin,
+  paymentMethod: inv.paymentMethod,
+  paymentReference: inv.paymentReference,
+  paidAt: inv.paidAt,
+  lineItems: inv.lineItems.map((li) => ({ description: li.service, qty: li.qty, amount: li.amountPaise / 100 })),
+});
 
 const PaymentModal = ({ invoice, onClose, onSuccess }) => {
-  // Stages: 'select' | 'upi' | 'card' | 'netbanking' | 'processing' | 'success'
-  const [stage, setStage] = useState("select");
-  const [upiId, setUpiId] = useState("");
-  const [paying, setPaying] = useState(false);
-  const [paidData, setPaidData] = useState(null);
+  // Stages: 'start' | 'test' | 'processing' | 'success'
+  const [stage, setStage] = useState("start");
+  const [order, setOrder] = useState(null);
+  const [paid, setPaid] = useState(null);
 
-  // ── Core pay flow: create order → verify ──────────────────────────────────
-
-  const createOrder = async () => {
-    const { data } = await apiClient.post("/payments/create-order", {
-      invoiceId: invoice._id || invoice.invoiceId,
+  const verify = async (o, paymentId, signature) => {
+    const { data } = await apiClient.post("/v1/payments/verify", {
+      invoiceId: invoice._id,
+      orderId: o.orderId,
+      paymentId,
+      signature,
     });
-    return data?.data || data;
+    const result = data.data;
+    setPaid({ ...toPatientView(result.invoice), paymentId: result.paymentId, test: result.test });
+    setStage("success");
+    toast.success(result.test ? "Test payment recorded (no money moved)." : "Payment confirmed.");
+    onSuccess(toPatientView(result.invoice));
   };
 
-  const verifyPayment = async ({ orderId, paymentId, signature, method, upiRef, mockMode }) => {
-    const { data } = await apiClient.post("/payments/verify", {
-      invoiceId: invoice._id || invoice.invoiceId,
-      razorpayOrderId: orderId,
-      razorpayPaymentId: paymentId,
-      razorpaySignature: signature || undefined,
-      paymentMethod: method || "razorpay",
-      upiRef: upiRef || undefined,
-      mockMode: mockMode || false,
-    });
-    return data?.data || data;
-  };
-
-  // ── Mock UPI pay ──────────────────────────────────────────────────────────
-
-  const handleMockUpiPay = async () => {
-    if (!upiId.trim()) {
-      toast.error("Please enter your UPI ID");
-      return;
-    }
+  const start = async () => {
+    setStage("processing");
     try {
-      setPaying(true);
-      setStage("processing");
-      const order = await createOrder();
-      const result = await verifyPayment({
-        orderId: order.orderId,
-        paymentId: "mock_" + Date.now(),
-        method: "upi",
-        upiRef: upiId.trim(),
-        mockMode: true,
-      });
-      setPaidData({ ...result, upiRef: upiId.trim(), method: "UPI" });
-      setStage("success");
-      toast.success("Payment successful!");
-      onSuccess({ ...result, status: "paid" });
-    } catch (err) {
-      toast.error(err?.response?.data?.message || errorMessage(err) || "Payment failed. Please try again.");
-      setStage("upi");
-    } finally {
-      setPaying(false);
-    }
-  };
-
-  // ── Mock Card/NetBanking pay ───────────────────────────────────────────────
-
-  const handleMockMethodPay = async (method) => {
-    try {
-      setPaying(true);
-      setStage("processing");
-      const order = await createOrder();
-      const result = await verifyPayment({
-        orderId: order.orderId,
-        paymentId: "mock_" + Date.now(),
-        method,
-        mockMode: true,
-      });
-      setPaidData({
-        ...result,
-        method: method === "card" ? "Credit/Debit Card" : "Net Banking",
-      });
-      setStage("success");
-      toast.success("Payment successful!");
-      onSuccess({ ...result, status: "paid" });
-    } catch (err) {
-      toast.error(err?.response?.data?.message || errorMessage(err) || "Payment failed. Please try again.");
-      setStage("select");
-    } finally {
-      setPaying(false);
-    }
-  };
-
-  // ── Real Razorpay checkout ─────────────────────────────────────────────────
-
-  const handleRazorpayCheckout = async () => {
-    try {
-      setPaying(true);
-      const loaded = await loadRazorpayScript();
-      if (!loaded) {
-        toast.error("Could not load Razorpay. Please check your connection.");
-        setPaying(false);
+      const { data } = await apiClient.post("/v1/payments/orders", { invoiceId: invoice._id });
+      const o = data.data;
+      setOrder(o);
+      if (o.mode === "mock") {
+        setStage("test");
         return;
       }
-      const order = await createOrder();
-
-      const options = {
-        key: order.keyId,
-        amount: order.amount,
-        currency: order.currency || "INR",
+      const loaded = await loadRazorpayScript();
+      if (!loaded) {
+        toast.error("Could not load the payment window. Check your connection and try again.");
+        setStage("start");
+        return;
+      }
+      const rzp = new window.Razorpay({
+        key: o.keyId,
+        amount: o.amountPaise,
+        currency: o.currency,
         name: "MediVault",
         description: `Invoice ${invoice.invoiceId}`,
-        order_id: order.orderId,
+        order_id: o.orderId,
         handler: async (response) => {
+          setStage("processing");
           try {
-            const result = await verifyPayment({
-              orderId: response.razorpay_order_id,
-              paymentId: response.razorpay_payment_id,
-              signature: response.razorpay_signature,
-              method: "razorpay",
-              mockMode: false,
-            });
-            setPaidData({ ...result, method: "Razorpay" });
-            setStage("success");
-            toast.success("Payment verified!");
-            onSuccess({ ...result, status: "paid" });
+            await verify(o, response.razorpay_payment_id, response.razorpay_signature);
           } catch (err) {
-            toast.error("Payment verification failed.");
+            toast.error(errorMessage(err) || "The payment could not be verified. If money was taken, it will be matched automatically.");
+            setStage("start");
           }
         },
-        prefill: {},
         theme: { color: "#0d9488" },
-        modal: {
-          ondismiss: () => setPaying(false),
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
+        modal: { ondismiss: () => setStage("start") },
+      });
       rzp.open();
     } catch (err) {
-      toast.error(errorMessage(err) || "Failed to initiate payment.");
-      setPaying(false);
+      toast.error(errorMessage(err) || "Online payment could not be started.");
+      setStage("start");
     }
   };
 
-  // ── Pay Now — route to mock or real ──────────────────────────────────────
-
-  const handlePayNow = async (chosenMethod) => {
+  const completeTest = async () => {
+    setStage("processing");
     try {
-      // Peek at the order to decide mock vs real
-      const order = await createOrder();
-
-      if (order.mockMode || !order.keyId || order.keyId === "rzp_test_mock") {
-        // Mock mode: show method-specific UI
-        if (chosenMethod === "upi") {
-          setStage("upi");
-        } else {
-          await handleMockMethodPay(chosenMethod);
-        }
-      } else {
-        // Real Razorpay
-        await handleRazorpayCheckout();
-      }
+      await verify(order, order.test.paymentId, order.test.signature);
     } catch (err) {
-      toast.error(errorMessage(err) || "Failed to create order.");
+      toast.error(errorMessage(err) || "The test payment failed.");
+      setStage("test");
     }
   };
-
-  // ── Render ────────────────────────────────────────────────────────────────
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-        {/* Header */}
         <div className="bg-gradient-to-r from-teal-500 to-cyan-500 p-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <MdPayment className="h-6 w-6 text-white" />
-            <h2 className="text-lg font-bold text-white">
-              Pay Invoice {invoice.invoiceId}
-            </h2>
+            <h2 className="text-lg font-bold text-white">Pay Invoice {invoice.invoiceId}</h2>
           </div>
           {stage !== "processing" && (
-            <button
-              onClick={onClose}
-              className="text-white hover:text-teal-100 transition-colors"
-            >
+            <button onClick={onClose} className="text-white hover:text-teal-100 transition-colors" title="Close">
               <FiX className="h-5 w-5" />
             </button>
           )}
         </div>
 
         <div className="p-6">
-          {/* Processing */}
           {stage === "processing" && (
             <div className="text-center py-8 space-y-4">
               <LoadingSpinner size="large" />
-              <p className="text-gray-600 font-medium">Processing payment…</p>
+              <p className="text-gray-600 font-medium">Waiting for the server…</p>
               <p className="text-gray-400 text-sm">Please do not close this window.</p>
             </div>
           )}
 
-          {/* Success */}
-          {stage === "success" && paidData && (
+          {stage === "start" && (
+            <div className="space-y-5">
+              <div>
+                <p className="text-gray-600 mb-1 text-sm">Amount to pay:</p>
+                <p className="text-3xl font-bold text-gray-900">{formatINR(invoice.total)}</p>
+              </div>
+              <Button
+                onClick={start}
+                className="w-full bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600"
+              >
+                <FiCreditCard className="h-4 w-4 mr-2" /> Pay online (UPI, card, net banking)
+              </Button>
+              <p className="text-xs text-gray-500">You can also pay at the hospital billing counter.</p>
+            </div>
+          )}
+
+          {stage === "test" && order && (
+            <div className="space-y-4">
+              <div role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-900">
+                <p className="font-bold">TEST PAYMENT</p>
+                <p className="text-sm mt-1">
+                  This system runs in payment test mode. Completing this records a test payment; no money is charged or moved.
+                </p>
+              </div>
+              <p className="text-sm text-gray-600">
+                Amount: <strong>{formatINR(order.amountPaise / 100)}</strong>
+              </p>
+              <Button onClick={completeTest} className="w-full bg-amber-600 hover:bg-amber-700">
+                Complete test payment
+              </Button>
+            </div>
+          )}
+
+          {stage === "success" && paid && (
             <div className="text-center space-y-4">
               <div className="flex justify-center">
                 <div className="p-4 bg-emerald-100 rounded-full">
                   <FiCheckCircle className="h-12 w-12 text-emerald-600" />
                 </div>
               </div>
-              <h3 className="text-xl font-bold text-gray-900">
-                Payment Confirmed!
-              </h3>
+              <h3 className="text-xl font-bold text-gray-900">{paid.test ? "Test payment recorded" : "Payment confirmed"}</h3>
+              {paid.test && <p className="text-sm font-semibold text-amber-700">TEST PAYMENT — no money moved</p>}
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-left space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Invoice</span>
-                  <span className="font-semibold">
-                    {paidData?.invoiceId || invoice.invoiceId}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Payment ID</span>
-                  <span className="font-semibold text-xs break-all">
-                    {paidData?.paymentId || "—"}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Amount Paid</span>
-                  <span className="font-bold text-emerald-700">
-                    {formatINR(
-                      paidData?.amount ?? invoice.totalAmount ?? invoice.total
-                    )}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Payment Method</span>
-                  <span className="font-semibold">{paidData?.method || "Razorpay"}</span>
-                </div>
-                {paidData?.upiRef && (
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">UPI Reference</span>
-                    <span className="font-semibold">{paidData.upiRef}</span>
-                  </div>
-                )}
-                {paidData?.paidAt && (
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Paid At (IST)</span>
-                    <span className="font-semibold">
-                      {/* paidAt from backend is already IST-formatted string */}
-                      {typeof paidData.paidAt === "string" &&
-                      paidData.paidAt.match(/\d{2}\/\d{2}\/\d{4}/)
-                        ? paidData.paidAt
-                        : formatDateTimeIST(paidData.paidAt)}
-                    </span>
-                  </div>
+                <div className="flex justify-between"><span className="text-gray-600">Invoice</span><span className="font-semibold">{paid.invoiceId}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Payment ID</span><span className="font-semibold text-xs break-all">{paid.paymentId}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Amount</span><span className="font-bold text-emerald-700">{formatINR(paid.total)}</span></div>
+                {paid.paidAt && (
+                  <div className="flex justify-between"><span className="text-gray-600">Paid at (IST)</span><span className="font-semibold">{formatDateTimeIST(paid.paidAt)}</span></div>
                 )}
               </div>
-              <div className="flex gap-3">
-                <Button
-                  onClick={onClose}
-                  className="flex-1 bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600"
-                >
-                  Done
-                </Button>
-                <button
-                  onClick={() => toast("Receipt download coming soon", { icon: "📄" })}
-                  className="flex-1 border-2 border-teal-200 text-teal-700 font-semibold rounded-xl px-4 py-2 hover:bg-teal-50 transition-colors text-sm"
-                >
-                  Download Receipt
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Method selection */}
-          {stage === "select" && (
-            <>
-              <p className="text-gray-600 mb-1 text-sm">Amount to pay:</p>
-              <p className="text-3xl font-bold text-gray-900 mb-6">
-                {formatINR(invoice.totalAmount ?? invoice.total)}
-              </p>
-              <div className="space-y-3">
-                <p className="text-sm font-semibold text-gray-700 mb-3">
-                  Choose Payment Method
-                </p>
-                <button
-                  onClick={() => handlePayNow("upi")}
-                  disabled={paying}
-                  className="w-full flex items-center gap-4 p-4 border-2 border-teal-200 rounded-xl hover:border-teal-400 hover:bg-teal-50 transition-all duration-200 disabled:opacity-60"
-                >
-                  <div className="p-2 bg-teal-100 rounded-lg">
-                    <MdAccountBalanceWallet className="h-5 w-5 text-teal-600" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-gray-900">UPI</p>
-                    <p className="text-xs text-gray-500">Pay using any UPI app</p>
-                  </div>
-                </button>
-                <button
-                  onClick={() => handlePayNow("card")}
-                  disabled={paying}
-                  className="w-full flex items-center gap-4 p-4 border-2 border-gray-200 rounded-xl hover:border-gray-400 hover:bg-gray-50 transition-all duration-200 disabled:opacity-60"
-                >
-                  <div className="p-2 bg-gray-100 rounded-lg">
-                    <FiCreditCard className="h-5 w-5 text-gray-600" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-gray-900">
-                      Credit / Debit Card
-                    </p>
-                    <p className="text-xs text-gray-500">Visa, Mastercard, RuPay</p>
-                  </div>
-                </button>
-                <button
-                  onClick={() => handlePayNow("netbanking")}
-                  disabled={paying}
-                  className="w-full flex items-center gap-4 p-4 border-2 border-gray-200 rounded-xl hover:border-gray-400 hover:bg-gray-50 transition-all duration-200 disabled:opacity-60"
-                >
-                  <div className="p-2 bg-gray-100 rounded-lg">
-                    <MdPayment className="h-5 w-5 text-gray-600" />
-                  </div>
-                  <div className="text-left">
-                    <p className="font-semibold text-gray-900">Net Banking</p>
-                    <p className="text-xs text-gray-500">All major Indian banks</p>
-                  </div>
-                </button>
-              </div>
-            </>
-          )}
-
-          {/* Mock UPI input */}
-          {stage === "upi" && (
-            <div className="space-y-4">
-              <p className="text-gray-600 mb-1 text-sm">Amount to pay:</p>
-              <p className="text-3xl font-bold text-gray-900 mb-2">
-                {formatINR(invoice.totalAmount ?? invoice.total)}
-              </p>
-              <button
-                onClick={() => setStage("select")}
-                className="text-sm text-teal-600 hover:underline flex items-center gap-1"
-              >
-                ← Back
-              </button>
-              <label className="block text-sm font-semibold text-gray-700">
-                Enter UPI ID
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. name@upi"
-                value={upiId}
-                onChange={(e) => setUpiId(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleMockUpiPay()}
-                className="w-full border-2 border-teal-200 rounded-xl px-4 py-3 focus:outline-none focus:border-teal-400 text-gray-900"
-              />
-              <Button
-                onClick={handleMockUpiPay}
-                disabled={paying}
-                className="w-full bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 disabled:opacity-60"
-              >
-                {paying ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <LoadingSpinner size="small" /> Processing…
-                  </span>
-                ) : (
-                  `Pay ${formatINR(invoice.totalAmount ?? invoice.total)}`
-                )}
+              <Button onClick={onClose} className="w-full bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600">
+                Done
               </Button>
             </div>
           )}
@@ -646,11 +454,9 @@ const PatientInvoices = () => {
     const fetchInvoices = async () => {
       try {
         setLoading(true);
-        const { data } = await apiClient.get("/patient/invoices");
-        setInvoices(data?.data || data || []);
+        setInvoices((await fetchAllPages("/v1/invoices/mine")).map(toPatientView));
       } catch (err) {
-        console.error("Error fetching invoices:", err);
-        toast.error("Failed to load invoices.");
+        toast.error(errorMessage(err) || "Failed to load invoices.");
       } finally {
         setLoading(false);
       }

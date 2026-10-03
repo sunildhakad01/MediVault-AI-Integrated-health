@@ -65,6 +65,15 @@ export const ACTIONS = {
   // Operations
   'billing.read': a({ capability: 'billing.manage', op: 'read', audit: true }),
   'billing.write': a({ capability: 'billing.manage', op: 'write', audit: true }),
+  // Recording an offline payment settles money: billing staff and the hospital admin only (B-04).
+  'billing.collect': a({
+    capability: 'billing.manage',
+    op: 'write',
+    audit: true,
+    roles: ['billing_staff', 'hospital_admin'],
+  }),
+  // A patient paying their own invoice online.
+  'billing.pay': a({ capability: 'billing.manage', op: 'write', audit: true, roles: ['patient'] }),
   'beds.read': a({ capability: 'beds.manage', op: 'read', audit: true }),
   'beds.write': a({ capability: 'beds.manage', op: 'write', audit: true }),
   'pharmacy.read': a({ capability: 'pharmacy.dispense', op: 'read' }),

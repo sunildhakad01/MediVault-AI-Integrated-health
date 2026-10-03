@@ -10,8 +10,6 @@ const doctorRoutes = require('./routes/doctor.routes');
 const patientRoutes = require('./routes/patient.routes');
 const prescriptionRoutes = require('./routes/prescription.routes');
 const labReportRoutes = require('./routes/labReport.routes');
-const invoiceRoutes = require('./routes/invoice.routes');
-const paymentRoutes = require('./routes/payment.routes');
 const { errorHandler, requestId, sendError } = require('./platform/http/errors.ts');
 const { limiter } = require('./platform/http/rateLimit.ts');
 const logger = require('./utils/logger.util');
@@ -27,6 +25,8 @@ const { ratingsRouter } = require('./modules/ratings/routes.ts');
 const { bedsRouter } = require('./modules/beds/routes.ts');
 const { consultationsRouter } = require('./modules/consultations/routes.ts');
 const { staffRouter } = require('./modules/staff/routes.ts');
+const { invoicesRouter, paymentsRouter } = require('./modules/billing/routes.ts');
+const { platformRouter } = require('./modules/platform/routes.ts');
 const { assertEveryRoutePoliced, mount, policedHandler } = require('./platform/http/policy.ts');
 
 const app = express();
@@ -50,7 +50,13 @@ app.use(cors({
 app.use(morgan('combined', { stream: { write: msg => logger.info(msg.trim()) } }));
 
 // ── Body parsing ──────────────────────────────────────────────────────────────
-app.use(express.json({ limit: '10mb' }));
+// Webhook signatures are computed over the exact bytes received: keep them for that path only.
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    if (req.originalUrl.startsWith('/api/v1/payments/webhook/')) req.rawBody = Buffer.from(buf);
+  },
+}));
 app.use(express.urlencoded({ extended: true }));
 // Express 5 leaves req.body undefined when no body was parsed; handlers predate
 // that and destructure it. Phase 5 replaces this with per-route zod schemas.
@@ -82,6 +88,9 @@ mount(app, '/api/v1/ratings', ratingsRouter);
 mount(app, '/api/v1/beds', bedsRouter);
 mount(app, '/api/v1/consultations', consultationsRouter);
 mount(app, '/api/v1/staff', staffRouter);
+mount(app, '/api/v1/invoices', invoicesRouter);
+mount(app, '/api/v1/payments', paymentsRouter);
+mount(app, '/api/v1/platform', platformRouter);
 mount(app, '/api/contracts', contractRoutes);
 mount(app, '/api/admin', adminRoutes);
 mount(app, '/api/hospital', hospitalRoutes);
@@ -89,8 +98,6 @@ mount(app, '/api/doctor', doctorRoutes);
 mount(app, '/api/patient', patientRoutes);
 mount(app, '/api/prescriptions', prescriptionRoutes);
 mount(app, '/api/lab', labReportRoutes);
-mount(app, '/api/invoices', invoiceRoutes);
-mount(app, '/api/payments', paymentRoutes);
 mount(app, '/api/consents', require('./routes/consent.routes'));
 mount(app, '/api/records', require('./routes/record.routes'));
 mount(app, '/api', require('./routes/claimsPharmacy.routes'));

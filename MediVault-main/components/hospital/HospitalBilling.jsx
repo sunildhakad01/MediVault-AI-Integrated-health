@@ -15,7 +15,8 @@ import {
   MdOutlineHealthAndSafety,
   MdOutlineAttachMoney,
 } from 'react-icons/md';
-import apiClient, { errorMessage } from '../../utils/api';
+import apiClient, { errorMessage, fetchAllPages, idempotencyKey } from '../../utils/api';
+import { formatPaise, rupeesToPaise } from '../../utils/money';
 import { Button, Card, Modal, Badge, Input } from '../common';
 import { formatDateDMY } from '../../utils/helpers';
 import { useAuth } from "../../context/AuthContext";
@@ -28,11 +29,36 @@ const fmtINR = (n) =>
 const GST_RATE = 18;
 
 const INV_STATUS_META = {
+  sent:      { label: 'Unpaid',    variant: 'warning' },
   paid:      { label: 'Paid',      variant: 'success' },
-  pending:   { label: 'Pending',   variant: 'warning' },
-  failed:    { label: 'Failed',    variant: 'danger'  },
+  draft:     { label: 'Draft',     variant: 'default' },
+  cancelled: { label: 'Cancelled', variant: 'danger'  },
   refunded:  { label: 'Refunded',  variant: 'default' },
 };
+
+/** v1 invoice (paise) -> the shape the detail and print views use (rupees, display only). */
+const toView = (inv) => ({
+  id: inv.id,
+  number: inv.invoiceNumber,
+  patientName: `${inv.patient.fullName} (${inv.patient.uniquePatientId})`,
+  date: inv.createdAt,
+  gstin: inv.gstin || '—',
+  status: inv.status,
+  totalPaise: inv.totalPaise,
+  subtotal: inv.subtotalPaise / 100,
+  gstAmount: inv.gstAmountPaise / 100,
+  total: inv.totalPaise / 100,
+  gstPercent: inv.gstRateBp / 100,
+  lineItems: inv.lineItems.map((li) => ({
+    service: li.service,
+    qty: li.qty,
+    rate: (li.unitPricePaise ?? Math.round(li.amountPaise / (li.qty || 1))) / 100,
+    amount: li.amountPaise / 100,
+  })),
+  payment: inv.paidAt ? { method: inv.paymentMethod, transactionId: inv.paymentReference, paidAt: inv.paidAt } : null,
+});
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const CLAIM_STATUS_META = {
   submitted:    { label: 'Submitted',    cls: 'bg-blue-100 text-blue-800'   },
@@ -52,7 +78,7 @@ function InvoiceDetailModal({ invoice, onClose }) {
   const handlePrint = () => {
     const w = window.open('', '_blank');
     w.document.write(`
-      <html><head><title>Invoice ${invoice.id}</title>
+      <html><head><title>Invoice ${esc(invoice.number)}</title>
       <style>
         body { font-family: Arial, sans-serif; padding: 32px; color: #1a1a1a; }
         h2 { color: #0d9488; } table { width:100%; border-collapse:collapse; margin-top:16px; }
@@ -62,18 +88,18 @@ function InvoiceDetailModal({ invoice, onClose }) {
         .right { text-align:right; }
       </style></head><body>
       <h2>MediVault – Tax Invoice</h2>
-      <p><strong>Invoice #:</strong> ${invoice.id} &nbsp;|&nbsp; <strong>Date:</strong> ${formatDateDMY(invoice.date)}</p>
-      <p><strong>Patient:</strong> ${invoice.patientName} &nbsp;|&nbsp; <strong>GSTIN:</strong> ${invoice.gstin}</p>
+      <p><strong>Invoice #:</strong> ${esc(invoice.number)} &nbsp;|&nbsp; <strong>Date:</strong> ${formatDateDMY(invoice.date)}</p>
+      <p><strong>Patient:</strong> ${esc(invoice.patientName)} &nbsp;|&nbsp; <strong>GSTIN:</strong> ${esc(invoice.gstin)}</p>
       <table>
         <thead><tr><th>Service</th><th>Qty</th><th class="right">Rate (₹)</th><th class="right">Amount (₹)</th></tr></thead>
         <tbody>
-          ${invoice.lineItems.map((li) => `<tr><td>${li.service}</td><td>${li.qty}</td><td class="right">${li.rate.toLocaleString('en-IN')}</td><td class="right">${li.amount.toLocaleString('en-IN')}</td></tr>`).join('')}
+          ${invoice.lineItems.map((li) => `<tr><td>${esc(li.service)}</td><td>${esc(li.qty)}</td><td class="right">${li.rate.toLocaleString('en-IN')}</td><td class="right">${li.amount.toLocaleString('en-IN')}</td></tr>`).join('')}
           <tr class="total-row"><td colspan="3" class="right">Subtotal</td><td class="right">₹${invoice.subtotal.toLocaleString('en-IN')}</td></tr>
           <tr><td colspan="3" class="right">GST (${invoice.gstPercent}%)</td><td class="right">₹${invoice.gstAmount.toLocaleString('en-IN')}</td></tr>
           <tr class="total-row"><td colspan="3" class="right">Total</td><td class="right">₹${invoice.total.toLocaleString('en-IN')}</td></tr>
         </tbody>
       </table>
-      ${invoice.payment ? `<p style="margin-top:20px;"><strong>Payment:</strong> ${invoice.payment.method} · ${invoice.payment.transactionId} · ${new Date(invoice.payment.paidAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>` : ''}
+      ${invoice.payment ? `<p style="margin-top:20px;"><strong>Payment:</strong> ${esc(invoice.payment.method)} · ${esc(invoice.payment.transactionId)} · ${new Date(invoice.payment.paidAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>` : ''}
       </body></html>
     `);
     w.document.close();
@@ -81,7 +107,7 @@ function InvoiceDetailModal({ invoice, onClose }) {
   };
 
   return (
-    <Modal isOpen onClose={onClose} title={`Invoice ${invoice.id}`} size="large">
+    <Modal isOpen onClose={onClose} title={`Invoice ${invoice.number}`} size="large">
       <div className="space-y-5">
         {/* Header info */}
         <div className="grid grid-cols-2 gap-4 text-sm">
@@ -183,67 +209,49 @@ function InvoiceDetailModal({ invoice, onClose }) {
 
 // ── Create Invoice Modal ──────────────────────────────────────────────────────
 
-function CreateInvoiceModal({ hospitalId, gstin, onClose, onCreated }) {
-  const [step, setStep]             = useState(1);
-  const [saving, setSaving]         = useState(false);
-  const [patientSearch, setPatientSearch] = useState('');
-  // Patient + appointment lookup is wired to the API in Phase 5 (B-41); until then the lists are empty.
-  const [patients]                  = useState([]);
-  const [selectedPatient, setSelectedPatient] = useState(null);
-  const [appointments]              = useState([]);
-  const [selectedApt, setSelectedApt] = useState('');
-  const [lineItems, setLineItems]   = useState([]);
+function CreateInvoiceModal({ onClose, onCreated }) {
+  const [saving, setSaving] = useState(false);
+  const [patientId, setPatientId] = useState('');
+  const [gstPercent, setGstPercent] = useState(String(GST_RATE));
+  const [lineItems, setLineItems] = useState([{ service: '', qty: '1', rate: '' }]);
+  // One key per attempt: a retried click cannot create a second invoice.
+  const [requestKey] = useState(idempotencyKey);
 
-  const selectedAptData = appointments.find((a) => a.id === selectedApt);
-
-  useEffect(() => {
-    if (selectedAptData) {
-      setLineItems([
-        { service: 'Consultation Fee', qty: 1, rate: selectedAptData.consultFee, amount: selectedAptData.consultFee },
-      ]);
-    }
-  }, [selectedApt]);
-
-  const addLine = () =>
-    setLineItems((prev) => [...prev, { service: '', qty: 1, rate: 0, amount: 0 }]);
-
-  const updateLine = (i, field, val) => {
-    setLineItems((prev) =>
-      prev.map((li, idx) => {
-        if (idx !== i) return li;
-        const updated = { ...li, [field]: val };
-        if (field === 'qty' || field === 'rate') {
-          updated.amount = Number(updated.qty) * Number(updated.rate);
-        }
-        return updated;
-      })
-    );
-  };
-
+  const addLine = () => setLineItems((prev) => [...prev, { service: '', qty: '1', rate: '' }]);
+  const updateLine = (i, field, val) =>
+    setLineItems((prev) => prev.map((li, idx) => (idx === i ? { ...li, [field]: val } : li)));
   const removeLine = (i) => setLineItems((prev) => prev.filter((_, idx) => idx !== i));
 
-  const subtotal  = lineItems.reduce((s, li) => s + (Number(li.amount) || 0), 0);
-  const gstAmount = Math.round(subtotal * GST_RATE) / 100;
-  const total     = subtotal + gstAmount;
+  // Preview only: the server computes the stored totals (integer paise).
+  const lines = lineItems.map((li) => {
+    const unitPricePaise = rupeesToPaise(li.rate);
+    const qtyNum = Number(li.qty);
+    const amountPaise = unitPricePaise !== null && Number.isInteger(qtyNum) ? unitPricePaise * qtyNum : null;
+    return { ...li, unitPricePaise, qtyNum, amountPaise };
+  });
+  const gstRateBp = rupeesToPaise(gstPercent); // 18 -> 1800 basis points
+  const subtotalPaise = lines.reduce((s, l) => s + (l.amountPaise ?? 0), 0);
+  const gstAmountPaise = gstRateBp === null ? 0 : Math.floor((subtotalPaise * gstRateBp + 5000) / 10000);
 
   const handleSubmit = async () => {
-    if (!selectedPatient) { toast.error('Please select a patient.'); return; }
-    if (!selectedApt)     { toast.error('Please select an appointment.'); return; }
-    if (lineItems.length === 0) { toast.error('Add at least one line item.'); return; }
-
+    if (!patientId.trim()) { toast.error('Enter the patient MediVault ID.'); return; }
+    if (gstRateBp === null || gstRateBp > 2800) { toast.error('GST must be between 0 and 28%.'); return; }
+    if (lines.some((l) => !l.service.trim() || l.amountPaise === null || l.qtyNum < 1)) {
+      toast.error('Every line needs a description, a whole quantity and a price (up to 2 decimals).');
+      return;
+    }
     setSaving(true);
     try {
-      const payload = {
-        patientId:     selectedPatient.id,
-        doctorId:      selectedAptData?.doctorId,
-        appointmentId: selectedApt,
-        hospitalId,
-        gstin,
-        lineItems,
-        gstPercent:    GST_RATE,
-      };
-      await apiClient.post('/invoices', payload);
-      toast.success('Invoice created successfully.');
+      await apiClient.post(
+        '/v1/invoices',
+        {
+          patientId: patientId.trim(),
+          gstRateBp,
+          lineItems: lines.map((l) => ({ service: l.service.trim(), qty: l.qtyNum, unitPricePaise: l.unitPricePaise })),
+        },
+        { headers: { 'Idempotency-Key': requestKey } },
+      );
+      toast.success('Invoice created.');
       onCreated();
       onClose();
     } catch (err) {
@@ -253,146 +261,184 @@ function CreateInvoiceModal({ hospitalId, gstin, onClose, onCreated }) {
     }
   };
 
-  const filteredPatients = patients.filter(
-    (p) =>
-      p.name.toLowerCase().includes(patientSearch.toLowerCase()) ||
-      p.phone.includes(patientSearch)
-  );
-
   return (
     <Modal isOpen onClose={onClose} title="Create Invoice" size="large">
       <div className="space-y-5">
-        {/* Step 1: Select Patient */}
-        <div>
-          <h4 className="text-sm font-semibold text-gray-700 mb-2">1. Select Patient</h4>
-          <div className="relative mb-2">
-            <FiSearch className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="inv-patient" className="block text-sm font-semibold text-gray-700 mb-1">Patient MediVault ID</label>
             <input
+              id="inv-patient"
               type="text"
-              placeholder="Search by name or phone…"
-              value={patientSearch}
-              onChange={(e) => setPatientSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+              value={patientId}
+              onChange={(e) => setPatientId(e.target.value)}
+              placeholder="MV-XXXXXXXXXX"
+              className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
             />
           </div>
-          <div className="border border-gray-200 rounded-xl max-h-36 overflow-y-auto divide-y divide-gray-50">
-            {filteredPatients.length === 0 && (
-              <p role="status" className="px-4 py-3 text-sm text-amber-800 bg-amber-50">
-                Patient search is not connected yet, so invoices cannot be created here.
-              </p>
-            )}
-            {filteredPatients.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setSelectedPatient(p)}
-                className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-teal-50 ${
-                  selectedPatient?.id === p.id ? 'bg-teal-50 font-semibold text-teal-800' : 'text-gray-800'
-                }`}
-              >
-                {p.name} <span className="text-gray-400">{p.phone}</span>
-              </button>
-            ))}
+          <div>
+            <label htmlFor="inv-gst" className="block text-sm font-semibold text-gray-700 mb-1">GST %</label>
+            <input
+              id="inv-gst"
+              type="text"
+              inputMode="decimal"
+              value={gstPercent}
+              onChange={(e) => setGstPercent(e.target.value)}
+              className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+            />
           </div>
         </div>
 
-        {/* Step 2: Select Appointment */}
-        {selectedPatient && (
-          <div>
-            <h4 className="text-sm font-semibold text-gray-700 mb-2">2. Select Appointment</h4>
-            <select
-              value={selectedApt}
-              onChange={(e) => setSelectedApt(e.target.value)}
-              className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
-            >
-              <option value="">Select completed appointment…</option>
-              {appointments.map((a) => (
-                <option key={a.id} value={a.id}>{a.label}</option>
-              ))}
-            </select>
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="text-sm font-semibold text-gray-700">Line items</h4>
+            <button onClick={addLine} className="flex items-center gap-1 text-xs text-teal-700 hover:text-teal-900 font-medium">
+              <FiPlus className="h-3.5 w-3.5" /> Add Item
+            </button>
           </div>
-        )}
-
-        {/* Step 3: Line Items */}
-        {selectedApt && (
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="text-sm font-semibold text-gray-700">3. Line Items</h4>
-              <button
-                onClick={addLine}
-                className="flex items-center gap-1 text-xs text-teal-700 hover:text-teal-900 font-medium"
-              >
-                <FiPlus className="h-3.5 w-3.5" /> Add Item
-              </button>
-            </div>
-            <div className="border border-gray-200 rounded-xl overflow-hidden">
-              <table className="min-w-full">
-                <thead className="bg-teal-50">
-                  <tr>
-                    {['Service / Description', 'Qty', 'Rate (₹)', 'Amount (₹)', ''].map((h) => (
-                      <th key={h} className="px-3 py-2.5 text-left text-xs font-semibold text-teal-700">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {lineItems.map((li, i) => (
-                    <tr key={i}>
-                      <td className="px-3 py-2">
-                        <input
-                          type="text"
-                          value={li.service}
-                          onChange={(e) => updateLine(i, 'service', e.target.value)}
-                          placeholder="e.g. Lab Test – CBC"
-                          className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-teal-500"
-                        />
-                      </td>
-                      <td className="px-3 py-2 w-16">
-                        <input
-                          type="number"
-                          min="1"
-                          value={li.qty}
-                          onChange={(e) => updateLine(i, 'qty', e.target.value)}
-                          className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-teal-500"
-                        />
-                      </td>
-                      <td className="px-3 py-2 w-24">
-                        <input
-                          type="number"
-                          min="0"
-                          value={li.rate}
-                          onChange={(e) => updateLine(i, 'rate', e.target.value)}
-                          className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-teal-500"
-                        />
-                      </td>
-                      <td className="px-3 py-2 w-24 text-sm font-medium text-gray-900">{fmtINR(li.amount)}</td>
-                      <td className="px-3 py-2">
-                        {i > 0 && (
-                          <button onClick={() => removeLine(i)} className="p-1 text-red-400 hover:text-red-600">
-                            <FiX className="h-4 w-4" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
+          <div className="border border-gray-200 rounded-xl overflow-hidden">
+            <table className="min-w-full">
+              <thead className="bg-teal-50">
+                <tr>
+                  {['Service / Description', 'Qty', 'Rate (₹)', 'Amount', ''].map((h) => (
+                    <th key={h} className="px-3 py-2.5 text-left text-xs font-semibold text-teal-700">{h}</th>
                   ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Totals */}
-            <div className="mt-3 bg-gray-50 rounded-xl p-3 space-y-1.5 text-sm">
-              <div className="flex justify-between text-gray-600"><span>Subtotal</span><span>{fmtINR(subtotal)}</span></div>
-              <div className="flex justify-between text-gray-600"><span>GST ({GST_RATE}%)</span><span>{fmtINR(gstAmount)}</span></div>
-              <div className="flex justify-between font-bold text-gray-900 border-t border-gray-200 pt-2">
-                <span>Total</span><span className="text-teal-700">{fmtINR(total)}</span>
-              </div>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {lines.map((li, i) => (
+                  <tr key={i}>
+                    <td className="px-3 py-2">
+                      <input
+                        type="text"
+                        value={li.service}
+                        onChange={(e) => updateLine(i, 'service', e.target.value)}
+                        placeholder="e.g. Consultation"
+                        maxLength={200}
+                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                      />
+                    </td>
+                    <td className="px-3 py-2 w-16">
+                      <input
+                        type="number"
+                        min="1"
+                        value={li.qty}
+                        onChange={(e) => updateLine(i, 'qty', e.target.value)}
+                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                      />
+                    </td>
+                    <td className="px-3 py-2 w-28">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={li.rate}
+                        onChange={(e) => updateLine(i, 'rate', e.target.value)}
+                        placeholder="0.00"
+                        className="w-full text-sm border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                      />
+                    </td>
+                    <td className="px-3 py-2 w-28 text-sm font-medium text-gray-900">
+                      {li.amountPaise === null ? '—' : formatPaise(li.amountPaise)}
+                    </td>
+                    <td className="px-3 py-2">
+                      {lines.length > 1 && (
+                        <button onClick={() => removeLine(i)} className="p-1 text-red-400 hover:text-red-600" title="Remove line">
+                          <FiX className="h-4 w-4" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3 bg-gray-50 rounded-xl p-3 space-y-1.5 text-sm">
+            <div className="flex justify-between text-gray-600"><span>Subtotal</span><span>{formatPaise(subtotalPaise)}</span></div>
+            <div className="flex justify-between text-gray-600"><span>GST ({gstPercent || 0}%)</span><span>{formatPaise(gstAmountPaise)}</span></div>
+            <div className="flex justify-between font-bold text-gray-900 border-t border-gray-200 pt-2">
+              <span>Total</span><span className="text-teal-700">{formatPaise(subtotalPaise + gstAmountPaise)}</span>
             </div>
           </div>
-        )}
+        </div>
 
         <div className="flex justify-end gap-3">
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSubmit} loading={saving} disabled={!selectedPatient || !selectedApt}>
+          <Button onClick={handleSubmit} loading={saving} disabled={saving}>
             <FiFileText className="mr-1.5 h-4 w-4" /> Create Invoice
           </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+const PAYMENT_METHODS = [
+  { value: 'cash', label: 'Cash', hint: 'Receipt-book number' },
+  { value: 'upi', label: 'UPI', hint: '12-digit UTR from the payer app' },
+  { value: 'card', label: 'Card', hint: 'Terminal approval code / RRN' },
+  { value: 'netbanking', label: 'Net banking', hint: 'Bank transaction reference' },
+  { value: 'insurance', label: 'Insurance', hint: 'Claim settlement reference' },
+];
+
+function RecordPaymentModal({ invoice, onClose, onRecorded }) {
+  const [method, setMethod] = useState('cash');
+  const [reference, setReference] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [requestKey] = useState(idempotencyKey);
+  const hint = PAYMENT_METHODS.find((m) => m.value === method)?.hint;
+
+  const submit = async () => {
+    if (!reference.trim()) { toast.error('A reference is required so the payment can be reconciled.'); return; }
+    setSaving(true);
+    try {
+      await apiClient.post(
+        `/v1/invoices/${invoice.id}/payments`,
+        { method, reference: reference.trim() },
+        { headers: { 'Idempotency-Key': requestKey } },
+      );
+      toast.success('Payment recorded.');
+      onRecorded();
+      onClose();
+    } catch (err) {
+      toast.error(errorMessage(err) || 'The payment was not recorded.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal isOpen onClose={onClose} title={`Record payment · ${invoice.number}`}>
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">
+          Amount: <strong className="text-gray-900">{formatPaise(invoice.totalPaise)}</strong> (the full invoice total)
+        </p>
+        <div>
+          <label htmlFor="pay-method" className="block text-sm font-semibold text-gray-700 mb-1">Method</label>
+          <select
+            id="pay-method"
+            value={method}
+            onChange={(e) => setMethod(e.target.value)}
+            className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+          >
+            {PAYMENT_METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="pay-ref" className="block text-sm font-semibold text-gray-700 mb-1">Reference</label>
+          <input
+            id="pay-ref"
+            type="text"
+            value={reference}
+            onChange={(e) => setReference(e.target.value)}
+            placeholder={hint}
+            maxLength={64}
+            className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+          />
+          <p className="text-xs text-gray-500 mt-1">{hint}</p>
+        </div>
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button onClick={submit} loading={saving} disabled={saving}>Record payment</Button>
         </div>
       </div>
     </Modal>
@@ -567,18 +613,20 @@ function InvoiceListTab({ hospitalId, gstin }) {
   const [search, setSearch]             = useState('');
   const [viewInvoice, setViewInvoice]   = useState(null);
   const [showCreate, setShowCreate]     = useState(false);
+  const [payInvoice, setPayInvoice]     = useState(null);
+  const { user } = useAuth();
+  const canCollect = ['billing_staff', 'hospital_admin'].includes(user?.role);
 
   useEffect(() => { fetchInvoices(); }, [statusFilter, dateFrom, dateTo]);
 
   const fetchInvoices = async () => {
     setLoading(true);
     try {
-      const params = { hospitalId };
-      if (statusFilter !== 'all') params.status = statusFilter;
-      if (dateFrom) params.from = dateFrom;
-      if (dateTo)   params.to   = dateTo;
-      const { data } = await apiClient.get('/invoices', { params });
-      setInvoices(data.data ?? data);
+      const params = statusFilter !== 'all' ? { status: statusFilter } : {};
+      const all = (await fetchAllPages('/v1/invoices', params)).map(toView);
+      // Date filtering is on the invoice date (IST calendar day).
+      const day = (iso) => new Date(new Date(iso).getTime() + 5.5 * 3600000).toISOString().slice(0, 10);
+      setInvoices(all.filter((i) => (!dateFrom || day(i.date) >= dateFrom) && (!dateTo || day(i.date) <= dateTo)));
     } catch (err) {
       setInvoices([]);
       toast.error(errorMessage(err) || 'Could not load invoices.');
@@ -589,7 +637,7 @@ function InvoiceListTab({ hospitalId, gstin }) {
 
   const filtered = invoices.filter((inv) =>
     inv.patientName.toLowerCase().includes(search.toLowerCase()) ||
-    inv.id.toLowerCase().includes(search.toLowerCase())
+    inv.number.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -655,7 +703,7 @@ function InvoiceListTab({ hospitalId, gstin }) {
                 <tr><td colSpan={8} className="px-5 py-12 text-center text-gray-400">No invoices found.</td></tr>
               ) : filtered.map((inv) => (
                 <tr key={inv.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-5 py-3.5 text-sm font-mono text-gray-700">{inv.id}</td>
+                  <td className="px-5 py-3.5 text-sm font-mono text-gray-700">{inv.number}</td>
                   <td className="px-5 py-3.5 text-sm font-medium text-gray-900">{inv.patientName}</td>
                   <td className="px-5 py-3.5 text-sm text-gray-600">{formatDateDMY(inv.date)}</td>
                   <td className="px-5 py-3.5 text-sm text-gray-900">{fmtINR(inv.subtotal)}</td>
@@ -674,6 +722,14 @@ function InvoiceListTab({ hospitalId, gstin }) {
                     >
                       <FiEye className="h-4 w-4" />
                     </button>
+                    {canCollect && inv.status === 'sent' && (
+                      <button
+                        onClick={() => setPayInvoice(inv)}
+                        className="ml-1 px-2 py-1 text-xs font-medium text-emerald-700 border border-emerald-300 hover:bg-emerald-50 rounded-lg"
+                      >
+                        Record payment
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -688,14 +744,8 @@ function InvoiceListTab({ hospitalId, gstin }) {
       )}
 
       {/* Create Invoice Modal */}
-      {showCreate && (
-        <CreateInvoiceModal
-          hospitalId={hospitalId}
-          gstin={gstin}
-          onClose={() => setShowCreate(false)}
-          onCreated={fetchInvoices}
-        />
-      )}
+      {showCreate && <CreateInvoiceModal onClose={() => setShowCreate(false)} onCreated={fetchInvoices} />}
+      {payInvoice && <RecordPaymentModal invoice={payInvoice} onClose={() => setPayInvoice(null)} onRecorded={fetchInvoices} />}
     </div>
   );
 }

@@ -179,12 +179,20 @@ export const ENV: Record<string, EnvVar> = {
   MSG91_API_KEY: { group: 'sms', secret: true, description: 'MSG91 key (SMS provider 2)', schema: optional },
   MSG91_TEMPLATE_ID: { group: 'sms', description: 'MSG91 flow template', schema: optional },
 
-  RAZORPAY_KEY_ID: {
+  PAYMENTS_MODE: {
     group: 'payments',
-    description: 'Razorpay key id (unset = mock mode, non-production only)',
+    description: 'razorpay | mock | off. mock (test payments, labelled in the UI) is refused when NODE_ENV=production',
+    example: 'mock',
+    schema: z.enum(['razorpay', 'mock', 'off']).default('off'),
+  },
+  RAZORPAY_KEY_ID: { group: 'payments', description: 'Razorpay key id (PAYMENTS_MODE=razorpay)', schema: optional },
+  RAZORPAY_KEY_SECRET: { group: 'payments', secret: true, description: 'Razorpay key secret', schema: optional },
+  RAZORPAY_WEBHOOK_SECRET: {
+    group: 'payments',
+    secret: true,
+    description: 'Secret that signs Razorpay webhooks (X-Razorpay-Signature)',
     schema: optional,
   },
-  RAZORPAY_KEY_SECRET: { group: 'payments', secret: true, description: 'Razorpay key secret', schema: optional },
 
   ABDM_CLIENT_ID: { group: 'abdm', description: 'ABDM sandbox client id', schema: optional },
   ABDM_CLIENT_SECRET: { group: 'abdm', secret: true, description: 'ABDM sandbox client secret', schema: optional },

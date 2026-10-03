@@ -601,6 +601,154 @@ describe('outbox drain (worker)', () => {
   });
 });
 
+describe('billing and payments (5.7, B-04, F-BE-1)', () => {
+  const key = () => ({ 'Idempotency-Key': randomUUID() });
+  const newInvoice = async (lines = [{ service: 'Consultation', qty: 1, unitPricePaise: 50000 }]) => {
+    const patient = await db.su.patient.findUniqueOrThrow({ where: { id: A.ids.patient } });
+    const res = await as(A.users.billing_staff, 'post', '/api/v1/invoices')
+      .set(key())
+      .send({ patientId: patient.uniquePatientId, lineItems: lines, gstRateBp: 1800 });
+    expect(res.status).toBe(201);
+    return res.body.data as { id: string; totalPaise: number; status: string; invoiceNumber: string };
+  };
+
+  test('totals are computed on the server in paise; a receptionist cannot settle money', async () => {
+    const inv = await newInvoice([
+      { service: 'Consultation', qty: 1, unitPricePaise: 50000 },
+      { service: 'Dressing', qty: 3, unitPricePaise: 3333 },
+    ]);
+    // 50000 + 9999 = 59999; GST 18 % = 10799.82 → 10800 (half-up); total 70799.
+    expect(inv).toMatchObject({ status: 'sent', totalPaise: 70799 });
+    const r = await as(A.users.receptionist, 'post', `/api/v1/invoices/${inv.id}/payments`)
+      .set(key())
+      .send({ method: 'cash', reference: 'RB-1001' });
+    expect(r.status).toBe(403);
+    const other = await as(B.users.billing_staff, 'post', `/api/v1/invoices/${inv.id}/payments`)
+      .set(key())
+      .send({ method: 'cash', reference: 'RB-1001' });
+    expect(other.status).toBe(404);
+  });
+
+  test('offline payment needs a reconcilable reference; concurrent settlements → exactly one', async () => {
+    const inv = await newInvoice();
+    const bad = await as(A.users.billing_staff, 'post', `/api/v1/invoices/${inv.id}/payments`)
+      .set(key())
+      .send({ method: 'upi', reference: 'abc' });
+    expect(bad.status).toBe(400);
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        as(A.users.billing_staff, 'post', `/api/v1/invoices/${inv.id}/payments`)
+          .set(key())
+          .send({ method: 'upi', reference: `40123456789${i}` }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 200 || r.status === 201)).toHaveLength(1);
+    for (const r of results.filter((x) => x.status >= 400)) expect(r.body.error.code).toBe('ALREADY_PAID');
+    const captured = await db.su.invoicePayment.findMany({ where: { invoiceId: inv.id, status: 'captured' } });
+    expect(captured).toHaveLength(1);
+    expect(captured[0]?.amountPaise).toBe(inv.totalPaise);
+  });
+
+  test('online (mock) payment: signature always checked, replay is idempotent, refused in production', async () => {
+    const inv = await newInvoice();
+    const patient = A.users.patient;
+    process.env.PAYMENTS_MODE = 'off';
+    expect((await as(patient, 'post', '/api/v1/payments/orders').send({ invoiceId: inv.id })).status).toBe(503);
+    process.env.PAYMENTS_MODE = 'mock';
+    // Another patient cannot start paying it.
+    expect((await as(B.users.patient, 'post', '/api/v1/payments/orders').send({ invoiceId: inv.id })).status).toBe(404);
+    const order = await as(patient, 'post', '/api/v1/payments/orders').send({ invoiceId: inv.id });
+    expect(order.status).toBe(201);
+    expect(order.body.data).toMatchObject({ mode: 'mock', amountPaise: inv.totalPaise, keyId: null });
+    const { orderId, test: t } = order.body.data;
+
+    const forged = await as(patient, 'post', '/api/v1/payments/verify').send({
+      invoiceId: inv.id,
+      orderId,
+      paymentId: t.paymentId,
+      signature: 'f'.repeat(64),
+    });
+    expect(forged.body.error.code).toBe('INVALID_SIGNATURE');
+    const swapped = await as(patient, 'post', '/api/v1/payments/verify').send({
+      invoiceId: inv.id,
+      orderId,
+      paymentId: 'pay_test_other00',
+      signature: t.signature,
+    });
+    expect(swapped.status).toBe(400);
+
+    const ok = await as(patient, 'post', '/api/v1/payments/verify').send({
+      invoiceId: inv.id,
+      orderId,
+      paymentId: t.paymentId,
+      signature: t.signature,
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data).toMatchObject({ test: true, invoice: { status: 'paid', paymentMethod: 'test' } });
+    const replay = await as(patient, 'post', '/api/v1/payments/verify').send({
+      invoiceId: inv.id,
+      orderId,
+      paymentId: t.paymentId,
+      signature: t.signature,
+    });
+    expect(replay.status).toBe(200);
+    expect(await db.su.invoicePayment.count({ where: { invoiceId: inv.id, status: 'captured' } })).toBe(1);
+
+    const prod = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    const inv2 = await newInvoice();
+    expect((await as(patient, 'post', '/api/v1/payments/orders').send({ invoiceId: inv2.id })).status).toBe(503);
+    process.env.NODE_ENV = prod;
+  });
+
+  test('webhook: signed, applied once, amount-checked', async () => {
+    const { createHmac } = await import('node:crypto');
+    Object.assign(process.env, {
+      PAYMENTS_MODE: 'razorpay',
+      RAZORPAY_KEY_ID: 'rzp_test_synthetic',
+      RAZORPAY_KEY_SECRET: randomUUID(),
+      RAZORPAY_WEBHOOK_SECRET: randomUUID(),
+    });
+    const inv = await newInvoice();
+    const orderId = `order_${randomUUID().slice(0, 12)}`;
+    await db.su.invoicePayment.create({
+      data: {
+        invoiceId: inv.id,
+        hospitalId: A.hospitalId,
+        amountPaise: inv.totalPaise,
+        method: 'razorpay',
+        status: 'created',
+        gatewayOrderId: orderId,
+        recordedBy: A.users.patient.userId,
+      },
+    });
+    const hook = (eventId: string, amount: number, secret = process.env.RAZORPAY_WEBHOOK_SECRET as string) => {
+      const body = JSON.stringify({
+        event: 'payment.captured',
+        payload: { payment: { entity: { id: `pay_${eventId}`, order_id: orderId, amount } } },
+      });
+      return request(app as never)
+        .post('/api/v1/payments/webhook/razorpay')
+        .set('Content-Type', 'application/json')
+        .set('X-Razorpay-Event-Id', eventId)
+        .set('X-Razorpay-Signature', createHmac('sha256', secret).update(body).digest('hex'))
+        .send(body);
+    };
+    expect((await hook('evt_forged', inv.totalPaise, 'wrong-secret')).status).toBe(401);
+    expect((await hook('evt_short', inv.totalPaise - 1)).body.data.outcome).toBe('amount_mismatch');
+    const first = await hook('evt_ok', inv.totalPaise);
+    expect(first.body.data.outcome).toBe('captured');
+    expect((await hook('evt_ok', inv.totalPaise)).body.data.outcome).toBe('duplicate');
+    expect((await hook('evt_again', inv.totalPaise)).body.data.outcome).toBe('already_paid');
+    const row = await db.su.invoice.findUniqueOrThrow({ where: { id: inv.id } });
+    expect(row.status).toBe('paid');
+    expect(
+      await db.su.paymentWebhookEvent.count({ where: { eventId: { in: ['evt_ok', 'evt_short', 'evt_again'] } } }),
+    ).toBe(3);
+    process.env.PAYMENTS_MODE = 'off';
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

@@ -3,7 +3,6 @@ import { useRouter } from "next/router";
 import {
   FiDollarSign,
   FiTrendingUp,
-  FiAlertCircle,
   FiDownload,
   FiRefreshCw,
   FiArrowLeft,
@@ -15,8 +14,6 @@ import {
 import {
   MdLocalHospital,
   MdAttachMoney,
-  MdPayment,
-  MdErrorOutline,
 } from "react-icons/md";
 import { FaUserMd, FaHospital, FaStethoscope } from "react-icons/fa";
 import { Card, Button, Badge } from "../common";
@@ -41,14 +38,6 @@ const fmtDate = (iso) => {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const yyyy = d.getFullYear();
   return `${dd}/${mm}/${yyyy}`;
-};
-
-// Parse DD/MM/YYYY → ISO yyyy-mm-dd for <input type="date">
-const ddmmyyyyToIso = (str) => {
-  if (!str) return "";
-  const [dd, mm, yyyy] = str.split("/");
-  if (!dd || !mm || !yyyy) return "";
-  return `${yyyy}-${mm}-${dd}`;
 };
 
 // ISO yyyy-mm-dd → DD/MM/YYYY display
@@ -162,7 +151,7 @@ const QuickPill = ({ label, active, onClick }) => (
 
 // ─── CSV export helper ────────────────────────────────────────────────────────
 
-function buildCSV(stats, hospitals, doctors, failedInvoices, dateRange) {
+function buildCSV(stats, hospitals, doctors, dateRange) {
   const rows = [];
 
   rows.push(["MediVault Revenue Export"]);
@@ -207,18 +196,6 @@ function buildCSV(stats, hospitals, doctors, failedInvoices, dateRange) {
   });
   rows.push([]);
 
-  // Failed
-  rows.push(["Failed Payments"]);
-  rows.push(["Invoice #", "Patient Name", "Amount (INR)", "Date", "Reason"]);
-  failedInvoices.forEach((inv) => {
-    rows.push([
-      inv.invoiceNumber ?? inv.id ?? inv._id ?? "—",
-      inv.patientName ?? inv.patient?.name ?? "—",
-      inv.amount ?? inv.totalAmount ?? 0,
-      fmtDate(inv.createdAt ?? inv.date),
-      inv.failureReason ?? inv.reason ?? "Unknown",
-    ]);
-  });
 
   return rows
     .map((r) =>
@@ -239,8 +216,6 @@ export default function AdminRevenue() {
   const [stats, setStats] = useState(null);
   const [hospitals, setHospitals] = useState([]);
   const [doctors, setDoctors] = useState([]);
-  const [failedInvoices, setFailedInvoices] = useState([]);
-  const [retrying, setRetrying] = useState({});
 
   // Filter state
   const [quickFilter, setQuickFilter] = useState(""); // "week" | "month" | "quarter"
@@ -272,16 +247,6 @@ export default function AdminRevenue() {
       if (statsRes.status === "fulfilled") {
         const d = statsRes.value.data?.data ?? statsRes.value.data ?? {};
         setStats(d);
-
-        // Extract failed invoices from stats if present
-        const failed =
-          d.failedInvoices ??
-          d.failed_invoices ??
-          d.revenue?.failedInvoices ??
-          [];
-        if (Array.isArray(failed) && failed.length > 0) {
-          setFailedInvoices(failed);
-        }
       }
 
       // Hospitals
@@ -298,22 +263,10 @@ export default function AdminRevenue() {
         setDoctors(Array.isArray(list) ? list : []);
       }
 
-      // Also try dedicated revenue endpoint for failed invoices
-      try {
-        const revRes = await apiClient.get(`/invoices/admin/revenue${qs}`);
-        const revData = revRes.data?.data ?? revRes.data ?? {};
-        const failed =
-          revData.failedInvoices ??
-          revData.failed ??
-          revData.failedPayments ??
-          [];
-        if (Array.isArray(failed)) setFailedInvoices(failed);
-
-        // Merge revenue figures into stats
-        setStats((prev) => ({ ...prev, _revenue: revData }));
-      } catch {
-        // endpoint may not exist — silent fail
-      }
+      // Revenue aggregates (paise) from the platform report; platform admins never see invoice rows.
+      const revRes = await apiClient.get(`/v1/platform/revenue${qs}`);
+      const r = revRes.data.data;
+      setStats((prev) => ({ ...prev, _revenue: { today: r.todayPaise / 100, thisWeek: r.last7DaysPaise / 100, thisMonth: r.monthPaise / 100 } }));
     } catch (err) {
       console.error("Revenue fetch error:", err);
       toast.error("Failed to load revenue data");
@@ -364,30 +317,10 @@ export default function AdminRevenue() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateFrom, dateTo]);
 
-  // ── Retry payment ──────────────────────────────────────────────────────────
-
-  const handleRetry = async (invoiceId) => {
-    setRetrying((prev) => ({ ...prev, [invoiceId]: true }));
-    try {
-      await apiClient.post(`/invoices/${invoiceId}/retry-payment`);
-      toast.success("Payment retry initiated");
-      // Remove from failed list on success
-      setFailedInvoices((prev) =>
-        prev.filter((inv) => (inv.id ?? inv._id) !== invoiceId)
-      );
-    } catch (err) {
-      const msg =
-        err?.response?.data?.message ?? err?.message ?? "Retry failed";
-      toast.error(msg);
-    } finally {
-      setRetrying((prev) => ({ ...prev, [invoiceId]: false }));
-    }
-  };
-
   // ── Export CSV ─────────────────────────────────────────────────────────────
 
   const handleExportCSV = () => {
-    const csv = buildCSV(stats, hospitals, doctors, failedInvoices, {
+    const csv = buildCSV(stats, hospitals, doctors, {
       from: dateFrom ? isoToDdmmyyyy(dateFrom) : "",
       to: dateTo ? isoToDdmmyyyy(dateTo) : "",
     });
@@ -431,7 +364,6 @@ export default function AdminRevenue() {
     stats?._revenue?.revenueMonth ??
     0;
 
-  const failedCount = failedInvoices.length;
 
   // ── Loading state ──────────────────────────────────────────────────────────
 
@@ -623,21 +555,6 @@ export default function AdminRevenue() {
             color="cyan"
             sub="Calendar month to date"
           />
-          <SummaryCard
-            title="Failed Payments"
-            value={failedCount}
-            icon={FiAlertCircle}
-            color={failedCount > 0 ? "red" : "gray"}
-            sub={failedCount > 0 ? "Jump to failed payments ↓" : "All payments clear"}
-            onClick={
-              failedCount > 0
-                ? () =>
-                    document
-                      .getElementById("failed-payments-section")
-                      ?.scrollIntoView({ behavior: "smooth" })
-                : null
-            }
-          />
         </div>
       </div>
 
@@ -735,89 +652,13 @@ export default function AdminRevenue() {
         </Card>
       </div>
 
-      {/* ── Failed Payments ── */}
-      <div id="failed-payments-section">
-        <SectionHeading
-          icon={MdErrorOutline}
-          title="Failed Payments"
-          color="red"
-          badge={failedCount > 0 ? failedCount : undefined}
-        />
-
-        <Card
-          className="border-2 border-red-100 bg-gradient-to-br from-red-50 to-rose-50"
-          padding="none"
-        >
-          <div className="p-6">
-            {failedCount === 0 ? (
-              <EmptyState message="No failed payments — all transactions are clear." />
-            ) : (
-              <div className="space-y-3">
-                {failedInvoices.map((inv) => {
-                  const id = inv.id ?? inv._id;
-                  return (
-                    <div
-                      key={id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-white rounded-xl border-2 border-red-200 hover:shadow-md transition-all duration-200"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <MdPayment className="h-4 w-4 text-red-500 flex-shrink-0" />
-                          <p className="font-bold text-gray-900 text-sm">
-                            Invoice&nbsp;
-                            <span className="font-mono">
-                              #{inv.invoiceNumber ?? id ?? "—"}
-                            </span>
-                          </p>
-                          <Badge variant="danger" size="small">
-                            Failed
-                          </Badge>
-                        </div>
-                        <p className="text-sm text-gray-700">
-                          <span className="font-medium">Patient:</span>{" "}
-                          {inv.patientName ?? inv.patient?.name ?? "—"}
-                          &nbsp;&nbsp;
-                          <span className="font-medium">Amount:</span>{" "}
-                          <span className="font-bold text-red-600">
-                            {fmtINR(inv.amount ?? inv.totalAmount)}
-                          </span>
-                        </p>
-                        <p className="text-xs text-gray-500 mt-1">
-                          <span className="font-medium">Date:</span>{" "}
-                          {fmtDate(inv.createdAt ?? inv.date)}
-                          &nbsp;&nbsp;
-                          <span className="font-medium">Reason:</span>{" "}
-                          {inv.failureReason ?? inv.reason ?? "Unknown"}
-                        </p>
-                      </div>
-
-                      <Button
-                        onClick={() => handleRetry(id)}
-                        disabled={retrying[id]}
-                        loading={retrying[id]}
-                        variant="danger"
-                        size="small"
-                        className="flex-shrink-0"
-                      >
-                        {!retrying[id] && <FiRefreshCw className="h-3.5 w-3.5 mr-1.5" />}
-                        Retry Payment
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </Card>
-      </div>
-
       {/* ── Export Actions ── (bottom, always visible) */}
       <Card className="border-2 border-teal-100 print:hidden" padding="none">
         <div className="p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div>
             <p className="font-bold text-gray-800">Export Revenue Report</p>
             <p className="text-sm text-gray-500">
-              All amounts in ₹ (INR) &nbsp;·&nbsp; Includes hospitals, doctors &amp; failed payments
+              All amounts in ₹ (INR) &nbsp;·&nbsp; Includes hospitals and doctors
             </p>
           </div>
           <div className="flex items-center gap-3">
