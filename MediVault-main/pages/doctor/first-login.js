@@ -43,9 +43,8 @@ export default function DoctorFirstLogin() {
     setHospitalName(user?.hospitals?.find((h) => h.id === user?.hospitalId)?.name || '');
 
     // If firstLoginCompleted is already true, redirect away
-    apiClient.get('/doctor/profile').then(res => {
-      const meta = res.data?.data?.metadata || {};
-      if (meta.firstLoginCompleted) router.replace('/doctor/dashboard');
+    apiClient.get('/v1/doctors/me').then(res => {
+      if (res.data.data.firstLoginCompleted) router.replace('/doctor/dashboard');
     }).catch((err) => {
       // The form still works without this check; tell the user only about real failures.
       if (err?.response?.status && err.response.status !== 401) toast.error(errorMessage(err) || 'Could not load your profile');
@@ -64,7 +63,8 @@ export default function DoctorFirstLogin() {
     setProfileSaving(true);
     try {
       if (bio || languages.length > 0) {
-        await apiClient.put('/doctor/profile', { bio, languagesSpoken: languages });
+        const { data: me } = await apiClient.get('/v1/doctors/me');
+        await apiClient.put('/v1/doctors/me', { bio: bio.trim() || null, languagesSpoken: languages, version: me.data.version });
       }
       setStep(3);
     } catch (err) {
@@ -98,7 +98,7 @@ export default function DoctorFirstLogin() {
 
   const finishFirstLogin = async () => {
     try {
-      await apiClient.post('/doctor/complete-first-login');
+      await apiClient.post('/v1/doctors/me/first-login-complete');
     } catch (err) {
       toast.error(errorMessage(err) || 'Could not finish setup. Please try again.');
       return;

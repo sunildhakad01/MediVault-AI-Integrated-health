@@ -240,9 +240,12 @@ export default function DoctorConsultation({ appointmentId }) {
     try {
       // 1) Save the note, 2) mark the appointment completed — success only after both.
       await saveNote();
-      await apiClient.put(`/doctor/appointments/${appointmentId}/status`, {
-        status: "completed",
-      });
+      if (preConsult?.appointment?.status !== "completed") {
+        await apiClient.post(`/v1/appointments/${appointmentId}/status`, {
+          from: preConsult?.appointment?.status,
+          to: "completed",
+        });
+      }
 
       toast.success("Consultation completed successfully!");
       setTimeout(() => router.push("/doctor/appointments"), 1200);

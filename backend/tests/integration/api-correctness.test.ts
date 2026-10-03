@@ -1074,6 +1074,144 @@ describe('pharmacy stock ledger (5.7, B-32) and claims (5.12)', () => {
   });
 });
 
+describe('appointments, doctors, patients (B-30, 5.8, 5.13)', () => {
+  const key = () => ({ 'Idempotency-Key': randomUUID() });
+  /** A weekday date ≥ 3 days ahead (Mon = 1). */
+  const ahead = (dow: number) => {
+    const d = new Date(Date.now() + 3 * 86_400_000);
+    while (d.getUTCDay() !== dow) d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  };
+
+  test('booking only on a free grid slot; 8 concurrent bookings of one slot → exactly one', async () => {
+    // Schedule: Wednesday 10:00–12:00, 30-minute slots.
+    await as(A.users.doctor, 'put', `/api/v1/availability/${A.ids.doctor}`).send({
+      schedule: [{ dayOfWeek: 3, startTime: '10:00', endTime: '12:00', slotDurationMinutes: 30 }],
+    });
+    const wed = ahead(3);
+    const book = (who: Session, body: object) =>
+      as(who, 'post', '/api/v1/appointments')
+        .set(key())
+        .send({ doctorId: A.ids.doctor, date: wed, reason: 'Follow-up visit', ...body });
+
+    expect((await book(A.users.patient, { slotStart: '10:15' })).body.error.code).toBe('NOT_AVAILABLE');
+    expect((await book(A.users.patient, { slotStart: '12:00' })).body.error.code).toBe('NOT_AVAILABLE');
+    expect((await book(A.users.patient, { slotStart: '10:00', date: ahead(4) })).body.error.code).toBe('NOT_AVAILABLE');
+
+    // Eight different patients race for 11:00.
+    const racers = await Promise.all(
+      Array.from({ length: 8 }, async (_, i) => {
+        const u = await db.su.user.create({
+          data: {
+            userId: `MV-RACE-${randomUUID().slice(0, 6)}`,
+            role: 'patient',
+            email: `race${i}.${randomUUID().slice(0, 4)}@test.invalid`,
+            pinHash: 'x'.repeat(60),
+          },
+        });
+        await db.su.patient.create({
+          data: { userId: u.userId, fullName: `Racer ${i}`, phone: `+919100000${String(i).padStart(3, '0')}` },
+        });
+        return (await import('./helpers/world.ts')).sessionFor(db.su, u.userId, 'patient', null);
+      }),
+    );
+    const results = await Promise.all(racers.map((s) => book(s, { slotStart: '11:00' })));
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    for (const r of results.filter((x) => x.status !== 201)) expect(r.body.error.code).toBe('SLOT_TAKEN');
+
+    // The booked slot disappears from the free list; the winner's clinician holds the default consent.
+    const free = await request(app as never).get(`/api/v1/availability/${A.ids.doctor}/slots?date=${wed}`);
+    expect(free.body.data.slots.map((x: { slotStart: string }) => x.slotStart)).not.toContain('11:00');
+    const winner = results.find((r) => r.status === 201)?.body.data;
+    expect(winner).toMatchObject({ date: wed, slotStart: '11:00', slotEnd: '11:30', status: 'scheduled' });
+    expect(winner.consentGrantId).toBeTruthy();
+
+    // Status: compare-and-set; patients can only cancel; cancel twice → 409.
+    const id = winner.id as string;
+    expect(
+      (
+        await as(A.users.doctor, 'post', `/api/v1/appointments/${id}/status`).send({
+          from: 'scheduled',
+          to: 'confirmed',
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await as(A.users.doctor, 'post', `/api/v1/appointments/${id}/status`).send({
+          from: 'scheduled',
+          to: 'completed',
+        })
+      ).body.error.code,
+    ).toBe('STATUS_CHANGED');
+    const owner = racers[results.findIndex((r) => r.status === 201)] as Session;
+    expect(
+      (await as(owner, 'post', `/api/v1/appointments/${id}/status`).send({ from: 'confirmed', to: 'completed' }))
+        .status,
+    ).toBe(400);
+    expect((await as(owner, 'post', `/api/v1/appointments/${id}/cancel`).send({})).status).toBe(200);
+    expect((await as(owner, 'post', `/api/v1/appointments/${id}/cancel`).send({})).body.error.code).toBe(
+      'NOT_CANCELLABLE',
+    );
+    // After cancelling, the slot is free again.
+    expect((await book(A.users.patient, { slotStart: '11:00' })).status).toBe(201);
+  }, 120_000);
+
+  test('public directory shows approved doctors only, without contact details; patient list is consent-filtered', async () => {
+    const dir = await request(app as never).get('/api/v1/doctors?limit=100');
+    expect(dir.status).toBe(200);
+    expect(JSON.stringify(dir.body)).not.toMatch(/"phone"|"email"|digitalSignature/);
+    const mine = await as(A.users.doctor, 'get', `/api/v1/doctors/${A.ids.doctor}/patients?limit=100`);
+    expect(mine.status).toBe(200);
+    const ids = mine.body.data.map((p: { id: string }) => p.id);
+    for (const pid of ids) {
+      const ok = await db.su.$queryRaw<Array<{ id: string | null }>>`
+        SELECT mv_consent_lookup(${pid}, ${A.users.doctor.userId}, ${A.hospitalId}, 'DEMOGRAPHICS'::"ConsentCategory",
+                                 ARRAY['TREATMENT','CARE_COORDINATION']::"ConsentPurpose"[]) AS id`;
+      expect(ok[0]?.id).toBeTruthy();
+    }
+    // Another doctor's list is not mine.
+    expect((await as(A.users.doctor, 'get', `/api/v1/doctors/${A.ids.otherDoctor}/patients`)).status).toBe(404);
+  });
+
+  test('duplicate detection returns candidates (phone + DOB, or similar name) with minimal fields', async () => {
+    await db.su.patient.create({
+      data: { fullName: 'Ramesh Kumar Sharma', phone: '+919811122233', dob: new Date('1980-05-04') },
+    });
+    const exact = await as(
+      A.users.receptionist,
+      'get',
+      '/api/v1/patients/duplicates?fullName=R%20K%20Sharma&phone=%2B919811122233&dob=1980-05-04',
+    );
+    expect(exact.status).toBe(200);
+    expect(exact.body.data[0]).toMatchObject({
+      fullName: 'Ramesh Kumar Sharma',
+      matchedOn: 'phone_and_dob',
+      phoneLast4: '2233',
+      birthYear: 1980,
+    });
+    const similar = await as(
+      A.users.receptionist,
+      'get',
+      '/api/v1/patients/duplicates?fullName=Ramesh%20Kumar%20Sharmaa',
+    );
+    expect(similar.body.data.map((c: { matchedOn: string }) => c.matchedOn)).toContain('name');
+    expect(JSON.stringify(similar.body)).not.toContain('+919811122233');
+  });
+
+  test('notifications are the signed-in user’s own', async () => {
+    const n = await db.su.notification.create({
+      data: { userId: A.users.patient.userId, userType: 'patient', type: 'info', title: 'Hello', message: 'Synthetic' },
+    });
+    const mine = await as(A.users.patient, 'get', '/api/v1/notifications?unread=true');
+    expect(mine.body.data.map((x: { id: string }) => x.id)).toContain(n.id);
+    expect((await as(B.users.patient, 'post', `/api/v1/notifications/${n.id}/read`).send({})).status).toBe(404);
+    expect((await as(A.users.patient, 'post', `/api/v1/notifications/${n.id}/read`).send({})).body.data.read).toBe(
+      true,
+    );
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

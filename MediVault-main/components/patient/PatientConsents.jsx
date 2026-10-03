@@ -37,7 +37,7 @@ export default function PatientConsents() {
 
   const loadDoctors = useCallback(async () => {
     try {
-      const { data } = await apiClient.get("/doctor/search/available");
+      const { data } = await apiClient.get("/v1/doctors", { params: { limit: 100 } });
       setDoctors(data.data || []);
     } catch (_) {
       /* doctor list is optional for the grant form */

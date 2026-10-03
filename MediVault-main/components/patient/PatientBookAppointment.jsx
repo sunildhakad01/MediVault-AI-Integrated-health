@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
-import apiClient from "../../utils/api";
+import apiClient, { errorCode, errorMessage, idempotencyKey } from "../../utils/api";
 import toast from "react-hot-toast";
 import {
   FiSearch,
@@ -19,10 +19,15 @@ import { FaUserMd, FaRupeeSign, FaGraduationCap, FaHospital, FaClinicMedical } f
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const TIME_SLOTS = [
-  "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
-  "14:00", "14:30", "15:00", "15:30", "16:00", "16:30",
-];
+/** v1 public doctor -> the card fields this screen renders (fee shown in rupees). */
+const toDoctorCard = (d) => ({
+  ...d,
+  name: d.fullName,
+  profilePhoto: d.profilePhotoUrl,
+  experience: d.experienceYears,
+  consultationFee: d.consultationFeePaise != null ? d.consultationFeePaise / 100 : 0,
+  city: d.hospital?.city,
+});
 
 const AVATAR_COLORS = [
   "from-cyan-400 to-teal-500",
@@ -60,13 +65,6 @@ function todayISO() {
   return new Date().toISOString().split("T")[0];
 }
 
-function addMinutes(timeStr, mins) {
-  const [h, m] = timeStr.split(":").map(Number);
-  const total = h * 60 + m + mins;
-  const hh = String(Math.floor(total / 60)).padStart(2, "0");
-  const mm = String(total % 60).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
 
 function to12Hour(timeStr) {
   const [h, m] = timeStr.split(":").map(Number);
@@ -218,10 +216,8 @@ function NearbyFacilitiesSection() {
   useEffect(() => {
     async function fetchHospitals() {
       try {
-        const res = await apiClient.get("/hospitals");
-        const data = res.data;
-        const list = data?.data || data?.hospitals || (Array.isArray(data) ? data : []);
-        setHospitals(list.slice(0, 6));
+        const res = await apiClient.get("/v1/hospitals", { params: { limit: 6 } });
+        setHospitals(res.data.data);
       } catch {
         setHospitals([]);
       } finally {
@@ -308,6 +304,10 @@ export default function PatientBookAppointment() {
   const [selectedDoctor, setSelectedDoctor] = useState(null);
   const [appointmentDate, setAppointmentDate] = useState("");
   const [selectedSlot, setSelectedSlot] = useState("");
+  // Free slots for the chosen date, from the doctor's schedule minus bookings and leave.
+  const [slots, setSlots] = useState({ loading: false, list: [], note: null });
+  // One key per booking attempt: a retried click cannot book twice.
+  const [requestKey, setRequestKey] = useState(idempotencyKey);
   const [consultationType, setConsultationType] = useState("in_person");
   const [reason, setReason] = useState("");
   // §3.4 consent screen at booking: on by default, the patient may decline.
@@ -338,23 +338,10 @@ export default function PatientBookAppointment() {
       if (filters.name.trim()) params.set("name", filters.name.trim());
       if (filters.city.trim()) params.set("city", filters.city.trim());
 
-      const res = await apiClient.get(`/doctor/search/available?${params.toString()}`);
-      const data = res.data;
-
-      if (data?.success) {
-        setSearchResults(data.doctors || data.data || []);
-      } else if (Array.isArray(data)) {
-        setSearchResults(data);
-      } else {
-        setSearchResults([]);
-      }
+      const res = await apiClient.get(`/v1/doctors?${params.toString()}&limit=50`);
+      setSearchResults(res.data.data.map(toDoctorCard));
     } catch (err) {
-      const msg = err?.response?.data?.message || "Failed to search doctors. Please try again.";
-      if (err?.response?.status === 404 && msg.toLowerCase().includes("profile")) {
-        setSearchError("profile_missing");
-      } else {
-        setSearchError(msg);
-      }
+      setSearchError(errorMessage(err) || "Failed to search doctors. Please try again.");
     } finally {
       setSearching(false);
     }
@@ -364,9 +351,23 @@ export default function PatientBookAppointment() {
     setSelectedDoctor(doctor);
     setAppointmentDate("");
     setSelectedSlot("");
+    setSlots({ loading: false, list: [], note: null });
     setReason("");
     setBookingError(null);
     setScreen("booking");
+  }
+
+  async function loadSlots(date) {
+    if (!date || !selectedDoctor) return;
+    setSlots({ loading: true, list: [], note: null });
+    try {
+      const { data } = await apiClient.get(`/v1/availability/${selectedDoctor.id}/slots`, { params: { date } });
+      const r = data.data;
+      const note = r.reason === "ON_LEAVE" ? "The doctor is on leave that day." : r.reason === "NOT_WORKING" ? "The doctor does not work on that day." : r.slots.length === 0 ? "No free slots left that day." : null;
+      setSlots({ loading: false, list: r.slots.map((x) => x.slotStart), note });
+    } catch (err) {
+      setSlots({ loading: false, list: [], note: errorMessage(err) || "Could not load free slots." });
+    }
   }
 
   async function handleBooking(e) {
@@ -384,37 +385,39 @@ export default function PatientBookAppointment() {
     setBookingError(null);
 
     try {
-      const payload = {
-        doctorId: selectedDoctor._id || selectedDoctor.id,
-        appointmentDate,
-        slotStart: selectedSlot,
-        slotEnd: addMinutes(selectedSlot, 30),
-        reason: reason.trim(),
-        consultationType,
-        consentToClinician,
-      };
-      if (selectedDoctor.hospitalId) payload.hospitalId = selectedDoctor.hospitalId;
-
-      const res = await apiClient.post("/patient/appointments", payload);
-      const data = res.data;
-
-      const appt = data?.appointment || data?.data || data;
+      const res = await apiClient.post(
+        "/v1/appointments",
+        {
+          doctorId: selectedDoctor.id,
+          date: appointmentDate,
+          slotStart: selectedSlot,
+          reason: reason.trim(),
+          consultationType,
+          consentToClinician,
+        },
+        { headers: { "Idempotency-Key": requestKey } },
+      );
+      const appt = res.data.data;
       setConfirmation({
-        appointmentId: appt?._id || appt?.id || "N/A",
+        appointmentId: appt.id,
+        tokenNumber: appt.tokenNumber,
         doctorName: selectedDoctor.name,
         consultationFee: selectedDoctor.consultationFee,
-        appointmentDate,
-        slotStart: selectedSlot,
+        appointmentDate: appt.date,
+        slotStart: appt.slotStart,
       });
+      setRequestKey(idempotencyKey());
       setScreen("confirmation");
-      toast.success("Appointment booked successfully!");
+      toast.success("Appointment booked.");
     } catch (err) {
-      const msg = err?.response?.data?.message || "Failed to book appointment. Please try again.";
-      if (err?.response?.status === 404 && msg.toLowerCase().includes("profile")) {
-        setBookingError("profile_missing");
-      } else {
-        setBookingError(msg);
+      if (errorCode(err) === "SLOT_TAKEN") {
+        // Someone else just took it: refresh the free slots and let the patient choose again.
+        setSelectedSlot("");
+        setRequestKey(idempotencyKey());
+        loadSlots(appointmentDate);
       }
+      if (err?.response?.status === 404 && /patient profile/i.test(errorMessage(err) || "")) setBookingError("profile_missing");
+      else setBookingError(errorMessage(err) || "Failed to book appointment. Please try again.");
     } finally {
       setBooking(false);
     }
@@ -625,6 +628,7 @@ export default function PatientBookAppointment() {
               onChange={(e) => {
                 setAppointmentDate(e.target.value);
                 setSelectedSlot("");
+                loadSlots(e.target.value);
               }}
               required
               className={inputClass}
@@ -640,7 +644,10 @@ export default function PatientBookAppointment() {
               Select Time Slot <span className="text-red-500">*</span>
             </label>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-              {TIME_SLOTS.map((slot) => (
+              {slots.loading && <p className="col-span-full text-sm text-gray-400">Loading free slots…</p>}
+              {!appointmentDate && <p className="col-span-full text-sm text-gray-400">Choose a date to see free slots.</p>}
+              {slots.note && <p className="col-span-full text-sm text-amber-700">{slots.note}</p>}
+              {slots.list.map((slot) => (
                 <button
                   key={slot}
                   type="button"
@@ -658,7 +665,7 @@ export default function PatientBookAppointment() {
             </div>
             {selectedSlot && (
               <p className="mt-2 text-xs text-gray-400">
-                Duration: {to12Hour(selectedSlot)} – {to12Hour(addMinutes(selectedSlot, 30))}
+                Starts at {to12Hour(selectedSlot)}
               </p>
             )}
           </div>

@@ -479,7 +479,6 @@ export default function DoctorPrescribeMedicine() {
           <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
             <DoctorSignaturePad
               initialUrl={signatureUrl}
-              doctorId={doctor.id}
               onSaved={(url) => {
                 setSignatureUrl(url);
                 setShowSignaturePad(false);

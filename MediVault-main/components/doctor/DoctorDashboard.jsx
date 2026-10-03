@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import apiClient from "../../utils/api";
+import apiClient, { fetchAllPages } from "../../utils/api";
+import { toApptRow } from "../../utils/appointments";
 import { useAuth } from "../../context/AuthContext";
 import {
   FiUsers,
@@ -224,8 +225,8 @@ const DoctorDashboard = () => {
         const today = getTodayString();
 
         const [profileRes, apptRes] = await Promise.allSettled([
-          apiClient.get('/doctor/profile'),
-          apiClient.get(`/doctor/${doctorId}/appointments?date=${today}`),
+          apiClient.get('/v1/doctors/me'),
+          fetchAllPages(`/v1/appointments/doctor/${doctorId}`, { date: today }),
         ]);
 
         if (profileRes.status === "fulfilled") {
@@ -234,11 +235,7 @@ const DoctorDashboard = () => {
         }
 
         if (apptRes.status === "fulfilled") {
-          const payload = apptRes.value.data;
-          const list =
-            payload?.data ??
-            payload?.appointments ??
-            (Array.isArray(payload) ? payload : []);
+          const list = apptRes.value.map(toApptRow);
           setAppointments(list);
           setTodayCount(list.length);
 

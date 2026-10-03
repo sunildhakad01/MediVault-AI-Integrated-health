@@ -13,7 +13,7 @@ import {
   FiShield,
 } from "react-icons/fi";
 import { MdBloodtype, MdEmergency, MdHealthAndSafety } from "react-icons/md";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, idempotencyKey } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -95,6 +95,7 @@ function normalizeProfile(raw) {
   const ec = d.emergencyContact || d.emergency_contact || {};
   return {
     id:              d.id            || null,
+    version:         d.version       || null,
     patient_id:      d.uniquePatientId || d.unique_patient_id || d.id || null,
     full_name:       d.fullName      || d.full_name      || "",
     dob:             d.dob           || "",
@@ -103,7 +104,6 @@ function normalizeProfile(raw) {
     phone:           d.phone         || "",
     alternate_phone: d.alternatePhone|| d.alternate_phone|| "",
     email:           d.email         || "",
-    aadhaar_last4:   d.aadhaarLast4  || d.aadhaar_last4  || "",
     address:         d.address       || "",
     city:            d.city          || "",
     state:           d.state         || "",
@@ -117,29 +117,37 @@ function normalizeProfile(raw) {
   };
 }
 
+const orNull = (v) => (v && String(v).trim() ? String(v).trim() : null);
+
+/** Emergency contact for the API, or null when no name/phone is given. */
+function toEmergencyContact(ec) {
+  if (!ec || (!orNull(ec.name) && !orNull(ec.phone))) return null;
+  return {
+    name: orNull(ec.name) ?? "",
+    phone: orNull(ec.phone) ?? "",
+    ...(orNull(ec.relationship) && { relation: orNull(ec.relationship) }),
+    ...(orNull(ec.alternate_phone) && { alternatePhone: orNull(ec.alternate_phone) }),
+  };
+}
+
 /**
- * Convert frontend snake_case profile shape → camelCase payload for PUT /patient/profile.
+ * Frontend profile shape -> PUT /v1/patients/me (phone is changed through the
+ * verified contact flow, so it is not sent).
  */
 function toApiPayload(p) {
   return {
-    fullName:      p.full_name,
-    dob:           p.dob,
-    gender:        p.gender,
-    bloodGroup:    p.blood_group,
-    phone:         p.phone,
-    alternatePhone:p.alternate_phone,
-    email:         p.email,
-    aadhaarLast4:  p.aadhaar_last4,
-    address:       p.address,
-    city:          p.city,
-    state:         p.state,
-    pincode:       p.pincode,
-    emergencyContact: {
-      name:          p.emergency_contact?.name,
-      relation:      p.emergency_contact?.relationship,
-      phone:         p.emergency_contact?.phone,
-      alternatePhone:p.emergency_contact?.alternate_phone,
-    },
+    version: p.version,
+    fullName: orNull(p.full_name) ?? undefined,
+    dob: orNull(p.dob),
+    gender: orNull(p.gender),
+    bloodGroup: orNull(p.blood_group),
+    alternatePhone: orNull(p.alternate_phone),
+    email: orNull(p.email),
+    address: orNull(p.address),
+    city: orNull(p.city),
+    state: orNull(p.state),
+    pincode: orNull(p.pincode),
+    emergencyContact: toEmergencyContact(p.emergency_contact),
   };
 }
 
@@ -177,7 +185,6 @@ const emptyProfile = () => ({
   phone: "",
   alternate_phone: "",
   email: "",
-  aadhaar_last4: "",
   address: "",
   city: "",
   state: "",
@@ -282,6 +289,7 @@ function RegisterForm({ onRegistered }) {
   const [form, setForm] = useState(emptyProfile());
   const [dobDisplay, setDobDisplay] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [requestKey] = useState(idempotencyKey);
 
   const set = (path, value) => {
     setForm((prev) => {
@@ -327,35 +335,25 @@ function RegisterForm({ onRegistered }) {
       toast.error("Pincode must be 6 digits");
       return;
     }
-    if (form.aadhaar_last4 && !/^\d{4}$/.test(form.aadhaar_last4)) {
-      toast.error("Aadhaar last 4 digits must be exactly 4 digits");
-      return;
-    }
 
     const formWithDob = { ...form, dob: dobDisplay ? toISO(dobDisplay) : "" };
     const payload = {
-      fullName:      formWithDob.full_name,
-      dob:           formWithDob.dob,
-      gender:        formWithDob.gender,
-      bloodGroup:    formWithDob.blood_group,
-      phone:         formWithDob.phone,
-      alternatePhone:formWithDob.alternate_phone,
-      email:         formWithDob.email,
-      aadhaarLast4:  formWithDob.aadhaar_last4,
-      address:       formWithDob.address,
-      city:          formWithDob.city,
-      state:         formWithDob.state,
-      pincode:       formWithDob.pincode,
-      emergencyContact: {
-        name:          formWithDob.emergency_contact.name,
-        relation:      formWithDob.emergency_contact.relationship,
-        phone:         formWithDob.emergency_contact.phone,
-        alternatePhone:formWithDob.emergency_contact.alternate_phone,
-      },
+      fullName: formWithDob.full_name.trim(),
+      phone: formWithDob.phone.trim(),
+      ...(orNull(formWithDob.alternate_phone) && { alternatePhone: orNull(formWithDob.alternate_phone) }),
+      ...(orNull(formWithDob.dob) && { dob: formWithDob.dob }),
+      ...(orNull(formWithDob.gender) && { gender: formWithDob.gender }),
+      ...(orNull(formWithDob.blood_group) && { bloodGroup: formWithDob.blood_group }),
+      ...(orNull(formWithDob.email) && { email: orNull(formWithDob.email) }),
+      ...(orNull(formWithDob.address) && { address: orNull(formWithDob.address) }),
+      ...(orNull(formWithDob.city) && { city: orNull(formWithDob.city) }),
+      ...(orNull(formWithDob.state) && { state: orNull(formWithDob.state) }),
+      ...(orNull(formWithDob.pincode) && { pincode: orNull(formWithDob.pincode) }),
+      ...(toEmergencyContact(formWithDob.emergency_contact) && { emergencyContact: toEmergencyContact(formWithDob.emergency_contact) }),
     };
     setSubmitting(true);
     try {
-      const res = await apiClient.post("/patient/register", payload);
+      const res = await apiClient.post("/v1/patients/register", payload, { headers: { "Idempotency-Key": requestKey } });
       toast.success("Profile created successfully!");
       onRegistered(res.data);
     } catch (err) {
@@ -405,9 +403,6 @@ function RegisterForm({ onRegistered }) {
               </Field>
               <Field label="Email (optional)">
                 <input className={inputCls} type="email" placeholder="rahul@email.com" value={form.email} onChange={(e) => set("email", e.target.value)} />
-              </Field>
-              <Field label="Last 4 digits of Aadhaar (optional)">
-                <input className={inputCls} type="text" maxLength={4} placeholder="1234" value={form.aadhaar_last4} onChange={(e) => set("aadhaar_last4", e.target.value.replace(/\D/g, ""))} />
               </Field>
             </div>
           </div>
@@ -494,7 +489,7 @@ const PatientProfile = () => {
   const fetchProfile = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiClient.get("/patient/profile");
+      const res = await apiClient.get("/v1/patients/me");
       const normalized = normalizeProfile(res.data);
       setProfile(normalized);
       setPatientId(normalized?.patient_id || null);
@@ -504,7 +499,7 @@ const PatientProfile = () => {
         setProfileExists(false);
         setProfile(null);
       } else {
-        toast.error("Failed to load profile");
+        toast.error(errorMessage(err) || "Failed to load profile");
       }
     } finally {
       setLoading(false);
@@ -569,10 +564,6 @@ const PatientProfile = () => {
         toast.error("Alternate phone must be in +91XXXXXXXXXX format");
         return;
       }
-      if (draft.aadhaar_last4 && !/^\d{4}$/.test(draft.aadhaar_last4)) {
-        toast.error("Aadhaar last 4 digits must be exactly 4 digits");
-        return;
-      }
     }
     if (section === "address") {
       if (draft.pincode && !PINCODE_RE.test(draft.pincode)) {
@@ -606,7 +597,7 @@ const PatientProfile = () => {
 
     setSectionSaving(true);
     try {
-      const res = await apiClient.put("/patient/profile", toApiPayload(draftWithDob));
+      const res = await apiClient.put("/v1/patients/me", toApiPayload(draftWithDob));
       const normalized = normalizeProfile(res.data);
       setProfile(normalized);
       setPatientId(normalized?.patient_id || null);
@@ -614,7 +605,7 @@ const PatientProfile = () => {
       setDraft(null);
       toast.success("Saved successfully!");
     } catch (err) {
-      toast.error(err?.response?.data?.message || errorMessage(err) || "Failed to save");
+      toast.error(errorMessage(err) || "Failed to save");
     } finally {
       setSectionSaving(false);
     }
@@ -770,14 +761,6 @@ const PatientProfile = () => {
                   </p>
                 )}
               </Field>
-
-              <Field label="Last 4 digits of Aadhaar (optional)">
-                {isEditing("personal") ? (
-                  <input className={inputCls} type="text" maxLength={4} value={draft.aadhaar_last4} onChange={(e) => setDraftField("aadhaar_last4", e.target.value.replace(/\D/g, ""))} placeholder="1234" />
-                ) : (
-                  <p className="text-sm text-gray-800 py-2">{displayVal(profile.aadhaar_last4)}</p>
-                )}
-              </Field>
             </div>
           </SectionCard>
 
@@ -900,10 +883,12 @@ function AbhaHealthCard() {
   const [health, setHealth] = useState({ height: "", weight: "", allergies: "", chronicConditions: "", currentMedications: "", familyHistory: "" });
   const [saving, setSaving] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [version, setVersion] = useState(null);
 
   useEffect(() => {
-    apiClient.get("/patient/profile").then(({ data }) => {
-      const p = data?.data || data || {};
+    apiClient.get("/v1/patients/me").then(({ data }) => {
+      const p = data.data;
+      setVersion(p.version);
       const h = p.healthInfo || {};
       const asStr = (v) => (Array.isArray(v) ? v.join(", ") : v || "");
       setHealth({
@@ -911,17 +896,20 @@ function AbhaHealthCard() {
         allergies: asStr(h.allergies), chronicConditions: asStr(h.chronicConditions),
         currentMedications: asStr(h.currentMedications), familyHistory: h.familyHistory || "",
       });
-      if (p.abhaId || p.user?.abhaId) setLinkedAbha(p.abhaId || p.user.abhaId);
-    }).catch(() => {});
+      if (p.abhaId) setLinkedAbha(p.abhaId);
+    }).catch((err) => {
+      // A patient without a profile yet sees the registration form instead.
+      if (err?.response?.status !== 404) toast.error(errorMessage(err) || "Failed to load health information");
+    });
   }, []);
 
   const linkAbha = async () => {
     if (!/^\d{14}$/.test(abhaId.replace(/-/g, ""))) return toast.error("ABHA ID must be 14 digits");
     setLinking(true);
     try {
-      const { data } = await apiClient.post("/patient/abha/link", { abhaId });
+      const { data } = await apiClient.post("/v1/patients/me/abha", { abhaId });
       setLinkedAbha(data.data.abhaId);
-      toast.success("ABHA ID linked — ABDM verification completes in Phase 2");
+      toast.success("ABHA number linked. Use “Verify now” to check it with ABDM.");
     } catch (err) {
       toast.error(errorMessage(err) || "ABHA linkage failed");
     } finally {
@@ -933,15 +921,19 @@ function AbhaHealthCard() {
     setSaving(true);
     try {
       const toList = (s) => s.split(",").map((x) => x.trim()).filter(Boolean);
-      await apiClient.put("/patient/profile", {
+      const num = (v) => (v === "" || v == null ? undefined : Number(v));
+      const { data } = await apiClient.put("/v1/patients/me", {
+        version,
         healthInfo: {
-          height: health.height, weight: health.weight,
+          ...(num(health.height) !== undefined && { height: num(health.height) }),
+          ...(num(health.weight) !== undefined && { weight: num(health.weight) }),
           allergies: toList(health.allergies),
           chronicConditions: toList(health.chronicConditions),
           currentMedications: toList(health.currentMedications),
-          familyHistory: health.familyHistory,
+          ...(health.familyHistory.trim() && { familyHistory: health.familyHistory.trim() }),
         },
       });
+      setVersion(data.data.version);
       toast.success("Health information saved — doctors will see these as clinical flags");
     } catch (err) {
       toast.error(errorMessage(err) || "Failed to save health info");
@@ -974,13 +966,11 @@ function AbhaHealthCard() {
             <button
               onClick={async () => {
                 try {
-                  const { data } = await apiClient.post("/patient/abha/verify");
-                  toast[data.data?.abhaVerified ? "success" : "error"](data.message);
+                  const { data } = await apiClient.post("/v1/patients/me/abha/verify");
+                  if (data.data.abhaVerified) toast.success("ABHA verified with ABDM");
+                  else toast.error("ABHA number not found in ABDM records");
                 } catch (err) {
-                  const d = err.response?.data;
-                  toast.error(d?.code === "ABDM_NOT_CONFIGURED"
-                    ? "ABDM credentials not configured yet — verification available once the platform registers with the ABDM sandbox."
-                    : d?.error || "Verification failed");
+                  toast.error(errorMessage(err) || "Verification failed");
                 }
               }}
               className="text-xs px-3 py-1 bg-teal-600 text-white rounded-lg font-medium"

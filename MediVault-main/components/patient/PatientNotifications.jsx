@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
 import toast from "react-hot-toast";
 import {
   FiCalendar,
@@ -161,18 +161,9 @@ const PatientNotifications = () => {
   const fetchNotifications = useCallback(async () => {
     try {
       setLoading(true);
-      const { data } = await apiClient.get("/patient/notifications");
-      const list = data?.data || data || [];
-      // Sort newest first
-      const sorted = [...list].sort(
-        (a, b) =>
-          new Date(b.createdAt || b.timestamp || 0) -
-          new Date(a.createdAt || a.timestamp || 0)
-      );
-      setNotifications(sorted);
+      setNotifications(await fetchAllPages("/v1/notifications", {}, 500));
     } catch (err) {
-      console.error("Error fetching notifications:", err);
-      toast.error("Failed to load notifications.");
+      toast.error(errorMessage(err) || "Failed to load notifications.");
     } finally {
       setLoading(false);
     }
@@ -186,7 +177,7 @@ const PatientNotifications = () => {
     if (unreadCount === 0) return;
     try {
       setMarkingAll(true);
-      await apiClient.put("/patient/notifications/read-all");
+      await apiClient.post("/v1/notifications/read-all");
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       toast.success("All notifications marked as read.");
     } catch (err) {

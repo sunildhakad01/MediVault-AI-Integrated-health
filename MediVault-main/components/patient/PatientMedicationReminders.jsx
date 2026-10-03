@@ -20,7 +20,7 @@ import {
   FiBell, FiBellOff, FiPlus, FiTrash2, FiCheck, FiX, FiClock,
 } from "react-icons/fi";
 import { MdNotifications, MdMedicalServices } from "react-icons/md";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
 import toast from "react-hot-toast";
 
 // ── Default reminder times by frequency ──────────────────────────────────────
@@ -107,12 +107,12 @@ function ReminderForm({ medicine, prescriptionId, existingReminder, onSaved, onC
     }
     try {
       setSaving(true);
-      await apiClient.post("/patient/medication-reminders", {
+      await apiClient.put("/v1/patients/me/reminders", {
         prescriptionId,
         medicineName: medicine.name,
-        frequency:    medicine.frequency,
+        ...(medicine.frequency && { frequency: String(medicine.frequency).slice(0, 20) }),
         reminderTimes: validTimes,
-        note: note.trim() || undefined,
+        note: note.trim() || null,
       });
       toast.success(`Reminder set for ${medicine.name}`);
       onSaved?.();
@@ -213,10 +213,10 @@ function ReminderCard({ reminder, onToggle, onDelete, onEdit }) {
   const handleToggle = async () => {
     try {
       setToggling(true);
-      await apiClient.put(`/patient/medication-reminders/${reminder.id}/toggle`);
+      await apiClient.post(`/v1/patients/me/reminders/${reminder.id}/active`, { active: !reminder.active });
       onToggle?.();
-    } catch {
-      toast.error("Failed to toggle reminder.");
+    } catch (err) {
+      toast.error(errorMessage(err) || "Failed to toggle reminder.");
     } finally {
       setToggling(false);
     }
@@ -225,11 +225,12 @@ function ReminderCard({ reminder, onToggle, onDelete, onEdit }) {
   const handleDelete = async () => {
     try {
       setDeleting(true);
-      await apiClient.delete(`/patient/medication-reminders/${reminder.id}`);
-      toast.success("Reminder removed.");
+      // Reminders are switched off, not deleted (the history is the patient's record).
+      await apiClient.post(`/v1/patients/me/reminders/${reminder.id}/active`, { active: false });
+      toast.success("Reminder switched off.");
       onDelete?.();
-    } catch {
-      toast.error("Failed to remove reminder.");
+    } catch (err) {
+      toast.error(errorMessage(err) || "Failed to switch off the reminder.");
     } finally {
       setDeleting(false);
     }
@@ -314,12 +315,11 @@ export default function PatientMedicationReminders() {
   const reload = useCallback(async () => {
     try {
       setLoading(true);
-      const [remRes, rxRes] = await Promise.all([
-        apiClient.get("/patient/medication-reminders"),
-        apiClient.get("/patient/prescriptions"),
+      const [reminderList, allRx] = await Promise.all([
+        fetchAllPages("/v1/patients/me/reminders"),
+        fetchAllPages("/v1/prescriptions/mine"),
       ]);
-      setReminders(remRes.data?.data || []);
-      const allRx = rxRes.data?.data || [];
+      setReminders(reminderList);
       // Only show active prescriptions (follow-up in future OR no follow-up)
       const active = allRx.filter((rx) => {
         if (!rx.followUpDate) return true;
@@ -327,7 +327,7 @@ export default function PatientMedicationReminders() {
       });
       setPrescriptions(active);
     } catch (err) {
-      toast.error("Failed to load reminders.");
+      toast.error(errorMessage(err) || "Failed to load reminders.");
     } finally {
       setLoading(false);
     }

@@ -262,7 +262,7 @@ describe('IDOR and mass assignment', () => {
     const doctor = A.users.doctor;
     // The authorization layer must answer (code NOT_FOUND), not a missing route (ROUTE_NOT_FOUND).
     for (const path of [
-      `/api/doctor/${A.ids.otherDoctor}/patients`,
+      `/api/v1/doctors/${A.ids.otherDoctor}/patients`,
       `/api/v1/prescriptions/doctor/${A.ids.otherDoctor}`,
     ]) {
       const res = await request(app as never)
@@ -273,22 +273,28 @@ describe('IDOR and mass assignment', () => {
     }
   });
 
-  test('userId / role / hospitalId / status / professionType in bodies are ignored', async () => {
+  test('userId / role / hospitalId / status / professionType in bodies are rejected (strict schemas)', async () => {
     const doctor = A.users.doctor;
-    const out = await request(app as never)
-      .put(`/api/doctor/${A.ids.doctor}`)
-      .set('Cookie', doctor.cookie)
-      .set('X-CSRF-Token', doctor.csrf)
-      .send({
-        bio: 'synthetic bio',
-        userId: 'MV-EVIL',
-        role: 'super_admin',
-        hospitalId: B.ids.hospital,
-        status: 'suspended',
-        professionType: 'DIETITIAN',
-        canPrescribeMedicines: false,
-      });
-    expect(out.status).toBe(200);
+    const put = (body: object) =>
+      request(app as never)
+        .put('/api/v1/doctors/me')
+        .set('Cookie', doctor.cookie)
+        .set('X-CSRF-Token', doctor.csrf)
+        .send(body);
+    const before = await db.su.doctor.findUniqueOrThrow({ where: { id: A.ids.doctor } });
+    for (const extra of [
+      { userId: 'MV-EVIL' },
+      { role: 'super_admin' },
+      { hospitalId: B.ids.hospital },
+      { status: 'suspended' },
+      { professionType: 'DIETITIAN' },
+    ]) {
+      const res = await put({ bio: 'synthetic bio', version: before.version, ...extra });
+      expect(res.status, JSON.stringify(extra)).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    }
+    const ok = await put({ bio: 'synthetic bio', version: before.version });
+    expect(ok.status).toBe(200);
     const row = await db.su.doctor.findUniqueOrThrow({ where: { id: A.ids.doctor } });
     expect(row).toMatchObject({
       bio: 'synthetic bio',
@@ -302,11 +308,17 @@ describe('IDOR and mass assignment', () => {
       data: { userId: 'MV-TEST-FRESH1', role: 'patient', email: 'fresh@test.invalid', pinHash: 'x'.repeat(60) },
     });
     const s = await sessionFor(db.su, fresh.userId, 'patient', null);
-    const reg = await request(app as never)
-      .post('/api/patient/register')
-      .set('Cookie', s.cookie)
-      .set('X-CSRF-Token', s.csrf)
-      .send({ userId: A.ids.patientUser, fullName: 'Synthetic Fresh', phone: '+919876543210' });
+    const register = (body: object) =>
+      request(app as never)
+        .post('/api/v1/patients/register')
+        .set('Cookie', s.cookie)
+        .set('X-CSRF-Token', s.csrf)
+        .set('Idempotency-Key', randomBytes(12).toString('hex'))
+        .send(body);
+    expect(
+      (await register({ userId: A.ids.patientUser, fullName: 'Synthetic Fresh', phone: '+919876543210' })).status,
+    ).toBe(400);
+    const reg = await register({ fullName: 'Synthetic Fresh', phone: '+919876543210' });
     expect(reg.status).toBe(201);
     const created = await db.su.patient.findUniqueOrThrow({ where: { id: reg.body.data.id } });
     expect(created.userId).toBe(fresh.userId);

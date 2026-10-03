@@ -21,7 +21,7 @@ const CANVAS_H = 180;
 const LINE_W   = 2.5;
 const INK      = "#1e293b"; // slate-800
 
-export default function DoctorSignaturePad({ initialUrl, doctorId, onSaved, onClose }) {
+export default function DoctorSignaturePad({ initialUrl, onSaved, onClose }) {
   const canvasRef   = useRef(null);
   const [mode, setMode]       = useState("draw");  // "draw" | "upload"
   const [drawing, setDrawing] = useState(false);
@@ -135,7 +135,8 @@ export default function DoctorSignaturePad({ initialUrl, doctorId, onSaved, onCl
 
     try {
       setSaving(true);
-      await apiClient.put(`/doctor/${doctorId}`, { digitalSignatureUrl: dataUrl });
+      const { data: me } = await apiClient.get('/v1/doctors/me');
+      await apiClient.put('/v1/doctors/me', { digitalSignatureUrl: dataUrl, version: me.data.version });
       toast.success("Signature saved successfully!");
       setPreview(dataUrl);
       if (onSaved) onSaved(dataUrl);

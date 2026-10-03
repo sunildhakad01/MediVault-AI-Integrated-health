@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/router";
 import Link from "next/link";
 import {
   FiArrowLeft,
@@ -23,7 +22,8 @@ import {
 } from "react-icons/md";
 import { FaUserMd, FaHospital, FaStethoscope } from "react-icons/fa";
 import toast from "react-hot-toast";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage, idempotencyKey } from "../../utils/api";
+import { rupeesToPaise } from "../../utils/money";
 import { useAuth } from "../../context/AuthContext";
 
 // ─── Static data ────────────────────────────────────────────────────────────
@@ -164,11 +164,11 @@ function SelectInput({ label, required, children, ...props }) {
 // ─── Main component ──────────────────────────────────────────────────────────
 
 const DoctorRegistration = () => {
-  const { user, refresh } = useAuth();
-  const router = useRouter();
+  const { refresh } = useAuth();
 
   // ── Which top-level path?
   const [registrationPath, setRegistrationPath] = useState(""); // 'hospital' | 'individual'
+  const [requestKey] = useState(idempotencyKey);
 
   // ── Individual sub-type
   const [doctorType, setDoctorType] = useState("self_clinic"); // 'self_clinic' | 'freelancer'
@@ -190,7 +190,6 @@ const DoctorRegistration = () => {
 
   // ── Hospital path
   const [hospitalSearch, setHospitalSearch] = useState("");
-  const [hospitalId, setHospitalId] = useState("");
   const [hospitalResults, setHospitalResults] = useState([]);
   const [selectedHospital, setSelectedHospital] = useState(null);
   const [showHospitalDropdown, setShowHospitalDropdown] = useState(false);
@@ -245,7 +244,6 @@ const DoctorRegistration = () => {
     const val = e.target.value;
     setHospitalSearch(val);
     setSelectedHospital(null);
-    setHospitalId("");
     if (hospitalSearchTimer.current) clearTimeout(hospitalSearchTimer.current);
     if (!val.trim()) {
       setHospitalResults([]);
@@ -257,8 +255,7 @@ const DoctorRegistration = () => {
       try {
         // Use relative URL so it always hits the Next.js server (same process as devDataStore),
         // regardless of NEXT_PUBLIC_API_URL pointing to an Express backend.
-        const res = await fetch(`/api/hospitals/search?q=${encodeURIComponent(val.trim())}`);
-        const json = await res.json();
+        const { data: json } = await apiClient.get("/v1/hospitals", { params: { search: val.trim(), limit: 20 } });
         setHospitalResults(json.data || []);
         setShowHospitalDropdown(true);
       } catch (err) {
@@ -274,7 +271,6 @@ const DoctorRegistration = () => {
   const handleSelectHospital = (h) => {
     setSelectedHospital(h);
     setHospitalSearch(h.name);
-    setHospitalId(h.id);
     setShowHospitalDropdown(false);
     setHospitalResults([]);
   };
@@ -333,74 +329,43 @@ const DoctorRegistration = () => {
       return;
     }
 
-    const userId = user?.userId || "";
-
-    const resolvedDoctorType =
-      registrationPath === "hospital" ? "hospital" : doctorType;
-
-    // Map frontend snake_case fields → backend camelCase fields
+    const consultationFeePaise = rupeesToPaise(common.consultation_fee);
+    if (consultationFeePaise === null) {
+      toast.error("Enter a valid consultation fee (up to 2 decimals).");
+      return;
+    }
+    const clean = (v) => (v && String(v).trim() ? String(v).trim() : undefined);
     const payload = {
-      userId,
-      doctorType: resolvedDoctorType,
-      fullName: common.full_name,
-      email: common.email,
-      phone: common.phone,
-      medicalCouncilRegNo: common.medical_council_registration_number,
-      medicalCouncil: common.medical_council,
-      degree: common.degree,
-      specialization: common.specialization,
-      experienceYears: common.experience_years,
-      consultationFee: common.consultation_fee,
-      languagesSpoken: common.languages
-        ? common.languages.split(",").map((l) => l.trim()).filter(Boolean)
-        : [],
-      bio: common.bio,
-      // Hospital path — use the selected hospital's actual ID
-      ...(registrationPath === "hospital" && selectedHospital
-        ? { hospitalId: selectedHospital.id, hospitalName: selectedHospital.name }
-        : {}),
-      // Self-clinic path
-      ...(registrationPath === "individual" && doctorType === "self_clinic"
-        ? {
-            clinicName: clinic.clinic_name,
-            clinicAddress: clinic.clinic_address,
-            clinicCity: clinic.clinic_city,
-            clinicState: clinic.clinic_state,
-            clinicPincode: clinic.clinic_pincode,
-            clinicPhone: clinic.clinic_phone,
-            clinicGstin: clinic.clinic_gst,
-          }
-        : {}),
-      // Freelancer path
-      ...(registrationPath === "individual" && doctorType === "freelancer"
-        ? {
-            serviceAreas: freelancer.service_areas
-              ? freelancer.service_areas.split(",").map((s) => s.trim()).filter(Boolean)
-              : [],
-            availableForHomeVisits: !!freelancer.available_for_home_visits,
-          }
-        : {}),
-      // Documents as array of { type, fileName } entries
-      documents: Object.entries(docs)
-        .filter(([, v]) => v)
-        .map(([type, fileName]) => ({ type, fileName })),
+      fullName: common.full_name.trim(),
+      email: common.email.trim(),
+      phone: common.phone.trim(),
+      medicalCouncilRegNo: common.medical_council_registration_number.trim(),
+      medicalCouncil: common.medical_council.trim(),
+      degree: common.degree.trim(),
+      specialization: common.specialization.trim(),
+      experienceYears: Number(common.experience_years) || 0,
+      consultationFeePaise,
+      languagesSpoken: common.languages ? common.languages.split(",").map((l) => l.trim()).filter(Boolean) : [],
+      ...(doctorType === "self_clinic" && {
+        clinicName: clean(clinic.clinic_name),
+        clinicAddress: clean(clinic.clinic_address),
+        clinicCity: clean(clinic.clinic_city),
+        clinicState: clean(clinic.clinic_state),
+        clinicPincode: clean(clinic.clinic_pincode),
+        clinicPhone: clean(clinic.clinic_phone),
+      }),
+      ...(doctorType === "freelancer" && { availableForHomeVisits: !!freelancer.available_for_home_visits }),
     };
 
     try {
       setLoading(true);
-      const { data } = await apiClient.post("/doctor/register", payload);
-      // Backend returns { success, data: { id, status } }
-      const refId = data?.data?.id || data?.doctorId || data?.doctorID || data?.id || "PENDING";
-      const doctorId = data?.data?.id || data?.doctorId || data?.doctorID;
-      if (doctorId) await refresh(); // the session now carries the doctor profile id
+      const { data } = await apiClient.post("/v1/doctors/register", payload, { headers: { "Idempotency-Key": requestKey } });
+      const refId = data.data.id;
+      await refresh(); // the session now carries the doctor profile id
       setDoctorRefId(refId);
       setSubmitted(true);
     } catch (error) {
-      const msg =
-        error.response?.data?.message ||
-        error.message ||
-        "Registration failed. Please try again.";
-      toast.error(msg);
+      toast.error(errorMessage(error) || "Registration failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -496,10 +461,9 @@ const DoctorRegistration = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
             {/* Hospital-attached */}
-            <button
-              type="button"
-              onClick={() => setRegistrationPath("hospital")}
-              className="group flex flex-col items-center text-center p-6 border-2 border-gray-200 rounded-2xl hover:border-cyan-400 hover:bg-cyan-50 transition-all duration-200 hover:shadow-md"
+            <div
+              role="note"
+              className="flex flex-col items-center text-center p-6 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50"
             >
               <div className="w-14 h-14 rounded-xl bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center justify-center mb-4 shadow-md group-hover:scale-105 transition-transform">
                 <FaHospital className="h-7 w-7 text-white" />
@@ -508,10 +472,10 @@ const DoctorRegistration = () => {
                 Hospital-Attached
               </h3>
               <p className="text-xs text-gray-500 leading-relaxed">
-                I work at or want to affiliate with a registered hospital on
-                MediVault.
+                Hospital doctors are invited by their hospital. Use the invitation link
+                in your e-mail to set up your account.
               </p>
-            </button>
+            </div>
 
             {/* Individual */}
             <button

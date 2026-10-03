@@ -8,9 +8,11 @@ import {
   FiAlertCircle,
 } from "react-icons/fi";
 import { MdMedicalServices, MdVerifiedUser } from "react-icons/md";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
+import { toApptRow } from "../../utils/appointments";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
+import { useAuth } from "../../context/AuthContext";
 
 // ── Status badge config ───────────────────────────────────────────────────────
 
@@ -370,6 +372,7 @@ const ErrorPanel = ({ message, onRetry }) => (
 // ── Main component ────────────────────────────────────────────────────────────
 
 const PatientHistory = ({ defaultTab = "consultations" }) => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState(defaultTab);
 
   // Consultations
@@ -386,21 +389,10 @@ const PatientHistory = ({ defaultTab = "consultations" }) => {
     try {
       setApptLoading(true);
       setApptError(null);
-      const { data } = await apiClient.get("/patient/appointments");
-      const list = Array.isArray(data)
-        ? data
-        : data.appointments || data.data || [];
-      // Sort newest first
-      const sorted = [...list].sort((a, b) => {
-        const da = new Date(a.date || a.appointmentDate || a.createdAt || 0);
-        const db = new Date(b.date || b.appointmentDate || b.createdAt || 0);
-        return db - da;
-      });
-      setAppointments(sorted);
+      // Newest first (the server orders by start time).
+      setAppointments((await fetchAllPages("/v1/appointments/mine")).map(toApptRow));
     } catch (err) {
-      console.error("Error fetching appointments:", err);
-      const msg =
-        err.response?.data?.message || err.message || "Failed to load consultations";
+      const msg = errorMessage(err) || "Failed to load consultations";
       setApptError(msg);
       toast.error(msg);
     } finally {
@@ -412,21 +404,10 @@ const PatientHistory = ({ defaultTab = "consultations" }) => {
     try {
       setLabLoading(true);
       setLabError(null);
-      const { data } = await apiClient.get("/patient/lab-reports");
-      const list = Array.isArray(data)
-        ? data
-        : data.labReports || data.reports || data.data || [];
-      // Sort newest first
-      const sorted = [...list].sort((a, b) => {
-        const da = new Date(a.date || a.reportDate || a.createdAt || 0);
-        const db = new Date(b.date || b.reportDate || b.createdAt || 0);
-        return db - da;
-      });
-      setLabReports(sorted);
+      if (!user?.patientId) return;
+      setLabReports(await fetchAllPages(`/v1/lab/reports/patient/${user.patientId}`));
     } catch (err) {
-      console.error("Error fetching lab reports:", err);
-      const msg =
-        err.response?.data?.message || err.message || "Failed to load lab reports";
+      const msg = errorMessage(err) || "Failed to load lab reports";
       setLabError(msg);
       toast.error(msg);
     } finally {
@@ -434,10 +415,12 @@ const PatientHistory = ({ defaultTab = "consultations" }) => {
     }
   };
 
+  // Reload when the signed-in patient changes (the loaders read the session).
   useEffect(() => {
     loadAppointments();
     loadLabReports();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.patientId]);
 
   const overallLoading = apptLoading && labLoading;
 

@@ -26,7 +26,8 @@ import {
 } from "react-icons/fa";
 import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage } from "../../utils/api";
+import { paiseToRupeesText, rupeesToPaise } from "../../utils/money";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 
@@ -174,7 +175,7 @@ const DoctorProfile = () => {
 
         // The signed-in doctor's own full profile.
         if (doctorId || userId) {
-          const res = await apiClient.get('/doctor/profile');
+          const res = await apiClient.get('/v1/doctors/me');
           data = res.data?.data ?? null;
         }
 
@@ -202,8 +203,8 @@ const DoctorProfile = () => {
     specialization: d.specialization || d.specialty || "",
     experienceYears: d.experienceYears ?? d.experience ?? "",
     bio: d.bio || "",
-    consultationFee: d.consultationFee ?? d.fee ?? "",
-    languages: Array.isArray(d.languages) ? d.languages.join(", ") : (d.languages || ""),
+    consultationFee: d.consultationFeePaise != null ? paiseToRupeesText(d.consultationFeePaise) : "",
+    languages: Array.isArray(d.languagesSpoken) ? d.languagesSpoken.join(", ") : "",
     // Clinic
     clinicName: d.clinicName || d.clinic?.name || "",
     clinicAddress: d.clinicAddress || d.clinic?.address || "",
@@ -234,59 +235,53 @@ const DoctorProfile = () => {
   const handleSave = async (section) => {
     try {
       setSaving(true);
-      const doctorId =
-        profile?._id || profile?.id || user?.doctorId;
-      if (!doctorId) throw new Error("No doctor ID");
-
       const payload = buildPayload(section);
-      const res = await apiClient.put(`/doctor/${doctorId}`, payload);
-      const updated = res.data?.data ?? res.data ?? profile;
-      setProfile({ ...profile, ...updated });
-      setForm(buildForm({ ...profile, ...updated }));
+      if (!payload) return;
+      const res = await apiClient.put('/v1/doctors/me', { ...payload, version: profile.version });
+      const updated = res.data.data;
+      setProfile(updated);
+      setForm(buildForm(updated));
       setEditSection(null);
       toast.success("Profile updated successfully");
     } catch (err) {
-      console.error("Save failed:", err);
-      toast.error(err?.response?.data?.message || "Failed to save changes");
+      toast.error(errorMessage(err) || "Failed to save changes");
     } finally {
       setSaving(false);
     }
   };
 
+  // Only what a doctor may change about themself (contact identity and registration are fixed).
+  const orNull = (v) => (v && String(v).trim() ? String(v).trim() : null);
   const buildPayload = (section) => {
     switch (section) {
       case "personal":
+        return { fullName: form.fullName.trim() };
+      case "professional": {
+        const consultationFeePaise = form.consultationFee === "" ? undefined : rupeesToPaise(form.consultationFee);
+        if (consultationFeePaise === null) {
+          toast.error("Enter a valid fee (up to 2 decimals)");
+          return null;
+        }
         return {
-          fullName: form.fullName,
-          email: form.email,
-          phone: form.phone,
-          profilePhotoUrl: form.profilePhotoUrl,
-        };
-      case "professional":
-        return {
-          specialization: form.specialization,
           experienceYears: Number(form.experienceYears) || 0,
-          bio: form.bio,
-          consultationFee: Number(form.consultationFee) || 0,
-          languagesSpoken: form.languages
-            .split(",")
-            .map((l) => l.trim())
-            .filter(Boolean),
+          bio: orNull(form.bio),
+          ...(consultationFeePaise !== undefined && { consultationFeePaise }),
+          languagesSpoken: form.languages.split(",").map((l) => l.trim()).filter(Boolean),
         };
+      }
       case "clinic":
         return {
-          clinicName: form.clinicName,
-          clinicAddress: form.clinicAddress,
-          clinicCity: form.clinicCity,
-          clinicState: form.clinicState,
-          clinicPincode: form.clinicPincode,
-          clinicPhone: form.clinicPhone,
-          gstin: form.gstin,
+          clinicName: orNull(form.clinicName),
+          clinicAddress: orNull(form.clinicAddress),
+          clinicCity: orNull(form.clinicCity),
+          clinicState: orNull(form.clinicState),
+          clinicPincode: orNull(form.clinicPincode),
+          clinicPhone: orNull(form.clinicPhone),
         };
       case "signature":
-        return { digitalSignatureUrl: form.digitalSignatureUrl };
+        return { digitalSignatureUrl: orNull(form.digitalSignatureUrl) };
       default:
-        return {};
+        return null;
     }
   };
 
@@ -414,6 +409,8 @@ const DoctorProfile = () => {
               <input
                 type="text"
                 value={form.profilePhotoUrl}
+                disabled
+                title="Profile photos arrive with the encrypted file store"
                 onChange={(e) => handleFieldChange("profilePhotoUrl", e.target.value)}
                 placeholder="https://..."
                 className={inputCls + " max-w-xs"}
@@ -447,6 +444,8 @@ const DoctorProfile = () => {
               <input
                 type="email"
                 value={form.email}
+                disabled
+                title="Your sign-in e-mail is changed from Security settings"
                 onChange={(e) => handleFieldChange("email", e.target.value)}
                 className={inputCls}
               />
@@ -468,6 +467,8 @@ const DoctorProfile = () => {
                 <input
                   type="tel"
                   value={form.phone}
+                disabled
+                title="Your phone is changed from Security settings (verified by OTP)"
                   onChange={(e) => handleFieldChange("phone", e.target.value)}
                   className={inputCls}
                   placeholder="10-digit number"
@@ -503,6 +504,8 @@ const DoctorProfile = () => {
               <input
                 type="text"
                 value={form.specialization}
+                disabled
+                title="Set at registration and verified by an administrator"
                 onChange={(e) => handleFieldChange("specialization", e.target.value)}
                 className={inputCls}
               />
@@ -750,6 +753,8 @@ const DoctorProfile = () => {
                 <input
                   type="text"
                   value={form.gstin}
+                disabled
+                title="GSTIN is held on the hospital or clinic billing profile"
                   onChange={(e) => handleFieldChange("gstin", e.target.value.toUpperCase())}
                   className={inputCls}
                   placeholder="15-char GSTIN"

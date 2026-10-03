@@ -4,7 +4,7 @@ import {
   FiAlertCircle, FiDownload,
 } from "react-icons/fi";
 import { MdMedicalServices, MdVerifiedUser } from "react-icons/md";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
 
@@ -245,13 +245,7 @@ const PatientPrescriptions = () => {
       try {
         setLoading(true);
         setError(null);
-        const { data } = await apiClient.get("/patient/prescriptions");
-        // Response: { success, data: [...] }
-        const list = Array.isArray(data) ? data : data?.data || data?.prescriptions || [];
-        const sorted = [...list].sort((a, b) =>
-          new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0)
-        );
-        setPrescriptions(sorted);
+        setPrescriptions(await fetchAllPages("/v1/prescriptions/mine"));
       } catch (err) {
         const msg = errorMessage(err) || err.message || "Failed to load prescriptions";
         setError(msg);

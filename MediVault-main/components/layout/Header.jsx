@@ -37,12 +37,12 @@ const Header = ({ onMenuClick, userType }) => {
   const { isAuthenticated, user, logout } = useAuth();
 
   useEffect(() => {
-    if (!isAuthenticated || userType?.userType !== 'patient') return;
+    if (!isAuthenticated) return;
     const controller = new AbortController();
-    apiClient.get('/patient/notifications', { signal: controller.signal }).then(res => {
-      const list = res.data?.data || res.data || [];
-      setNotifications(list.filter(n => !n.read).slice(0, 5));
-    }).catch(() => {});
+    apiClient.get('/v1/notifications', { params: { unread: 'true', limit: 5 }, signal: controller.signal })
+      .then((res) => setNotifications(res.data.data))
+      // The bell simply shows nothing when the list cannot be loaded (the notifications page reports errors).
+      .catch(() => setNotifications([]));
     return () => controller.abort();
   }, [isAuthenticated, userType]);
 

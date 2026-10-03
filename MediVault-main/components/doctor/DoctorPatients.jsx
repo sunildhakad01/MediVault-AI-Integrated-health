@@ -23,7 +23,8 @@ import {
   MdBiotech,
 } from "react-icons/md";
 import toast from "react-hot-toast";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
+import { toApptRow } from "../../utils/appointments";
 import { useAuth } from "../../context/AuthContext";
 import { formatDateDMY } from "../../utils/helpers";
 
@@ -499,15 +500,9 @@ const DoctorPatients = () => {
         return;
       }
 
-      const response = await apiClient.get(
-        `/doctor/${doctorId}/appointments`
-      );
-
-      const appointments =
-        response?.data?.appointments ||
-        response?.data?.data ||
-        response?.data ||
-        [];
+      // The doctor's own appointments (patient name and MediVault id only); clinical
+      // details per patient come from the consent-gated summary.
+      const appointments = (await fetchAllPages(`/v1/appointments/doctor/${doctorId}`)).map(toApptRow);
 
       if (!Array.isArray(appointments)) {
         throw new Error("Unexpected response format from server.");

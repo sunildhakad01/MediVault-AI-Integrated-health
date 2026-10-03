@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
-import apiClient from "../../utils/api";
+import toast from "react-hot-toast";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
+import { toApptRow } from "../../utils/appointments";
 import {
   FiShoppingBag,
   FiActivity,
@@ -69,7 +71,6 @@ const PatientDashboard = () => {
 
         // The patient profile id comes from the signed-in session.
         const patientId = sessionPatientId;
-        let restProfile = null;
 
         if (!patientId) {
           // Patient is genuinely not registered yet
@@ -77,65 +78,38 @@ const PatientDashboard = () => {
           return;
         }
 
-        // Patient IS registered in DB — try Fabric for richer blockchain data,
-        // fall back to REST profile so the dashboard always renders.
-        try {
-          const { data } = await apiClient.get(`/contracts/patient/${patientId}`);
-          if (data?.data) {
-            setPatientData(data.data);
-          } else {
-            throw new Error("empty blockchain response");
-          }
-        } catch (_) {
-          // Fabric unavailable or data not yet synced — use REST profile as fallback
-          if (!restProfile) {
-            try {
-              const profileRes = await apiClient.get("/patient/profile");
-              restProfile = profileRes.data?.data;
-            } catch (err) { console.warn('Patient profile lookup failed:', err.message); }
-          }
-          setPatientData(restProfile || { id: patientId });
-        }
-
-        // Fetch live stats in parallel
-        const today = new Date().toDateString();
-        const todayISO = new Date().toISOString().slice(0, 10);
-
-        const [notifRes, apptRes, rxRes, labRes] = await Promise.allSettled([
-          apiClient.get("/patient/notifications"),
-          apiClient.get("/patient/appointments"),
-          apiClient.get("/patient/prescriptions"),
-          apiClient.get("/patient/lab-reports"),
+        const [profileRes, notifRes, apptRes, rxRes, labRes] = await Promise.allSettled([
+          apiClient.get("/v1/patients/me"),
+          fetchAllPages("/v1/notifications", { unread: "true" }, 500),
+          fetchAllPages("/v1/appointments/mine"),
+          fetchAllPages("/v1/prescriptions/mine"),
+          fetchAllPages(`/v1/lab/reports/patient/${patientId}`),
         ]);
+        if (profileRes.status === "fulfilled") setPatientData(profileRes.value.data.data);
+        else toast.error(errorMessage(profileRes.reason) || "Failed to load your profile");
+        const todayISO = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
         // Unread notification count
         let unreadNotifications = 0;
         if (notifRes.status === "fulfilled") {
-          const list = notifRes.value?.data?.data || notifRes.value?.data || [];
-          unreadNotifications = list.filter((n) => !n.read).length;
+          unreadNotifications = notifRes.value.length;
         }
 
         // Today's appointments
         let todayAppointments = 0;
         let totalAppointments = 0;
         if (apptRes.status === "fulfilled") {
-          const list = apptRes.value?.data?.data || apptRes.value?.data || [];
+          const list = apptRes.value.map(toApptRow);
           setAppointments(list);
           totalAppointments = list.length;
-          todayAppointments = list.filter((a) => {
-            const d = a.appointmentDate || a.date || "";
-            return (
-              new Date(d).toDateString() === today ||
-              String(d).startsWith(todayISO)
-            );
-          }).length;
+          todayAppointments = list.filter((a) => a.date === todayISO).length;
         }
 
         // Active prescriptions (follow-up date >= today)
         let activePrescriptions = 0;
         let totalPrescriptions = 0;
         if (rxRes.status === "fulfilled") {
-          const list = rxRes.value?.data?.data || rxRes.value?.data || [];
+          const list = rxRes.value;
           totalPrescriptions = list.length;
           activePrescriptions = list.filter((rx) => {
             const followUp = rx.followUpDate || rx.followUp;
@@ -147,8 +121,7 @@ const PatientDashboard = () => {
         // Total lab reports
         let totalLabReports = 0;
         if (labRes.status === "fulfilled") {
-          const list = labRes.value?.data?.data || labRes.value?.data || [];
-          totalLabReports = Array.isArray(list) ? list.length : 0;
+          totalLabReports = labRes.value.length;
         }
 
         setStats({
@@ -162,7 +135,7 @@ const PatientDashboard = () => {
           totalLabReports,
         });
       } catch (error) {
-        console.error("Error fetching patient data:", error);
+        toast.error(errorMessage(error) || "Failed to load your dashboard");
       } finally {
         setLoading(false);
       }

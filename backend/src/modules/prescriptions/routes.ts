@@ -189,6 +189,25 @@ route(prescriptionsRouter, {
 
 route(prescriptionsRouter, {
   method: 'GET',
+  path: '/mine',
+  summary: 'My prescriptions (the patient)',
+  action: 'self.read',
+  resource: 'self',
+  paginated: true,
+  response: z.array(Prescription),
+  handler: async ({ db, actor, page: p }) => {
+    const rows = await db.prescription.findMany({
+      where: { patientId: actor?.patientId as string, deletedAt: null },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select,
+      ...cursorArgs(p),
+    });
+    return page(rows.map(view), p.take);
+  },
+});
+
+route(prescriptionsRouter, {
+  method: 'GET',
   path: '/doctor/:doctorId',
   summary: 'Prescriptions the doctor has issued (their own only)',
   action: 'clinician.records',

@@ -1293,499 +1293,6 @@
         }
       }
     },
-    "/api/doctor/{id}": {
-      "get": {
-        "operationId": "get_api_doctor_id",
-        "summary": "GET /api/doctor/:id",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "public": "doctor public profile page (public fields only)"
-        },
-        "x-validated": false,
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "put_api_doctor_id",
-        "summary": "PUT /api/doctor/:id",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "action": "clinician.profile",
-          "resource": [
-            "doctor",
-            "params.id"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/doctor/{id}/appointments": {
-      "get": {
-        "operationId": "get_api_doctor_id_appointments",
-        "summary": "GET /api/doctor/:id/appointments",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "action": "clinician.records",
-          "resource": [
-            "doctor",
-            "params.id"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/doctor/{id}/patients": {
-      "get": {
-        "operationId": "get_api_doctor_id_patients",
-        "summary": "GET /api/doctor/:id/patients",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "action": "clinician.records",
-          "resource": [
-            "doctor",
-            "params.id"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/doctor/appointments/{appointmentId}/status": {
-      "put": {
-        "operationId": "put_api_doctor_appointments_appointmentId_status",
-        "summary": "PUT /api/doctor/appointments/:appointmentId/status",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "action": "appointment.write",
-          "resource": [
-            "appointment",
-            "params.appointmentId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "appointmentId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/doctor/by-user/{userId}": {
-      "get": {
-        "operationId": "get_api_doctor_by_user_userId",
-        "summary": "GET /api/doctor/by-user/:userId",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "action": "account.self",
-          "resource": [
-            "user",
-            "params.userId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "userId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/doctor/complete-first-login": {
-      "post": {
-        "operationId": "post_api_doctor_complete_first_login",
-        "summary": "POST /api/doctor/complete-first-login",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "action": "account.self",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/doctor/profile": {
-      "get": {
-        "operationId": "get_api_doctor_profile",
-        "summary": "GET /api/doctor/profile",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "action": "clinician.profile",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "put_api_doctor_profile",
-        "summary": "PUT /api/doctor/profile",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "action": "clinician.profile",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/doctor/register": {
-      "post": {
-        "operationId": "post_api_doctor_register",
-        "summary": "POST /api/doctor/register",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "action": "clinician.profile",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/doctor/search/available": {
-      "get": {
-        "operationId": "get_api_doctor_search_available",
-        "summary": "GET /api/doctor/search/available",
-        "tags": [
-          "doctor"
-        ],
-        "x-policy": {
-          "public": "public doctor directory search (approved doctors only)"
-        },
-        "x-validated": false,
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/hospital/{id}": {
       "get": {
         "operationId": "get_api_hospital_id",
@@ -2823,719 +2330,6 @@
         }
       }
     },
-    "/api/patient/abha/link": {
-      "post": {
-        "operationId": "post_api_patient_abha_link",
-        "summary": "POST /api/patient/abha/link",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.write",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/abha/verify": {
-      "post": {
-        "operationId": "post_api_patient_abha_verify",
-        "summary": "POST /api/patient/abha/verify",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.write",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/appointments": {
-      "get": {
-        "operationId": "get_api_patient_appointments",
-        "summary": "GET /api/patient/appointments",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.read",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "post_api_patient_appointments",
-        "summary": "POST /api/patient/appointments",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "appointment.write",
-          "resource": [
-            "doctor",
-            "body.doctorId"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/appointments/{id}/cancel": {
-      "put": {
-        "operationId": "put_api_patient_appointments_id_cancel",
-        "summary": "PUT /api/patient/appointments/:id/cancel",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "appointment.write",
-          "resource": [
-            "appointment",
-            "params.id"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/invoices": {
-      "get": {
-        "operationId": "get_api_patient_invoices",
-        "summary": "GET /api/patient/invoices",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.read",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/lab-reports": {
-      "get": {
-        "operationId": "get_api_patient_lab_reports",
-        "summary": "GET /api/patient/lab-reports",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.read",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/medication-reminders": {
-      "get": {
-        "operationId": "get_api_patient_medication_reminders",
-        "summary": "GET /api/patient/medication-reminders",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.read",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "post_api_patient_medication_reminders",
-        "summary": "POST /api/patient/medication-reminders",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.write",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/medication-reminders/{id}": {
-      "delete": {
-        "operationId": "delete_api_patient_medication_reminders_id",
-        "summary": "DELETE /api/patient/medication-reminders/:id",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.write",
-          "resource": [
-            "medication_reminder",
-            "params.id"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/medication-reminders/{id}/toggle": {
-      "put": {
-        "operationId": "put_api_patient_medication_reminders_id_toggle",
-        "summary": "PUT /api/patient/medication-reminders/:id/toggle",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.write",
-          "resource": [
-            "medication_reminder",
-            "params.id"
-          ]
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/notifications": {
-      "get": {
-        "operationId": "get_api_patient_notifications",
-        "summary": "GET /api/patient/notifications",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "account.self",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/notifications/read-all": {
-      "put": {
-        "operationId": "put_api_patient_notifications_read_all",
-        "summary": "PUT /api/patient/notifications/read-all",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "account.self",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/prescriptions": {
-      "get": {
-        "operationId": "get_api_patient_prescriptions",
-        "summary": "GET /api/patient/prescriptions",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.read",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/profile": {
-      "get": {
-        "operationId": "get_api_patient_profile",
-        "summary": "GET /api/patient/profile",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.read",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "put_api_patient_profile",
-        "summary": "PUT /api/patient/profile",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.write",
-          "resource": "self"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/patient/register": {
-      "post": {
-        "operationId": "post_api_patient_register",
-        "summary": "POST /api/patient/register",
-        "tags": [
-          "patient"
-        ],
-        "x-policy": {
-          "action": "self.write",
-          "resource": "none"
-        },
-        "x-validated": false,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/announcements": {
       "get": {
         "operationId": "get_api_v1_announcements",
@@ -3813,6 +2607,1198 @@
                         "createdAt"
                       ],
                       "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments": {
+      "post": {
+        "operationId": "post_api_v1_appointments",
+        "summary": "Book a free slot with a doctor (the patient)",
+        "tags": [
+          "appointments"
+        ],
+        "x-policy": {
+          "action": "appointment.write",
+          "resource": [
+            "doctor",
+            "body.doctorId"
+          ]
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "search",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "doctorId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  },
+                  "date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "slotStart": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "consultationType": {
+                    "default": "in_person",
+                    "type": "string",
+                    "enum": [
+                      "in_person",
+                      "online"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 2000
+                  },
+                  "consentToClinician": {
+                    "default": true,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "doctorId",
+                  "date",
+                  "slotStart",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "startsAt": {},
+                        "endsAt": {},
+                        "date": {
+                          "type": "string"
+                        },
+                        "slotStart": {
+                          "type": "string"
+                        },
+                        "slotEnd": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "scheduled",
+                            "confirmed",
+                            "completed",
+                            "cancelled",
+                            "no_show",
+                            "walk_in"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "consultationType": {
+                          "type": "string",
+                          "enum": [
+                            "in_person",
+                            "online"
+                          ]
+                        },
+                        "tokenNumber": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "cancellationReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "patient": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "uniquePatientId": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "uniquePatientId",
+                            "fullName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "doctor": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            },
+                            "specialization": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fullName",
+                            "specialization"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hospital": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "rated": {
+                          "type": "boolean"
+                        },
+                        "consentGrantId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "startsAt",
+                        "endsAt",
+                        "date",
+                        "slotStart",
+                        "slotEnd",
+                        "status",
+                        "reason",
+                        "consultationType",
+                        "tokenNumber",
+                        "cancellationReason",
+                        "patient",
+                        "doctor",
+                        "hospital",
+                        "rated",
+                        "consentGrantId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments/{id}/cancel": {
+      "post": {
+        "operationId": "post_api_v1_appointments_id_cancel",
+        "summary": "Cancel before it starts (the patient, the doctor or hospital staff; staff give a reason)",
+        "tags": [
+          "appointments"
+        ],
+        "x-policy": {
+          "action": "appointment.write",
+          "resource": [
+            "appointment",
+            "params.id"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "startsAt": {},
+                        "endsAt": {},
+                        "date": {
+                          "type": "string"
+                        },
+                        "slotStart": {
+                          "type": "string"
+                        },
+                        "slotEnd": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "scheduled",
+                            "confirmed",
+                            "completed",
+                            "cancelled",
+                            "no_show",
+                            "walk_in"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "consultationType": {
+                          "type": "string",
+                          "enum": [
+                            "in_person",
+                            "online"
+                          ]
+                        },
+                        "tokenNumber": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "cancellationReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "patient": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "uniquePatientId": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "uniquePatientId",
+                            "fullName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "doctor": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            },
+                            "specialization": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fullName",
+                            "specialization"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hospital": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "rated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "startsAt",
+                        "endsAt",
+                        "date",
+                        "slotStart",
+                        "slotEnd",
+                        "status",
+                        "reason",
+                        "consultationType",
+                        "tokenNumber",
+                        "cancellationReason",
+                        "patient",
+                        "doctor",
+                        "hospital",
+                        "rated"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments/{id}/status": {
+      "post": {
+        "operationId": "post_api_v1_appointments_id_status",
+        "summary": "Move an appointment along (confirmed, completed, no-show) — compare-and-set",
+        "tags": [
+          "appointments"
+        ],
+        "x-policy": {
+          "action": "appointment.write",
+          "resource": [
+            "appointment",
+            "params.id"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "enum": [
+                      "scheduled",
+                      "confirmed",
+                      "completed",
+                      "cancelled",
+                      "no_show",
+                      "walk_in"
+                    ]
+                  },
+                  "to": {
+                    "type": "string",
+                    "enum": [
+                      "confirmed",
+                      "completed",
+                      "no_show"
+                    ]
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "startsAt": {},
+                        "endsAt": {},
+                        "date": {
+                          "type": "string"
+                        },
+                        "slotStart": {
+                          "type": "string"
+                        },
+                        "slotEnd": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "scheduled",
+                            "confirmed",
+                            "completed",
+                            "cancelled",
+                            "no_show",
+                            "walk_in"
+                          ]
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "consultationType": {
+                          "type": "string",
+                          "enum": [
+                            "in_person",
+                            "online"
+                          ]
+                        },
+                        "tokenNumber": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "cancellationReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "patient": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "uniquePatientId": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "uniquePatientId",
+                            "fullName"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "doctor": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            },
+                            "specialization": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "fullName",
+                            "specialization"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hospital": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "rated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "startsAt",
+                        "endsAt",
+                        "date",
+                        "slotStart",
+                        "slotEnd",
+                        "status",
+                        "reason",
+                        "consultationType",
+                        "tokenNumber",
+                        "cancellationReason",
+                        "patient",
+                        "doctor",
+                        "hospital",
+                        "rated"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments/doctor/{doctorId}": {
+      "get": {
+        "operationId": "get_api_v1_appointments_doctor_doctorId",
+        "summary": "A doctor’s own appointments (filter by local date / status)",
+        "tags": [
+          "appointments"
+        ],
+        "x-policy": {
+          "action": "clinician.records",
+          "resource": [
+            "doctor",
+            "params.doctorId"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doctorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "scheduled",
+                "confirmed",
+                "completed",
+                "cancelled",
+                "no_show",
+                "walk_in"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "startsAt": {},
+                          "endsAt": {},
+                          "date": {
+                            "type": "string"
+                          },
+                          "slotStart": {
+                            "type": "string"
+                          },
+                          "slotEnd": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "scheduled",
+                              "confirmed",
+                              "completed",
+                              "cancelled",
+                              "no_show",
+                              "walk_in"
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "consultationType": {
+                            "type": "string",
+                            "enum": [
+                              "in_person",
+                              "online"
+                            ]
+                          },
+                          "tokenNumber": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "cancellationReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "patient": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "uniquePatientId": {
+                                "type": "string"
+                              },
+                              "fullName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "uniquePatientId",
+                              "fullName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "doctor": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "fullName": {
+                                "type": "string"
+                              },
+                              "specialization": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "fullName",
+                              "specialization"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "hospital": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "rated": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "startsAt",
+                          "endsAt",
+                          "date",
+                          "slotStart",
+                          "slotEnd",
+                          "status",
+                          "reason",
+                          "consultationType",
+                          "tokenNumber",
+                          "cancellationReason",
+                          "patient",
+                          "doctor",
+                          "hospital",
+                          "rated"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/appointments/mine": {
+      "get": {
+        "operationId": "get_api_v1_appointments_mine",
+        "summary": "My appointments (newest first)",
+        "tags": [
+          "appointments"
+        ],
+        "x-policy": {
+          "action": "self.read",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "startsAt": {},
+                          "endsAt": {},
+                          "date": {
+                            "type": "string"
+                          },
+                          "slotStart": {
+                            "type": "string"
+                          },
+                          "slotEnd": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "scheduled",
+                              "confirmed",
+                              "completed",
+                              "cancelled",
+                              "no_show",
+                              "walk_in"
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "consultationType": {
+                            "type": "string",
+                            "enum": [
+                              "in_person",
+                              "online"
+                            ]
+                          },
+                          "tokenNumber": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "cancellationReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "patient": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "uniquePatientId": {
+                                "type": "string"
+                              },
+                              "fullName": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "uniquePatientId",
+                              "fullName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "doctor": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "fullName": {
+                                "type": "string"
+                              },
+                              "specialization": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "fullName",
+                              "specialization"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "hospital": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "rated": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "startsAt",
+                          "endsAt",
+                          "date",
+                          "slotStart",
+                          "slotEnd",
+                          "status",
+                          "reason",
+                          "consultationType",
+                          "tokenNumber",
+                          "cancellationReason",
+                          "patient",
+                          "doctor",
+                          "hospital",
+                          "rated"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
                     }
                   }
                 }
@@ -11247,6 +11233,1783 @@
         }
       }
     },
+    "/api/v1/doctors": {
+      "get": {
+        "operationId": "get_api_v1_doctors",
+        "summary": "Search approved doctors (public directory)",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "public": "public doctor directory search (approved doctors only)"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "search",
+        "parameters": [
+          {
+            "name": "specialization",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 50
+            }
+          },
+          {
+            "name": "minRating",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 5
+            }
+          },
+          {
+            "name": "online",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "gender": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "specialization": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "degree": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "experienceYears": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "doctorType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "hospitalId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "department": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "designation": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "clinicName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "clinicCity": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "clinicState": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "languagesSpoken": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "bio": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "profilePhotoUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "averageRating": {
+                            "type": "number"
+                          },
+                          "ratingCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "offersOnlineConsult": {
+                            "type": "boolean"
+                          },
+                          "consultationFeePaise": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "availableForHomeVisits": {
+                            "type": "boolean"
+                          },
+                          "professionType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "hospital": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "city": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "state": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "city",
+                                  "state"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "fullName",
+                          "gender",
+                          "specialization",
+                          "degree",
+                          "experienceYears",
+                          "doctorType",
+                          "hospitalId",
+                          "department",
+                          "designation",
+                          "clinicName",
+                          "clinicCity",
+                          "clinicState",
+                          "languagesSpoken",
+                          "bio",
+                          "profilePhotoUrl",
+                          "averageRating",
+                          "ratingCount",
+                          "offersOnlineConsult",
+                          "consultationFeePaise",
+                          "availableForHomeVisits",
+                          "professionType",
+                          "hospital"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/{id}": {
+      "get": {
+        "operationId": "get_api_v1_doctors_id",
+        "summary": "A doctor’s public profile",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "public": "doctor public profile page (public fields only)"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "search",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "gender": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "specialization": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "degree": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "experienceYears": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "doctorType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hospitalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "department": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "designation": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicCity": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicState": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "languagesSpoken": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "bio": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "profilePhotoUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "averageRating": {
+                          "type": "number"
+                        },
+                        "ratingCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "offersOnlineConsult": {
+                          "type": "boolean"
+                        },
+                        "consultationFeePaise": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "availableForHomeVisits": {
+                          "type": "boolean"
+                        },
+                        "professionType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hospital": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "city": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "state": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "city",
+                                "state"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fullName",
+                        "gender",
+                        "specialization",
+                        "degree",
+                        "experienceYears",
+                        "doctorType",
+                        "hospitalId",
+                        "department",
+                        "designation",
+                        "clinicName",
+                        "clinicCity",
+                        "clinicState",
+                        "languagesSpoken",
+                        "bio",
+                        "profilePhotoUrl",
+                        "averageRating",
+                        "ratingCount",
+                        "offersOnlineConsult",
+                        "consultationFeePaise",
+                        "availableForHomeVisits",
+                        "professionType",
+                        "hospital"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/{id}/patients": {
+      "get": {
+        "operationId": "get_api_v1_doctors_id_patients",
+        "summary": "Patients I have seen — only those whose consent covers their demographics for me",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.records",
+          "resource": [
+            "doctor",
+            "params.id"
+          ]
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "search",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "uniquePatientId": {
+                            "type": "string"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "gender": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "bloodGroup": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "dob": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lastVisitAt": {}
+                        },
+                        "required": [
+                          "id",
+                          "uniquePatientId",
+                          "fullName",
+                          "gender",
+                          "bloodGroup",
+                          "dob",
+                          "lastVisitAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/me": {
+      "get": {
+        "operationId": "get_api_v1_doctors_me",
+        "summary": "My doctor profile",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "gender": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "specialization": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "degree": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "experienceYears": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "doctorType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hospitalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "department": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "designation": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicCity": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicState": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "languagesSpoken": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "bio": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "profilePhotoUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "averageRating": {
+                          "type": "number"
+                        },
+                        "ratingCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "offersOnlineConsult": {
+                          "type": "boolean"
+                        },
+                        "consultationFeePaise": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "availableForHomeVisits": {
+                          "type": "boolean"
+                        },
+                        "professionType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hospital": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "city": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "state": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "city",
+                                "state"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "userId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "medicalCouncil": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "medicalCouncilRegNo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicAddress": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicPincode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hasSignature": {
+                          "type": "boolean"
+                        },
+                        "firstLoginCompleted": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fullName",
+                        "gender",
+                        "specialization",
+                        "degree",
+                        "experienceYears",
+                        "doctorType",
+                        "hospitalId",
+                        "department",
+                        "designation",
+                        "clinicName",
+                        "clinicCity",
+                        "clinicState",
+                        "languagesSpoken",
+                        "bio",
+                        "profilePhotoUrl",
+                        "averageRating",
+                        "ratingCount",
+                        "offersOnlineConsult",
+                        "consultationFeePaise",
+                        "availableForHomeVisits",
+                        "professionType",
+                        "hospital",
+                        "userId",
+                        "phone",
+                        "email",
+                        "status",
+                        "medicalCouncil",
+                        "medicalCouncilRegNo",
+                        "clinicAddress",
+                        "clinicPincode",
+                        "clinicPhone",
+                        "hasSignature",
+                        "firstLoginCompleted",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_v1_doctors_me",
+        "summary": "Update my profile (contact identity and registration are not editable here)",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "bio": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "consultationFeePaise": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "experienceYears": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 70
+                  },
+                  "languagesSpoken": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 40
+                    }
+                  },
+                  "offersOnlineConsult": {
+                    "type": "boolean"
+                  },
+                  "clinicName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "clinicAddress": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "clinicCity": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "clinicState": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "clinicPincode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "clinicPhone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\+91[2-9]\\d{9}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "digitalSignatureUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 400000,
+                        "pattern": "^data:image\\/png;base64,[A-Za-z0-9+/=]+$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "gender": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "specialization": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "degree": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "experienceYears": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "doctorType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hospitalId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "department": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "designation": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicCity": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicState": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "languagesSpoken": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "bio": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "profilePhotoUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "averageRating": {
+                          "type": "number"
+                        },
+                        "ratingCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "offersOnlineConsult": {
+                          "type": "boolean"
+                        },
+                        "consultationFeePaise": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "availableForHomeVisits": {
+                          "type": "boolean"
+                        },
+                        "professionType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hospital": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "city": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "state": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "city",
+                                "state"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "userId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "medicalCouncil": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "medicalCouncilRegNo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicAddress": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicPincode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clinicPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hasSignature": {
+                          "type": "boolean"
+                        },
+                        "firstLoginCompleted": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "fullName",
+                        "gender",
+                        "specialization",
+                        "degree",
+                        "experienceYears",
+                        "doctorType",
+                        "hospitalId",
+                        "department",
+                        "designation",
+                        "clinicName",
+                        "clinicCity",
+                        "clinicState",
+                        "languagesSpoken",
+                        "bio",
+                        "profilePhotoUrl",
+                        "averageRating",
+                        "ratingCount",
+                        "offersOnlineConsult",
+                        "consultationFeePaise",
+                        "availableForHomeVisits",
+                        "professionType",
+                        "hospital",
+                        "userId",
+                        "phone",
+                        "email",
+                        "status",
+                        "medicalCouncil",
+                        "medicalCouncilRegNo",
+                        "clinicAddress",
+                        "clinicPincode",
+                        "clinicPhone",
+                        "hasSignature",
+                        "firstLoginCompleted",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/me/first-login-complete": {
+      "post": {
+        "operationId": "post_api_v1_doctors_me_first_login_complete",
+        "summary": "Mark my onboarding as finished",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "account.self",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "ok": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/register": {
+      "post": {
+        "operationId": "post_api_v1_doctors_register",
+        "summary": "Register as an independent practitioner (hospital doctors are invited by their hospital)",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+91[2-9]\\d{9}$"
+                  },
+                  "medicalCouncil": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "medicalCouncilRegNo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 50
+                  },
+                  "degree": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "specialization": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "experienceYears": {
+                    "default": 0,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 70
+                  },
+                  "consultationFeePaise": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "clinicName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "clinicAddress": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "clinicCity": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "clinicState": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "clinicPincode": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  },
+                  "clinicPhone": {
+                    "type": "string",
+                    "pattern": "^\\+91[2-9]\\d{9}$"
+                  },
+                  "languagesSpoken": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 40
+                    }
+                  },
+                  "availableForHomeVisits": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "fullName",
+                  "email",
+                  "phone",
+                  "medicalCouncil",
+                  "medicalCouncilRegNo",
+                  "degree",
+                  "specialization",
+                  "consultationFeePaise"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "professionType": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "professionType"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/invites": {
       "get": {
         "operationId": "get_api_v1_invites",
@@ -14270,6 +16033,1756 @@
         }
       }
     },
+    "/api/v1/notifications": {
+      "get": {
+        "operationId": "get_api_v1_notifications",
+        "summary": "My notifications, newest first",
+        "tags": [
+          "notifications"
+        ],
+        "x-policy": {
+          "action": "account.self",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "read": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {}
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "title",
+                          "message",
+                          "read",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "operationId": "post_api_v1_notifications_id_read",
+        "summary": "Mark one of my notifications read",
+        "tags": [
+          "notifications"
+        ],
+        "x-policy": {
+          "action": "account.self",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "read": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "title",
+                        "message",
+                        "read",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "operationId": "post_api_v1_notifications_read_all",
+        "summary": "Mark all my notifications read",
+        "tags": [
+          "notifications"
+        ],
+        "x-policy": {
+          "action": "account.self",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "updated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "updated"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/duplicates": {
+      "get": {
+        "operationId": "get_api_v1_patients_duplicates",
+        "summary": "Possible existing records before registering a walk-in: same phone + date of birth, or a similar name (≥ 0.6)",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "patient.read",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "search",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "fullName",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "phone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\+91[2-9]\\d{9}$"
+            }
+          },
+          {
+            "name": "dob",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "uniquePatientId": {
+                            "type": "string"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "matchedOn": {
+                            "type": "string",
+                            "enum": [
+                              "phone_and_dob",
+                              "name"
+                            ]
+                          },
+                          "nameSimilarity": {
+                            "type": "number"
+                          },
+                          "phoneLast4": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "birthYear": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "uniquePatientId",
+                          "fullName",
+                          "matchedOn",
+                          "nameSimilarity",
+                          "phoneLast4",
+                          "birthYear"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/me": {
+      "get": {
+        "operationId": "get_api_v1_patients_me",
+        "summary": "My patient profile",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "self.read",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "uniquePatientId": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "alternatePhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "dob": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gender": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "bloodGroup": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "city": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pincode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "emergencyContact": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "healthInfo": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "abhaId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "abhaVerified": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "uniquePatientId",
+                        "fullName",
+                        "phone",
+                        "alternatePhone",
+                        "email",
+                        "dob",
+                        "gender",
+                        "bloodGroup",
+                        "address",
+                        "city",
+                        "state",
+                        "pincode",
+                        "emergencyContact",
+                        "healthInfo",
+                        "abhaId",
+                        "abhaVerified",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_v1_patients_me",
+        "summary": "Update my profile (phone changes go through the verified contact flow)",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "alternatePhone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\+91[2-9]\\d{9}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 254,
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "dob": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "gender": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Male",
+                          "Female",
+                          "Other",
+                          "Prefer not to say"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bloodGroup": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "A+",
+                          "A-",
+                          "B+",
+                          "B-",
+                          "AB+",
+                          "AB-",
+                          "O+",
+                          "O-",
+                          "Unknown"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "address": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "city": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "state": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pincode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "emergencyContact": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "phone": {
+                            "type": "string",
+                            "pattern": "^\\+91[2-9]\\d{9}$"
+                          },
+                          "relation": {
+                            "type": "string",
+                            "maxLength": 50
+                          },
+                          "alternatePhone": {
+                            "type": "string",
+                            "pattern": "^\\+91[2-9]\\d{9}$"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "phone"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "healthInfo": {
+                    "type": "object",
+                    "properties": {
+                      "allergies": {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "chronicConditions": {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "currentMedications": {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "familyHistory": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "height": {
+                        "type": "number",
+                        "minimum": 30,
+                        "maximum": 272
+                      },
+                      "weight": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 500
+                      },
+                      "lifestyle": {
+                        "type": "object",
+                        "properties": {
+                          "smoking": {
+                            "type": "boolean"
+                          },
+                          "alcohol": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "uniquePatientId": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "alternatePhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "dob": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gender": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "bloodGroup": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "city": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pincode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "emergencyContact": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "healthInfo": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "abhaId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "abhaVerified": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "uniquePatientId",
+                        "fullName",
+                        "phone",
+                        "alternatePhone",
+                        "email",
+                        "dob",
+                        "gender",
+                        "bloodGroup",
+                        "address",
+                        "city",
+                        "state",
+                        "pincode",
+                        "emergencyContact",
+                        "healthInfo",
+                        "abhaId",
+                        "abhaVerified",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/me/abha": {
+      "post": {
+        "operationId": "post_api_v1_patients_me_abha",
+        "summary": "Link my 14-digit ABHA number (unverified until checked with ABDM)",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "abhaId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "abhaId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "abhaId": {
+                          "type": "string"
+                        },
+                        "abhaVerified": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "abhaId",
+                        "abhaVerified"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/me/abha/verify": {
+      "post": {
+        "operationId": "post_api_v1_patients_me_abha_verify",
+        "summary": "Check my linked ABHA number with the ABDM sandbox",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "otp",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "abhaVerified": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "abhaVerified"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/me/reminders": {
+      "get": {
+        "operationId": "get_api_v1_patients_me_reminders",
+        "summary": "My medication reminders",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "self.read",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "prescriptionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "medicineName": {
+                            "type": "string"
+                          },
+                          "frequency": {
+                            "type": "string"
+                          },
+                          "reminderTimes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {}
+                        },
+                        "required": [
+                          "id",
+                          "prescriptionId",
+                          "medicineName",
+                          "frequency",
+                          "reminderTimes",
+                          "note",
+                          "active",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_v1_patients_me_reminders",
+        "summary": "Create or update the reminder for one medicine of one of my prescriptions",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prescriptionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  },
+                  "medicineName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "frequency": {
+                    "default": "OD",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "reminderTimes": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    }
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "prescriptionId",
+                  "medicineName",
+                  "reminderTimes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "prescriptionId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "medicineName": {
+                          "type": "string"
+                        },
+                        "frequency": {
+                          "type": "string"
+                        },
+                        "reminderTimes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "prescriptionId",
+                        "medicineName",
+                        "frequency",
+                        "reminderTimes",
+                        "note",
+                        "active",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/me/reminders/{id}/active": {
+      "post": {
+        "operationId": "post_api_v1_patients_me_reminders_id_active",
+        "summary": "Switch a reminder on or off",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": [
+            "medication_reminder",
+            "params.id"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "active"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "prescriptionId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "medicineName": {
+                          "type": "string"
+                        },
+                        "frequency": {
+                          "type": "string"
+                        },
+                        "reminderTimes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "prescriptionId",
+                        "medicineName",
+                        "frequency",
+                        "reminderTimes",
+                        "note",
+                        "active",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/patients/register": {
+      "post": {
+        "operationId": "post_api_v1_patients_register",
+        "summary": "Create my patient profile (once)",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+91[2-9]\\d{9}$"
+                  },
+                  "alternatePhone": {
+                    "type": "string",
+                    "pattern": "^\\+91[2-9]\\d{9}$"
+                  },
+                  "dob": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "gender": {
+                    "type": "string",
+                    "enum": [
+                      "Male",
+                      "Female",
+                      "Other",
+                      "Prefer not to say"
+                    ]
+                  },
+                  "bloodGroup": {
+                    "type": "string",
+                    "enum": [
+                      "A+",
+                      "A-",
+                      "B+",
+                      "B-",
+                      "AB+",
+                      "AB-",
+                      "O+",
+                      "O-",
+                      "Unknown"
+                    ]
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "address": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "city": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "state": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "pincode": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  },
+                  "emergencyContact": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "phone": {
+                        "type": "string",
+                        "pattern": "^\\+91[2-9]\\d{9}$"
+                      },
+                      "relation": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "alternatePhone": {
+                        "type": "string",
+                        "pattern": "^\\+91[2-9]\\d{9}$"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "phone"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "fullName",
+                  "phone"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "uniquePatientId": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "uniquePatientId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/payments/orders": {
       "post": {
         "operationId": "post_api_v1_payments_orders",
@@ -16604,6 +20117,176 @@
               "pattern": "^[A-Za-z0-9_.:-]+$"
             }
           },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "doctorId": {
+                            "type": "string"
+                          },
+                          "doctorName": {
+                            "type": "string"
+                          },
+                          "hospitalId": {
+                            "type": "string"
+                          },
+                          "appointmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "medicines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            }
+                          },
+                          "specialInstructions": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "followUpDate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "handwritten": {
+                            "type": "boolean"
+                          },
+                          "safetyOverride": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {},
+                          "updatedAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "patientId",
+                          "doctorId",
+                          "doctorName",
+                          "hospitalId",
+                          "appointmentId",
+                          "medicines",
+                          "specialInstructions",
+                          "followUpDate",
+                          "handwritten",
+                          "safetyOverride",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/mine": {
+      "get": {
+        "operationId": "get_api_v1_prescriptions_mine",
+        "summary": "My prescriptions (the patient)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "self.read",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
           {
             "name": "cursor",
             "in": "query",

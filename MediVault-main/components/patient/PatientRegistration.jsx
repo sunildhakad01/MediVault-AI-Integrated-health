@@ -8,7 +8,7 @@ import { MdVerifiedUser,
 import { FaHospitalUser, FaHeartbeat, FaStethoscope } from "react-icons/fa";
 import { Card, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, idempotencyKey } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 
@@ -30,6 +30,8 @@ const PatientRegistration = () => {
   const [sessionId,   setSessionId]   = useState("");
   const [otp,         setOtp]         = useState("");
   const [loading,     setLoading]     = useState(false);
+  // One key per registration attempt: a retried submit cannot create a second profile.
+  const [requestKey] = useState(idempotencyKey);
 
   // Profile fields
   const [fullName,          setFullName]          = useState("");
@@ -40,7 +42,6 @@ const PatientRegistration = () => {
   const [city,              setCity]              = useState("");
   const [state,             setState]             = useState("");
   const [pincode,           setPincode]           = useState("");
-  const [aadhaarLast4,      setAadhaarLast4]      = useState("");
   const [emergencyName,     setEmergencyName]     = useState("");
   const [emergencyPhone,    setEmergencyPhone]    = useState("");
   const [emergencyRelation, setEmergencyRelation] = useState("");
@@ -98,27 +99,32 @@ const PatientRegistration = () => {
 
     setLoading(true);
     try {
-      const { data } = await apiClient.post("/patient/register", {
-        userId: user.userId,
-        fullName: fullName.trim(),
-        phone: phoneForProfile,
-        email: emailForProfile,
-        dob,
-        gender,
-        bloodGroup,
-        address: address.trim(),
-        city:    city.trim(),
-        state:   state.trim(),
-        pincode: pincode.trim(),
-        aadhaarLast4: aadhaarLast4.trim(),
-        emergencyContact: emergencyName ? {
-          name:     emergencyName.trim(),
-          phone:    emergencyPhone.trim(),
-          relation: emergencyRelation.trim(),
-        } : {},
-      });
+      const clean = (v) => (v && String(v).trim() ? String(v).trim() : undefined);
+      const { data } = await apiClient.post(
+        "/v1/patients/register",
+        {
+          fullName: fullName.trim(),
+          phone: phoneForProfile,
+          ...(clean(emailForProfile) && { email: clean(emailForProfile) }),
+          dob,
+          gender,
+          ...(clean(bloodGroup) && { bloodGroup }),
+          ...(clean(address) && { address: clean(address) }),
+          ...(clean(city) && { city: clean(city) }),
+          ...(clean(state) && { state: clean(state) }),
+          ...(clean(pincode) && { pincode: clean(pincode) }),
+          ...(clean(emergencyName) && clean(emergencyPhone) && {
+            emergencyContact: {
+              name: emergencyName.trim(),
+              phone: emergencyPhone.trim(),
+              ...(clean(emergencyRelation) && { relation: emergencyRelation.trim() }),
+            },
+          }),
+        },
+        { headers: { "Idempotency-Key": requestKey } },
+      );
       await refresh(); // the session now carries the patient profile id
-      toast.success(`Profile created! Patient ID: ${data.data?.uniquePatientId}`);
+      toast.success(`Profile created! Patient ID: ${data.data.uniquePatientId}`);
       router.push("/patient/dashboard");
     } catch (err) {
       toast.error(errorMessage(err) || "Profile creation failed");
@@ -304,12 +310,6 @@ const PatientRegistration = () => {
                   <option value="">Select</option>
                   {["A+","A-","B+","B-","AB+","AB-","O+","O-"].map(g => <option key={g}>{g}</option>)}
                 </select>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Aadhaar Last 4 digits</label>
-                <input type="text" value={aadhaarLast4}
-                  onChange={e => setAadhaarLast4(e.target.value.replace(/\D/g,"").slice(0,4))}
-                  placeholder="XXXX" className={inputCls} maxLength={4} />
               </div>
             </div>
           </Card>

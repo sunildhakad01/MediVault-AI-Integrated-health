@@ -35,7 +35,8 @@ import {
 import { Card, Button, Input, Select, Badge, Modal } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import toast from "react-hot-toast";
-import apiClient from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
+import { setAppointmentStatus, toApptRow } from "../../utils/appointments";
 import { useAuth } from "../../context/AuthContext";
 
 // Mask a patient ID: show first 3 and last 2 chars, star the rest
@@ -321,7 +322,7 @@ const AppointmentCard = ({
             </Button>
           )}
 
-          {status === "in_progress" && (
+          {(status === "scheduled" || status === "confirmed" || status === "walk_in") && (
             <Button
               size="small"
               disabled={actionLoading}
@@ -510,8 +511,8 @@ const DoctorAppointments = () => {
 
       // Fetch profile + ALL appointments (no date restriction so past bookings show up too)
       const [profileRes, apptRes] = await Promise.allSettled([
-        apiClient.get('/doctor/profile'),
-        apiClient.get(`/doctor/${doctorId}/appointments`),
+        apiClient.get('/v1/doctors/me'),
+        fetchAllPages(`/v1/appointments/doctor/${doctorId}`),
       ]);
 
       if (profileRes.status === "fulfilled") {
@@ -520,16 +521,11 @@ const DoctorAppointments = () => {
       }
 
       if (apptRes.status === "fulfilled") {
-        const apptPayload = apptRes.value.data;
-        const list =
-          apptPayload?.data ??
-          apptPayload?.appointments ??
-          (Array.isArray(apptPayload) ? apptPayload : []);
+        const list = apptRes.value.map(toApptRow);
         setAppointments(list);
         setFilteredAppointments(list);
       } else {
-        // API failed — fall back to empty list gracefully
-        console.warn("Appointments API failed:", apptRes.reason);
+        toast.error(errorMessage(apptRes.reason) || "Failed to load appointments");
         setAppointments([]);
         setFilteredAppointments([]);
       }
@@ -645,18 +641,11 @@ const DoctorAppointments = () => {
 
   const handleStatusChange = async (appointmentId, newStatus) => {
     try {
-      await apiClient.put(`/doctor/appointments/${appointmentId}/status`, {
-        status: newStatus,
-      });
-
-      // Optimistically update local state
-      setAppointments((prev) =>
-        prev.map((appt) =>
-          (appt._id || appt.id) === appointmentId
-            ? { ...appt, status: newStatus }
-            : appt
-        )
-      );
+      const current = appointments.find((a) => a.id === appointmentId);
+      if (!current) return;
+      // Compare-and-set on the server; the list shows what the server confirmed.
+      const updated = await setAppointmentStatus(current, newStatus);
+      setAppointments((prev) => prev.map((appt) => (appt.id === appointmentId ? updated : appt)));
 
       const labels = {
         in_progress: "Consultation started",
@@ -665,8 +654,7 @@ const DoctorAppointments = () => {
       };
       toast.success(labels[newStatus] || "Status updated");
     } catch (err) {
-      console.error("Error updating appointment status:", err);
-      toast.error("Failed to update appointment status");
+      toast.error(errorMessage(err) || "Failed to update appointment status");
     }
   };
 

@@ -29,7 +29,8 @@ import {
 import LoadingSpinner from "../common/LoadingSpinner";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
-import apiClient, { errorMessage } from "../../utils/api";
+import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
+import { toApptRow } from "../../utils/appointments";
 import { useAuth } from "../../context/AuthContext";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -178,8 +179,8 @@ const DoctorMedicalRecords = () => {
         setProfileLoading(true);
 
         // The doctor profile id comes from the signed-in session.
-        const res = sessionDoctorId ? await apiFetch('/doctor/profile') : null;
-        if (res?.success && res.data) {
+        const res = sessionDoctorId ? await apiFetch('/v1/doctors/me') : null;
+        if (res?.data) {
           setDoctorProfile(res.data);
           setDoctorId(res.data.id);
         } else {
@@ -208,14 +209,10 @@ const DoctorMedicalRecords = () => {
     if (!doctorId) return;
     try {
       setPastLoading(true);
-      const res = await apiFetch(`/doctor/${doctorId}/appointments`);
-      if (res.success) {
-        // Fetch consultation notes for each appointment that has a fabricTxId potential
-        const records = res.data || [];
-        setPastRecords(records.map((a) => ({ ...a, _showFabric: false })));
-      }
-    } catch {
-      toast.error("Failed to load past records");
+      const records = (await fetchAllPages(`/v1/appointments/doctor/${doctorId}`)).map(toApptRow);
+      setPastRecords(records.map((a) => ({ ...a, _showFabric: false })));
+    } catch (err) {
+      toast.error(errorMessage(err) || "Failed to load past records");
     } finally {
       setPastLoading(false);
     }
@@ -228,7 +225,7 @@ const DoctorMedicalRecords = () => {
   // ── Find patient by ID / phone ───────────────────────────────────────────
   const handleFindPatient = async () => {
     if (!searchInput.trim()) {
-      toast.error("Enter a Patient ID or phone number");
+      toast.error("Enter a MediVault patient ID or name");
       return;
     }
     if (!doctorId) {
@@ -237,18 +234,14 @@ const DoctorMedicalRecords = () => {
     }
     try {
       setSearching(true);
-      const res = await apiFetch(`/doctor/${doctorId}/appointments`);
-      if (!res.success) throw new Error(res.error || "Failed to fetch appointments");
-
-      const all = res.data || [];
+      const all = (await fetchAllPages(`/v1/appointments/doctor/${doctorId}`)).map(toApptRow);
       const q = searchInput.trim().toLowerCase();
 
-      // Match by patientId (PAT-YYYYMMDD-XXXXX) or phone
+      // Match by MediVault patient id or name (contact details are not in the appointment view)
       const matched = all.filter(
         (a) =>
-          a.patientId?.toLowerCase().includes(q) ||
-          a.patient?.phone?.includes(q) ||
-          a.patient?.userId?.toLowerCase().includes(q)
+          a.uniquePatientId?.toLowerCase().includes(q) ||
+          a.patientName?.toLowerCase().includes(q)
       );
 
       if (matched.length === 0) {
