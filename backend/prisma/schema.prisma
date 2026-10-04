@@ -56,6 +56,9 @@ model User {
   userDevices           UserDevice[]
   invitesSent           UserInvite[]
 
+  clinicalImagesTaken ClinicalImage[]  @relation("ClinicalImagePhotographer")
+  erasureRequestsMade ErasureRequest[] @relation("ErasureRequester")
+
   @@index([role])
   @@map("users")
 }
@@ -168,6 +171,10 @@ model Hospital {
   wards                  Ward[]
   labTests               LabTest[]
   stockMovements         PharmacyStockMovement[]
+
+  clinicalDocuments ClinicalDocument[]
+  clinicalImages    ClinicalImage[]
+  erasureRequests   ErasureRequest[]
 
   @@map("hospitals")
 }
@@ -293,6 +300,10 @@ model Patient {
   ratings             Rating[]
   stockMovements      PharmacyStockMovement[]
 
+  clinicalDocuments ClinicalDocument[]
+  clinicalImages    ClinicalImage[]
+  erasureRequests   ErasureRequest[]
+
   @@index([email])
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([phone])
@@ -334,6 +345,8 @@ model Appointment {
   labOrder           LabOrder?
   prescription       Prescription?
   rating             Rating?
+
+  clinicalImages ClinicalImage[]
 
   @@index([doctorId, startsAt])
   @@index([hospitalId, status, startsAt])
@@ -402,24 +415,25 @@ model LabOrder {
 }
 
 model LabReport {
-  id           String    @id @default(cuid())
-  labOrderId   String?
-  patientId    String
-  uploadedBy   String?
-  hospitalId   String
-  ipfsCid      String?
-  pinataUrl    String?
-  reportDate   DateTime? @db.Date
-  testName     String?   @db.VarChar(300)
-  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
-  deletedAt    DateTime? @db.Timestamptz(3)
-  deletedBy    String?
-  deleteReason String?   @db.VarChar(500)
-  version      Int       @default(1)
-  hospital     Hospital  @relation(fields: [hospitalId], references: [id])
-  labOrder     LabOrder? @relation(fields: [labOrderId], references: [id], onDelete: Restrict)
-  patient      Patient   @relation(fields: [patientId], references: [id])
+  id                        String    @id @default(cuid())
+  labOrderId                String?
+  patientId                 String
+  uploadedBy                String?
+  hospitalId                String
+  legacyDocumentUnavailable Boolean   @default(false)
+  reportDate                DateTime? @db.Date
+  testName                  String?   @db.VarChar(300)
+  createdAt                 DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt                 DateTime? @db.Timestamptz(3)
+  deletedBy                 String?
+  deleteReason              String?   @db.VarChar(500)
+  version                   Int       @default(1)
+  hospital                  Hospital  @relation(fields: [hospitalId], references: [id])
+  labOrder                  LabOrder? @relation(fields: [labOrderId], references: [id], onDelete: Restrict)
+  patient                   Patient   @relation(fields: [patientId], references: [id])
+
+  document ClinicalDocument?
 
   @@index([hospitalId])
   @@index([labOrderId])
@@ -789,22 +803,23 @@ model Consent {
 }
 
 model MedicalRecord {
-  id           String         @id @default(cuid())
-  patientId    String
-  title        String         @db.VarChar(200)
-  category     RecordCategory @default(other)
-  cid          String
-  url          String
-  sha256       String
-  size         Int            @default(0)
-  mimeType     String?        @db.VarChar(100)
-  uploadedBy   String?
-  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
-  deletedAt    DateTime?      @db.Timestamptz(3)
-  deletedBy    String?
-  deleteReason String?        @db.VarChar(500)
-  version      Int            @default(1)
-  patient      Patient        @relation(fields: [patientId], references: [id])
+  id                        String            @id @default(cuid())
+  patientId                 String
+  title                     String            @db.VarChar(200)
+  category                  RecordCategory    @default(other)
+  sha256                    String
+  size                      Int               @default(0)
+  mimeType                  String?           @db.VarChar(100)
+  uploadedBy                String?
+  createdAt                 DateTime          @default(now()) @db.Timestamptz(3)
+  deletedAt                 DateTime?         @db.Timestamptz(3)
+  deletedBy                 String?
+  deleteReason              String?           @db.VarChar(500)
+  version                   Int               @default(1)
+  legacyDocumentUnavailable Boolean           @default(false)
+  migratedDocumentId        String?           @unique @db.Uuid
+  migratedDocument          ClinicalDocument? @relation(fields: [migratedDocumentId], references: [id], onDelete: Restrict)
+  patient                   Patient           @relation(fields: [patientId], references: [id])
 
   @@index([patientId])
   @@map("medical_records")
@@ -1188,30 +1203,129 @@ model FileChunk {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model FileObject {
-  id            String         @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
-  publicId      String         @unique @db.VarChar(32)
+  id            String            @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  publicId      String            @unique @db.VarChar(32)
   hospitalId    String?
   patientId     String?
-  filename      String         @db.VarChar(255)
-  mimeType      String         @db.VarChar(100)
+  filename      String            @db.VarChar(255)
+  mimeType      String            @db.VarChar(100)
   sizeBytes     BigInt
-  sha256        String         @db.Char(64)
+  sha256        String            @db.Char(64)
   chunkCount    Int
   dekCiphertext Bytes
-  kekId         String         @db.VarChar(32)
-  scanStatus    FileScanStatus @default(PENDING)
+  kekId         String            @db.VarChar(32)
+  scanStatus    FileScanStatus    @default(PENDING)
+  kind          FileKind          @default(ORIGINAL)
+  parentId      String?           @db.Uuid
   createdBy     String
-  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
-  deletedAt     DateTime?      @db.Timestamptz(3)
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  deletedAt     DateTime?         @db.Timestamptz(3)
   deletedBy     String?
-  deleteReason  String?        @db.VarChar(500)
+  deleteReason  String?           @db.VarChar(500)
   chunks        FileChunk[]
-  hospital      Hospital?      @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
-  patient       Patient?       @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  parent        FileObject?       @relation("FileDerivatives", fields: [parentId], references: [id], onDelete: Restrict)
+  derivatives   FileObject[]      @relation("FileDerivatives")
+  document      ClinicalDocument?
+  image         ClinicalImage?    @relation("ClinicalImageFile")
+  imageThumb    ClinicalImage?    @relation("ClinicalImageThumbnail")
+  hospital      Hospital?         @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient       Patient?          @relation(fields: [patientId], references: [id], onDelete: Restrict)
 
   @@index([hospitalId])
   @@index([patientId])
+  @@index([parentId])
   @@map("file_objects")
+}
+
+/// A document in a patient's record: vault upload, lab report file, generated PDF (Phase 6).
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ClinicalDocument {
+  id           String                 @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  patientId    String
+  hospitalId   String?
+  fileId       String                 @unique @db.Uuid
+  source       ClinicalDocumentSource
+  category     RecordCategory         @default(other)
+  title        String                 @db.VarChar(200)
+  documentDate DateTime?              @db.Date
+  labReportId  String?                @unique
+  createdBy    String
+  createdAt    DateTime               @default(now()) @db.Timestamptz(3)
+  deletedAt    DateTime?              @db.Timestamptz(3)
+  deletedBy    String?
+  deleteReason String?                @db.VarChar(500)
+  version      Int                    @default(1)
+  patient      Patient                @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  hospital     Hospital?              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  file         FileObject             @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  labReport    LabReport?             @relation(fields: [labReportId], references: [id], onDelete: Restrict)
+  legacyRecord MedicalRecord?
+
+  @@index([patientId, createdAt])
+  @@index([hospitalId])
+  @@map("clinical_documents")
+}
+
+/// A clinical photograph with §7.2 metadata; the file and its 512 px thumbnail are encrypted.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ClinicalImage {
+  id                 String            @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  patientId          String
+  hospitalId         String
+  appointmentId      String?
+  fileId             String            @unique @db.Uuid
+  thumbnailFileId    String            @unique @db.Uuid
+  region             String            @db.VarChar(100)
+  laterality         Laterality
+  imageType          ClinicalImageType
+  sequence           Int               @default(1)
+  lesionId           String?           @db.VarChar(64)
+  capturedAt         DateTime          @db.Timestamptz(3)
+  photographerUserId String
+  showToPatient      Boolean           @default(true)
+  notes              String?           @db.VarChar(1000)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  deletedAt          DateTime?         @db.Timestamptz(3)
+  deletedBy          String?
+  deleteReason       String?           @db.VarChar(500)
+  version            Int               @default(1)
+  patient            Patient           @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  hospital           Hospital          @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  appointment        Appointment?      @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  file               FileObject        @relation("ClinicalImageFile", fields: [fileId], references: [id], onDelete: Restrict)
+  thumbnail          FileObject        @relation("ClinicalImageThumbnail", fields: [thumbnailFileId], references: [id], onDelete: Restrict)
+  photographer       User              @relation("ClinicalImagePhotographer", fields: [photographerUserId], references: [userId], onDelete: Restrict)
+
+  @@index([patientId, capturedAt])
+  @@index([hospitalId])
+  @@index([appointmentId])
+  @@map("clinical_images")
+}
+
+/// A patient's request to erase data held by a hospital; decided against legal retention.
+/// Nothing is deleted automatically (brief Phase 6.4).
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ErasureRequest {
+  id             String        @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  patientId      String
+  hospitalId     String
+  requestedBy    String
+  scope          String        @db.VarChar(2000)
+  reason         String        @db.VarChar(2000)
+  status         ErasureStatus @default(SUBMITTED)
+  decidedBy      String?
+  decidedAt      DateTime?     @db.Timestamptz(3)
+  outcome        String?       @db.VarChar(2000)
+  retentionBasis String?       @db.VarChar(500)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  version        Int           @default(1)
+  patient        Patient       @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  hospital       Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  requester      User          @relation("ErasureRequester", fields: [requestedBy], references: [userId], onDelete: Restrict)
+
+  @@index([patientId])
+  @@index([hospitalId, status])
+  @@map("erasure_requests")
 }
 
 /// Legacy data exported to archive/legacy-data/ before its columns were dropped (owner-only).
@@ -1602,6 +1716,41 @@ enum ConsentPurpose {
 enum ConsultationType {
   in_person
   online
+}
+
+enum FileKind {
+  ORIGINAL
+  THUMBNAIL
+}
+
+enum ClinicalDocumentSource {
+  PATIENT_UPLOAD
+  CLINICIAN_UPLOAD
+  LAB_REPORT
+  GENERATED
+}
+
+enum ClinicalImageType {
+  OVERVIEW
+  REGIONAL
+  CLOSE_UP
+  DERMOSCOPY
+}
+
+enum Laterality {
+  LEFT
+  RIGHT
+  BILATERAL
+  MIDLINE
+  NOT_APPLICABLE
+}
+
+enum ErasureStatus {
+  SUBMITTED
+  ACCEPTED
+  PARTIALLY_ACCEPTED
+  REJECTED
+  WITHDRAWN
 }
 
 enum FileScanStatus {

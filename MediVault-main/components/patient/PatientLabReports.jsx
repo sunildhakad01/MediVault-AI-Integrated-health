@@ -4,6 +4,7 @@ import { LoadingSpinner } from '../common';
 import { FaMicroscope } from 'react-icons/fa';
 import { FiRefreshCw, FiFile } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
+import LabReportFile from '../common/LabReportFile';
 
 function formatDateIST(dateStr) {
   if (!dateStr) return '—';
@@ -38,11 +39,7 @@ function LabReportCard({ report }) {
             <p className="font-medium text-gray-800">{formatDateIST(report.createdAt)}</p>
           </div>
         </div>
-        <p className="text-xs text-gray-500">
-          {report.hasFile
-            ? 'The report file will be downloadable here once the encrypted file store is in place.'
-            : 'No file is attached to this report yet.'}
-        </p>
+        <LabReportFile report={report} />
       </div>
     </div>
   );

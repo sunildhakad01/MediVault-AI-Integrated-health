@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import type { Request, RequestHandler, Response, Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import type { PrismaClient } from '@prisma/client';
+import type { AuditAction, PrismaClient } from '@prisma/client';
 import prismaProxy from '../../config/prisma.js';
 import logger from '../../utils/logger.util.js';
 import type { Action } from '../authz/actions.ts';
@@ -71,6 +71,8 @@ export interface RouteSpec<P extends AnyObject, Q extends AnyObject, B extends z
   upload?: { field: string; maxBytes: number };
   /** Response is a file / stream the handler writes itself (no JSON envelope, no output schema). */
   raw?: boolean;
+  /** Access-audit action override (e.g. DOWNLOAD for file streams). */
+  audit?: AuditAction;
   handler: (ctx: Ctx<z.infer<P>, z.infer<Q>, z.infer<B>>) => Promise<unknown>;
 }
 
@@ -168,6 +170,7 @@ export function route<P extends AnyObject, Q extends AnyObject, B extends z.ZodT
     ...(spec.resource && { resource: spec.resource }),
     ...(spec.public !== undefined && { public: spec.public }),
     ...(spec.stepUp && { stepUp: true }),
+    ...(spec.audit && { audit: spec.audit }),
     meta: {
       summary: spec.summary,
       tags: spec.tags ?? [],

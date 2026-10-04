@@ -8,15 +8,15 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 
 | Area | State | Evidence |
 |---|---|---|
-| Emergency containment (registration, admin backdoor, OTP logs, secrets; IPFS uploads stopped) | ✅ | [phase0-gate](validation/reports/phase0-gate.md) |
+| Emergency containment (registration, admin backdoor, OTP logs, secrets; public-gateway uploads stopped) | ✅ | [phase0-gate](validation/reports/phase0-gate.md) |
 | Toolchain: workspaces, Node 24, TS, ESLint ratchet, Vitest, CI | ✅ (CI not yet run on GitHub) | [phase1-gate](validation/reports/phase1-gate.md) |
 | Data foundation: migrations, tenancy, paise, RLS, roles, audit tables, backups | ✅ (API runs as mv_app since Phase 4) | [phase2-gate](validation/reports/phase2-gate.md) |
 | Platform: Prisma 6, Express 5, PostgreSQL 17, Valkey 8, Next 15 / React 19 | ✅ upgraded | e2e smoke 19/19 |
 | Authentication (server sessions, CSRF, OTP, TOTP, step-up, invites; nothing in web storage) | ✅ | Phase 3 — [gate](validation/reports/phase3-gate.md) |
 | Authorization / tenancy (policy on every route, DB-resolved tenant, RLS per request) | ✅ | Phase 4 — [gate](validation/reports/phase4-gate.md) |
 | Consent (record-level, append-only), access audit (hash-chained), break-glass | ✅ | Phase 4 — [gate](validation/reports/phase4-gate.md) |
-| API correctness (validation 3 %, 1 transaction, no idempotency) | ❌ | Phase 5 |
-| File storage (IPFS uploads stopped; encrypted store not built) | ❌ | Phase 6 |
+| API correctness (strict validation on every route, one transaction per request, outbox, idempotency, contention-safe) | ✅ | Phase 5 — [gate](validation/reports/phase5-gate.md) |
+| File storage: encrypted PostgreSQL store (per-file keys, virus scan, metadata stripped), clinical documents and photographs, erasure requests; legacy gateway and ledger retired | ✅ | Phase 6 — [gate](validation/reports/phase6-gate.md) |
 | Specialty workspaces | ❌ not started | Phases 9–10 |
 | AI-Vaidya hardening | ❌ | Phase 11 |
 
@@ -26,9 +26,9 @@ V9 (restore) measured early: [restore drill](validation/reports/restore-drill-20
 
 ## Open items (prioritised)
 
-1. 42 web-app calls hit routes that do not exist (`npm run routes:diff`) — Phase 5.
-2. Several hospital-portal features (billing, lab, claims feeds) have no backend yet; screens say so.
-3. 575 legacy lint violations in the suppression ratchet (mostly accessibility) — Phases 5 and 8.
+1. AI-Vaidya builds patient context from removed API paths, so answers carry no patient details (N-31) — Phase 11.
+2. Operational boards (reception, wards, pharmacy) are tenant-scoped, not filtered by each patient's consent — Phase 7 review.
+3. 396 legacy lint violations in the suppression ratchet (mostly accessibility) — Phase 8.
 
 ## Deferred (brief §3.8)
 
@@ -38,7 +38,7 @@ pgvector RAG store; WebAuthn; MPI merge; ambient voice scribe; IoT monitoring; n
 ## Needs a human (brief §4)
 
 - Rotate every credential in [runbooks/secrets-rotation.md](runbooks/secrets-rotation.md); then run the
-  [history purge](../scripts/security/purge-history.md). Review the retired Pinata account's activity logs.
+  [history purge](../scripts/security/purge-history.md). Review the retired document gateway account's activity logs, then close it.
 - Terminology files (ICD-10, SNOMED CT India, LOINC); licensed drug-interaction database.
 - Instrument licences; clinical review of formulas, LA limits and patient templates; Hindi translations.
 - Production hosting in India, backups bucket, TLS domain, on-call, CERT-In contact, DPO.

@@ -127,6 +127,19 @@ export const CAPABILITIES: readonly Capability[] = [
     N,
     N,
   ]),
+  // Not in the brief's table; Phase 6.4 needs a reviewer for erasure requests (decision 2026-10-04).
+  row('erasure.review', 'Decide patient erasure requests against legal retention (own hospital)', [
+    N,
+    N,
+    N,
+    N,
+    N,
+    N,
+    N,
+    full('own hospital'),
+    N,
+    N,
+  ]),
   row('clinician.verify', 'Clinician credential verification', [N, N, N, N, N, N, N, full('own hospital', true), N, N]),
   row('audit.report', 'Hospital audit & compliance reports', [
     own('own access log'),

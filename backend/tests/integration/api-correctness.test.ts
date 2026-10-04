@@ -909,7 +909,7 @@ describe('lab orders and records (5.7, 5.12)', () => {
     const upload = await as(A.users.lab_technician, 'post', `/api/v1/lab/orders/${id}/report`)
       .field('testName', 'Haemoglobin')
       .attach('file', Buffer.from('%PDF-1.4 synthetic'), { filename: 'r.pdf', contentType: 'application/pdf' });
-    expect(upload.body.error.code).toBe('UPLOAD_UNAVAILABLE');
+    expect(upload.body.error.code).toBe('STATUS_CHANGED'); // the order is not completed yet (file flow: file-store.test.ts)
   });
 
   test('records: the patient’s own list; clinicians only with DOCUMENTS consent', async () => {
@@ -922,7 +922,7 @@ describe('lab orders and records (5.7, 5.12)', () => {
     const upload = await as(A.users.patient, 'post', '/api/v1/records')
       .field('category', 'report')
       .attach('file', Buffer.from('%PDF-1.4 synthetic'), { filename: 'x.pdf', contentType: 'application/pdf' });
-    expect(upload.body.error.code).toBe('UPLOAD_UNAVAILABLE');
+    expect(upload.body.error.code).toBe('SCANNER_UNAVAILABLE'); // no clamd in this suite: uploads fail closed
   });
 });
 

@@ -60,6 +60,12 @@ export const ACTIONS = {
   'lab.order': a({ capability: 'lab.manage', op: 'write', phi: 'LAB', roles: ['doctor'] }),
   'lab.result': a({ capability: 'lab.manage', op: 'write', phi: 'LAB', roles: ['lab_technician'] }),
   'documents.read': a({ capability: 'encounter.read', op: 'read', phi: 'DOCUMENTS' }),
+  // Clinical photographs (§7.2): taken by the appointment's doctor; patients see those marked for them.
+  'photos.read': a({ capability: 'encounter.read', op: 'read', phi: 'CLINICAL_PHOTOS', roles: ['doctor', 'patient'] }),
+  'photos.write': a({ capability: 'encounter.write', op: 'write', phi: 'CLINICAL_PHOTOS', roles: ['doctor'] }),
+  // Erasure requests (Phase 6.4): decided by the hospital's admin against legal retention.
+  'erasure.review': a({ capability: 'erasure.review', op: 'write', audit: true }),
+  'erasure.list': a({ capability: 'erasure.review', op: 'read', audit: true }),
   'consent.check': a({ capability: 'encounter.read', op: 'read', roles: ['doctor'] }),
 
   // Operations

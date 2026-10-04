@@ -24,6 +24,8 @@ require('./modules/platform/administration.ts'); // adds the administration rout
 const { prescriptionsRouter } = require('./modules/prescriptions/routes.ts');
 const { labRouter } = require('./modules/lab/routes.ts');
 const { recordsRouter } = require('./modules/records/routes.ts');
+const { imagesRouter } = require('./modules/images/routes.ts');
+const { erasureRouter } = require('./modules/erasure/routes.ts');
 const { consentsRouter } = require('./modules/consents/routes.ts');
 const { pharmacyRouter } = require('./modules/pharmacy/routes.ts');
 const { claimsRouter } = require('./modules/claims/routes.ts');
@@ -35,6 +37,8 @@ const { hospitalsRouter } = require('./modules/hospitals/routes.ts');
 const { assertEveryRoutePoliced, mount, policedHandler } = require('./platform/http/policy.ts');
 
 const app = express();
+// No content-derived ETags: responses carry PHI and are never cached (Cache-Control: no-store).
+app.set('etag', false);
 // The web tier (Next.js rewrite) and any lab proxy sit on private addresses;
 // trust their X-Forwarded-For so per-IP throttling sees the real client.
 app.set('trust proxy', 'loopback, linklocal, uniquelocal');
@@ -101,6 +105,8 @@ mount(app, '/api/v1/platform', platformRouter);
 mount(app, '/api/v1/prescriptions', prescriptionsRouter);
 mount(app, '/api/v1/lab', labRouter);
 mount(app, '/api/v1/records', recordsRouter);
+mount(app, '/api/v1/clinical-images', imagesRouter);
+mount(app, '/api/v1/erasure-requests', erasureRouter);
 mount(app, '/api/v1/consents', consentsRouter);
 mount(app, '/api/v1/pharmacy', pharmacyRouter);
 mount(app, '/api/v1/claims', claimsRouter);

@@ -16,7 +16,7 @@ const KNOWN_WEAK = new Set([
   '123456',
 ]);
 
-export type Group = 'core' | 'auth' | 'email' | 'sms' | 'payments' | 'abdm' | 'seed' | 'legacy';
+export type Group = 'core' | 'auth' | 'files' | 'email' | 'sms' | 'payments' | 'abdm' | 'seed';
 
 export interface EnvVar {
   schema: z.ZodType;
@@ -179,6 +179,26 @@ export const ENV: Record<string, EnvVar> = {
   MSG91_API_KEY: { group: 'sms', secret: true, description: 'MSG91 key (SMS provider 2)', schema: optional },
   MSG91_TEMPLATE_ID: { group: 'sms', description: 'MSG91 flow template', schema: optional },
 
+  CLAMAV_HOST: {
+    group: 'files',
+    description: 'ClamAV daemon (clamd) host; every upload is scanned and refused while it is unreachable',
+    example: 'clamav',
+    schema: z.string().min(1).default('clamav'),
+  },
+  CLAMAV_PORT: { group: 'files', description: 'clamd TCP port', example: '3310', schema: port.default(3310) },
+  CLAMAV_TIMEOUT_MS: {
+    group: 'files',
+    description: 'Time allowed for one scan before the upload is refused',
+    schema: z.coerce.number().int().min(1000).max(120_000).default(30_000),
+  },
+  MV_KEK_PREVIOUS: {
+    group: 'core',
+    secret: true,
+    description:
+      'The previous KEK (base64, 32 bytes) while `npm run keys:rotate` re-wraps data keys; remove afterwards',
+    schema: optional,
+  },
+  MV_KEK_PREVIOUS_ID: { group: 'core', description: 'Key id of MV_KEK_PREVIOUS', schema: optional },
   PAYMENTS_MODE: {
     group: 'payments',
     description: 'razorpay | mock | off. mock (test payments, labelled in the UI) is refused when NODE_ENV=production',
@@ -213,11 +233,5 @@ export const ENV: Record<string, EnvVar> = {
     description:
       'prisma/seed/dev.ts: password for every synthetic seeded staff/clinician/admin (≥ 10 chars, not breached)',
     schema: z.string().min(10).max(128).optional(),
-  },
-
-  PINATA_GATEWAY: {
-    group: 'legacy',
-    description: 'Public IPFS gateway for documents uploaded before Phase 6',
-    schema: z.url().optional(),
   },
 };

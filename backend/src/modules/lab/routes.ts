@@ -7,14 +7,16 @@
 //   report is attached. Transitions are compare-and-set (no lost updates).
 // • The hospital-wide order list shows only patients whose consent (or an active
 //   break-glass) covers LAB for the actor; doctors see the orders they placed.
-// • Report files need the encrypted file store (Phase 6): until then the upload
-//   answers 503, as before (public IPFS uploads stay disabled, B-25).
+// • Report files go to the encrypted file store (platform/files): attaching one moves
+//   the order completed → report_uploaded (compare-and-set: one report per order);
+//   downloads are access-audited as DOWNLOAD.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { guardedRouter } from '../../platform/http/policy.ts';
-import { cursorArgs, Id, Iso, page, route } from '../../platform/http/route.ts';
-import { AppError, badRequest, conflict, notFound } from '../../platform/http/errors.ts';
+import { cursorArgs, DateOnly, Id, Iso, page, route } from '../../platform/http/route.ts';
+import { badRequest, conflict, notFound } from '../../platform/http/errors.ts';
+import { MAX_UPLOAD_BYTES, sendFile, storeUpload } from '../../platform/files/store.ts';
 import { consentedPatientIds, type ActorContext } from '../../platform/authz/engine.ts';
 
 export const labRouter = guardedRouter('backend/src/modules/lab/routes.ts');
@@ -74,6 +76,8 @@ const Report = z.object({
   testName: z.string().nullable(),
   reportDate: z.string().nullable(),
   hasFile: z.boolean(),
+  /** Uploaded before the encrypted store: the original is being migrated. */
+  legacyDocumentUnavailable: z.boolean(),
   createdAt: Iso,
 });
 const reportSelect = {
@@ -83,13 +87,14 @@ const reportSelect = {
   hospitalId: true,
   testName: true,
   reportDate: true,
-  ipfsCid: true,
+  legacyDocumentUnavailable: true,
   createdAt: true,
+  document: { select: { id: true } },
 } as const satisfies Prisma.LabReportSelect;
-const reportView = ({ ipfsCid, reportDate, ...r }: Prisma.LabReportGetPayload<{ select: typeof reportSelect }>) => ({
+const reportView = ({ reportDate, document, ...r }: Prisma.LabReportGetPayload<{ select: typeof reportSelect }>) => ({
   ...r,
   reportDate: reportDate ? reportDate.toISOString().slice(0, 10) : null,
-  hasFile: !!ipfsCid,
+  hasFile: !!document,
 });
 
 // ── orders ───────────────────────────────────────────────────────────────────
@@ -256,21 +261,88 @@ route(labRouter, {
 route(labRouter, {
   method: 'POST',
   path: '/orders/:id/report',
-  summary: 'Attach a report file to a completed order (needs the encrypted file store)',
+  summary: 'Attach the report file (PDF or image) to a completed order (lab staff; virus-scanned, encrypted)',
   action: 'lab.result',
   // The order id is in the path: a multipart body is parsed only after the policy runs.
   resource: ['lab_order', 'params.id'],
   params: z.strictObject({ id: Id }),
-  upload: { field: 'file', maxBytes: 10 * 1024 * 1024 },
+  upload: { field: 'file', maxBytes: MAX_UPLOAD_BYTES },
   rateLimit: 'upload',
-  body: z.strictObject({ testName: z.string().trim().min(2).max(300), reportDate: z.string().optional() }),
+  body: z.strictObject({ testName: z.string().trim().min(2).max(300), reportDate: DateOnly.optional() }),
   response: Report,
-  handler: async () => {
-    throw new AppError(
-      503,
-      'UPLOAD_UNAVAILABLE',
-      'Report files can be attached once the encrypted file store is in place.',
-    );
+  handler: async ({ db, actor, params, body, file }) => {
+    if (!file) throw badRequest('Attach the report as the "file" field');
+    // Claim the order first: a second upload (or a race) gets 409 and stores nothing.
+    const { count } = await db.labOrder.updateMany({
+      where: { id: params.id, status: 'completed', deletedAt: null },
+      data: { status: 'report_uploaded', version: { increment: 1 } },
+    });
+    const order = await db.labOrder.findUnique({
+      where: { id: params.id },
+      select: { status: true, patientId: true, hospitalId: true },
+    });
+    if (!order) throw notFound('Lab order');
+    if (!count) {
+      throw conflict(
+        'STATUS_CHANGED',
+        order.status === 'report_uploaded'
+          ? 'A report is already attached'
+          : `The order is ${order.status}, not completed`,
+      );
+    }
+    const stored = await storeUpload(db, {
+      data: file.buffer,
+      filename: file.originalname,
+      patientId: order.patientId,
+      hospitalId: order.hospitalId,
+      createdBy: actor?.userId as string,
+      accept: 'document',
+    });
+    const report = await db.labReport.create({
+      data: {
+        labOrderId: params.id,
+        patientId: order.patientId,
+        hospitalId: order.hospitalId,
+        uploadedBy: actor?.userId as string,
+        testName: body.testName,
+        ...(body.reportDate && { reportDate: new Date(`${body.reportDate}T00:00:00Z`) }),
+      },
+      select: { id: true },
+    });
+    await db.clinicalDocument.create({
+      data: {
+        patientId: order.patientId,
+        hospitalId: order.hospitalId,
+        fileId: stored.file.id,
+        source: 'LAB_REPORT',
+        category: 'report',
+        title: body.testName,
+        labReportId: report.id,
+        ...(body.reportDate && { documentDate: new Date(`${body.reportDate}T00:00:00Z`) }),
+        createdBy: actor?.userId as string,
+      },
+    });
+    return reportView(await db.labReport.findUniqueOrThrow({ where: { id: report.id }, select: reportSelect }));
+  },
+});
+
+route(labRouter, {
+  method: 'GET',
+  path: '/reports/:id/file',
+  summary: 'Download a lab report file (decrypted; access-audited as DOWNLOAD)',
+  action: 'lab.read',
+  resource: ['lab_report', 'params.id'],
+  params: z.strictObject({ id: Id }),
+  audit: 'DOWNLOAD',
+  raw: true,
+  response: z.unknown(),
+  handler: async ({ db, res, params }) => {
+    const doc = await db.clinicalDocument.findFirst({
+      where: { labReportId: params.id, deletedAt: null },
+      select: { fileId: true },
+    });
+    if (!doc) throw notFound('Report file');
+    await sendFile(res, db, doc.fileId);
   },
 });
 

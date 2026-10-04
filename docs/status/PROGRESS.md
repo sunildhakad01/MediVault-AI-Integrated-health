@@ -1,4 +1,4 @@
-# Progress — current: Phase 6, Task 6.1 ▶
+# Progress — current: Phase 7, Task 7.1 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -8,7 +8,7 @@
 | 3 Identity, sessions, MFA | ✅ 2026-10-03 | [phase3-gate.md](../validation/reports/phase3-gate.md) |
 | 4 Authz, tenancy, consent, audit | ✅ 2026-10-03 | [phase4-gate.md](../validation/reports/phase4-gate.md) |
 | 5 API correctness | ✅ 2026-10-04 | [phase5-gate.md](../validation/reports/phase5-gate.md) |
-| 6 Storage (remove IPFS/Fabric) | ⏳ | — |
+| 6 Storage (remove IPFS/Fabric) | ✅ 2026-10-04 | [phase6-gate.md](../validation/reports/phase6-gate.md) |
 | 7 Runtime / scaling | ⏳ | — |
 | 8 Frontend foundation | ⏳ | — |
 | 9 Clinical core | ⏳ | — |
@@ -66,21 +66,32 @@
 - [x] 5.12 Missing routes — route diff 0, enforced in CI (`npm run routes:diff`); 5.13 duplicate-patient detection; 5.14 OpenAPI 3.1
 
 ## Phase 6 tasks
-- [ ] 6.1 Export legacy IPFS/CID pointers (re-link only with a rotated, human-provided Pinata key) ▶ — `npm run removed-tech -- --only ipfs` lists 33 places
-- [ ] 6.2 Encrypted file store `platform/files` (size limits, magic-byte sniff, EXIF strip, ClamAV, envelope encryption); record/report uploads stop answering 503
-- [ ] 6.3 `ClinicalImage` / `ClinicalDocument` on `file_objects`
-- [ ] 6.4 Retention & erasure requests (no automated deletion of clinical files)
-- [x] 6.5 Fabric retirement — export (`legacy:export-fabric`, 163 queue rows on dev) guarded by `legacy_exports`; columns/table dropped; chaincode/config/scripts in `archive/fabric/`; runtime code, deps, env and UI claims removed; teleconsult audit on the access audit; `npm run removed-tech -- --only fabric` → 0 ([runbook](../runbooks/fabric-retirement.md))
+- [x] 6.1 Legacy gateway pointers — `legacy:export-ipfs` (`--relink` with a rotated token) + guarded drop; unlinked records flagged "being migrated" ([runbook](../runbooks/legacy-documents.md))
+- [x] 6.2 Encrypted file store `platform/files` (sniff, ClamAV fail-closed, EXIF strip, per-file keys, append-only chunks, audited downloads); record and lab-report uploads live; `keys:rotate`
+- [x] 6.3 `ClinicalDocument` / `ClinicalImage` (§7.2 metadata, thumbnail, show-to-patient flag)
+- [x] 6.4 `ErasureRequest` — patient asks, hospital admin decides against retention (named basis), nothing deleted automatically
+- [x] 6.5 Fabric retirement ([runbook](../runbooks/fabric-retirement.md))
 
-## Carried into Phase 6/7
+## Phase 7 tasks
+- [ ] 7.1 Worker on BullMQ queues (notifications, reminders, pdf, outbox, audit-seal, maintenance/retention), repeatable jobs registered once ▶
+- [ ] 7.2 No schedulers in the API process
+- [ ] 7.3 Socket.IO Valkey adapter, room state externalised, teleconsult fixes
+- [ ] 7.4 Notes panel never unmounts during a call (F-FE-5)
+- [ ] 7.5 `/health/live` and `/health/ready` (DB, Valkey, ClamAV, migrations)
+- [ ] 7.6 Graceful shutdown (HTTP, sockets, jobs, Valkey, Prisma)
+- [ ] 7.7 Container hardening (non-root, pinned digests, limits)
+
+## Carried into Phase 7+
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering with the clinical workspace (Phase 7)
 - AI-Vaidya context builder still calls legacy `/patient/*` paths (N-31, Phase 11)
+- Screens for erasure requests and clinical photographs (API done in Phase 6) — Phase 8; photographs move from appointments to encounters with 7.x/9
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 6. `npm run verify:quick` (66 unit tests),
-`npm run test:integration -w backend` (94), `npm run routes:diff` (0), `node backend/scripts/e2e-seed.js && npm run test:e2e`
-(4, dev stack up). Gate 5 evidence: [phase5-gate.md](../validation/reports/phase5-gate.md).
-Schema changes: `npm run prisma:migrate -w backend` (owner URL), then regenerate the client in the api container. Start 6.1.
+Read AGENTS.md, this file, brief §6 Phase 7. `npm run verify:quick` (63 unit tests),
+`npm run test:integration -w backend` (104), `npm run routes:diff` (0), `npm run removed-tech` (0),
+`node backend/scripts/e2e-seed.js && npm run test:e2e` (4, dev stack up incl. `clamav`).
+Gate 6 evidence: [phase6-gate.md](../validation/reports/phase6-gate.md).
+Schema changes: `npm run prisma:migrate -w backend` (owner URL), then regenerate the client in the api container. Start 7.1.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1

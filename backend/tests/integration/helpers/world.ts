@@ -1,7 +1,8 @@
 // Synthetic two-hospital world for the adversarial suite: one user of every
 // role per hospital (with sessions), and one resource of every kind the policy
 // engine resolves. All data is synthetic.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { seal } from '../../../src/platform/crypto/secretbox.ts';
 import type { PrismaClient, Role } from '@prisma/client';
 import { createSession, type SessionView } from '../../../src/platform/auth/sessions.ts';
 import { csrfFor } from '../../../src/platform/auth/http.ts';
@@ -175,7 +176,6 @@ export async function buildTenant(su: PrismaClient, tag: string): Promise<Tenant
         hospitalId: hospital.id,
         labOrderId: ids.lab_order,
         testName: 'CBC',
-        ipfsCid: 'none',
       },
     })
   ).id;
@@ -207,7 +207,70 @@ export async function buildTenant(su: PrismaClient, tag: string): Promise<Tenant
   ).id;
   ids.medical_record = (
     await su.medicalRecord.create({
-      data: { patientId: patient.id, title: 'Doc', cid: 'none', url: 'none', sha256: '0'.repeat(64) },
+      data: { patientId: patient.id, title: 'Doc', sha256: '0'.repeat(64), legacyDocumentUnavailable: true },
+    })
+  ).id;
+  // Empty encrypted files (a real data key, no chunks) behind the Phase 6 records.
+  const fixtureFile = (n: number, parentId?: string) => {
+    const publicId = `f_fx${tag}${n}${randomUUID().slice(0, 8)}`;
+    const wrapped = seal(randomBytes(32), `file-dek:${publicId}`);
+    return su.fileObject.create({
+      data: {
+        publicId,
+        hospitalId: hospital.id,
+        patientId: patient.id,
+        filename: 'fixture.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 0n,
+        sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+        chunkCount: 0,
+        dekCiphertext: new Uint8Array(wrapped.ciphertext),
+        kekId: wrapped.keyId,
+        scanStatus: 'CLEAN',
+        createdBy: pu.userId,
+        ...(parentId && { kind: 'THUMBNAIL' as const, parentId }),
+      },
+    });
+  };
+  ids.clinical_document = (
+    await su.clinicalDocument.create({
+      data: {
+        patientId: patient.id,
+        hospitalId: hospital.id,
+        fileId: (await fixtureFile(1)).id,
+        source: 'CLINICIAN_UPLOAD',
+        title: 'Fixture document',
+        createdBy: users.doctor.userId,
+      },
+    })
+  ).id;
+  const imageFile = await fixtureFile(2);
+  ids.clinical_image = (
+    await su.clinicalImage.create({
+      data: {
+        patientId: patient.id,
+        hospitalId: hospital.id,
+        appointmentId: appt.id,
+        fileId: imageFile.id,
+        thumbnailFileId: (await fixtureFile(3, imageFile.id)).id,
+        region: 'Left forearm',
+        laterality: 'LEFT',
+        imageType: 'OVERVIEW',
+        capturedAt: new Date('2026-11-02T04:10:00Z'),
+        photographerUserId: users.doctor.userId,
+      },
+    })
+  ).id;
+  ids.erasure_request = (
+    await su.erasureRequest.create({
+      data: {
+        patientId: patient.id,
+        hospitalId: hospital.id,
+        requestedBy: pu.userId,
+        scope: 'Fixture scope text',
+        reason: 'Fixture reason text',
+        status: 'WITHDRAWN',
+      },
     })
   ).id;
   ids.medication_reminder = (

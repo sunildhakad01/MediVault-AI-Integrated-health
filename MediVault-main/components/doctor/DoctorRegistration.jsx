@@ -1032,8 +1032,8 @@ const DoctorRegistration = () => {
             </h2>
             <p className="text-xs text-gray-400 mb-4 flex items-center gap-1">
               <MdHealthAndSafety className="h-3.5 w-3.5 text-cyan-400" />
-              Document upload will be processed via IPFS — files are
-              cryptographically secured and decentralised.
+              Online upload is not available yet: tick what you have ready and the
+              verification team will collect the documents from you.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

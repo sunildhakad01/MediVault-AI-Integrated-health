@@ -37,7 +37,7 @@ export async function verifyTotp(db: PrismaClient, userId: string, code: unknown
     orderBy: { createdAt: 'desc' },
   });
   if (!factor) return false;
-  const secret = open(factor.secretCiphertext, context(userId)).toString('utf8');
+  const secret = open(factor.secretCiphertext, context(userId), factor.keyId).toString('utf8');
   const after = factor.lastUsedStep === null ? undefined : Number(factor.lastUsedStep);
   const result = verifySync({
     secret,

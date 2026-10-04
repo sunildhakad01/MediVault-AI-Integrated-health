@@ -44,7 +44,7 @@ async function deliverNotification(db: PrismaClient, eventId: string, n: Notific
 }
 
 async function deliverInviteEmail(db: PrismaClient, e: InviteEmailEvent) {
-  const token = open(Buffer.from(e.sealedToken, 'base64'), INVITE_CONTEXT).toString('utf8');
+  const token = open(Buffer.from(e.sealedToken, 'base64'), INVITE_CONTEXT, e.keyId).toString('utf8');
   const hospital = e.hospitalId
     ? await db.hospital.findUnique({ where: { id: e.hospitalId }, select: { name: true } })
     : null;

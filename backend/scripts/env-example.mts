@@ -6,12 +6,12 @@ import { ENV, type Group } from '../src/platform/config/spec.ts';
 const TITLES: Record<Group, string> = {
   core: 'Core',
   auth: 'Authentication',
+  files: 'File store (ClamAV scanning)',
   email: 'Email (dev: Mailpit, no credentials)',
   sms: 'SMS (unset in dev: messages go to Mailpit)',
   payments: 'Payments',
   abdm: 'ABDM sandbox',
   seed: 'Seeding (prisma/seed.js only)',
-  legacy: 'Retired integrations (removed in Phase 6)',
 };
 
 const lines = [

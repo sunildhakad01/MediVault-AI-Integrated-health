@@ -127,6 +127,19 @@ services:
     environment:
       VALKEY_PASSWORD: ${VALKEY_PASSWORD}
 
+  # Virus scanning for uploads (clamd, INSTREAM on 3310, internal only). The API does not
+  # wait for it: uploads are refused with a clear message until it is healthy, everything
+  # else keeps working. First start downloads the signature database (a few minutes).
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    volumes:
+      - clamav_db:/var/lib/clamav
+    healthcheck:
+      <<: *healthcheck
+      start_period: 600s
+      test: ["CMD", "clamdcheck.sh"]
+
   api:
     build:
       context: .
@@ -140,6 +153,7 @@ services:
       # change the schema (migrations: `npm run prisma:migrate` with the owner URL).
       DATABASE_URL: postgresql://mv_app:${MV_APP_PASSWORD}@postgres:5432/medivault
       REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
+      CLAMAV_HOST: clamav
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       # Owner / sealer connections never reach the API process.
       MIGRATION_DATABASE_URL: ""
@@ -216,3 +230,4 @@ volumes:
   s3_data:
   s3_conf:
   valkey_data:
+  clamav_db:

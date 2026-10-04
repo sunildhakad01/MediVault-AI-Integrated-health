@@ -1,20 +1,30 @@
 // Small-secret encryption under the key-encryption key (KEK, brief §3.6).
 // AES-256-GCM; output = version(1) | iv(12) | tag(16) | ciphertext, stored with
-// the KEK id so `npm run keys:rotate` (Phase 6) can re-wrap. Large files use
-// per-file data keys (platform/files, Phase 6).
+// the KEK id so `npm run keys:rotate` can re-wrap. Large files use per-file data
+// keys (platform/files).
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 
 const VERSION = 1;
 
-function kek(): Buffer {
-  const raw = process.env.MV_KEK;
-  if (!raw) throw new Error('MV_KEK is not configured');
+function decodeKey(name: string, raw: string | undefined): Buffer {
+  if (!raw) throw new Error(`${name} is not configured`);
   const key = Buffer.from(raw, 'base64');
-  if (key.length !== 32) throw new Error('MV_KEK must be 32 bytes');
+  if (key.length !== 32) throw new Error(`${name} must be 32 bytes`);
   return key;
 }
 
+const kek = (): Buffer => decodeKey('MV_KEK', process.env.MV_KEK);
+
 export const currentKekId = (): string => process.env.MV_KEK_ID || 'kek-1';
+
+/** The key with this id: the current KEK, or MV_KEK_PREVIOUS while a rotation is in progress. */
+function kekById(keyId: string): Buffer {
+  if (keyId === currentKekId()) return kek();
+  if (process.env.MV_KEK_PREVIOUS_ID && keyId === process.env.MV_KEK_PREVIOUS_ID) {
+    return decodeKey('MV_KEK_PREVIOUS', process.env.MV_KEK_PREVIOUS);
+  }
+  throw new Error(`no key available for key id ${keyId}`);
+}
 
 /** Encrypts a small secret. `context` is bound as additional authenticated data. */
 export function seal(plaintext: string | Buffer, context: string): { ciphertext: Buffer; keyId: string } {
@@ -25,10 +35,11 @@ export function seal(plaintext: string | Buffer, context: string): { ciphertext:
   return { ciphertext: Buffer.concat([Buffer.from([VERSION]), iv, cipher.getAuthTag(), body]), keyId: currentKekId() };
 }
 
-export function open(ciphertext: Uint8Array, context: string): Buffer {
+/** Decrypts a sealed secret; `keyId` is the id stored next to it (default: the current KEK). */
+export function open(ciphertext: Uint8Array, context: string, keyId: string = currentKekId()): Buffer {
   const buf = Buffer.from(ciphertext);
   if (buf[0] !== VERSION) throw new Error('unknown secretbox version');
-  const decipher = createDecipheriv('aes-256-gcm', kek(), buf.subarray(1, 13));
+  const decipher = createDecipheriv('aes-256-gcm', kekById(keyId), buf.subarray(1, 13));
   decipher.setAAD(Buffer.from(context));
   decipher.setAuthTag(buf.subarray(13, 29));
   return Buffer.concat([decipher.update(buf.subarray(29)), decipher.final()]);

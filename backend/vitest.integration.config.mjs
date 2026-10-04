@@ -7,6 +7,9 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/integration/**/*.test.{js,ts}'],
     pool: 'forks',
+    // Each file starts its own PostgreSQL container; more than two at once starves Docker's
+    // port forwarding on a developer machine (connections refused mid-test).
+    maxWorkers: 2,
     testTimeout: 60_000,
     hookTimeout: 300_000,
     // The global limiter would throttle suites that issue thousands of requests;

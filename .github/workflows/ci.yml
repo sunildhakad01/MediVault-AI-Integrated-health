@@ -60,6 +60,9 @@ jobs:
       - name: Route diff (every web call has an API route)
         run: npm run routes:diff
 
+      - name: Removed technology (Gate 6 scan outside archive/)
+        run: npm run removed-tech
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -35,10 +35,14 @@ const ALLOW = [
   [/^MediVault-main\/ai_vaidya\/services\/finetune\/models\/.*\/tokenizer\.json$/, 'model vocabulary (ordinary words)'],
   [/^MediVault-main\/ai_vaidya\/vector_store\/store\.json$/, 'medical corpus text (ordinary words)'],
   [/^backend\/scripts\/legacy-export-fabric\.mts$/, 'exports the retired tables before the drop migration'],
+  [/^backend\/scripts\/legacy-export-ipfs\.mts$/, 'exports (and re-links) the retired gateway pointers before the drop migration'],
+  [/^backend\/tests\/integration\/legacy-retirement\.test\.ts$/, 'tests the export-before-drop of the retired data'],
+  [/^docs\/runbooks\/legacy-documents\.md$/, 'runbook: exporting and re-linking legacy document pointers'],
 ];
 // Single lines allowed in otherwise-scanned files: [file, line pattern, reason].
 const ALLOW_LINES = [
   [/^backend\/package\.json$/, /"legacy:export-fabric":/, 'npm name of the export the drop migration asks for'],
+  [/^backend\/package\.json$/, /"legacy:export-ipfs":/, 'npm name of the export the drop migration asks for'],
 ];
 
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' })

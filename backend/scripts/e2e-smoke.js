@@ -38,8 +38,26 @@ const browser = () => {
     // v1 errors carry the code under error.code
     return { status: res.status, data: { ...data, code: data?.error?.code ?? data?.code } };
   };
+  /** multipart/form-data upload (one file + text fields); the body comes back raw for downloads. */
+  const upload = async (url, fields, filename, bytes, type = 'application/octet-stream') => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    form.append('file', new Blob([bytes], { type }), filename);
+    const headers = { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') };
+    if (jar.has('__Host-mv_csrf')) headers['x-csrf-token'] = jar.get('__Host-mv_csrf');
+    const res = await fetch(API + url, { method: 'POST', headers, body: form });
+    const data = res.headers.get('content-type')?.includes('json') ? await res.json() : {};
+    return { status: res.status, data: { ...data, code: data?.error?.code ?? data?.code } };
+  };
+  const download = async (url) => {
+    const headers = { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') };
+    const res = await fetch(API + url, { headers });
+    return { status: res.status, headers: res.headers, body: Buffer.from(await res.arrayBuffer()) };
+  };
   return {
     jar,
+    upload,
+    download,
     get: (u) => call('GET', u),
     post: (u, b = {}) => call('POST', u, b),
     /** Unsafe write that needs an Idempotency-Key (a fresh one per call). */
@@ -126,6 +144,20 @@ async function otpFor(address, after) {
   ok('patient records vault list', vault.status === 200, `status=${vault.status}`);
   const abha = await patient.post('/v1/patients/me/abha', { abhaId: '12345678901234' });
   ok('ABHA linkage', abha.status === 200, `status=${abha.status} ${JSON.stringify(abha.data).slice(0, 120)}`);
+
+  // 10a. Encrypted file store (live ClamAV): round trip, EICAR refused
+  const pdfBytes = Buffer.concat([
+    Buffer.from(`%PDF-1.4\n% e2e ${Date.now()}\n`),
+    require('node:crypto').randomBytes(4096),
+    Buffer.from('\n%%EOF\n'),
+  ]);
+  const up = await patient.upload('/v1/records', { title: 'E2E upload', category: 'report' }, 'e2e.pdf', pdfBytes, 'application/pdf');
+  ok('upload a PDF to my records (scanned by ClamAV, encrypted)', up.status === 201, `status=${up.status} ${JSON.stringify(up.data).slice(0, 160)}`);
+  const back = up.data?.data?.id ? await patient.download(`/v1/records/${up.data.data.id}/file`) : { status: 0, body: Buffer.alloc(0), headers: new Headers() };
+  ok('download is byte-identical, no-store', back.status === 200 && Buffer.compare(back.body, pdfBytes) === 0 && back.headers.get('cache-control') === 'no-store', `status=${back.status} size=${back.body.length}`);
+  const eicar = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
+  const bad = await patient.upload('/v1/records', {}, 'eicar.pdf', Buffer.from(eicar), 'application/pdf');
+  ok('EICAR test file refused', bad.status === 415 || bad.status === 422, `status=${bad.status} code=${bad.data.code}`);
 
   // 10. Patient revokes consent → doctor blocked again
   const revoke = await patient.post(`/v1/consents/${consentId}/revoke`, { reason: 'End-to-end check' });

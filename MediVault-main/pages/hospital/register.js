@@ -13,7 +13,8 @@ import {
 } from 'react-icons/fi';
 import { FaHospital } from 'react-icons/fa';
 import apiClient, { errorMessage } from '../../utils/api';
-import { UPLOADS_UNAVAILABLE_MESSAGE } from '../../utils/legacyGateway';
+// Application documents are collected by the verification team (no anonymous uploads).
+const UPLOADS_UNAVAILABLE_MESSAGE = 'Online document upload is not available for applications.';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -136,7 +137,7 @@ export default function HospitalRegisterPage() {
       return;
     }
 
-    // Uploads are paused until the encrypted document store ships (Phase 6).
+    // Applications are anonymous until approved, so their documents are collected offline.
     toast.error(UPLOADS_UNAVAILABLE_MESSAGE);
     if (e.target) e.target.value = '';
   };

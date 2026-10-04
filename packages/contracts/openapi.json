@@ -5959,6 +5959,468 @@
         }
       }
     },
+    "/api/v1/clinical-images/{id}/file": {
+      "get": {
+        "operationId": "get_api_v1_clinical_images_id_file",
+        "summary": "The photograph or its 512 px thumbnail (decrypted; access-audited as DOWNLOAD)",
+        "tags": [
+          "clinical-images"
+        ],
+        "x-policy": {
+          "action": "photos.read",
+          "resource": [
+            "clinical_image",
+            "params.id"
+          ],
+          "phi": "CLINICAL_PHOTOS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "original",
+              "type": "string",
+              "enum": [
+                "original",
+                "thumbnail"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File or stream"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical-images/appointments/{appointmentId}": {
+      "post": {
+        "operationId": "post_api_v1_clinical_images_appointments_appointmentId",
+        "summary": "Upload a clinical photograph for an appointment (its doctor; CLINICAL_PHOTOS consent)",
+        "tags": [
+          "clinical-images"
+        ],
+        "x-policy": {
+          "action": "photos.write",
+          "resource": [
+            "appointment",
+            "params.appointmentId"
+          ],
+          "phi": "CLINICAL_PHOTOS"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "upload",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "appointmentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "region": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "laterality": {
+                    "type": "string",
+                    "enum": [
+                      "LEFT",
+                      "RIGHT",
+                      "BILATERAL",
+                      "MIDLINE",
+                      "NOT_APPLICABLE"
+                    ]
+                  },
+                  "imageType": {
+                    "type": "string",
+                    "enum": [
+                      "OVERVIEW",
+                      "REGIONAL",
+                      "CLOSE_UP",
+                      "DERMOSCOPY"
+                    ]
+                  },
+                  "sequence": {
+                    "default": 1,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999
+                  },
+                  "lesionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "capturedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  "showToPatient": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ]
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "appointmentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "laterality": {
+                          "type": "string",
+                          "enum": [
+                            "LEFT",
+                            "RIGHT",
+                            "BILATERAL",
+                            "MIDLINE",
+                            "NOT_APPLICABLE"
+                          ]
+                        },
+                        "imageType": {
+                          "type": "string",
+                          "enum": [
+                            "OVERVIEW",
+                            "REGIONAL",
+                            "CLOSE_UP",
+                            "DERMOSCOPY"
+                          ]
+                        },
+                        "sequence": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "lesionId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "capturedAt": {},
+                        "showToPatient": {
+                          "type": "boolean"
+                        },
+                        "notes": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "createdAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "appointmentId",
+                        "region",
+                        "laterality",
+                        "imageType",
+                        "sequence",
+                        "lesionId",
+                        "capturedAt",
+                        "showToPatient",
+                        "notes",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clinical-images/patient/{patientId}": {
+      "get": {
+        "operationId": "get_api_v1_clinical_images_patient_patientId",
+        "summary": "A patient’s clinical photographs, newest first (patients: those shown to them)",
+        "tags": [
+          "clinical-images"
+        ],
+        "x-policy": {
+          "action": "photos.read",
+          "resource": [
+            "patient",
+            "params.patientId"
+          ],
+          "phi": "CLINICAL_PHOTOS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "lesionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "appointmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "region": {
+                            "type": "string"
+                          },
+                          "laterality": {
+                            "type": "string",
+                            "enum": [
+                              "LEFT",
+                              "RIGHT",
+                              "BILATERAL",
+                              "MIDLINE",
+                              "NOT_APPLICABLE"
+                            ]
+                          },
+                          "imageType": {
+                            "type": "string",
+                            "enum": [
+                              "OVERVIEW",
+                              "REGIONAL",
+                              "CLOSE_UP",
+                              "DERMOSCOPY"
+                            ]
+                          },
+                          "sequence": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "lesionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "capturedAt": {},
+                          "showToPatient": {
+                            "type": "boolean"
+                          },
+                          "notes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {}
+                        },
+                        "required": [
+                          "id",
+                          "patientId",
+                          "appointmentId",
+                          "region",
+                          "laterality",
+                          "imageType",
+                          "sequence",
+                          "lesionId",
+                          "capturedAt",
+                          "showToPatient",
+                          "notes",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/config/departments": {
       "get": {
         "operationId": "get_api_v1_config_departments",
@@ -11331,6 +11793,858 @@
                         "professionType"
                       ],
                       "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erasure-requests": {
+      "get": {
+        "operationId": "get_api_v1_erasure_requests",
+        "summary": "Erasure requests made to my hospital (hospital admin)",
+        "tags": [
+          "erasure-requests"
+        ],
+        "x-policy": {
+          "action": "erasure.list",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SUBMITTED",
+                "ACCEPTED",
+                "PARTIALLY_ACCEPTED",
+                "REJECTED",
+                "WITHDRAWN"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "hospital": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "scope": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SUBMITTED",
+                              "ACCEPTED",
+                              "PARTIALLY_ACCEPTED",
+                              "REJECTED",
+                              "WITHDRAWN"
+                            ]
+                          },
+                          "decidedAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "outcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "retentionBasis": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {},
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "patientId",
+                          "hospital",
+                          "scope",
+                          "reason",
+                          "status",
+                          "decidedAt",
+                          "outcome",
+                          "retentionBasis",
+                          "createdAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_erasure_requests",
+        "summary": "Ask a hospital to erase data it holds about me",
+        "tags": [
+          "erasure-requests"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "hospitalId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "hospitalId",
+                  "scope",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "hospital": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "scope": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "SUBMITTED",
+                            "ACCEPTED",
+                            "PARTIALLY_ACCEPTED",
+                            "REJECTED",
+                            "WITHDRAWN"
+                          ]
+                        },
+                        "decidedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outcome": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "retentionBasis": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "createdAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "hospital",
+                        "scope",
+                        "reason",
+                        "status",
+                        "decidedAt",
+                        "outcome",
+                        "retentionBasis",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erasure-requests/{id}/decision": {
+      "post": {
+        "operationId": "post_api_v1_erasure_requests_id_decision",
+        "summary": "Decide an erasure request; a refusal or partial acceptance names the retention rule",
+        "tags": [
+          "erasure-requests"
+        ],
+        "x-policy": {
+          "action": "erasure.review",
+          "resource": [
+            "erasure_request",
+            "params.id"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "ACCEPTED",
+                      "PARTIALLY_ACCEPTED",
+                      "REJECTED"
+                    ]
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000
+                  },
+                  "retentionBasis": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "decision",
+                  "outcome"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "hospital": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "scope": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "SUBMITTED",
+                            "ACCEPTED",
+                            "PARTIALLY_ACCEPTED",
+                            "REJECTED",
+                            "WITHDRAWN"
+                          ]
+                        },
+                        "decidedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outcome": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "retentionBasis": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "createdAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "hospital",
+                        "scope",
+                        "reason",
+                        "status",
+                        "decidedAt",
+                        "outcome",
+                        "retentionBasis",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erasure-requests/{id}/withdraw": {
+      "post": {
+        "operationId": "post_api_v1_erasure_requests_id_withdraw",
+        "summary": "Withdraw my request before it is decided",
+        "tags": [
+          "erasure-requests"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": [
+            "erasure_request",
+            "params.id"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "hospital": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "scope": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "SUBMITTED",
+                            "ACCEPTED",
+                            "PARTIALLY_ACCEPTED",
+                            "REJECTED",
+                            "WITHDRAWN"
+                          ]
+                        },
+                        "decidedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outcome": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "retentionBasis": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "createdAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "hospital",
+                        "scope",
+                        "reason",
+                        "status",
+                        "decidedAt",
+                        "outcome",
+                        "retentionBasis",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erasure-requests/mine": {
+      "get": {
+        "operationId": "get_api_v1_erasure_requests_mine",
+        "summary": "My erasure requests",
+        "tags": [
+          "erasure-requests"
+        ],
+        "x-policy": {
+          "action": "self.read",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "hospital": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "scope": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "SUBMITTED",
+                              "ACCEPTED",
+                              "PARTIALLY_ACCEPTED",
+                              "REJECTED",
+                              "WITHDRAWN"
+                            ]
+                          },
+                          "decidedAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "outcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "retentionBasis": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {},
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "patientId",
+                          "hospital",
+                          "scope",
+                          "reason",
+                          "status",
+                          "decidedAt",
+                          "outcome",
+                          "retentionBasis",
+                          "createdAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
                     }
                   }
                 }
@@ -18918,7 +20232,7 @@
     "/api/v1/lab/orders/{id}/report": {
       "post": {
         "operationId": "post_api_v1_lab_orders_id_report",
-        "summary": "Attach a report file to a completed order (needs the encrypted file store)",
+        "summary": "Attach the report file (PDF or image) to a completed order (lab staff; virus-scanned, encrypted)",
         "tags": [
           "lab"
         ],
@@ -18963,7 +20277,8 @@
                     "maxLength": 300
                   },
                   "reportDate": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                   },
                   "file": {
                     "type": "string",
@@ -19022,6 +20337,9 @@
                         "hasFile": {
                           "type": "boolean"
                         },
+                        "legacyDocumentUnavailable": {
+                          "type": "boolean"
+                        },
                         "createdAt": {}
                       },
                       "required": [
@@ -19032,6 +20350,7 @@
                         "testName",
                         "reportDate",
                         "hasFile",
+                        "legacyDocumentUnavailable",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -19375,6 +20694,9 @@
                         "hasFile": {
                           "type": "boolean"
                         },
+                        "legacyDocumentUnavailable": {
+                          "type": "boolean"
+                        },
                         "createdAt": {}
                       },
                       "required": [
@@ -19385,6 +20707,7 @@
                         "testName",
                         "reportDate",
                         "hasFile",
+                        "legacyDocumentUnavailable",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -19393,6 +20716,57 @@
                 }
               }
             }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lab/reports/{id}/file": {
+      "get": {
+        "operationId": "get_api_v1_lab_reports_id_file",
+        "summary": "Download a lab report file (decrypted; access-audited as DOWNLOAD)",
+        "tags": [
+          "lab"
+        ],
+        "x-policy": {
+          "action": "lab.read",
+          "resource": [
+            "lab_report",
+            "params.id"
+          ],
+          "phi": "LAB"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File or stream"
           },
           "default": {
             "description": "Error",
@@ -19512,6 +20886,9 @@
                           "hasFile": {
                             "type": "boolean"
                           },
+                          "legacyDocumentUnavailable": {
+                            "type": "boolean"
+                          },
                           "createdAt": {}
                         },
                         "required": [
@@ -19522,6 +20899,7 @@
                           "testName",
                           "reportDate",
                           "hasFile",
+                          "legacyDocumentUnavailable",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -26538,19 +27916,28 @@
                               "other"
                             ]
                           },
-                          "size": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "PATIENT_UPLOAD",
+                              "CLINICIAN_UPLOAD",
+                              "LAB_REPORT",
+                              "GENERATED"
+                            ]
+                          },
+                          "mimeType": {
+                            "type": "string"
+                          },
+                          "sizeBytes": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
-                          "mimeType": {
+                          "documentDate": {
                             "type": [
                               "string",
                               "null"
                             ]
-                          },
-                          "sha256": {
-                            "type": "string"
                           },
                           "createdAt": {}
                         },
@@ -26558,9 +27945,10 @@
                           "id",
                           "title",
                           "category",
-                          "size",
+                          "source",
                           "mimeType",
-                          "sha256",
+                          "sizeBytes",
+                          "documentDate",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -26596,7 +27984,7 @@
       },
       "post": {
         "operationId": "post_api_v1_records",
-        "summary": "Upload a document to my vault (needs the encrypted file store)",
+        "summary": "Upload a document to my vault (PDF or photo; virus-scanned, encrypted, metadata stripped)",
         "tags": [
           "records"
         ],
@@ -26621,6 +28009,7 @@
                 "properties": {
                   "title": {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 200
                   },
                   "category": {
@@ -26633,6 +28022,10 @@
                       "insurance",
                       "other"
                     ]
+                  },
+                  "documentDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
                   },
                   "file": {
                     "type": "string",
@@ -26677,19 +28070,28 @@
                             "other"
                           ]
                         },
-                        "size": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "PATIENT_UPLOAD",
+                            "CLINICIAN_UPLOAD",
+                            "LAB_REPORT",
+                            "GENERATED"
+                          ]
+                        },
+                        "mimeType": {
+                          "type": "string"
+                        },
+                        "sizeBytes": {
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
-                        "mimeType": {
+                        "documentDate": {
                           "type": [
                             "string",
                             "null"
                           ]
-                        },
-                        "sha256": {
-                          "type": "string"
                         },
                         "createdAt": {}
                       },
@@ -26697,12 +28099,151 @@
                         "id",
                         "title",
                         "category",
-                        "size",
+                        "source",
                         "mimeType",
-                        "sha256",
+                        "sizeBytes",
+                        "documentDate",
                         "createdAt"
                       ],
                       "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/{id}/file": {
+      "get": {
+        "operationId": "get_api_v1_records_id_file",
+        "summary": "Download a document (decrypted; access-audited as DOWNLOAD)",
+        "tags": [
+          "records"
+        ],
+        "x-policy": {
+          "action": "documents.read",
+          "resource": [
+            "clinical_document",
+            "params.id"
+          ],
+          "phi": "DOCUMENTS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File or stream"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/records/legacy": {
+      "get": {
+        "operationId": "get_api_v1_records_legacy",
+        "summary": "My documents from before the encrypted store (listed; the files are being migrated)",
+        "tags": [
+          "records"
+        ],
+        "x-policy": {
+          "action": "self.read",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "report",
+                              "prescription",
+                              "scan",
+                              "insurance",
+                              "other"
+                            ]
+                          },
+                          "createdAt": {},
+                          "legacyDocumentUnavailable": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "category",
+                          "createdAt",
+                          "legacyDocumentUnavailable"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   }
                 }
@@ -26813,19 +28354,28 @@
                               "other"
                             ]
                           },
-                          "size": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "PATIENT_UPLOAD",
+                              "CLINICIAN_UPLOAD",
+                              "LAB_REPORT",
+                              "GENERATED"
+                            ]
+                          },
+                          "mimeType": {
+                            "type": "string"
+                          },
+                          "sizeBytes": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
-                          "mimeType": {
+                          "documentDate": {
                             "type": [
                               "string",
                               "null"
                             ]
-                          },
-                          "sha256": {
-                            "type": "string"
                           },
                           "createdAt": {}
                         },
@@ -26833,9 +28383,10 @@
                           "id",
                           "title",
                           "category",
-                          "size",
+                          "source",
                           "mimeType",
-                          "sha256",
+                          "sizeBytes",
+                          "documentDate",
                           "createdAt"
                         ],
                         "additionalProperties": false

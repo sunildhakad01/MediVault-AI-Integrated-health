@@ -3,7 +3,6 @@ import {
   FiFile,
   FiCalendar,
   FiCheck,
-  FiExternalLink,
   FiActivity,
   FiAlertCircle,
 } from "react-icons/fi";
@@ -12,6 +11,7 @@ import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
 import { toApptRow } from "../../utils/appointments";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
+import LabReportFile from "../common/LabReportFile";
 import { useAuth } from "../../context/AuthContext";
 
 // ── Status badge config ───────────────────────────────────────────────────────
@@ -248,9 +248,6 @@ const LabReportCard = ({ report }) => {
   const status = (report.status || "ordered")
     .toLowerCase()
     .replace(/ /g, "_");
-  const pinataUrl = report.pinataUrl || report.reportUrl || null;
-  const cid = report.cid || report.ipfsCid || null;
-  const viewUrl = pinataUrl || (cid ? `https://gateway.pinata.cloud/ipfs/${cid}` : null);
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 hover:shadow-md transition-shadow duration-200">
@@ -274,22 +271,7 @@ const LabReportCard = ({ report }) => {
         {/* Right: status + view button */}
         <div className="flex items-center gap-3 flex-shrink-0 flex-wrap justify-end">
           <StatusBadge status={status} config={LAB_STATUS} />
-          {viewUrl && (
-            <a
-              href={viewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-xs font-medium rounded-lg hover:from-blue-600 hover:to-indigo-600 transition-colors shadow-sm"
-            >
-              <FiExternalLink className="h-3.5 w-3.5" />
-              View Report
-            </a>
-          )}
-          {!viewUrl && cid && (
-            <span className="text-xs text-gray-400 font-mono truncate max-w-[120px]">
-              CID: {cid.slice(0, 10)}…
-            </span>
-          )}
+          {report.id && <LabReportFile report={report} />}
         </div>
       </div>
     </div>
