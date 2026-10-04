@@ -79,23 +79,8 @@ const StatusBadge = ({ status }) => (
   </span>
 );
 
-// ─── FabricTx info box ────────────────────────────────────────────────────────
-const FabricTxBox = ({ txId }) => (
-  <div className="mt-2 flex items-start gap-2 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2 text-xs text-teal-800">
-    <FiShield className="w-4 h-4 text-teal-500 flex-shrink-0 mt-0.5" />
-    <div>
-      <span className="font-semibold">Fabric Log:</span>{" "}
-      <span className="font-mono break-all">{txId}</span>
-    </div>
-  </div>
-);
-
 // ─── Past Record Row ──────────────────────────────────────────────────────────
-const PastRecordRow = ({ appt, onViewFabric }) => {
-  const handleView = () => {
-    if (appt.fabricTxId) onViewFabric(appt.id);
-  };
-
+const PastRecordRow = ({ appt }) => {
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow p-4">
       <div className="flex items-start justify-between gap-4">
@@ -121,19 +106,7 @@ const PastRecordRow = ({ appt, onViewFabric }) => {
             <StatusBadge status={appt.status} />
           </div>
         </div>
-        {appt.fabricTxId && (
-          <button
-            onClick={handleView}
-            className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-700 rounded-xl text-xs font-semibold transition-colors"
-          >
-            <FiShield className="w-3.5 h-3.5" />
-            View Fabric Log
-          </button>
-        )}
       </div>
-      {appt._showFabric && appt.fabricTxId && (
-        <FabricTxBox txId={appt.fabricTxId} />
-      )}
     </div>
   );
 };
@@ -170,7 +143,6 @@ const DoctorMedicalRecords = () => {
   // Past records
   const [pastRecords, setPastRecords] = useState([]);
   const [pastLoading, setPastLoading] = useState(false);
-  const [fabricOpen, setFabricOpen] = useState({}); // appointmentId -> bool
 
   // ── Load doctor profile on mount ─────────────────────────────────────────
   useEffect(() => {
@@ -210,7 +182,7 @@ const DoctorMedicalRecords = () => {
     try {
       setPastLoading(true);
       const records = (await fetchAllPages(`/v1/appointments/doctor/${doctorId}`)).map(toApptRow);
-      setPastRecords(records.map((a) => ({ ...a, _showFabric: false })));
+      setPastRecords(records);
     } catch (err) {
       toast.error(errorMessage(err) || "Failed to load past records");
     } finally {
@@ -334,22 +306,13 @@ const DoctorMedicalRecords = () => {
       });
       toast.success("Consultation notes saved successfully");
       setExistingNote(res.data);
-      // Refresh past records to pick up any updated fabricTxId
+      // Refresh past records (the diagnosis column shows the saved note)
       loadPastRecords();
     } catch (err) {
       toast.error(err.message || "Failed to save notes");
     } finally {
       setSavingNotes(false);
     }
-  };
-
-  // ── Toggle fabric log inline display ────────────────────────────────────
-  const handleToggleFabric = (apptId) => {
-    setPastRecords((prev) =>
-      prev.map((a) =>
-        a.id === apptId ? { ...a, _showFabric: !a._showFabric } : a
-      )
-    );
   };
 
   // ── Loading state ────────────────────────────────────────────────────────
@@ -422,7 +385,7 @@ const DoctorMedicalRecords = () => {
                 </h1>
                 <p className="text-teal-100 text-sm mt-0.5 flex items-center gap-1.5">
                   <MdSecurity className="w-3.5 h-3.5" />
-                  Fabric-audited patient consultation portal
+                  Consent-checked, access-audited consultation records
                 </p>
               </div>
             </div>
@@ -713,7 +676,7 @@ const DoctorMedicalRecords = () => {
               <div className="flex items-center justify-between pt-2 border-t border-gray-100">
                 <p className="text-xs text-gray-500 flex items-center gap-1.5">
                   <FiShield className="w-3.5 h-3.5 text-teal-500" />
-                  Saved notes are logged to Hyperledger Fabric for audit
+                  Every save is recorded in the access audit
                 </p>
                 <button
                   onClick={handleSaveNotes}
@@ -750,8 +713,7 @@ const DoctorMedicalRecords = () => {
                 Patient Appointment Records
               </h2>
               <p className="text-sm text-gray-500">
-                All appointments for your patients — click "View Fabric Log"
-                where available
+                All appointments for your patients
               </p>
             </div>
           </div>
@@ -793,7 +755,6 @@ const DoctorMedicalRecords = () => {
               <PastRecordRow
                 key={appt.id}
                 appt={appt}
-                onViewFabric={handleToggleFabric}
               />
             ))}
           </div>
@@ -818,13 +779,13 @@ const DoctorMedicalRecords = () => {
               </li>
               <li className="flex items-center gap-1.5">
                 <FiCheckCircle className="w-3.5 h-3.5 text-teal-600 flex-shrink-0" />
-                All record views are logged to Hyperledger Fabric
+                Every record view is logged in a tamper-evident audit
               </li>
             </ul>
             <ul className="space-y-1.5">
               <li className="flex items-center gap-1.5">
                 <FiCheckCircle className="w-3.5 h-3.5 text-teal-600 flex-shrink-0" />
-                Consultation notes are immutably recorded on-chain
+                Note changes are version-checked and audited
               </li>
               <li className="flex items-center gap-1.5">
                 <FiCheckCircle className="w-3.5 h-3.5 text-teal-600 flex-shrink-0" />

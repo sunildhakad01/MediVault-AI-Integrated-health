@@ -1882,7 +1882,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                   <p className="text-sm font-semibold text-amber-800 mb-0.5">Patient Privacy Notice</p>
                   <p className="text-sm text-amber-700 leading-relaxed">
                     Patient identities and records are anonymised by default. Full record access requires explicit patient consent.
-                    All data sharing is logged on the MediVault ledger.
+                    Every record access is logged in a tamper-evident audit.
                   </p>
                 </div>
               </div>

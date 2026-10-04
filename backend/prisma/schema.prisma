@@ -20,9 +20,6 @@ model User {
   firstName             String?              @db.VarChar(100)
   lastName              String?              @db.VarChar(100)
   licenseNumber         String?              @db.VarChar(64)
-  fabricCertPath        String?
-  fabricMSPID           String?
-  fabricUserId          String?
   abhaId                String?              @unique
   abhaVerified          Boolean              @default(false)
   failedLoginAttempts   Int                  @default(0)
@@ -216,7 +213,6 @@ model Doctor {
   suspensionReason         String?
   forceSuspendedByAdmin    Boolean              @default(false)
   accountCreatedBy         String?
-  fabricTxId               String?
   appointmentCount         Int                  @default(0)
   successfulTreatmentCount Int                  @default(0)
   source                   String?              @default("self")
@@ -320,7 +316,6 @@ model Appointment {
   cancelledBy        String?
   cancellationReason String?           @db.VarChar(1000)
   consultationNote   String?           @db.VarChar(20000)
-  fabricTxId         String?
   createdAt          DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
   consultationType   ConsultationType  @default(in_person)
@@ -355,7 +350,6 @@ model Prescription {
   medicines           Json?
   specialInstructions String?              @db.VarChar(4000)
   followUpDate        DateTime?            @db.Date
-  fabricTxId          String?
   createdAt           DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
   handwrittenCid      String?
@@ -417,7 +411,6 @@ model LabReport {
   pinataUrl    String?
   reportDate   DateTime? @db.Date
   testName     String?   @db.VarChar(300)
-  fabricTxId   String?
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
   deletedAt    DateTime? @db.Timestamptz(3)
@@ -445,7 +438,6 @@ model ConsultationNote {
   treatmentPlan       String?     @db.VarChar(20000)
   followUpDate        DateTime?   @db.Date
   referral            String?     @db.VarChar(2000)
-  fabricTxId          String?
   createdAt           DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime    @updatedAt @db.Timestamptz(3)
   hospitalId          String
@@ -544,24 +536,6 @@ model MedicationReminder {
   @@index([patientId])
   @@index([prescriptionId])
   @@map("medication_reminders")
-}
-
-model FabricPendingQueue {
-  id              String            @id @default(uuid())
-  channel         String?
-  chaincode       String?
-  functionName    String
-  args            Json?
-  initiatedById   String?
-  initiatedByRole String?
-  status          FabricQueueStatus @default(pending)
-  retryCount      Int               @default(0)
-  lastError       String?
-  lastAttemptedAt DateTime?         @db.Timestamptz(3)
-  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
-
-  @@map("fabric_pending_queue")
 }
 
 model AdminAuditLog {
@@ -801,7 +775,6 @@ model Consent {
   grantedAt     DateTime      @default(now()) @db.Timestamptz(3)
   revokedAt     DateTime?     @db.Timestamptz(3)
   expiresAt     DateTime?     @db.Timestamptz(3)
-  fabricTxId    String?
   createdAt     DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
   deletedAt     DateTime?     @db.Timestamptz(3)
@@ -826,7 +799,6 @@ model MedicalRecord {
   size         Int            @default(0)
   mimeType     String?        @db.VarChar(100)
   uploadedBy   String?
-  fabricTxId   String?
   createdAt    DateTime       @default(now()) @db.Timestamptz(3)
   deletedAt    DateTime?      @db.Timestamptz(3)
   deletedBy    String?
@@ -1242,6 +1214,17 @@ model FileObject {
   @@map("file_objects")
 }
 
+/// Legacy data exported to archive/legacy-data/ before its columns were dropped (owner-only).
+model LegacyExport {
+  name       String   @id
+  exportedAt DateTime @default(now()) @db.Timestamptz(3)
+  rowCount   Int
+  sha256     String   @db.Char(64)
+  location   String
+
+  @@map("legacy_exports")
+}
+
 model IdempotencyKey {
   id             String   @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
   actorUserId    String
@@ -1495,13 +1478,6 @@ enum InvoiceStatus {
   paid
   cancelled
   refunded
-}
-
-enum FabricQueueStatus {
-  pending
-  processing
-  completed
-  failed
 }
 
 enum AnnouncementStatus {

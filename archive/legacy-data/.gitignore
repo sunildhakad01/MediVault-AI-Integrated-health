@@ -1,0 +1,7 @@
+# Exported legacy rows can carry patient identifiers: never commit them.
+# Only manifests (row counts + SHA-256) and READMEs are tracked.
+*
+!.gitignore
+!README.md
+!*/
+!*/manifest.json

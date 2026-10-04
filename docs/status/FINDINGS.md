@@ -98,7 +98,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | CL-2 | No break-glass | 4 | FIXED | /api/v1/break-glass (§3.4 rules), red banner, review queue, overdue alerts — `adversarial.test.ts` › break-glass end to end; `e2e/auth.spec.mjs` › break-glass |
 | CL-3 | Duplicate patient detection absent | 5 | FIXED | phone + DOB or similar-name candidates; walk-in registration warns, never merges (`api-correctness.test.ts` › duplicate detection returns candidates; › walk-in: duplicates are offered) |
 | ABDM-1 | ABDM/FHIR/HFR/HPR not started | DEFERRED (§3.8) | DEFERRED (§3.8) | — |
-| D-1 … D-10 | Status-doc defects (allowlists, decommissioned model, AI audit, admin analytics 403, corpus HTML, cache telemetry, provenance tag, Fabric queue, cold start, OTP log) | 11 (D-1…D-7), 6 (D-8), 1 (D-9), 0 (D-10) | IN_PROGRESS | D-10 FIXED (= B-11); D-9 FIXED (compose healthchecks + service_healthy, API no longer waits on Fabric; dev stack healthy); D-1/D-2/D-4 PARTIAL; rest OPEN |
+| D-1 … D-10 | Status-doc defects (allowlists, decommissioned model, AI audit, admin analytics 403, corpus HTML, cache telemetry, provenance tag, Fabric queue, cold start, OTP log) | 11 (D-1…D-7), 6 (D-8), 1 (D-9), 0 (D-10) | IN_PROGRESS | D-10 FIXED (= B-11); D-9 FIXED (compose healthchecks + service_healthy, API no longer waits on Fabric; dev stack healthy); D-8 FIXED (Fabric queue exported to `archive/legacy-data/` and dropped by `20261006000002_retire_fabric`, guarded by `legacy_exports`; `npm run removed-tech -- --only fabric` → 0); D-1/D-2/D-4 PARTIAL; rest OPEN |
 | N-xx | New findings from Phase 0.1 inspection of unaudited files | as assigned | — | see N-01…N-11 below |
 | N-01 | Anonymous profile registration with body userId | 0 | FIXED | phase0.containment.test.js › N-01 (3 cases) |
 | N-02 | Anonymous document upload endpoint to public IPFS | 0 | IN_PROGRESS | uploads disabled + rate-limited; Phase 6 file store |
@@ -112,7 +112,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-10 | Email/SMS recipients logged in full | 0 | FIXED | notification.service.js masking |
 | N-11 | Temporary admin PIN stored in notifications table | 0 | FIXED | admin.routes.js emailBody only |
 | N-12 | Hospital/admin portals render fabricated patients, invoices, claims, lab orders and report fake success on failed writes | 1 | FIXED | mocks removed; failures surface as errors (commit d8202b4); catch-then-success grep = 0 |
-| N-13 | Chat and medicine-marketplace screens call undefined wallet-era functions (HealthcareChat, PatientMedicines) | 1 | OPEN | lint no-undef (suppressed); removed with Fabric in Phase 6 |
+| N-13 | Chat and medicine-marketplace screens call undefined wallet-era functions (HealthcareChat, PatientMedicines) | 1 | FIXED | wallet-era pages and `useFabricAPI` deleted (`df55f0e`); `npm run routes:diff` → 0 |
 | N-14 | AdminDoctorsManagement rendered an undefined icon component (FiCalendar not imported) | 1 | FIXED | import added; react/jsx-no-undef clean |
 | N-15 | Legacy SUPERUSER role medivault_user (Sequelize era) still in the cluster | 2 | FIXED | migration 1 drops it after reassigning ownership |
 | N-16 | Invoice creation wrote status 'pending' (not in enum) — every invoice creation failed | 2 | FIXED | invoices created as 'sent'; commit 970d9ca |
@@ -129,3 +129,5 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-27 | Prescribing was open to every doctor account regardless of profession | 4 | FIXED | `professionType` (§3.7) with derived canPrescribe; `authz-engine.test.ts` › prescribing needs a prescribing profession |
 | N-28 | Lab-report write accepted any client-chosen hospital; doctor registration accepted any hospitalId | 4 | FIXED | tenant from the order / actor membership; registration checks membership |
 | N-29 | Prescribe-time interaction check uses a hand-written pair list (`utils/drugSafety.util.js`) beyond the §7.0.9 audit-named pairs; not from a licensed or cited source | 9 | OPEN | v1 prescriptions show "interaction screening is limited" and record any override with a reason; replaced by the Phase 9 InteractionProvider |
+| N-30 | AI-Vaidya consent gate called the removed `/api/consent/check`, so every doctor question about a consented patient was refused (fail-closed) | 6 | FIXED | `ai_vaidya/core/consent_check.js` asks `GET /api/v1/consents/check/:patientId` as the user, uncached so a revocation applies at once (`ai_vaidya/tests/consent_check.test.js`, 7/7) |
+| N-31 | AI-Vaidya context builder fetches `/patient/*` legacy paths (profile, history, prescriptions, labs, vitals), so answers carry no patient context; route diff does not scan `ai_vaidya/` | 11 | OPEN | — |

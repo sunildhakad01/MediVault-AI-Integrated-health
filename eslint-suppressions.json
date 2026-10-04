@@ -12,11 +12,6 @@
       "count": 3
     }
   },
-  "MediVault-main/ai_vaidya/blockchain/consent_cache.js": {
-    "no-unused-vars": {
-      "count": 3
-    }
-  },
   "MediVault-main/ai_vaidya/core/context_builder.js": {
     "no-unused-vars": {
       "count": 2
@@ -306,17 +301,11 @@
     "jsx-a11y/label-has-associated-control": {
       "count": 8
     },
-    "no-unused-vars": {
-      "count": 2
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
-    },
-    "react/no-unescaped-entities": {
-      "count": 2
     }
   },
   "MediVault-main/components/doctor/DoctorPatients.jsx": {
@@ -606,11 +595,6 @@
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
-    }
-  },
-  "backend/src/config/fabric.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 2
     }
   }
 }

@@ -131,13 +131,13 @@ const HomePage = () => {
               <div className="mb-6">
                 <span className="inline-flex items-center bg-white text-emerald-700 border border-emerald-300 px-4 py-2 text-sm font-semibold rounded-full shadow-md">
                   <FaStethoscope className="mr-2 h-4 w-4 text-emerald-600" />
-                  Blockchain Healthcare Platform
+                  Consent-based Health Records
                 </span>
               </div>
 
               <h1 className="text-5xl lg:text-7xl font-bold mb-6 leading-tight">
                 <span className="bg-gradient-to-r from-white to-emerald-200 bg-clip-text text-transparent">
-                  Revolutionary
+                  Connected
                 </span>
                 <br />
                 <span className="text-white flex items-center gap-4">
@@ -146,14 +146,14 @@ const HomePage = () => {
                 </span>
                 <br />
                 <span className="bg-gradient-to-r from-emerald-200 to-cyan-200 bg-clip-text text-transparent">
-                  on Blockchain
+                  you control
                 </span>
               </h1>
 
               <p className="text-xl lg:text-2xl mb-8 text-emerald-100 leading-relaxed">
-                Experience the future of healthcare with our decentralized
-                platform. Secure medical records, verified doctors, and
-                transparent treatment powered by blockchain technology.
+                One record across your hospitals and doctors. You decide who
+                sees what, and you can see every time someone opens your
+                record.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start mb-8">
@@ -182,7 +182,7 @@ const HomePage = () => {
                 <div className="flex items-center space-x-2 bg-white bg-opacity-10 rounded-full px-4 py-2 backdrop-blur-sm">
                   <FiShield className="h-5 w-5" />
                   <span className="text-sm font-medium">
-                    Blockchain Secured
+                    Access audited
                   </span>
                 </div>
                 <div className="flex items-center space-x-2 bg-white bg-opacity-10 rounded-full px-4 py-2 backdrop-blur-sm">
@@ -555,9 +555,8 @@ const HomePage = () => {
               </span>
             </h2>
             <p className="text-xl text-gray-600 max-w-3xl mx-auto leading-relaxed">
-              Experience the perfect blend of cutting-edge blockchain technology
-              and compassionate healthcare, designed to revolutionize your
-              medical journey.
+              Records, appointments, prescriptions and lab results in one place,
+              shared only with the clinicians you choose.
             </p>
           </div>
 
@@ -571,12 +570,12 @@ const HomePage = () => {
                 <div className="absolute -top-2 -right-2 w-4 h-4 bg-emerald-400 rounded-full animate-ping"></div>
               </div>
               <h3 className="text-xl font-bold text-gray-900 mb-4">
-                Military-Grade Security
+                Privacy by Design
               </h3>
               <p className="text-gray-600 leading-relaxed">
-                Your medical data is protected by advanced blockchain encryption
-                and decentralized storage, ensuring complete privacy and
-                unbreachable security.
+                Clinicians see your records only with your consent (or a
+                logged, reviewed emergency access), and every access is
+                recorded in a tamper-evident audit you can view.
               </p>
               <div className="mt-4 flex justify-center space-x-2">
                 <MdSecurity className="h-5 w-5 text-emerald-500" />
@@ -593,9 +592,9 @@ const HomePage = () => {
                 Verified Medical Professionals
               </h3>
               <p className="text-gray-600 leading-relaxed">
-                Every doctor undergoes rigorous verification through our
-                blockchain-based credentialing system, ensuring you receive care
-                from qualified professionals.
+                Doctors are registered by their hospital or verified by the
+                platform team against their medical council registration
+                before they can see patients.
               </p>
               <div className="mt-4 flex justify-center space-x-2">
                 <MdVerifiedUser className="h-5 w-5 text-cyan-500" />
@@ -669,9 +668,8 @@ const HomePage = () => {
                 AI-Powered Health Analytics
               </h3>
               <p className="text-gray-600 leading-relaxed">
-                Track your health journey with advanced analytics, AI-driven
-                insights, and personalized recommendations powered by blockchain
-                transparency.
+                Track your health journey and ask AI-Vaidya questions about
+                your own records. It supports, never replaces, your clinician.
               </p>
               <div className="mt-4 flex justify-center space-x-2">
                 <FiTrendingUp className="h-5 w-5 text-teal-500" />
@@ -763,9 +761,9 @@ const HomePage = () => {
                   Create Your Medical Profile
                 </h3>
                 <p className="text-emerald-100 leading-relaxed">
-                  Register as a patient or doctor with secure IPFS storage. Your
-                  medical data is encrypted and stored on the blockchain with
-                  complete privacy and ownership control.
+                  Register with your mobile number or e-mail. Your records stay
+                  in MediVault and are shared only on your consent, which you
+                  can revoke at any time.
                 </p>
                 <div className="mt-4 flex justify-center space-x-2">
                   <MdVerifiedUser className="h-5 w-5 text-cyan-300" />
@@ -846,9 +844,8 @@ const HomePage = () => {
             </span>
           </h2>
           <p className="text-xl lg:text-2xl mb-12 text-emerald-100 leading-relaxed">
-            Join thousands of patients and doctors already using our secure,
-            decentralized healthcare platform. Take control of your health data
-            and experience the future of medicine today.
+            Create your account in a few minutes, keep your records in one
+            place, and decide which clinicians can see them.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-6 justify-center">
@@ -875,7 +872,7 @@ const HomePage = () => {
           <div className="mt-12 grid grid-cols-2 md:grid-cols-4 gap-6 text-emerald-200">
             <div className="flex items-center justify-center space-x-2 bg-white bg-opacity-10 rounded-xl px-4 py-3 backdrop-blur-sm">
               <FiCheckCircle className="h-5 w-5 text-emerald-400" />
-              <span className="font-medium">Blockchain Secured</span>
+              <span className="font-medium">Access audited</span>
             </div>
             <div className="flex items-center justify-center space-x-2 bg-white bg-opacity-10 rounded-xl px-4 py-3 backdrop-blur-sm">
               <FiCheckCircle className="h-5 w-5 text-emerald-400" />
@@ -908,8 +905,8 @@ const HomePage = () => {
               </span>
             </h2>
             <p className="text-gray-600 text-lg">
-              Comprehensive healthcare management powered by blockchain
-              technology
+              Comprehensive healthcare management for patients, clinicians and
+              hospitals
             </p>
           </div>
 
@@ -941,19 +938,19 @@ const HomePage = () => {
               },
               {
                 icon: MdBiotech,
-                text: "IPFS Storage",
+                text: "Records Vault",
                 color: "indigo",
                 bgColor: "indigo-50",
               },
               {
                 icon: FiShield,
-                text: "Blockchain Security",
+                text: "Consent & Audit",
                 color: "purple",
                 bgColor: "purple-50",
               },
               {
                 icon: MdPhoneCallback,
-                text: "Real-time Chat",
+                text: "Teleconsultation",
                 color: "pink",
                 bgColor: "pink-50",
               },

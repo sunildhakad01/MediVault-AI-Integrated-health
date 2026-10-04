@@ -99,38 +99,13 @@ function AppShell({ Component, pageProps, router }) {
   );
 }
 
-// ── Suppress MetaMask extension noise ────────────────────────────────────────
-// MetaMask's inpage.js fires an unhandled rejection when its background
-// service worker is temporarily unreachable (a MetaMask-internal issue,
-// not caused by application code). In Next.js dev mode every unhandled
-// rejection surfaces as a full-page error overlay. We intercept and drop
-// those specific rejections before they reach the overlay.
-function useSupressMetaMaskErrors() {
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const handler = (event) => {
-      const msg  = event?.reason?.message ?? String(event?.reason ?? '');
-      const stack = event?.reason?.stack  ?? '';
-      const isMetaMaskError =
-        msg.includes('MetaMask') ||
-        msg.includes('Failed to connect') ||
-        stack.includes('chrome-extension') ||
-        stack.includes('inpage.js');
-      if (isMetaMaskError) event.preventDefault();
-    };
-    window.addEventListener('unhandledrejection', handler);
-    return () => window.removeEventListener('unhandledrejection', handler);
-  }, []);
-}
-
 // ── Root app ──────────────────────────────────────────────────────────────────
 function MyApp({ Component, pageProps, router }) {
-  useSupressMetaMaskErrors();
   return (
     <>
       <Head>
         <title>{process.env.NEXT_PUBLIC_APP_NAME || "MediVault"}</title>
-        <meta name="description" content="Secure Healthcare on Hyperledger Fabric" />
+        <meta name="description" content="Consent-based health records for patients, clinicians and hospitals" />
         <link rel="icon" href="/logo.png" />
       </Head>
 

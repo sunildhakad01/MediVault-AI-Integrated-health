@@ -69,16 +69,6 @@ export default function handler(req, res) {
     received_at: new Date().toISOString(),
   });
 
-  // Optionally anchor to Fabric (async, non-blocking)
-  if (entry.response_hash && process.env.AIVAIDYA_FABRIC_ANCHOR === 'true') {
-    setImmediate(async () => {
-      try {
-        const fabricClient = require('../../../ai_vaidya/blockchain/fabric_client');
-        await fabricClient.anchorAuditHash(entry.query_id, entry.response_hash);
-      } catch (_) { /* Non-fatal */ }
-    });
-  }
-
   return res.status(201).json({ ok: true });
 }
 

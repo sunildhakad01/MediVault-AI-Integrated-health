@@ -66,15 +66,15 @@
 - [x] 5.12 Missing routes — route diff 0, enforced in CI (`npm run routes:diff`); 5.13 duplicate-patient detection; 5.14 OpenAPI 3.1
 
 ## Phase 6 tasks
-- [ ] 6.1 Export legacy IPFS/CID pointers (re-link only with a rotated, human-provided Pinata key) ▶
+- [ ] 6.1 Export legacy IPFS/CID pointers (re-link only with a rotated, human-provided Pinata key) ▶ — `npm run removed-tech -- --only ipfs` lists 33 places
 - [ ] 6.2 Encrypted file store `platform/files` (size limits, magic-byte sniff, EXIF strip, ClamAV, envelope encryption); record/report uploads stop answering 503
 - [ ] 6.3 `ClinicalImage` / `ClinicalDocument` on `file_objects`
 - [ ] 6.4 Retention & erasure requests (no automated deletion of clinical files)
-- [ ] 6.5 Fabric retirement: export queue + `fabricTxId` values to `archive/legacy-data/`, archive chaincode, delete runtime code/env/columns, fix "anchored on blockchain" copy
+- [x] 6.5 Fabric retirement — export (`legacy:export-fabric`, 163 queue rows on dev) guarded by `legacy_exports`; columns/table dropped; chaincode/config/scripts in `archive/fabric/`; runtime code, deps, env and UI claims removed; teleconsult audit on the access audit; `npm run removed-tech -- --only fabric` → 0 ([runbook](../runbooks/fabric-retirement.md))
 
 ## Carried into Phase 6/7
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering with the clinical workspace (Phase 7)
-- The Fabric queue in the worker still uses the legacy notifier until 6.5 removes it
+- AI-Vaidya context builder still calls legacy `/patient/*` paths (N-31, Phase 11)
 
 ## Next session starts with
 Read AGENTS.md, this file, brief §6 Phase 6. `npm run verify:quick` (66 unit tests),

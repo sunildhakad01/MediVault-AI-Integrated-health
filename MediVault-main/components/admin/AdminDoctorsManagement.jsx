@@ -41,7 +41,6 @@ import {
 import { Card, Button, Input, Select, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient from "../../utils/api";
-import { truncateAddress } from "../../utils/helpers";
 import toast from "react-hot-toast";
 
 const DoctorDetailsModal = ({
@@ -137,14 +136,6 @@ const DoctorDetailsModal = ({
                         </span>
                         <span className="font-bold text-teal-600">
                           #{doctor?.id}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center p-3 bg-white rounded-xl border border-teal-200 shadow-sm">
-                        <span className="text-gray-600 font-medium">
-                          Wallet Address:
-                        </span>
-                        <span className="font-mono text-sm font-bold text-gray-900">
-                          {truncateAddress(doctor?.accountAddress)}
                         </span>
                       </div>
                       <div className="flex justify-between items-center p-3 bg-white rounded-xl border border-teal-200 shadow-sm">
@@ -665,8 +656,7 @@ const AdminDoctorsManagement = () => {
           doctor.id.toString().includes(searchLower) ||
           name.includes(searchLower) ||
           (doctor.email || '').toLowerCase().includes(searchLower) ||
-          (doctor.specialization || '').toLowerCase().includes(searchLower) ||
-          (doctor.accountAddress || '').toLowerCase().includes(searchLower)
+          (doctor.specialization || '').toLowerCase().includes(searchLower)
         );
       });
     }
@@ -782,7 +772,6 @@ const AdminDoctorsManagement = () => {
     const exportData = filteredDoctors.map((doctor) => ({
       id: doctor.id,
       name: doctor.name,
-      accountAddress: doctor.accountAddress,
       status: doctor.status === "approved" ? "Approved" : "Pending",
       appointmentCount: Number(doctor.appointmentCount),
       successfulTreatmentCount: Number(doctor.successfulTreatmentCount),

@@ -676,7 +676,7 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
               </div>
               <p className="text-xs text-gray-500 flex items-center gap-1">
                 <FiShield className="h-3 w-3" />
-                Hyperledger Fabric Protected
+                Access is consent-checked and audited
               </p>
             </div>
           </div>

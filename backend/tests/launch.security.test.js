@@ -1,5 +1,5 @@
 /**
- * Launch-readiness security tests. External services (Postgres, Fabric) are
+ * Launch-readiness security tests. External services (Postgres) are
  * mocked — these verify the LOGIC of the security controls. Authentication runs
  * through the real session authenticator against a mocked auth_sessions table.
  */
@@ -19,19 +19,12 @@ const mockPrisma = {
   consent: { findFirst: vi.fn(), findMany: vi.fn(), upsert: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   invoice: { findUnique: vi.fn(), update: vi.fn() },
   user: { findFirst: vi.fn(), findMany: vi.fn() },
-  fabricPendingQueue: { create: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   appointment: { findUnique: vi.fn() },
   rating: { findUnique: vi.fn(), aggregate: vi.fn() },
   $transaction: vi.fn(),
 };
 mockModule('src/config/prisma', mockPrisma);
 const sessions = installSessionStore(vi, mockPrisma);
-mockModule('src/config/fabric', ({
-  submitTransaction: vi.fn(),
-  submitTransactionTo: vi.fn(),
-  registerUser: vi.fn(),
-  enrollUser: vi.fn(),
-}));
 
 const { authenticator, requireStepUp } = load('src/platform/auth/http.ts');
 const authenticate = authenticator(mockPrisma)();
@@ -178,47 +171,3 @@ describe('step-up (signing, prescribing, account changes)', () => {
 
 // Role, tenant and consent decisions: tests/platform/authz-engine.test.ts (unit) and
 // tests/integration/adversarial.test.ts (every route against a real database).
-
-// ── Fabric pending queue backoff ─────────────────────────────────────────────
-
-describe('Fabric queue retry with backoff', () => {
-  const { retryPending } = load('src/services/fabricQueue.service');
-  const { submitTransactionTo: submitTransaction } = load('src/config/fabric');
-
-  test('skips items still inside their backoff window', async () => {
-    mockPrisma.fabricPendingQueue.findMany.mockResolvedValue([
-      { id: 'Q1', retryCount: 2, lastAttemptedAt: new Date(Date.now() - 10_000), functionName: 'f', args: [] },
-    ]);
-    await retryPending();
-    // retryCount 2 → wait 120s; only 10s elapsed → no attempt
-    expect(submitTransaction).not.toHaveBeenCalled();
-  });
-
-  test('retries items whose backoff has elapsed and completes on success', async () => {
-    mockPrisma.fabricPendingQueue.findMany.mockResolvedValue([
-      { id: 'Q2', retryCount: 0, lastAttemptedAt: new Date(Date.now() - 31_000), functionName: 'f', args: [] },
-    ]);
-    submitTransaction.mockResolvedValue('tx123');
-    await retryPending();
-    expect(submitTransaction).toHaveBeenCalled();
-    expect(mockPrisma.fabricPendingQueue.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: 'completed' } })
-    );
-  });
-
-  test('marks failed and alerts admins after the 5th failure', async () => {
-    mockPrisma.fabricPendingQueue.findMany.mockResolvedValue([
-      { id: 'Q3', retryCount: 4, lastAttemptedAt: new Date(Date.now() - 500_000), functionName: 'f', args: [] },
-    ]);
-    submitTransaction.mockRejectedValue(new Error('peer down'));
-    mockPrisma.user.findMany.mockResolvedValue([{ userId: 'ADM1', email: 'a@x.com' }]);
-    await retryPending();
-    expect(mockPrisma.fabricPendingQueue.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: 'failed', retryCount: 5 }) })
-    );
-    // Admin alert queried active platform admins
-    expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { role: { in: ['platform_admin', 'super_admin'] }, isActive: true } })
-    );
-  });
-});

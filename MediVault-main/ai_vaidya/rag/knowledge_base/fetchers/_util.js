@@ -3,7 +3,7 @@
 // Shared helpers for external corpus fetchers (Roadmap Part E / A1 ingestion).
 // Every fetched document carries provenance per E1: source, url, publisher,
 // licence, fetched date, jurisdiction, dataType, audience, and a SHA-256 of the
-// raw text (tamper-evident; ready for the Fabric corpus-manifest anchor).
+// raw text (tamper-evident: the corpus manifest records it).
 
 const crypto = require('crypto');
 

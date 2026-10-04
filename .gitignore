@@ -27,12 +27,12 @@ wallet/
 # Chaincode build artifacts (regenerable via peer lifecycle chaincode package)
 *.tar.gz
 
-# Go vendored deps in chaincodes (regenerable via `go mod vendor`)
-fabric/chaincodes/**/vendor/
-
-# Compiled chaincode binaries
-fabric/chaincodes/**/*.exe
-fabric/chaincodes/**/*.so
+# Retired Fabric network: generated crypto material (private keys), ledgers and blocks
+# left on developer machines. The chaincode and config live in archive/fabric/.
+/fabric/
+archive/fabric/chaincodes/**/vendor/
+archive/fabric/chaincodes/**/*.exe
+archive/fabric/chaincodes/**/*.so
 
 # Logs
 logs/

@@ -250,7 +250,6 @@ const LabReportCard = ({ report }) => {
     .replace(/ /g, "_");
   const pinataUrl = report.pinataUrl || report.reportUrl || null;
   const cid = report.cid || report.ipfsCid || null;
-  const fabricTxId = report.fabricTxId || report.txId || null;
   const viewUrl = pinataUrl || (cid ? `https://gateway.pinata.cloud/ipfs/${cid}` : null);
 
   return (
@@ -268,12 +267,6 @@ const LabReportCard = ({ report }) => {
                 <FiCalendar className="h-3 w-3 text-blue-400" />
                 {date}
               </span>
-              {fabricTxId && (
-                <span className="flex items-center gap-1 text-emerald-600 font-medium">
-                  <MdVerifiedUser className="h-3 w-3" />
-                  Verified on-chain
-                </span>
-              )}
             </div>
           </div>
         </div>

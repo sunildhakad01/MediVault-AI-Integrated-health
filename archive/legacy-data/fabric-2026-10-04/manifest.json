@@ -1,0 +1,23 @@
+{
+  "export": "fabric",
+  "exportedAt": "2026-10-04T09:00:11.502Z",
+  "note": "Retired Hyperledger Fabric data (brief §3.2). CSVs are not committed; keep them with the database backups.",
+  "rowCount": 163,
+  "files": [
+    {
+      "name": "fabric_pending_queue.csv",
+      "rows": 163,
+      "sha256": "42599e308695c87670178b605edc5c755c7c811ec7c68d1ac83bd877a6aca750"
+    },
+    {
+      "name": "fabric-anchors.csv",
+      "rows": 0,
+      "sha256": "a14b101a6174ea8691fb362ce791f4612c327764e42a6f4cc41685e5a95d4b28"
+    },
+    {
+      "name": "fabric-identities.csv",
+      "rows": 0,
+      "sha256": "44a1ff02f2bd958d24ce63efeb4927aaed5955313521c8cca85acabf70a254e3"
+    }
+  ]
+}

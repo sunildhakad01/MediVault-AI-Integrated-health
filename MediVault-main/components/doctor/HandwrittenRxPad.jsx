@@ -143,8 +143,8 @@ export default function HandwrittenRxPad({ initialImage, onSaved, onClose }) {
         </button>
       </div>
       <p className="mt-2 text-xs text-gray-400">
-        Works with Apple Pencil / stylus on tablets, or mouse on desktop. The image is stored
-        on IPFS and its hash anchored to the blockchain like any typed prescription.
+        Works with Apple Pencil / stylus on tablets, or mouse on desktop. Saving the image needs
+        the encrypted file store, which is not enabled yet; type the prescription meanwhile.
       </p>
     </div>
   );

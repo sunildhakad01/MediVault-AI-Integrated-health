@@ -10,7 +10,7 @@ const { hybridRetrieve } = require('../rag/retriever');
 const { rerank } = require('../rag/reranker');
 const { check: safetyCheck } = require('./safety_filter');
 const { format: formatResponse } = require('./response_formatter');
-const { checkConsentCached } = require('../blockchain/consent_cache');
+const { checkConsent } = require('./consent_check');
 const { trimConversationHistory } = require('../utils/token_counter');
 const { runWithLlmTrace, getLlmTrace } = require('./llm_client');
 const { allowedAudiencesForPortal, RAG_VERSIONS } = require('../config/rag_config');
@@ -274,7 +274,7 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
 
     // ─── STEP 7: CONSENT CHECK ───────────────────────────────────────────────
     if (policy.requires_consent_check && portalContext.patient_id && portalContext.user_id && portalContext.patient_id !== portalContext.user_id) {
-      const consentResult = await checkConsentCached(portalContext.patient_id, portalContext.user_id, portalContext.auth_token);
+      const consentResult = await checkConsent(portalContext.patient_id, portalContext.auth_token);
       const hasConsent = consentResult?.allowed === true;
       if (!hasConsent) {
         const blocked = buildConsentRequiredResponse(portalContext);
@@ -586,7 +586,7 @@ async function logAudit({ query, response, intent, portalContext, blocked, safet
 
     // Write to audit_logger if available
     try {
-      const auditLogger = require('../blockchain/audit_logger');
+      const auditLogger = require('./audit_logger');
       await auditLogger.log(entry);
     } catch (_) {
       // Audit logger not yet implemented — silent fail

@@ -269,7 +269,7 @@ const PatientDashboard = () => {
                 </div>
                 <div className="flex items-center space-x-2">
                   <MdSecurity className="h-5 w-5" />
-                  <span className="font-medium">Blockchain Verified</span>
+                  <span className="font-medium">Access audited</span>
                 </div>
               </div>
             </div>

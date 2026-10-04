@@ -29,9 +29,6 @@ const mockPrisma = {
 };
 mockModule('src/config/prisma', mockPrisma);
 installSessionStore(vi, mockPrisma);
-mockModule('src/config/fabric', ({
-  submitTransaction: vi.fn(), submitTransactionTo: vi.fn(), registerUser: vi.fn(), enrollUser: vi.fn(),
-}));
 // Codes go out through the time-boxed senders (platform/outbound/messaging.ts, an ES
 // module): capture them at nodemailer, which is CommonJS and therefore mockable here.
 process.env.EMAIL_HOST = 'smtp.test.invalid';
@@ -43,12 +40,6 @@ require.cache[nodemailerPath] = {
   loaded: true,
   exports: { createTransport: () => ({ sendMail }) },
 };
-mockModule('src/services/notification.service', {
-  sendEmail: vi.fn(async () => {}),
-  sendSMS: vi.fn(async () => {}),
-  notify: vi.fn(async () => {}),
-  createNotification: vi.fn(async () => {}),
-});
 
 const request = require('supertest');
 const app = load('src/app');

@@ -7,7 +7,7 @@ State: [docs/status/PROGRESS.md](docs/status/PROGRESS.md) · findings: [docs/sta
 ## Repo map
 - `backend/` — Express API (port 3002), Prisma schema + migrations, Vitest tests
 - `MediVault-main/` — Next.js app (port 3000) + `ai_vaidya/` (AI service, moves to `services/` in Phase 11)
-- `fabric/` — retired Hyperledger Fabric network (removed in Phase 6; do not extend)
+- `archive/` — read-only history: retired ledger chaincode/config, legacy-data export manifests (never built)
 - `scripts/` — `docs/route-diff.mjs`, `security/` (intrusion check, purge runbook)
 - `docs/` — brief, status, audit baseline, runbooks, validation reports
 

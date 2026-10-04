@@ -215,14 +215,6 @@ export const ENV: Record<string, EnvVar> = {
     schema: z.string().min(10).max(128).optional(),
   },
 
-  // Retired Hyperledger Fabric integration — removed with the code in Phase 6.
-  FABRIC_CA_URL: { group: 'legacy', description: 'Retired Fabric CA URL', schema: optional },
-  FABRIC_MSP_ID: { group: 'legacy', description: 'Retired Fabric MSP id', schema: optional },
-  FABRIC_CHANNEL_NAME: { group: 'legacy', description: 'Retired Fabric channel', schema: optional },
-  FABRIC_CHAINCODE_NAME: { group: 'legacy', description: 'Retired Fabric chaincode', schema: optional },
-  FABRIC_USER_ID: { group: 'legacy', description: 'Retired Fabric identity', schema: optional },
-  FABRIC_WALLET_PATH: { group: 'legacy', description: 'Retired Fabric wallet path', schema: optional },
-  FABRIC_CONNECTION_PROFILE: { group: 'legacy', description: 'Retired Fabric connection profile', schema: optional },
   PINATA_GATEWAY: {
     group: 'legacy',
     description: 'Public IPFS gateway for documents uploaded before Phase 6',

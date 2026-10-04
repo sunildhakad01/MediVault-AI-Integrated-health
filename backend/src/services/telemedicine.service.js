@@ -3,7 +3,7 @@ const prisma = require('../config/prisma');
 const { SESSION_COOKIE, readCookie } = require('../platform/auth/http.ts');
 const { legacyUserType } = require('../platform/auth/policy.ts');
 const { resolveSession } = require('../platform/auth/sessions.ts');
-const { submitFabric } = require('./fabricQueue.service');
+const { recordAccess } = require('../platform/audit/access.ts');
 const logger = require('../utils/logger.util');
 
 // In-memory session state per appointment room (single-node deployment).
@@ -31,18 +31,46 @@ const resolveParticipant = async (user, appointmentId) => {
       doctor: { select: { userId: true, fullName: true } },
     },
   }));
-  if (!appointment) return { appointment: null, role: null };
-  if (appointment.doctor?.userId === user.userId) return { appointment, role: 'doctor' };
-  if (appointment.patient?.userId === user.userId) return { appointment, role: 'patient' };
-  return { appointment, role: null };
+  if (!appointment) return { appointment: null, role: null, ctx };
+  if (appointment.doctor?.userId === user.userId) return { appointment, role: 'doctor', ctx };
+  if (appointment.patient?.userId === user.userId) return { appointment, role: 'patient', ctx };
+  return { appointment, role: null, ctx };
 };
 
-const auditSession = (appointmentId, appointment, action, userId) => {
-  submitFabric({
-    channel: 'audit', chaincode: 'audit', functionName: 'logAccess',
-    args: [userId, appointment?.patientId || '', `telemedicine_${action}`, appointmentId, new Date().toISOString()],
-    initiatedById: userId, initiatedByRole: 'system',
-  }).catch((err) => logger.warn(`telemedicine audit not queued: ${err.message}`));
+/**
+ * Teleconsult events go to the hash-chained access audit (join = READ, admit/end = UPDATE),
+ * written in the participant's own database context. A failed write is logged, never fatal:
+ * the call is already under way.
+ */
+const auditSession = (session, action) => {
+  const { ctx, user, appointment, role } = session;
+  prisma
+    .$withContext(ctx, async (tx) => {
+      // A doctor's basis is the consent grant created with the booking (if still live).
+      const grant =
+        role === 'patient'
+          ? null
+          : await tx.consentGrant.findFirst({
+              where: { sourceAppointmentId: appointment.id, granteeUserId: user.userId, revokedAt: null },
+              select: { id: true },
+            });
+      await recordAccess(tx, {
+        requestId: null,
+        actor: { userId: user.userId, role: user.role, activeHospitalId: user.activeHospitalId ?? null },
+        patientId: appointment.patientId,
+        resourceType: 'teleconsult',
+        resourceId: appointment.id,
+        action: action === 'joined' ? 'READ' : 'UPDATE',
+        purpose: 'TREATMENT',
+        basis: role === 'patient' ? 'SELF' : grant ? 'CONSENT' : 'NONE',
+        consentGrantId: grant?.id ?? null,
+        breakGlassId: null,
+        decision: 'ALLOW',
+        ip: null,
+        userAgent: null,
+      });
+    })
+    .catch((err) => logger.warn(`teleconsult ${action} not audited: ${err.message}`));
 };
 
 const sessionUser = async (socket) => {
@@ -79,6 +107,7 @@ const initTelemedicine = (httpServer) => {
   io.on('connection', (socket) => {
     let joinedAppointment = null;
     let myRole = null;
+    let auditTarget = null; // set on join: who is in which appointment, for the access audit
 
     socket.on('join', async ({ appointmentId }, ack) => {
       try {
@@ -87,7 +116,7 @@ const initTelemedicine = (httpServer) => {
           ack?.({ error: 'Session expired' });
           return socket.disconnect(true);
         }
-        const { appointment, role } = await resolveParticipant(socket.user, appointmentId);
+        const { appointment, role, ctx } = await resolveParticipant(socket.user, appointmentId);
         if (!appointment) return ack?.({ error: 'Appointment not found' });
         if (!role) return ack?.({ error: 'You are not a participant of this consultation' });
         if (appointment.consultationType !== 'online')
@@ -101,7 +130,8 @@ const initTelemedicine = (httpServer) => {
         r[`${role}SocketId`] = socket.id;
         socket.join(appointmentId);
 
-        auditSession(appointmentId, appointment, `${role}_joined`, socket.user.userId);
+        auditTarget = { ctx, user: socket.user, appointment, role };
+        auditSession(auditTarget, 'joined');
 
         if (role === 'doctor') {
           // Tell the doctor whether the patient is already waiting
@@ -126,7 +156,7 @@ const initTelemedicine = (httpServer) => {
       r.admitted = true;
       r.startedAt = new Date();
       io.to(joinedAppointment).emit('admitted');
-      auditSession(joinedAppointment, {}, 'session_started', socket.user.userId);
+      if (auditTarget) auditSession(auditTarget, 'started');
     });
 
     // WebRTC signaling relay (opaque payloads; media never touches the server)
@@ -151,7 +181,7 @@ const initTelemedicine = (httpServer) => {
     socket.on('end-call', () => {
       if (!joinedAppointment) return;
       socket.to(joinedAppointment).emit('call-ended', { by: myRole });
-      auditSession(joinedAppointment, {}, 'session_ended', socket.user.userId);
+      if (auditTarget) auditSession(auditTarget, 'ended');
       rooms.delete(joinedAppointment);
     });
 

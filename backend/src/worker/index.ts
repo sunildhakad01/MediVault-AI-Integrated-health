@@ -5,13 +5,11 @@
 //   breakglass.overdue  hourly      alert hospital admins about unreviewed emergency access
 //   outbox.drain        every 2 s   deliver committed side effects (notifications, SMS, e-mail)
 //   idempotency.expire  hourly      drop idempotency keys past their 24 h window
-//   fabric.retry        every 30 s  retired ledger queue (removed in Phase 6)
 // Jobs that read across tenants run in the SYSTEM context (platform/db/system.ts).
 import { PrismaClient } from '@prisma/client';
 import prismaProxy from '../config/prisma.js';
 import logger from '../utils/logger.util.js';
 import reminders from '../services/reminder.service.js';
-import fabricQueue from '../services/fabricQueue.service.js';
 import { AUDIT_TABLES, sealBatch } from '../platform/audit/chain.ts';
 import { withSystemContext } from '../platform/db/system.ts';
 import { runInTx } from '../platform/db/requestTx.ts';
@@ -117,12 +115,7 @@ every('idempotency.expire', 3_600_000, async () => {
   if (count) logger.info(`[worker] idempotency.expire removed ${count} key(s)`);
 });
 
-// ── fabric.retry (retired ledger) ────────────────────────────────────────────
-every('fabric.retry', 30_000, () => fabricQueue.retryPending());
-
-logger.info(
-  '[worker] started: audit.seal, reminders, breakglass.overdue, outbox.drain, idempotency.expire, fabric.retry',
-);
+logger.info('[worker] started: audit.seal, reminders, breakglass.overdue, outbox.drain, idempotency.expire');
 
 async function shutdown() {
   stopping = true;

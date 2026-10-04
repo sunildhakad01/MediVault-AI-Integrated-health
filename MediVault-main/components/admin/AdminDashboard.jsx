@@ -196,7 +196,7 @@ const AdminDashboard = () => {
             Loading Admin Dashboard...
           </p>
           <p className="text-sm text-gray-600 mt-2">
-            Connecting to Hyperledger Fabric network
+            Loading platform statistics
           </p>
         </div>
       </div>
@@ -233,12 +233,12 @@ const AdminDashboard = () => {
               </h1>
               <p className="text-indigo-100 text-lg flex items-center gap-2">
                 <MdSecurity className="h-4 w-4" />
-                Hyperledger Fabric — complete healthcare management
+                Platform administration
               </p>
               <div className="mt-4 flex items-center space-x-4 text-sm">
                 <div className="flex items-center space-x-2 bg-white bg-opacity-10 rounded-lg px-3 py-1">
                   <FiDatabase className="h-4 w-4" />
-                  <span>Fabric Network</span>
+                  <span>Platform admin</span>
                 </div>
                 <div className="flex items-center space-x-2 bg-white bg-opacity-10 rounded-lg px-3 py-1">
                   <FiShield className="h-4 w-4" />
@@ -772,11 +772,11 @@ const AdminDashboard = () => {
                       <FiDatabase className="h-5 w-5 text-blue-600" />
                     </div>
                     <p className="text-sm font-bold text-gray-700">
-                      Blockchain:
+                      Audit trail:
                     </p>
                   </div>
                   <p className="text-lg font-bold text-blue-600">
-                    Hyperledger Fabric
+                    Hash-chained log
                   </p>
                 </div>
                 <div className="bg-white rounded-2xl p-6 border-2 border-teal-200 shadow-lg">
@@ -797,11 +797,11 @@ const AdminDashboard = () => {
                     <div className="p-2 bg-gradient-to-r from-orange-100 to-red-100 rounded-lg">
                       <FiGlobe className="h-5 w-5 text-orange-600" />
                     </div>
-                    <p className="text-sm font-bold text-gray-700">Network:</p>
+                    <p className="text-sm font-bold text-gray-700">Data store:</p>
                   </div>
                   <p className="text-lg font-bold text-orange-600 flex items-center gap-2">
                     <FiServer className="h-4 w-4" />
-                    Fabric v2.x
+                    PostgreSQL
                   </p>
                 </div>
               </div>
@@ -833,19 +833,19 @@ const AdminDashboard = () => {
                       <div className="p-1 bg-emerald-100 rounded-full">
                         <FiCheckCircle className="h-3 w-3 text-emerald-600" />
                       </div>
-                      Hyperledger Fabric immutable ledger
+                      Tamper-evident, hash-chained audit log
                     </li>
                     <li className="flex items-center gap-3">
                       <div className="p-1 bg-emerald-100 rounded-full">
                         <FiCheckCircle className="h-3 w-3 text-emerald-600" />
                       </div>
-                      Encrypted patient data on-chain
+                      Per-hospital isolation enforced in the database
                     </li>
                     <li className="flex items-center gap-3">
                       <div className="p-1 bg-emerald-100 rounded-full">
                         <FiCheckCircle className="h-3 w-3 text-emerald-600" />
                       </div>
-                      PIN-based admin authentication
+                      Password + authenticator app for administrators
                     </li>
                   </ul>
                 </div>
@@ -871,7 +871,7 @@ const AdminDashboard = () => {
                       <div className="p-1 bg-blue-100 rounded-full">
                         <FiCheckCircle className="h-3 w-3 text-blue-600" />
                       </div>
-                      Audit trail via Fabric chaincode
+                      Every record access logged (who, when, on what basis)
                     </li>
                   </ul>
                 </div>
@@ -910,7 +910,7 @@ const AdminDashboard = () => {
                     </li>
                     <li className="flex items-center gap-2">
                       <FiMonitor className="h-4 w-4 text-purple-600" />
-                      Monitor Fabric network health
+                      Review the admin audit log regularly
                     </li>
                   </ul>
                 </div>
