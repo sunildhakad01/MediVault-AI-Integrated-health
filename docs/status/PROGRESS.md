@@ -1,4 +1,4 @@
-# Progress — current: Phase 5, Task 5.1 ▶
+# Progress — current: Phase 6, Task 6.1 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -7,7 +7,7 @@
 | 2 Data foundation | ✅ 2026-10-02 | [phase2-gate.md](../validation/reports/phase2-gate.md) |
 | 3 Identity, sessions, MFA | ✅ 2026-10-03 | [phase3-gate.md](../validation/reports/phase3-gate.md) |
 | 4 Authz, tenancy, consent, audit | ✅ 2026-10-03 | [phase4-gate.md](../validation/reports/phase4-gate.md) |
-| 5 API correctness | ⏳ | — |
+| 5 API correctness | ✅ 2026-10-04 | [phase5-gate.md](../validation/reports/phase5-gate.md) |
 | 6 Storage (remove IPFS/Fabric) | ⏳ | — |
 | 7 Runtime / scaling | ⏳ | — |
 | 8 Frontend foundation | ⏳ | — |
@@ -57,24 +57,30 @@
 - [x] 4.9 Adversarial suite generated from the route registry
 
 ## Phase 5 tasks
-- [ ] 5.1 Modules under `modules/<domain>` on the route builder, TS, `/api/v1` ▶ — done: config, announcements, availability, ratings, beds, consultations, staff, invoices/payments, platform revenue, prescriptions, lab, records, consents, claims, pharmacy, appointments, doctors, patients, notifications, hospitals, platform administration; Fabric-era wallet pages and the `/api/contracts` routes retired; every route validates its input (auth flow via `policy({ input })`)
+- [x] 5.1 Modules under `modules/<domain>` on the route builder, TS, `/api/v1` — config, announcements, availability, ratings, beds, consultations, staff, invoices/payments, platform revenue, prescriptions, lab, records, consents, claims, pharmacy, appointments, doctors, patients, notifications, hospitals, platform administration; Fabric-era wallet pages and the `/api/contracts` routes retired; every route validates its input (auth flow via `policy({ input })`)
 - [x] Infrastructure: `route()` builder, error envelope + UUIDv7 ids, Valkey rate tiers, outbox + worker drain, idempotency keys, OpenAPI generator (`4583075`, tests/integration/api-correctness.test.ts)
 - [x] 5.2 Validation on 100 % of inputs (0 of 188 unvalidated, adversarial › validation count); 5.3 output schemas (builder routes); 5.4 error envelope + request ids
 - [x] Gate 5 lint: `no-empty` + no-restricted-syntax bans swallowing `.catch` handlers and success toasts in `catch`
-- [ ] 5.5 Transactions + outbox; 5.6 idempotency keys; 5.7 concurrency fixes (booking, beds, stock, payments, prescriptions)
-- [ ] 5.8 Pagination; 5.9 rate limiting on Valkey; 5.10 outbound timeouts; 5.11 notifications by user id
+- [x] 5.5 Transactions + outbox; 5.6 idempotency keys; 5.7 concurrency fixes — V6: 200 bookings on 10 slots → 10, 50 admits → 1, double payment → 1, double prescription → 1
+- [x] 5.8 Pagination; 5.9 rate limiting on Valkey (per-IP ceiling + per-session default + tiers); 5.10 outbound timeouts; 5.11 notifications by user id (outbox everywhere except the retired Fabric queue)
 - [x] 5.12 Missing routes — route diff 0, enforced in CI (`npm run routes:diff`); 5.13 duplicate-patient detection; 5.14 OpenAPI 3.1
 
-## Carried into Phase 5
-- Drop the legacy `req.user.userType` shim (`legacyUserType`) when routes become modules
-- Notifications / Fabric queue writes run outside the request transaction: replace with the outbox (5.5)
-- Hospital-wide clinical lists: per-row consent filter (`consentedPatientIds`) applied to `GET /api/v1/lab/orders`; apply to each remaining list as its module moves
+## Phase 6 tasks
+- [ ] 6.1 Export legacy IPFS/CID pointers (re-link only with a rotated, human-provided Pinata key) ▶
+- [ ] 6.2 Encrypted file store `platform/files` (size limits, magic-byte sniff, EXIF strip, ClamAV, envelope encryption); record/report uploads stop answering 503
+- [ ] 6.3 `ClinicalImage` / `ClinicalDocument` on `file_objects`
+- [ ] 6.4 Retention & erasure requests (no automated deletion of clinical files)
+- [ ] 6.5 Fabric retirement: export queue + `fabricTxId` values to `archive/legacy-data/`, archive chaincode, delete runtime code/env/columns, fix "anchored on blockchain" copy
+
+## Carried into Phase 6/7
+- Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering with the clinical workspace (Phase 7)
+- The Fabric queue in the worker still uses the legacy notifier until 6.5 removes it
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 5. `npm run verify:quick` (61 unit tests),
-`npm run test:integration -w backend` (39 incl. the adversarial suite), `node backend/scripts/e2e-seed.js && npm run test:e2e`
-(4, dev stack up). Models: [platform-auth.md](../modules/platform-auth.md), [platform-authz.md](../modules/platform-authz.md).
-Schema changes: `npm run prisma:migrate -w backend` (owner URL); the API runs as mv_app. Start 5.1.
+Read AGENTS.md, this file, brief §6 Phase 6. `npm run verify:quick` (66 unit tests),
+`npm run test:integration -w backend` (94), `npm run routes:diff` (0), `node backend/scripts/e2e-seed.js && npm run test:e2e`
+(4, dev stack up). Gate 5 evidence: [phase5-gate.md](../validation/reports/phase5-gate.md).
+Schema changes: `npm run prisma:migrate -w backend` (owner URL), then regenerate the client in the api container. Start 6.1.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1

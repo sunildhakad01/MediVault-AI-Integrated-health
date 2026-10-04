@@ -68,7 +68,8 @@ describe('session authentication', () => {
     const { req, next } = await run({ cookie });
     expect(next).toHaveBeenCalled();
     expect(req.actor).toMatchObject({ userId: 'U1', role: 'nurse' });
-    expect(req.user).toMatchObject({ userId: 'U1', userType: 'staff', role: 'nurse' });
+    // The legacy req.user shim is gone: routes read the actor only.
+    expect(req.user).toBeUndefined();
   });
 
   test('no cookie → 401; a Bearer token is not an alternative', async () => {

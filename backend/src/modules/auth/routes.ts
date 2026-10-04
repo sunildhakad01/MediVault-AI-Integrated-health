@@ -549,7 +549,8 @@ authRouter.post(
       actor.sessionId,
     );
     await sendNotice(
-      user.email,
+      db,
+      actor.userId,
       staff ? 'password changed' : 'PIN changed',
       `Your MediVault ${staff ? 'password' : 'PIN'} was changed. If this was not you, contact support immediately.`,
     );
@@ -643,9 +644,9 @@ authRouter.post(
     const recoveryCodes = await issueRecoveryCodes(db, view.userId);
     const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', mfaVerified: true, stepUp: true });
     startSession(res, token, session);
-    const user = await db.user.findUnique({ where: { userId: view.userId }, select: { email: true } });
     await sendNotice(
-      user?.email ?? null,
+      db,
+      view.userId,
       'authenticator app added',
       'An authenticator app was added to your account. If this was not you, contact your administrator immediately.',
     );
@@ -903,7 +904,11 @@ function resetInitiate(type: 'forgot_pin' | 'password_reset') {
     if (user && contact) {
       const otp = await issueOtp(db, type, contact, user.userId);
       if (otp) {
-        await deliverOtp(contact, otp.code, type);
+        // The answer must not reveal whether the account exists, so a failed send is
+        // logged rather than reported; the person can ask for a new code.
+        await deliverOtp(contact, otp.code, type).catch((err: { code?: string }) =>
+          logger.warn(`reset code not delivered: ${err.code}`),
+        );
         handle = otp.handle;
       }
     }
@@ -960,9 +965,9 @@ authRouter.post(
     // The OTP proved control of the contact from this browser: trust the device.
     const device = await deviceFor(req, res, userId);
     await db.userDevice.update({ where: { id: device.id }, data: { verifiedAt: new Date(), revokedAt: null } });
-    const user = await db.user.findUnique({ where: { userId }, select: { email: true } });
     await sendNotice(
-      user?.email ?? null,
+      db,
+      userId,
       'PIN changed',
       'Your MediVault PIN was changed. If this was not you, reset it now and contact support.',
     );
@@ -1005,7 +1010,8 @@ authRouter.post(
     }
     await revokeAllForUser(db, result.userId, 'password_reset');
     await sendNotice(
-      result.email,
+      db,
+      result.userId,
       'password changed',
       'Your MediVault password was changed. If this was not you, contact your administrator immediately.',
     );

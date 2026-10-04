@@ -18,6 +18,9 @@ const IdParams = z.strictObject({ id: Id });
 const Specialization = z.object({ id: z.string(), name: z.string(), isActive: z.boolean() });
 const specSelect = { id: true, name: true, isActive: true } as const;
 
+/** Reference catalogues are short admin-curated lists; the bound only guards against runaway data. */
+const CATALOGUE_MAX = 500;
+
 route(configRouter, {
   method: 'GET',
   path: '/specializations',
@@ -26,7 +29,12 @@ route(configRouter, {
   rateLimit: 'search',
   response: z.array(Specialization),
   handler: ({ db }) =>
-    db.specialization.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: specSelect }),
+    db.specialization.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+      select: specSelect,
+      take: CATALOGUE_MAX,
+    }),
 });
 
 route(configRouter, {
@@ -93,6 +101,7 @@ route(configRouter, {
       },
       orderBy: { name: 'asc' },
       select: deptSelect,
+      take: CATALOGUE_MAX,
     }),
 });
 
@@ -145,7 +154,12 @@ route(configRouter, {
   rateLimit: 'search',
   response: z.array(Provider),
   handler: ({ db }) =>
-    db.insuranceProvider.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: providerSelect }),
+    db.insuranceProvider.findMany({
+      where: { isActive: true },
+      orderBy: { name: 'asc' },
+      select: providerSelect,
+      take: CATALOGUE_MAX,
+    }),
 });
 
 route(configRouter, {

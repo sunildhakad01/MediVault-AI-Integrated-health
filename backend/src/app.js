@@ -73,7 +73,9 @@ app.use((req, _res, next) => {
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/health', policedHandler({ public: 'liveness probe for the orchestrator', tx: false }, (_req, res) => res.json({ status: 'ok', version: '2.0.0' })));
 
-// ── Global rate limit (Valkey-backed; stricter tiers are set per route) ───────
+// ── Global rate limits (Valkey-backed): a per-IP ceiling, then the per-session
+// default; stricter tiers are set per route ───────────────────────────────────
+app.use(limiter('ip'));
 app.use(limiter('default'));
 
 // ── CSRF (double-submit, bound to the session) on every unsafe method ─────────

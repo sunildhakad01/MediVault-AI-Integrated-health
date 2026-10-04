@@ -6,11 +6,15 @@ import { rateLimit, type Options, type RateLimitRequestHandler } from 'express-r
 import { RedisStore, type RedisReply } from 'rate-limit-redis';
 import type { NextFunction, Request, Response } from 'express';
 import { valkey, valkeyReady } from '../cache/valkey.ts';
+import { readCookie, SESSION_COOKIE } from '../auth/http.ts';
+import { hashToken } from '../auth/sessions.ts';
 import { sendError } from './errors.ts';
 
-export type Tier = 'default' | 'auth' | 'otp' | 'search' | 'ai' | 'upload' | 'export';
+export type Tier = 'ip' | 'default' | 'auth' | 'otp' | 'search' | 'ai' | 'upload' | 'export';
 
 const TIERS: Record<Tier, { windowMs: number; limit: number }> = {
+  /** Per-address ceiling: many staff share one hospital NAT, so it sits well above `default`. */
+  ip: { windowMs: 60_000, limit: 3000 },
   default: { windowMs: 60_000, limit: 300 },
   auth: { windowMs: 15 * 60_000, limit: 30 },
   otp: { windowMs: 60 * 60_000, limit: 10 },
@@ -20,8 +24,18 @@ const TIERS: Record<Tier, { windowMs: number; limit: number }> = {
   export: { windowMs: 60 * 60_000, limit: 10 },
 };
 
-/** Signed-in users are limited per account, anonymous callers per IP. */
-const keyFor = (req: Request) => (req.actor?.userId ? `u:${req.actor.userId}` : `ip:${req.ip ?? 'unknown'}`);
+const ipKey = (req: Request) => `ip:${req.ip ?? 'unknown'}`;
+
+/**
+ * Signed-in users are limited per account. Before authentication (the global
+ * default runs ahead of the routers) the session cookie stands in for the account;
+ * anonymous callers are limited per IP. Made-up cookies only reach the `ip` ceiling.
+ */
+function keyFor(req: Request): string {
+  if (req.actor?.userId) return `u:${req.actor.userId}`;
+  const token = readCookie(req, SESSION_COOKIE);
+  return token && token.length <= 100 ? `s:${hashToken(token)}` : ipKey(req);
+}
 
 function build(tier: Tier): RequestHandler2 {
   const { windowMs, limit } = TIERS[tier];
@@ -30,7 +44,7 @@ function build(tier: Tier): RequestHandler2 {
     limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    keyGenerator: keyFor,
+    keyGenerator: tier === 'ip' ? ipKey : keyFor,
     handler: (_req, res) => sendError(res, 429, 'RATE_LIMITED', 'Too many requests. Please wait and try again.'),
     validate: { ip: false },
   };

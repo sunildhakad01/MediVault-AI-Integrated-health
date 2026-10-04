@@ -31,13 +31,13 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-25 | PHI unencrypted on public IPFS | 6 | IN_PROGRESS | new uploads return 503 UPLOAD_UNAVAILABLE; existing CIDs migrate in Phase 6 |
 | B-26 | No idle/session timeout | 3, 8 | FIXED | server: `launch.security.test.js` › staff locked at 5 min, idle expiry at 15 min (fake timers); patients 30 min; UI lock overlay + re-auth modal `e2e/auth.spec.mjs` › expired session is renewed in place |
 | B-27 | Logout doesn't revoke; fail-open revocation | 3 | FIXED | `auth-sessions.test.ts` › logout on replica A → the very next request on replica B fails; Valkey stalled → Postgres fallback, never fail-open; stale cache after a stall never served |
-| B-28 | One transaction in backend | 5 | OPEN | — |
-| B-29 | No idempotency keys | 5 | IN_PROGRESS | idempotency keys in the route builder (replay, 422 on reuse, one row under concurrency — `api-correctness.test.ts` › idempotency keys); applied to announcements, wards/beds, invoices, payments, prescriptions, staff; appointments, encounters, lab orders, uploads, consent next |
+| B-28 | One transaction in backend | 5 | FIXED | every policed request runs in one transaction that rolls back on any error, side effects go to the outbox inside it (`api-correctness.test.ts` › a failed builder route keeps nothing it wrote; › staff and the transactional outbox) |
+| B-29 | No idempotency keys | 5 | FIXED | Idempotency-Key on appointments, prescriptions, lab orders, invoices, payments, consent grants, beds, staff (replay, 422 on reuse, one row under concurrency); payment verify/webhook are idempotent by gateway id (`api-correctness.test.ts` › idempotency keys; › V6 double payment / double prescription; › webhook). Encounters arrive in Phase 7, uploads in Phase 6 |
 | B-30 | Appointment double-booking | 2, 5 | FIXED | booking only on a free grid slot (schedule, leave, not past); partial unique index → 409 SLOT_TAKEN; 8 concurrent bookings → one; free slots exclude bookings — `api-correctness.test.ts` › appointments, doctors, patients |
 | B-31 | Bed admit/discharge race | 2, 5 | FIXED | admit/discharge lock the bed and write bed_admissions; 10 concurrent admits → one — `api-correctness.test.ts` › beds: contention and admission history |
 | B-32 | Pharmacy stock absolute write | 5 | FIXED | quantity changes only through append-only ledger movements applied atomically (never below zero); controlled dispensing records patient, prescriber, dispenser and a different-staff witness — `api-correctness.test.ts` › pharmacy stock ledger |
 | B-33 | Five indexes | 2 | FIXED | migration 9; reports/raw/phase2-explain.txt — 12 hot queries index-backed on 10k/100k load data |
-| B-34 | Rate limiting on 2/21 modules, in-process | 5 | IN_PROGRESS | Valkey-backed tiers + global default (`api-correctness.test.ts` › rate limiting); tiers assigned per module as they move |
+| B-34 | Rate limiting on 2/21 modules, in-process | 5 | FIXED | Valkey-backed: per-IP ceiling + per-session default ahead of the routers, stricter tiers on search/upload/export/ABHA/applications; the auth flow keeps its own per-IP/per-identifier throttles (`api-correctness.test.ts` › rate limiting; `auth-sessions.test.ts` › repeated failures lock the account) |
 | B-35 | 3.1 % schema validation | 5 | FIXED | 0 of 188 handlers without strict input schemas — builder routes plus `policy({ input })` on the auth flow, invites, break-glass and access log (`adversarial.test.ts` › validation count; › policy({ input }) on routes outside the builder) |
 | B-36 | Cannot run 2 replicas (5 blockers) | 7 | OPEN | — |
 | B-37 | No observability | 12 | OPEN | — |
@@ -53,7 +53,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-47 | Degraded mode bypasses controls/audit | 11 | OPEN | — |
 | B-48 | Embedding fallback corrupts retrieval | 11 | OPEN | — |
 | B-49 | No offline / network-failure handling | 8 | OPEN | — |
-| B-50 | Notifications to wrong identifier | 5 | IN_PROGRESS | outbox `notifyUser` addresses User.id only (`api-correctness.test.ts` › outbox drain); break-glass alerts moved to the outbox (`adversarial.test.ts` › break-glass); left: OTP delivery (auth/delivery.ts), reminders and the Fabric queue in the worker |
+| B-50 | Notifications to wrong identifier | 5 | FIXED | every notification is an outbox row addressed by User.id, contacts resolved at delivery: notices, break-glass alerts, invites, reminders, overdue reviews (`api-correctness.test.ts` › outbox drain; › worker reminders; `adversarial.test.ts` › break-glass). The retired Fabric queue (removed in Phase 6) addresses admins by User.id too |
 | F-FE-6 | Refresh interceptor no mutex, hard navigation | 3, 8 | FIXED | single-flight `utils/authEvents.js`; 401/423/step-up open in-page prompts — `e2e/auth.spec.mjs` › expired session is renewed in place without leaving the page |
 | F-BE-3 | Prescription TypeError after persist → duplicates | 5 | FIXED | no `.length` on optional arrays; one prescription per appointment → 409 ALREADY_PRESCRIBED; idempotent replay returns the same prescription — `api-correctness.test.ts` › prescriptions |
 | F-FE-2 | Tokens and identity kept in localStorage (`mv_*`) | 3 | FIXED | HttpOnly `__Host-mv_sid`; all 41 files moved to session state; one-time purge — `e2e/auth.spec.mjs` › nothing in web storage; legacy keys purged |
@@ -68,12 +68,12 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | AI-11 | No overall AI request deadline (~4.5 min worst case) | 11 | OPEN | — |
 | AI-12 | Sync full-corpus scan + readFileSync on event loop | 11 | OPEN | — |
 | AI-13 | Alternate retrieval paths unverified for audience/patient filters | 11 | OPEN | — |
-| API-1 | No API versioning / OpenAPI | 5 | OPEN | — |
-| API-2 | Leaky error envelope, no requestId | 5 | OPEN | — |
-| API-3 | No outbound timeouts | 5 | OPEN | — |
+| API-1 | No API versioning / OpenAPI | 5 | FIXED | every route under `/api/v1`, OpenAPI 3.1 generated to `packages/contracts/openapi.json` and checked by docs:check (`api-correctness.test.ts` › OpenAPI 3.1) |
+| API-2 | Leaky error envelope, no requestId | 5 | FIXED | one envelope with UUIDv7 request ids, no stacks (`api-correctness.test.ts` › error envelope and request ids) |
+| API-3 | No outbound timeouts | 5 | FIXED | Razorpay, ABDM, e-mail and SMS through `callProvider` (timeout + circuit breaker); legacy mailer bounded too (`tests/platform/outbound.test.ts`; `api-correctness.test.ts` › code and notice delivery) |
 | API-4 | Global 10 MB body limit | 12 | OPEN | — |
-| API-5 | Unbounded / unreachable pagination | 5 | OPEN | — |
-| API-6 | Full-record responses without select | 5 | OPEN | — |
+| API-5 | Unbounded / unreachable pagination | 5 | FIXED | cursor pagination (limit ≤ 100) on every list; reference catalogues and candidate lists bounded (`api-correctness.test.ts` › cursor pagination) |
+| API-6 | Full-record responses without select | 5 | FIXED | builder routes select columns and pass an output schema that strips undeclared fields (`api-correctness.test.ts` › public directory shows approved doctors only, without contact details) |
 | DB-1 | Dates as strings, no time zone | 2 | FIXED | migration 5 (timestamptz, date, minutes); booking uses hospital time zone (zoned.ts tests) |
 | DB-2 | No VarChar / CHECK constraints | 2 | FIXED | migration 8 (enums, CHECKs, VARCHAR limits) |
 | DB-3 | Unbounded growth (otp, login, notifications) | 7 | OPEN | — |
@@ -96,7 +96,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | DOC-1 | Status docs wrong in both directions; DISHA/HIPAA claims | 0, 14 | IN_PROGRESS | superseded docs archived (docs/archive/2026-10), docs:check guards claims; full doc set Phase 14 |
 | CL-1 | No terminology coding (SNOMED/LOINC/ICD) | 9 | OPEN | — |
 | CL-2 | No break-glass | 4 | FIXED | /api/v1/break-glass (§3.4 rules), red banner, review queue, overdue alerts — `adversarial.test.ts` › break-glass end to end; `e2e/auth.spec.mjs` › break-glass |
-| CL-3 | Duplicate patient detection absent | 5 | OPEN | — |
+| CL-3 | Duplicate patient detection absent | 5 | FIXED | phone + DOB or similar-name candidates; walk-in registration warns, never merges (`api-correctness.test.ts` › duplicate detection returns candidates; › walk-in: duplicates are offered) |
 | ABDM-1 | ABDM/FHIR/HFR/HPR not started | DEFERRED (§3.8) | DEFERRED (§3.8) | — |
 | D-1 … D-10 | Status-doc defects (allowlists, decommissioned model, AI audit, admin analytics 403, corpus HTML, cache telemetry, provenance tag, Fabric queue, cold start, OTP log) | 11 (D-1…D-7), 6 (D-8), 1 (D-9), 0 (D-10) | IN_PROGRESS | D-10 FIXED (= B-11); D-9 FIXED (compose healthchecks + service_healthy, API no longer waits on Fabric; dev stack healthy); D-1/D-2/D-4 PARTIAL; rest OPEN |
 | N-xx | New findings from Phase 0.1 inspection of unaudited files | as assigned | — | see N-01…N-11 below |

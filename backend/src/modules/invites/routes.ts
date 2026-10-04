@@ -3,14 +3,14 @@
 import { randomInt } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import type { PrismaClient, Role } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 import prismaClient from '../../config/prisma.js';
 import { hashSecret, passwordProblem } from '../../platform/auth/credentials.ts';
 import { actorOf, authenticator, requireStepUp } from '../../platform/auth/http.ts';
-import { createInvite, findLiveInvite, inviteLink, mayInvite, normaliseEmail } from '../../platform/auth/invites.ts';
+import { createInvite, findLiveInvite, mayInvite, normaliseEmail } from '../../platform/auth/invites.ts';
 import { PLATFORM_ROLES, STAFF_ROLES } from '../../platform/auth/policy.ts';
 import { startInvitedSession } from '../auth/routes.ts';
-import { sendInviteEmail } from '../auth/delivery.ts';
+import { queueInviteEmail } from '../../platform/outbox/outbox.ts';
 
 const db = prismaClient as unknown as PrismaClient;
 const auth = authenticator(db);
@@ -58,19 +58,6 @@ const CreateBody = z.strictObject({
   fullName: z.string().trim().min(1).max(200).optional(),
 });
 
-/** Sends an invite created by any route (also used by the legacy hospital/staff routes). */
-export async function deliverInvite(
-  token: string,
-  email: string,
-  role: Role,
-  hospitalId: string | null,
-): Promise<void> {
-  const hospital = hospitalId
-    ? await db.hospital.findUnique({ where: { id: hospitalId }, select: { name: true } })
-    : null;
-  await sendInviteEmail(email, inviteLink(token), role, hospital?.name ?? null);
-}
-
 invitesRouter.post(
   '/',
   sessionGuarded({ summary: 'Invite a staff member or administrator (fresh step-up)', body: CreateBody }),
@@ -97,7 +84,8 @@ invitesRouter.post(
         fullName: body.fullName ?? null,
       }),
     );
-    await deliverInvite(created.token, normaliseEmail(body.email), body.role, hospitalId);
+    // Outbox: the worker sends it (retrying on failure); the token is sealed at rest.
+    await queueInviteEmail(db, created.token, normaliseEmail(body.email), body.role, hospitalId);
     return ok(res, { id: created.id, expiresAt: created.expiresAt }, 201);
   },
 );

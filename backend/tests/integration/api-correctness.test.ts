@@ -1451,6 +1451,214 @@ describe('platform administration (5.12)', () => {
   });
 });
 
+describe('V6 contention on a single replica (brief §9)', () => {
+  const key = () => ({ 'Idempotency-Key': randomUUID() });
+  const patientSessions = async (n: number, prefix: string) => {
+    const { sessionFor } = await import('./helpers/world.ts');
+    const out: Session[] = [];
+    for (let start = 0; start < n; start += 25) {
+      const batch = await Promise.all(
+        Array.from({ length: Math.min(25, n - start) }, async (_, j) => {
+          const i = start + j;
+          const u = await db.su.user.create({
+            data: {
+              userId: `MV-V6${prefix}-${randomUUID().slice(0, 6)}`.toUpperCase(),
+              role: 'patient',
+              email: `v6${prefix}${i}.${randomUUID().slice(0, 4)}@test.invalid`,
+              pinHash: 'x'.repeat(60),
+            },
+          });
+          await db.su.patient.create({
+            data: {
+              userId: u.userId,
+              fullName: `V6 Patient ${prefix}${i}`,
+              phone: `+91930${String(i).padStart(7, '0')}`,
+            },
+          });
+          return sessionFor(db.su, u.userId, 'patient', null);
+        }),
+      );
+      out.push(...batch);
+    }
+    return out;
+  };
+
+  test('200 concurrent bookings on 10 slots → exactly 10 appointments', async () => {
+    await as(A.users.doctor, 'put', `/api/v1/availability/${A.ids.doctor}`).send({
+      schedule: [{ dayOfWeek: 4, startTime: '09:00', endTime: '14:00', slotDurationMinutes: 30 }],
+    });
+    const d = new Date(Date.now() + 3 * 86_400_000);
+    while (d.getUTCDay() !== 4) d.setUTCDate(d.getUTCDate() + 1);
+    const thu = d.toISOString().slice(0, 10);
+    const slots = Array.from(
+      { length: 10 },
+      (_, i) => `${String(9 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
+    );
+    const sessions = await patientSessions(200, 'B');
+    const results = await Promise.all(
+      sessions.map((s, i) =>
+        as(s, 'post', '/api/v1/appointments')
+          .set(key())
+          .send({ doctorId: A.ids.doctor, date: thu, slotStart: slots[i % 10], reason: 'Contention test' }),
+      ),
+    );
+    const created = results.filter((r) => r.status === 201);
+    expect(created).toHaveLength(10);
+    expect(new Set(created.map((r) => r.body.data.slotStart)).size).toBe(10);
+    for (const r of results.filter((x) => x.status !== 201)) expect(r.body.error.code).toBe('SLOT_TAKEN');
+    const from = new Date(`${thu}T00:00:00+05:30`);
+    const to = new Date(from.getTime() + 86_400_000);
+    expect(
+      await db.su.appointment.count({
+        where: { doctorId: A.ids.doctor, startsAt: { gte: from, lt: to }, status: { not: 'cancelled' } },
+      }),
+    ).toBe(10);
+  }, 300_000);
+
+  test('50 parallel admissions to one bed → exactly one', async () => {
+    const ward = await as(A.users.hospital_admin, 'post', '/api/v1/beds/wards')
+      .set(key())
+      .send({ name: 'V6 Ward', type: 'general', totalBeds: 1 });
+    const [bed] = (await as(A.users.nurse, 'get', `/api/v1/beds?wardId=${ward.body.data.id}`)).body.data as Array<{
+      id: string;
+    }>;
+    const patients = await Promise.all(
+      Array.from({ length: 50 }, (_, i) =>
+        db.su.patient.create({ data: { fullName: `V6 Admit ${i}`, phone: `+91940${String(i).padStart(7, '0')}` } }),
+      ),
+    );
+    const results = await Promise.all(
+      patients.map((p) =>
+        as(A.users.nurse, 'post', `/api/v1/beds/${bed?.id}/admit`)
+          .set(key())
+          .send({ patientId: p.uniquePatientId, reason: 'Observation' }),
+      ),
+    );
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    for (const r of results.filter((x) => x.status !== 200)) expect(r.body.error.code).toBe('BED_NOT_AVAILABLE');
+    expect(await db.su.bedAdmission.count({ where: { bedId: bed?.id } })).toBe(1);
+  }, 120_000);
+
+  test('a double payment settles once (different keys and the same key)', async () => {
+    const patient = await db.su.patient.findUniqueOrThrow({ where: { id: A.ids.patient } });
+    const inv = (
+      await as(A.users.billing_staff, 'post', '/api/v1/invoices')
+        .set(key())
+        .send({
+          patientId: patient.uniquePatientId,
+          lineItems: [{ service: 'Consultation', qty: 1, unitPricePaise: 50000 }],
+          gstRateBp: 0,
+        })
+    ).body.data as { id: string };
+    const pay = (k: string, ref: string) =>
+      as(A.users.billing_staff, 'post', `/api/v1/invoices/${inv.id}/payments`)
+        .set('Idempotency-Key', k)
+        .send({ method: 'upi', reference: ref });
+    const same = randomUUID();
+    const results = await Promise.all([
+      pay(randomUUID(), '501234567890'),
+      pay(randomUUID(), '501234567891'),
+      pay(same, '501234567892'),
+      pay(same, '501234567892'),
+    ]);
+    expect(results.filter((r) => r.status < 300 && r.headers['idempotent-replayed'] !== 'true')).toHaveLength(1);
+    expect(await db.su.invoicePayment.count({ where: { invoiceId: inv.id, status: 'captured' } })).toBe(1);
+  });
+
+  test('a double prescription submit stores one prescription', async () => {
+    const appt = await db.su.appointment.create({
+      data: {
+        patientId: A.ids.patient as string,
+        doctorId: A.ids.doctor as string,
+        hospitalId: A.hospitalId,
+        startsAt: new Date(Date.now() - 7_200_000),
+        endsAt: new Date(Date.now() - 5_400_000),
+        status: 'completed',
+      },
+    });
+    await grantConsent(db.su, {
+      patientId: A.ids.patient as string,
+      granteeUserId: A.users.doctor.userId,
+      sourceAppointmentId: appt.id,
+      actorUserId: A.ids.patientUser as string,
+    });
+    const patient = await db.su.patient.findUniqueOrThrow({ where: { id: A.ids.patient } });
+    const body = {
+      patientId: patient.uniquePatientId,
+      appointmentId: appt.id,
+      medicines: [{ name: 'Paracetamol 500 mg', dose: '1 tab', frequency: 'TDS', duration: '3 days' }],
+    };
+    const issue = (k: string) =>
+      as(A.users.doctor, 'post', '/api/v1/prescriptions').set('Idempotency-Key', k).send(body);
+    const same = randomUUID();
+    const results = await Promise.all([issue(same), issue(same), issue(randomUUID()), issue(randomUUID())]);
+    const fresh = results.filter((r) => r.status === 201 && r.headers['idempotent-replayed'] !== 'true');
+    expect(fresh).toHaveLength(1);
+    expect(await db.su.prescription.count({ where: { appointmentId: appt.id } })).toBe(1);
+  });
+});
+
+describe('code and notice delivery (5.10, B-50)', () => {
+  test('a code that cannot be sent is a 503, except where the answer would reveal an account', async () => {
+    // No mail provider is configured in this suite, so every send fails fast.
+    const reg = await request(app as never)
+      .post('/api/v1/auth/register/initiate')
+      .send({ contactMethod: 'email', contactValue: `new.${randomUUID().slice(0, 6)}@test.invalid` });
+    expect(reg.status).toBe(503);
+    expect(reg.body.error.code).toBe('DELIVERY_UNAVAILABLE');
+    const patientEmail = (await db.su.user.findUniqueOrThrow({ where: { userId: A.users.patient.userId } })).email;
+    const known = await request(app as never)
+      .post('/api/v1/auth/pin-reset/initiate')
+      .send({ identifier: patientEmail });
+    const unknown = await request(app as never)
+      .post('/api/v1/auth/pin-reset/initiate')
+      .send({ identifier: `nobody.${randomUUID().slice(0, 6)}@test.invalid` });
+    expect(known.status).toBe(200);
+    expect(unknown.status).toBe(200);
+    expect(known.body.data.message).toBe(unknown.body.data.message);
+  });
+});
+
+describe('worker reminders (B-50)', () => {
+  test('medication reminders become outbox rows addressed by User.id; deleted reminders stay silent', async () => {
+    const reminders = require('../../src/services/reminder.service.js') as {
+      fireReminders: (t: string) => Promise<void>;
+    };
+    // require (not import): the worker code and the Prisma proxy must share one requestTx instance.
+    const { withSystemContext } =
+      require('../../src/platform/db/system.ts') as typeof import('../../src/platform/db/system.ts');
+    const { runInTx } =
+      require('../../src/platform/db/requestTx.ts') as typeof import('../../src/platform/db/requestTx.ts');
+    const worker = (require('../../src/config/prisma.js') as { $unscoped: import('@prisma/client').PrismaClient })
+      .$unscoped;
+    const base = {
+      patientUserId: A.users.patient.userId,
+      patientId: A.ids.patient as string,
+      medicineName: 'Synthetic medicine',
+      frequency: 'OD',
+      reminderTimes: ['03:17'],
+    };
+    const live = await db.su.medicationReminder.create({ data: base });
+    const gone = await db.su.medicationReminder.create({
+      data: {
+        ...base,
+        deletedAt: new Date(),
+        deletedBy: A.users.patient.userId,
+        deleteReason: 'Stopped by the doctor',
+      },
+    });
+    await withSystemContext(worker, 'test.reminders', (tx) => runInTx(tx, () => reminders.fireReminders('03:17')));
+    const queued = (id: string) =>
+      db.su.outboxEvent.findMany({
+        where: { topic: 'notification', payload: { path: ['metadata', 'reminderId'], equals: id } },
+      });
+    const rows = await queued(live.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.payload).toMatchObject({ userId: A.users.patient.userId, sms: true });
+    expect(await queued(gone.id)).toHaveLength(0);
+  });
+});
+
 describe('OpenAPI 3.1 (5.14)', () => {
   test('served outside production and lists the builder routes with schemas', async () => {
     const res = await request(app as never).get('/api/v1/openapi.json');

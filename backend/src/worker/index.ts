@@ -11,12 +11,12 @@ import { PrismaClient } from '@prisma/client';
 import prismaProxy from '../config/prisma.js';
 import logger from '../utils/logger.util.js';
 import reminders from '../services/reminder.service.js';
-import notifications from '../services/notification.service.js';
 import fabricQueue from '../services/fabricQueue.service.js';
 import { AUDIT_TABLES, sealBatch } from '../platform/audit/chain.ts';
 import { withSystemContext } from '../platform/db/system.ts';
 import { runInTx } from '../platform/db/requestTx.ts';
 import { drainOutbox } from '../platform/outbox/drain.ts';
+import { notifyUser } from '../platform/outbox/outbox.ts';
 
 const db = (prismaProxy as unknown as { $unscoped: PrismaClient }).$unscoped;
 const sealer = process.env.AUDIT_SEALER_DATABASE_URL
@@ -80,8 +80,8 @@ every('breakglass.overdue', 3_600_000, () =>
       select: { id: true, hospitalId: true, reviewDueAt: true },
     });
     for (const s of overdue) {
-      const already = await tx.notification.count({
-        where: { type: 'alert', metadata: { path: ['overdueBreakGlassId'], equals: s.id } },
+      const already = await tx.outboxEvent.count({
+        where: { topic: 'notification', payload: { path: ['metadata', 'overdueBreakGlassId'], equals: s.id } },
       });
       if (already) continue;
       const admins = await tx.hospitalMembership.findMany({
@@ -89,14 +89,17 @@ every('breakglass.overdue', 3_600_000, () =>
         select: { userId: true },
       });
       for (const a of admins) {
-        await notifications.createNotification({
-          userId: a.userId,
-          userType: 'hospital_admin',
-          type: 'alert',
-          title: 'Emergency access review overdue',
-          message: 'An emergency (break-glass) access to a patient record has not been reviewed within 72 hours.',
-          metadata: { overdueBreakGlassId: s.id },
-        });
+        await notifyUser(
+          tx,
+          {
+            userId: a.userId,
+            type: 'alert',
+            title: 'Emergency access review overdue',
+            message: 'An emergency (break-glass) access to a patient record has not been reviewed within 72 hours.',
+            metadata: { overdueBreakGlassId: s.id },
+          },
+          s.hospitalId,
+        );
       }
     }
   }),

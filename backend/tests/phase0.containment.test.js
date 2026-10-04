@@ -32,7 +32,18 @@ installSessionStore(vi, mockPrisma);
 mockModule('src/config/fabric', ({
   submitTransaction: vi.fn(), submitTransactionTo: vi.fn(), registerUser: vi.fn(), enrollUser: vi.fn(),
 }));
-const mockNotifications = mockModule('src/services/notification.service', {
+// Codes go out through the time-boxed senders (platform/outbound/messaging.ts, an ES
+// module): capture them at nodemailer, which is CommonJS and therefore mockable here.
+process.env.EMAIL_HOST = 'smtp.test.invalid';
+const sendMail = vi.fn(async () => ({}));
+const nodemailerPath = require.resolve('nodemailer', { paths: [path.resolve(__dirname, '..')] });
+require.cache[nodemailerPath] = {
+  id: nodemailerPath,
+  filename: nodemailerPath,
+  loaded: true,
+  exports: { createTransport: () => ({ sendMail }) },
+};
+mockModule('src/services/notification.service', {
   sendEmail: vi.fn(async () => {}),
   sendSMS: vi.fn(async () => {}),
   notify: vi.fn(async () => {}),
@@ -75,7 +86,7 @@ describe('B-11 / D-10 OTPs never reach logs', () => {
     const res = await request(app).post('/api/v1/auth/register/initiate').send({ contactMethod: 'email', contactValue: 'new@example.org' });
     spies.forEach((s) => s.mockRestore());
     expect(res.status).toBe(200);
-    const body = mockNotifications.sendEmail.mock.calls[0][2];
+    const body = sendMail.mock.calls[0][0].html;
     const otp = body.match(/>(\d{6})</)[1];
     expect(logged.join('\n')).not.toContain(otp);
     // stored hashed, never in clear

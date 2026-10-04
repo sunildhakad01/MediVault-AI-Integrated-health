@@ -9,6 +9,10 @@ const getTransporter = () => {
       host:   process.env.EMAIL_HOST,
       port:   parseInt(process.env.EMAIL_PORT || '587'),
       secure: process.env.EMAIL_SECURE === 'true',
+      // Bounded like the outbox senders (platform/outbound/messaging.ts).
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 10_000,
       ...(process.env.EMAIL_USER && { auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASSWORD } }),
     });
   }

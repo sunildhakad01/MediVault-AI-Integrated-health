@@ -49,7 +49,7 @@ function endpoints() {
     ...header('API endpoints'),
     'Source: the policy registry (`backend/src/platform/http/policy.ts`). The app refuses to start if a route has no policy.',
     `${routes.length} routes: ${routes.length - pub.length - guarded.length} by declared action, ${guarded.length} with the auth module's own session guard, **${pub.length} public** (justified below).`,
-    `${routes.filter((r) => r.spec.meta).length} of ${routes.length} validate input and output with schemas (route builder); the full contract is \`packages/contracts/openapi.json\`.`,
+    `${routes.filter((r) => r.spec.meta || r.spec.input).length} of ${routes.length} validate input with strict schemas; ${routes.filter((r) => r.spec.meta).length} use the route builder, which also checks output. The full contract is \`packages/contracts/openapi.json\`.`,
     '',
     '## Public routes',
     '',

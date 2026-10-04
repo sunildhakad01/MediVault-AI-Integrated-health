@@ -6,7 +6,6 @@ import { timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { PrismaClient, Role } from '@prisma/client';
 import { keyedHash } from '../crypto/secretbox.ts';
-import { legacyUserType } from './policy.ts';
 import { hashToken, hasRecentStepUp, resolveSession, revokeSession, type SessionView } from './sessions.ts';
 
 export const SESSION_COOKIE = '__Host-mv_sid';
@@ -25,7 +24,6 @@ declare module 'express-serve-static-core' {
   interface Request {
     actor?: Actor;
     /** TEMPORARY legacy shape read by pre-Phase-4 routes. */
-    user?: { userId: string; userType: string; role: Role; email?: string | null };
   }
 }
 
@@ -131,7 +129,7 @@ export function authenticator(db: PrismaClient) {
           return deny(res, 423, 'SESSION_LOCKED', 'Session locked — enter your session PIN');
         const user = await db.user.findUnique({
           where: { userId: session.userId },
-          select: { email: true, isActive: true, isBlocked: true, deletedAt: true },
+          select: { isActive: true, isBlocked: true, deletedAt: true },
         });
         if (!user || !user.isActive || user.isBlocked || user.deletedAt) {
           await revokeSession(db, session, 'account_disabled');
@@ -144,12 +142,6 @@ export function authenticator(db: PrismaClient) {
           sessionId: session.id,
           activeHospitalId: session.activeHospitalId,
           session,
-        };
-        req.user = {
-          userId: session.userId,
-          userType: legacyUserType(session.role),
-          role: session.role,
-          email: user.email,
         };
         return next();
       } catch (err) {

@@ -3,6 +3,7 @@
  * from `node scripts/e2e-seed.js` (which also resets the synthetic users' TOTP).
  *   node scripts/e2e-smoke.js <patientId> <doctorId> <appointmentId>            */
 require('dotenv').config({ path: __dirname + '/../.env', quiet: true });
+const { randomUUID } = require('node:crypto');
 const { generateSync } = require('otplib');
 
 const API = process.env.E2E_API || 'http://localhost:3002/api';
@@ -20,8 +21,9 @@ const ok = (name, cond, detail = '') => {
 /** A browser: cookie jar + CSRF echo, nothing in any storage the page can read except the CSRF cookie. */
 const browser = () => {
   const jar = new Map();
-  const call = async (method, url, body) => {
+  const call = async (method, url, body, idempotent = false) => {
     const headers = {};
+    if (idempotent) headers['idempotency-key'] = randomUUID();
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (jar.size) headers.cookie = [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
     if (jar.has('__Host-mv_csrf')) headers['x-csrf-token'] = jar.get('__Host-mv_csrf');
@@ -32,13 +34,16 @@ const browser = () => {
       const [k, v] = [pair.slice(0, i), pair.slice(i + 1)];
       if (!v || /Expires=Thu, 01 Jan 1970/.test(c)) jar.delete(k); else jar.set(k, v);
     }
-    const data = await res.json().catch(() => ({}));
-    return { status: res.status, data };
+    const data = res.headers.get('content-type')?.includes('json') ? await res.json() : {};
+    // v1 errors carry the code under error.code
+    return { status: res.status, data: { ...data, code: data?.error?.code ?? data?.code } };
   };
   return {
     jar,
     get: (u) => call('GET', u),
     post: (u, b = {}) => call('POST', u, b),
+    /** Unsafe write that needs an Idempotency-Key (a fresh one per call). */
+    postOnce: (u, b = {}) => call('POST', u, b, true),
     put: (u, b = {}) => call('PUT', u, b),
   };
 };
@@ -78,54 +83,54 @@ async function otpFor(address, after) {
   ok('doctor enrolled TOTP and signed in', r.data?.data?.next === 'DONE', JSON.stringify(r.data));
 
   // 3. Doctor blocked without consent
-  const noConsent = await doctor.get(`/consents/summary/${IDS.patientId}`);
+  const noConsent = await doctor.get(`/v1/consents/summary/${IDS.patientId}`);
   ok('doctor blocked without consent (CONSENT_REQUIRED)',
     noConsent.status === 403 && noConsent.data.code === 'CONSENT_REQUIRED', `status=${noConsent.status}`);
-  const labBlocked = await doctor.get(`/lab/reports/patient/${IDS.patientId}`);
+  const labBlocked = await doctor.get(`/v1/lab/reports/patient/${IDS.patientId}`);
   ok('lab reports gated without consent', labBlocked.status === 403, `status=${labBlocked.status}`);
 
   // 4. Patient grants consent
-  const grant = await patient.post('/consents', { doctorId: IDS.doctorId });
+  const grant = await patient.postOnce('/v1/consents', { doctorId: IDS.doctorId });
   ok('patient grants consent', grant.status === 201, `status=${grant.status} ${JSON.stringify(grant.data).slice(0, 120)}`);
   const consentId = grant.data?.data?.id;
 
   // 5. Clinical summary now works, with flags
-  const summary = await doctor.get(`/consents/summary/${IDS.patientId}`);
+  const summary = await doctor.get(`/v1/consents/summary/${IDS.patientId}`);
   const flags = summary.data?.data?.flags || [];
   ok('clinical summary after consent', summary.status === 200, `status=${summary.status}`);
   ok('summary flags include penicillin allergy', flags.some((f) => /penicillin/i.test(f.label)), JSON.stringify(flags));
 
   // 6. Prescribe aspirin → warfarin interaction + safety block (sign-in just happened: step-up is fresh)
   const rx = { patientId: IDS.patientId, medicines: [{ name: 'Aspirin 75mg', dose: '75mg', frequency: 'OD', duration: '30d' }] };
-  const rx1 = await doctor.post('/prescriptions', rx);
+  const rx1 = await doctor.postOnce('/v1/prescriptions', rx);
   ok('prescription blocked by drug-safety (warfarin+aspirin)',
     rx1.status === 409 && rx1.data.code === 'SAFETY_WARNINGS', `status=${rx1.status} ${JSON.stringify(rx1.data).slice(0, 160)}`);
-  const rx2 = await doctor.post('/prescriptions', { ...rx, overrideSafetyWarnings: true });
-  ok('prescription with explicit override', rx2.status === 201, `status=${rx2.status} ${JSON.stringify(rx2.data).slice(0, 160)}`);
+  const rx2 = await doctor.postOnce('/v1/prescriptions', { ...rx, overrideReason: 'Benefit outweighs the bleeding risk; INR monitored weekly' });
+  ok('prescription with a recorded override reason', rx2.status === 201, `status=${rx2.status} ${JSON.stringify(rx2.data).slice(0, 160)}`);
 
   // 7. Patient rates the completed appointment
-  const rate = await patient.post('/ratings', { appointmentId: IDS.appointmentId, stars: 5, review: 'Excellent care' });
+  const rate = await patient.post('/v1/ratings', { appointmentId: IDS.appointmentId, stars: 5, review: 'Excellent care' });
   ok('patient rates completed appointment', rate.status === 201 || rate.status === 409, `status=${rate.status}`);
-  const docRating = await browser().get(`/ratings/doctor/${IDS.doctorId}`);
+  const docRating = await browser().get(`/v1/ratings/doctor/${IDS.doctorId}`);
   ok('doctor public rating aggregate', docRating.status === 200 && docRating.data.data.ratingCount >= 1,
     `status=${docRating.status} count=${docRating.data?.data?.ratingCount}`);
 
   // 8. Search filters
-  const search = await browser().get('/doctor/search/available?city=Indore&minRating=4&consultationType=online');
+  const search = await browser().get('/v1/doctors?city=Indore&minRating=4&online=true');
   ok('doctor search with city+rating+online filters',
     search.status === 200 && (search.data.data || []).some((d) => d.id === IDS.doctorId),
     `status=${search.status} n=${search.data?.data?.length}`);
 
   // 9. Records vault + ABHA link
-  const vault = await patient.get('/records');
+  const vault = await patient.get('/v1/records');
   ok('patient records vault list', vault.status === 200, `status=${vault.status}`);
-  const abha = await patient.post('/patient/abha/link', { abhaId: '12345678901234' });
+  const abha = await patient.post('/v1/patients/me/abha', { abhaId: '12345678901234' });
   ok('ABHA linkage', abha.status === 200, `status=${abha.status} ${JSON.stringify(abha.data).slice(0, 120)}`);
 
   // 10. Patient revokes consent → doctor blocked again
-  const revoke = await patient.put(`/consents/${consentId}/revoke`);
+  const revoke = await patient.post(`/v1/consents/${consentId}/revoke`, { reason: 'End-to-end check' });
   ok('patient revokes consent', revoke.status === 200, `status=${revoke.status}`);
-  const afterRevoke = await doctor.get(`/consents/summary/${IDS.patientId}`);
+  const afterRevoke = await doctor.get(`/v1/consents/summary/${IDS.patientId}`);
   ok('doctor blocked after revoke', afterRevoke.status === 403, `status=${afterRevoke.status}`);
 
   // 11. Logout revokes the server-side session: the old cookie is useless
@@ -134,11 +139,11 @@ async function otpFor(address, after) {
   ok('logout', logout.status === 200, `status=${logout.status}`);
   const replay = browser();
   for (const [k, v] of oldCookies) replay.jar.set(k, v);
-  const afterLogout = await replay.get('/patient/profile');
+  const afterLogout = await replay.get('/v1/patients/me');
   ok('revoked session rejected after logout', afterLogout.status === 401, `status=${afterLogout.status}`);
 
-  // 12. Compliance report is tenant-scoped since Phase 0 (B-03): anonymous callers are refused
-  const compliance = await browser().get('/hospital/any/compliance');
+  // 12. The compliance report belongs to a signed-in hospital admin
+  const compliance = await browser().get('/v1/hospitals/me/compliance');
   ok('compliance report refused anonymously', compliance.status === 401, `status=${compliance.status}`);
 
   console.log(`\n${passed} passed, ${failed} failed`);
