@@ -79,7 +79,7 @@ services:
 
   # Lab backup repository: SeaweedFS S3 (production: an India-region S3 bucket, human-owned).
   s3-init:
-    image: alpine:3.20
+    image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
     entrypoint: ["/bin/sh", "/init/init.sh"]
     environment:
       S3_ADMIN_ACCESS_KEY: ${S3_ADMIN_ACCESS_KEY:?set S3_ADMIN_ACCESS_KEY in .env}
@@ -91,7 +91,7 @@ services:
       - ./infra/s3:/init:ro
 
   seaweedfs:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:latest@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
     restart: unless-stopped
     command: >-
       server -dir=/data -s3 -s3.port=8333 -s3.config=/conf/s3.json
@@ -108,7 +108,7 @@ services:
       test: ["CMD-SHELL", "nc -z 127.0.0.1 8333 && nc -z 127.0.0.1 9333"]
 
   s3-bucket:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:latest@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
     # Idempotent: an existing bucket counts as success.
     entrypoint: ["/bin/sh", "-c", "out=$$(echo 's3.bucket.create -name pgbackrest' | weed shell -master=seaweedfs:9333 2>&1); echo \"$$out\"; echo \"$$out\" | grep -qE 'created bucket|already exists'"]
     depends_on:
@@ -116,7 +116,7 @@ services:
         condition: service_healthy
 
   valkey:
-    image: valkey/valkey:8-bookworm
+    image: valkey/valkey:8-bookworm@sha256:fea8b3e67b15729d4bb70589eb03367bab9ad1ee89c876f54327fc7c6e618571
     restart: unless-stopped
     command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD:?set VALKEY_PASSWORD in .env}", "--appendonly", "yes"]
     volumes:
@@ -131,7 +131,7 @@ services:
   # wait for it: uploads are refused with a clear message until it is healthy, everything
   # else keeps working. First start downloads the signature database (a few minutes).
   clamav:
-    image: clamav/clamav:1.4
+    image: clamav/clamav:1.4@sha256:57deb108fc4c72778aa83eafbca7bb7153e28c3f57c005afd38d31f16da86f23
     restart: unless-stopped
     volumes:
       - clamav_db:/var/lib/clamav
@@ -139,6 +139,16 @@ services:
       <<: *healthcheck
       start_period: 600s
       test: ["CMD", "clamdcheck.sh"]
+
+  # TURN relay for teleconsults behind NAT (brief Phase 7.3). Time-limited credentials from the
+  # API (shared secret, no user database). Relaying into private or loopback ranges is refused,
+  # so the relay cannot be used to reach the internal network. Starts only with TURN_SECRET set.
+  coturn:
+    image: coturn/coturn:4.6-debian@sha256:71c3c990283385567f11794ee692e3a47b66fd9b0bb39e42afbe776e331dd888
+    entrypoint: ["sh", "-c", "test -n \"$$TURN_SECRET\" || { echo 'TURN_SECRET not set: coturn disabled'; exit 0; }; exec turnserver --use-auth-secret --static-auth-secret=\"$$TURN_SECRET\" --realm=medivault --listening-port=3478 --min-port=49160 --max-port=49199 --fingerprint --no-cli --no-tcp-relay --no-multicast-peers --no-tlsv1 --no-tlsv1_1 --denied-peer-ip=0.0.0.0-0.255.255.255 --denied-peer-ip=10.0.0.0-10.255.255.255 --denied-peer-ip=100.64.0.0-100.127.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255 --denied-peer-ip=169.254.0.0-169.254.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255 --denied-peer-ip=192.168.0.0-192.168.255.255 --denied-peer-ip=::1 --log-file=stdout"]
+    environment:
+      TURN_SECRET: ${TURN_SECRET:-}
+    restart: on-failure
 
   api:
     build:
@@ -154,6 +164,9 @@ services:
       DATABASE_URL: postgresql://mv_app:${MV_APP_PASSWORD}@postgres:5432/medivault
       REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
       CLAMAV_HOST: clamav
+      # Teleconsult relay (coturn below); credentials are minted per user by the API.
+      TURN_SECRET: ${TURN_SECRET:-}
+      TURN_URLS: ${TURN_URLS:-}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       # Owner / sealer connections never reach the API process.
       MIGRATION_DATABASE_URL: ""
@@ -163,17 +176,26 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+    # SIGTERM: readiness fails, in-flight requests finish (SHUTDOWN_TIMEOUT_MS 30 s), then exit.
+    stop_grace_period: 40s
     healthcheck:
       <<: *healthcheck
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
-  # Scheduled jobs (audit sealing, reminders, break-glass review alerts): one instance.
+  # Scheduled jobs on BullMQ (audit sealing, outbox, reminders, maintenance). Any number of
+  # replicas: schedules are shared through Valkey and each tick runs once.
   worker:
     build:
       context: .
       dockerfile: backend/Dockerfile
     restart: unless-stopped
     command: ["node", "src/worker/index.ts"]
+    # SIGTERM: the job in progress finishes first.
+    stop_grace_period: 70s
+    # The image's HTTP healthcheck is the API's; the worker serves no HTTP. A crashed worker
+    # exits and is restarted; failing jobs surface in the dead-letter queue.
+    healthcheck:
+      disable: true
     env_file:
       - ./backend/.env
     environment:

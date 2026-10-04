@@ -26,6 +26,7 @@ const { labRouter } = require('./modules/lab/routes.ts');
 const { recordsRouter } = require('./modules/records/routes.ts');
 const { imagesRouter } = require('./modules/images/routes.ts');
 const { erasureRouter } = require('./modules/erasure/routes.ts');
+const { telemedRouter } = require('./modules/telemed/routes.ts');
 const { consentsRouter } = require('./modules/consents/routes.ts');
 const { pharmacyRouter } = require('./modules/pharmacy/routes.ts');
 const { claimsRouter } = require('./modules/claims/routes.ts');
@@ -74,8 +75,10 @@ app.use((req, _res, next) => {
   next();
 });
 
-// ── Health check ──────────────────────────────────────────────────────────────
-app.get('/health', policedHandler({ public: 'liveness probe for the orchestrator', tx: false }, (_req, res) => res.json({ status: 'ok', version: '2.0.0' })));
+// ── Health (before the rate limiters: probes must never be throttled) ─────────
+const health = require('./platform/http/health.ts');
+app.get('/health/live', policedHandler({ public: 'liveness probe for the orchestrator', tx: false }, health.live));
+app.get('/health/ready', policedHandler({ public: 'readiness probe for the load balancer (dependency states, no data)', tx: false }, health.ready));
 
 // ── Global rate limits (Valkey-backed): a per-IP ceiling, then the per-session
 // default; stricter tiers are set per route ───────────────────────────────────
@@ -107,6 +110,7 @@ mount(app, '/api/v1/lab', labRouter);
 mount(app, '/api/v1/records', recordsRouter);
 mount(app, '/api/v1/clinical-images', imagesRouter);
 mount(app, '/api/v1/erasure-requests', erasureRouter);
+mount(app, '/api/v1/telemed', telemedRouter);
 mount(app, '/api/v1/consents', consentsRouter);
 mount(app, '/api/v1/pharmacy', pharmacyRouter);
 mount(app, '/api/v1/claims', claimsRouter);

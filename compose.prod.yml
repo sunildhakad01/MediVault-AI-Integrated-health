@@ -15,6 +15,20 @@ services:
       resources:
         limits: { memory: 512m }
 
+  clamav:
+    deploy:
+      resources:
+        limits: { memory: 2g }
+        reservations: { memory: 1g }
+
+  # Publish 3478/udp+tcp and 49160-49199/udp on the host's public address (infra, Phase 12).
+  coturn:
+    read_only: true
+    tmpfs: ["/var/lib/coturn", "/var/tmp"]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256m }
+
   api:
     image: medivault-api:prod
     build:

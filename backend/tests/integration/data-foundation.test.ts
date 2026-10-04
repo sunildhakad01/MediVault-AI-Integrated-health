@@ -144,9 +144,10 @@ describe('privileges', () => {
           }),
         ),
       ).toMatch(/append-only/i);
-      // No DELETE policy exists: even the owner's DELETE matches no rows; the trigger backs it up.
+      // The migration role bypasses RLS (20261008000003): its DELETE reaches the rows and the
+      // append-only trigger refuses it, as it does for a superuser.
       const before = await db.su.accessAudit.count();
-      expect(await owner.$executeRawUnsafe('DELETE FROM access_audit')).toBe(0);
+      expect(await pgError(owner.$executeRawUnsafe('DELETE FROM access_audit'))).toMatch(/append-only/i);
       expect(await pgError(db.su.$executeRawUnsafe('DELETE FROM access_audit'))).toMatch(/append-only/i);
       expect(await db.su.accessAudit.count()).toBe(before);
       expect(await pgError(owner.$executeRawUnsafe('TRUNCATE access_audit'))).toMatch(/append-only/i);

@@ -23,13 +23,32 @@ export interface NotificationEvent {
   email?: { subject: string; html?: string };
 }
 
-export async function enqueue(db: Tx, topic: Topic, payload: object, hospitalId: string | null = null): Promise<void> {
+/**
+ * Writes one event. With a `dedupeKey`, an event already written under the same key makes
+ * this a no-op (scheduled jobs can run on any worker and can be retried). Returns whether
+ * a row was written.
+ */
+export async function enqueue(
+  db: Tx,
+  topic: Topic,
+  payload: object,
+  hospitalId: string | null = null,
+  dedupeKey: string | null = null,
+): Promise<boolean> {
   const tx = (currentTx() as Tx | null) ?? db;
-  await tx.outboxEvent.createMany({ data: { topic, payload: payload as Prisma.InputJsonValue, hospitalId } });
+  const { count } = await tx.outboxEvent.createMany({
+    data: { topic, payload: payload as Prisma.InputJsonValue, hospitalId, dedupeKey },
+    ...(dedupeKey && { skipDuplicates: true }),
+  });
+  return count === 1;
 }
 
-export const notifyUser = (db: Tx, n: NotificationEvent, hospitalId: string | null = null) =>
-  enqueue(db, 'notification', n, hospitalId);
+export const notifyUser = (
+  db: Tx,
+  n: NotificationEvent,
+  hospitalId: string | null = null,
+  dedupeKey: string | null = null,
+) => enqueue(db, 'notification', n, hospitalId, dedupeKey);
 
 export const INVITE_CONTEXT = 'outbox:invite.email';
 

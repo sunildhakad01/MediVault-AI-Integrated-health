@@ -59,3 +59,22 @@ export async function scan(data: Buffer): Promise<ScanResult> {
   if (found?.[1]) return { clean: false, signature: found[1] };
   throw new ScannerUnavailable(`unexpected answer "${reply.slice(0, 80)}"`);
 }
+
+/** clamd liveness for /health/ready: PING → PONG within `timeoutMs`. */
+export function ping(timeoutMs = 2_000): Promise<boolean> {
+  const host = process.env.CLAMAV_HOST || 'clamav';
+  const port = Number(process.env.CLAMAV_PORT) || 3310;
+  return new Promise((resolve) => {
+    const socket = connect({ host, port });
+    let reply = '';
+    const done = (ok: boolean) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs, () => done(false));
+    socket.on('error', () => done(false));
+    socket.on('data', (d) => (reply += d.toString('utf8')));
+    socket.on('end', () => done(reply.replace(/\0+$/, '').trim() === 'PONG'));
+    socket.on('connect', () => socket.end('zPING\0'));
+  });
+}

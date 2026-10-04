@@ -41,13 +41,13 @@ export async function deliverOtp(contact: string, code: string, purpose: string)
 }
 
 /** A security notice (in-app, plus e-mail when the account has one), delivered after commit. */
-export function sendNotice(
+export async function sendNotice(
   db: PrismaClient | Prisma.TransactionClient,
   userId: string,
   subject: string,
   text: string,
 ): Promise<void> {
-  return notifyUser(db, {
+  await notifyUser(db, {
     userId,
     type: 'security',
     title: subject.charAt(0).toUpperCase() + subject.slice(1),

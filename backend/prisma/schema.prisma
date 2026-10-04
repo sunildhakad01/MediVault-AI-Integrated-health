@@ -1438,6 +1438,8 @@ model OutboxEvent {
   attempts    Int       @default(0)
   lastError   String?   @db.VarChar(2000)
   processedAt DateTime? @db.Timestamptz(3)
+  /// Events that must happen once (scheduled reminders, digests): a second insert is a no-op.
+  dedupeKey   String?   @unique @db.VarChar(200)
 
   @@map("outbox_events")
 }

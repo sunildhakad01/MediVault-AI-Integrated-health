@@ -54,11 +54,11 @@ describe('error envelope and request ids (5.4)', () => {
   test('a well-formed incoming X-Request-Id is propagated, a malformed one replaced', async () => {
     const id = randomUUID();
     const ok = await request(app as never)
-      .get('/health')
+      .get('/health/live')
       .set('X-Request-Id', id);
     expect(ok.headers['x-request-id']).toBe(id);
     const bad = await request(app as never)
-      .get('/health')
+      .get('/health/live')
       .set('X-Request-Id', '<script>');
     expect(bad.headers['x-request-id']).not.toBe('<script>');
   });
@@ -1622,7 +1622,7 @@ describe('code and notice delivery (5.10, B-50)', () => {
 describe('worker reminders (B-50)', () => {
   test('medication reminders become outbox rows addressed by User.id; deleted reminders stay silent', async () => {
     const reminders = require('../../src/services/reminder.service.js') as {
-      fireReminders: (t: string) => Promise<void>;
+      fireReminders: (at: Date) => Promise<number>;
     };
     // require (not import): the worker code and the Prisma proxy must share one requestTx instance.
     const { withSystemContext } =
@@ -1647,7 +1647,9 @@ describe('worker reminders (B-50)', () => {
         deleteReason: 'Stopped by the doctor',
       },
     });
-    await withSystemContext(worker, 'test.reminders', (tx) => runInTx(tx, () => reminders.fireReminders('03:17')));
+    await withSystemContext(worker, 'test.reminders', (tx) =>
+      runInTx(tx, () => reminders.fireReminders(new Date('2026-10-04T03:17:00+05:30'))),
+    );
     const queued = (id: string) =>
       db.su.outboxEvent.findMany({
         where: { topic: 'notification', payload: { path: ['metadata', 'reminderId'], equals: id } },

@@ -11,15 +11,21 @@ try {
 const app    = require('./src/app');
 const prisma = require('./src/config/prisma');
 const logger = require('./src/utils/logger.util');
+const { markShuttingDown } = require('./src/platform/http/health.ts');
+const { closeValkey, valkey } = require('./src/platform/cache/valkey.ts');
 
 const PORT = process.env.PORT || 3002;
+// After a stop signal: how long readiness reports 503 before the listener closes (so a load
+// balancer stops routing here first), and the hard limit for in-flight work to finish.
+const DRAIN_MS = Number(process.env.SHUTDOWN_DRAIN_MS ?? 3_000);
+const TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS ?? 30_000);
 
 async function startServer() {
   try {
     await prisma.$connect();
     logger.info('PostgreSQL connected via Prisma');
     // Connect the session cache now so the first requests can use it.
-    require('./src/platform/cache/valkey.ts').valkey();
+    valkey();
 
     // Scheduled jobs (reminders, audit sealing, …) run in the worker process: src/worker/index.ts.
 
@@ -29,28 +35,51 @@ async function startServer() {
     });
 
     // Telemedicine WebRTC signaling (Socket.IO on the same HTTP server)
+    let telemed = null;
     try {
-      const { initTelemedicine } = require('./src/services/telemedicine.service');
-      initTelemedicine(server);
+      const { initTelemedicine } = require('./src/modules/telemed/signaling.ts');
+      telemed = await initTelemedicine(server);
     } catch (telemedErr) {
-      logger.warn('Telemedicine signaling not started:', telemedErr.message);
+      logger.warn(`Telemedicine signaling not started: ${telemedErr.message}`);
     }
 
     server.on('error', (err) => {
       if (err.code === 'EADDRINUSE') {
         logger.error(`Port ${PORT} already in use. Run: npx kill-port ${PORT}`);
       } else {
-        logger.error('Server error:', err);
+        logger.error(`Server error: ${err.message}`);
       }
       process.exit(1);
     });
 
-    process.on('SIGTERM', async () => {
+    // Graceful shutdown (brief Phase 7.6): unready → stop accepting → finish in-flight
+    // requests → close sockets → close Valkey → disconnect Prisma.
+    let closing = false;
+    const shutdown = async (signal) => {
+      if (closing) return;
+      closing = true;
+      logger.info(`${signal}: draining (readiness now fails)`);
+      markShuttingDown();
+      const force = setTimeout(() => {
+        logger.error('Shutdown timed out; exiting with in-flight work unfinished');
+        process.exit(1);
+      }, TIMEOUT_MS);
+      force.unref();
+      await new Promise((r) => setTimeout(r, DRAIN_MS));
+      // Stops accepting; idle keep-alive connections close, active requests run to completion.
+      const httpClosed = new Promise((r) => server.close(r));
+      server.closeIdleConnections();
+      if (telemed) await telemed.close();
+      await httpClosed;
+      await closeValkey();
       await prisma.$disconnect();
-      server.close(() => process.exit(0));
-    });
+      logger.info('Shutdown complete');
+      process.exit(0);
+    };
+    process.on('SIGTERM', () => void shutdown('SIGTERM'));
+    process.on('SIGINT', () => void shutdown('SIGINT'));
   } catch (error) {
-    logger.error('Failed to start server:', error);
+    logger.error(`Failed to start server: ${error.message}`);
     await prisma.$disconnect();
     process.exit(1);
   }

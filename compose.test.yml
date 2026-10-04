@@ -1,0 +1,40 @@
+# Gate 7 stack (brief §5.1, Phase 7): production images, 2 API replicas + 2 workers on one
+# PostgreSQL and one Valkey. Run as its own project so it never touches the dev stack:
+#   docker compose -p medivault-test -f compose.yml -f compose.test.yml up -d --build \
+#     postgres valkey clamav mailpit api worker
+# then `node backend/scripts/gate7.mts` (migrates, seeds synthetic users, runs the checks).
+# Replica 1 answers on 127.0.0.1:3012, replica 2 on 127.0.0.1:3013.
+services:
+  postgres:
+    ports: ["127.0.0.1:5434:5432"]
+
+  mailpit:
+    image: axllent/mailpit:v1.27@sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
+    ports: ["127.0.0.1:8026:8025"]
+
+  api:
+    deploy:
+      replicas: 2
+    ports: ["127.0.0.1:3012-3013:3002"]
+    environment: &test-env
+      NODE_ENV: test
+      FRONTEND_URL: http://localhost:3000
+      # Never a real mail/SMS provider from a test stack, whatever backend/.env says.
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: "1025"
+      EMAIL_SECURE: "false"
+      EMAIL_USER: ""
+      EMAIL_PASSWORD: ""
+      TWILIO_ACCOUNT_SID: ""
+      MSG91_API_KEY: ""
+      MV_RATE_LIMITS: "on"
+      SHUTDOWN_DRAIN_MS: "1000"
+      SHUTDOWN_TIMEOUT_MS: "30000"
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  worker:
+    deploy:
+      replicas: 2
+    environment: *test-env

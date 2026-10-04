@@ -542,9 +542,6 @@
   "MediVault-main/pages/consult/[appointmentId].js": {
     "jsx-a11y/media-has-caption": {
       "count": 1
-    },
-    "react/no-unescaped-entities": {
-      "count": 1
     }
   },
   "MediVault-main/pages/doctor/first-login.js": {

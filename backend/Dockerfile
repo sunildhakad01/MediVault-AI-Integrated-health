@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root:  docker build -f backend/Dockerfile .
-FROM node:24-bookworm-slim AS base
+# Base pinned by digest (brief Phase 7.7); bump deliberately.
+FROM node:24-bookworm-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6 AS base
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
@@ -32,5 +33,8 @@ COPY --from=build --chown=node:node /repo/backend /repo/backend
 WORKDIR /repo/backend
 USER node
 EXPOSE 3002
+# Liveness only; readiness (/health/ready) is for the load balancer.
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=6 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:3002/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 # Migrations are applied by the deploy pipeline (`prisma migrate deploy`), not at boot.
 CMD ["node", "server.js"]

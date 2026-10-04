@@ -17,6 +17,7 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 | Consent (record-level, append-only), access audit (hash-chained), break-glass | ✅ | Phase 4 — [gate](validation/reports/phase4-gate.md) |
 | API correctness (strict validation on every route, one transaction per request, outbox, idempotency, contention-safe) | ✅ | Phase 5 — [gate](validation/reports/phase5-gate.md) |
 | File storage: encrypted PostgreSQL store (per-file keys, virus scan, metadata stripped), clinical documents and photographs, erasure requests; legacy gateway and ledger retired | ✅ | Phase 6 — [gate](validation/reports/phase6-gate.md) |
+| Runtime: BullMQ worker, 2+ API replicas, teleconsult across replicas, health/readiness, graceful shutdown, hardened images | ✅ | Phase 7 — [gate](validation/reports/phase7-gate.md) |
 | Specialty workspaces | ❌ not started | Phases 9–10 |
 | AI-Vaidya hardening | ❌ | Phase 11 |
 

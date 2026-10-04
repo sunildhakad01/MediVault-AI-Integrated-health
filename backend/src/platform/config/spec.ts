@@ -191,6 +191,33 @@ export const ENV: Record<string, EnvVar> = {
     description: 'Time allowed for one scan before the upload is refused',
     schema: z.coerce.number().int().min(1000).max(120_000).default(30_000),
   },
+  TURN_URLS: {
+    group: 'core',
+    description:
+      'Comma-separated STUN/TURN URLs for teleconsults (e.g. stun:turn.example.in:3478,turn:turn.example.in:3478)',
+    schema: optional,
+  },
+  TURN_SECRET: {
+    group: 'core',
+    secret: true,
+    description: 'Shared secret with coturn (static-auth-secret); signs short-lived TURN credentials',
+    schema: z.string().min(32).optional(),
+  },
+  TURN_TTL_SECONDS: {
+    group: 'core',
+    description: 'Lifetime of issued TURN credentials',
+    schema: z.coerce.number().int().min(300).max(86_400).default(3_600),
+  },
+  SHUTDOWN_DRAIN_MS: {
+    group: 'core',
+    description: 'After SIGTERM: how long readiness reports 503 before the listener closes',
+    schema: z.coerce.number().int().min(0).max(60_000).default(3_000),
+  },
+  SHUTDOWN_TIMEOUT_MS: {
+    group: 'core',
+    description: 'Hard limit for in-flight requests to finish after SIGTERM',
+    schema: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
+  },
   MV_KEK_PREVIOUS: {
     group: 'core',
     secret: true,

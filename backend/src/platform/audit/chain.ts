@@ -47,6 +47,9 @@ const ident = (t: AuditTable) => `"${t}"`;
  */
 export async function sealBatch(tx: Tx, table: AuditTable, limit = 500, settleMs = 30_000): Promise<number> {
   const t = ident(table);
+  // One sealer per table at a time: two workers chaining from the same last hash would
+  // fork the chain. Held until the caller's transaction ends.
+  await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtext($1))`, `audit.seal:${table}`);
   const cutoff = new Date(Date.now() - settleMs);
   const blocker = await tx.$queryRawUnsafe<Array<{ seq: bigint | null }>>(
     `SELECT min("seq") AS seq FROM ${t} WHERE "sealedAt" IS NULL AND "occurredAt" >= $1`,

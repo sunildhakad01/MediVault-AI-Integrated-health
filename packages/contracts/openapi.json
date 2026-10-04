@@ -29361,6 +29361,97 @@
           }
         }
       }
+    },
+    "/api/v1/telemed/ice-servers": {
+      "get": {
+        "operationId": "get_api_v1_telemed_ice_servers",
+        "summary": "STUN/TURN servers with short-lived TURN credentials for this user",
+        "tags": [
+          "telemed"
+        ],
+        "x-policy": {
+          "action": "account.self",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "iceServers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "urls": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "username": {
+                                "type": "string"
+                              },
+                              "credential": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "urls"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "expiresAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "iceServers",
+                        "expiresAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

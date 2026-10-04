@@ -22,7 +22,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-16 | AI caches before consent, not user-keyed | 11 | OPEN | — |
 | B-17 | No TLS | 12 | OPEN | — |
 | B-18 | Datastore ports published / default creds | 1, 12 | IN_PROGRESS | dev binds 127.0.0.1; prod overlay publishes no datastore ports; Valkey password mandatory (compose.yml); Fabric file retired; TLS in Phase 12 |
-| B-19 | NODE_ENV=development in compose | 1, 7 | IN_PROGRESS | compose.prod.yml sets NODE_ENV=production with prod image targets; Phase 7 hardening |
+| B-19 | NODE_ENV=development in compose | 1, 7 | FIXED | base compose builds the production stage; `compose.prod.yml` sets `NODE_ENV=production`; `development` only in `compose.dev.yml`; gate7 ran the production images |
 | B-20 | Drug safety: 15 pairs, brand-blind, override unrecorded | 9 (+ human §4.5) | OPEN | — |
 | B-21 | No record-access audit log | 2, 4 | FIXED | access_audit row in the same transaction as each PHI read/write, denials too; hash chain sealed by the worker — `adversarial.test.ts` › access audit (incl. tamper detection); `npm run audit:verify` |
 | B-22 | AI audit persists nothing | 11 | OPEN | — |
@@ -39,7 +39,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-33 | Five indexes | 2 | FIXED | migration 9; reports/raw/phase2-explain.txt — 12 hot queries index-backed on 10k/100k load data |
 | B-34 | Rate limiting on 2/21 modules, in-process | 5 | FIXED | Valkey-backed: per-IP ceiling + per-session default ahead of the routers, stricter tiers on search/upload/export/ABHA/applications; the auth flow keeps its own per-IP/per-identifier throttles (`api-correctness.test.ts` › rate limiting; `auth-sessions.test.ts` › repeated failures lock the account) |
 | B-35 | 3.1 % schema validation | 5 | FIXED | 0 of 188 handlers without strict input schemas — builder routes plus `policy({ input })` on the auth flow, invites, break-glass and access log (`adversarial.test.ts` › validation count; › policy({ input }) on routes outside the builder) |
-| B-36 | Cannot run 2 replicas (5 blockers) | 7 | OPEN | — |
+| B-36 | Cannot run 2 replicas (5 blockers) | 7 | FIXED | schedules on BullMQ run once across workers (`worker-jobs.test.ts`; gate7 › reminder delivered once, 2 workers); sockets + room state on Valkey (`runtime.test.ts` › teleconsult across replicas; gate7); rate limits in Valkey (`runtime.test.ts`, gate7 › global rate limit); sessions in PostgreSQL + cache (`auth-sessions.test.ts` › revoked on replica B); no in-process state left in the API |
 | B-37 | No observability | 12 | OPEN | — |
 | B-38 | No CI/CD, no staging | 1, 12 | IN_PROGRESS | .github/workflows/ci.yml (lint, typecheck, knip, tests, build, docs:check, gitleaks); verify:full passes locally; staging/CD in Phase 12 |
 | B-39 | Consent re-grant erases revocation history | 2, 4 | FIXED | routes write consent_grants/consent_events only — `adversarial.test.ts` › consent lifecycle (revoked row kept, GRANTED/REVOKED/GRANTED events) |
@@ -76,17 +76,17 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | API-6 | Full-record responses without select | 5 | FIXED | builder routes select columns and pass an output schema that strips undeclared fields (`api-correctness.test.ts` › public directory shows approved doctors only, without contact details) |
 | DB-1 | Dates as strings, no time zone | 2 | FIXED | migration 5 (timestamptz, date, minutes); booking uses hospital time zone (zoned.ts tests) |
 | DB-2 | No VarChar / CHECK constraints | 2 | FIXED | migration 8 (enums, CHECKs, VARCHAR limits) |
-| DB-3 | Unbounded growth (otp, login, notifications) | 7 | OPEN | — |
+| DB-3 | Unbounded growth (otp, login, notifications) | 7, 12 | IN_PROGRESS | `retention.prune` (daily) removes expired OTP logs, ended sessions, delivered outbox events, read notifications, idempotency keys (`worker-jobs.test.ts` › retention pruning); `login_history` is kept on purpose (security log, CERT-In ≥ 180 d) — its archival goes with log retention in Phase 12 |
 | DB-4 | Sequelize seed script; default admin PIN 123456; role vs userType | 0, 2 | IN_PROGRESS | Sequelize seed removed; seed.js/seed:dev without default PINs; User.role duplicate dropped with Phase 3 role model (DECISIONS) |
 | DB-5 | Patient identity: nullable unique ID, empty-string phone | 2 | FIXED | migration 4; tests/integration/data-foundation.test.ts › patient MRN is generated, well-formed and check-digit verified |
 | DB-6 | Mutable clinical records without history | 2, 9 | IN_PROGRESS | clinical_records + immutable clinical_record_versions (tests/integration/data-foundation.test.ts); encounters use them in Phase 9 |
 | DB-7 | No GST invoice serial | 2 | FIXED | migration 6 mv_next_invoice_number; tests/integration/data-foundation.test.ts › invoice serial per hospital per FY |
 | DB-8 | Legacy PascalCase tables | 2 | FIXED | migration 1 dropped legacy PascalCase tables after pg_dump |
 | RT-1 | No optimistic concurrency (lost updates) | 2, 5 | IN_PROGRESS | version columns on mutable tables (migration 7); enforcement (409 CONFLICT_STALE_VERSION) in Phase 5 |
-| RT-2 | WebRTC initiator race, duplicated handlers, no TURN | 7 | OPEN | — |
-| OPS-1 | No health/readiness | 7 | OPEN | — |
-| OPS-2 | Bad graceful shutdown | 7 | OPEN | — |
-| OPS-3 | Root containers, unpinned images, no limits | 7 | OPEN | — |
+| RT-2 | WebRTC initiator race, duplicated handlers, no TURN | 7, 13 | IN_PROGRESS | initiator decided by the server and sent in the join ack (`runtime.test.ts` › teleconsult across replicas); short-lived TURN credentials + coturn (`runtime.test.ts` › TURN credentials); client removes every handler before re-adding, reconnect + audio-only fallback (code); a two-browser media E2E remains for Phase 13 |
+| OPS-1 | No health/readiness | 7 | FIXED | `/health/live`, `/health/ready` (DB, migrations, shutdown; Valkey/ClamAV reported) — `runtime.test.ts` › health; gate7 › readiness 503 while draining |
+| OPS-2 | Bad graceful shutdown | 7 | FIXED | SIGTERM: unready → drain → in-flight requests finish → sockets, Valkey, Prisma closed; worker finishes its job — gate7 › SIGTERM during a request completes it (upload 201, exit 0) |
+| OPS-3 | Root containers, unpinned images, no limits | 7 | FIXED | production stages run as `node` with a healthcheck (`docker image inspect`, gate7 stack); every base and third-party image pinned `tag@sha256`; CPU/memory limits in `compose.prod.yml` (PostgreSQL and ClamAV with reservations); stop grace periods |
 | OPS-4 | No log shipping/retention; PHI IDs and OTPs in logs | 12 | OPEN | — |
 | OPS-5 | No downtime/paper-fallback procedure | 12 | OPEN | — |
 | OPS-6 | CERT-In: NTP, 180-day logs, PoC | 12 (+ human) | OPEN | — |
@@ -134,3 +134,6 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-32 | Doctor/hospital application "document upload" boxes stored nothing while the copy claimed encrypted, decentralised storage | 6, 8 | IN_PROGRESS | copy corrected (documents are collected offline by the verification team); a pre-approval upload flow is a Phase 8 feature |
 | N-33 | `legacy_exports` was readable/writable by the API role (default privileges) despite being documented as owner-only | 6 | FIXED | `REVOKE ALL … FROM mv_app` in 20261007000001_clinical_files |
 | N-34 | TOTP secrets and queued invite tokens were opened with the current KEK regardless of their stored key id, so a KEK rotation would break MFA sign-in | 6 | FIXED | `open()` takes the stored key id; `npm run keys:rotate` re-wraps file keys, TOTP secrets and invite tokens (`file-store.test.ts` › key rotation) |
+| N-35 | Objects created after migration 13 were owned by the bootstrap superuser, and mv_owner (no BYPASSRLS, FORCE RLS) would have run data migrations blind — export guards counting 0 rows | 7 | FIXED | 20261008000003_migration_owner: mv_owner BYPASSRLS + CREATE on public, objects reassigned, event trigger assigns new objects to mv_owner (checked on a fresh database; `data-foundation.test.ts` updated) |
+| N-36 | `audit.seal` had no lock: two sealers would fork the hash chain | 7 | FIXED | per-table advisory lock (`worker-jobs.test.ts` › two sealers racing keep one valid chain) |
+| N-37 | The API role could INSERT/UPDATE `_prisma_migrations` | 7 | FIXED | 20261008000002_runtime_roles: SELECT only |

@@ -1,4 +1,4 @@
-# Progress — current: Phase 7, Task 7.1 ▶
+# Progress — current: Phase 8, Task 8.1 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -9,7 +9,7 @@
 | 4 Authz, tenancy, consent, audit | ✅ 2026-10-03 | [phase4-gate.md](../validation/reports/phase4-gate.md) |
 | 5 API correctness | ✅ 2026-10-04 | [phase5-gate.md](../validation/reports/phase5-gate.md) |
 | 6 Storage (remove IPFS/Fabric) | ✅ 2026-10-04 | [phase6-gate.md](../validation/reports/phase6-gate.md) |
-| 7 Runtime / scaling | ⏳ | — |
+| 7 Runtime / scaling | ✅ 2026-10-04 | [phase7-gate.md](../validation/reports/phase7-gate.md) |
 | 8 Frontend foundation | ⏳ | — |
 | 9 Clinical core | ⏳ | — |
 | 10 Specialty workspaces (a–f) | ⏳ | — |
@@ -73,25 +73,31 @@
 - [x] 6.5 Fabric retirement ([runbook](../runbooks/fabric-retirement.md))
 
 ## Phase 7 tasks
-- [ ] 7.1 Worker on BullMQ queues (notifications, reminders, pdf, outbox, audit-seal, maintenance/retention), repeatable jobs registered once ▶
-- [ ] 7.2 No schedulers in the API process
-- [ ] 7.3 Socket.IO Valkey adapter, room state externalised, teleconsult fixes
-- [ ] 7.4 Notes panel never unmounts during a call (F-FE-5)
-- [ ] 7.5 `/health/live` and `/health/ready` (DB, Valkey, ClamAV, migrations)
-- [ ] 7.6 Graceful shutdown (HTTP, sockets, jobs, Valkey, Prisma)
-- [ ] 7.7 Container hardening (non-root, pinned digests, limits)
+- [x] 7.1 Worker on BullMQ (audit-seal, outbox, reminders, maintenance; schedulers upserted once; dead-letter; outbox dedupe keys; retention pruning)
+- [x] 7.2 No schedulers in the API process
+- [x] 7.3 Socket.IO Valkey adapter, room state in Valkey, server-chosen initiator, TURN credentials + coturn; client cleanup, reconnect, audio-only
+- [x] 7.4 Notes panel above the call phases
+- [x] 7.5 `/health/live`, `/health/ready`
+- [x] 7.6 Graceful shutdown (API + worker)
+- [x] 7.7 Containers: pinned digests, non-root prod stages, limits, grace periods ([runtime notes](../modules/platform-runtime.md))
 
-## Carried into Phase 7+
-- Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering with the clinical workspace (Phase 7)
+## Phase 8 tasks (brief §6 Phase 8 — frontend foundation and UX safety)
+- [ ] 8.1 Design system (`components/ui`, shadcn/Radix) ▶
+- [ ] 8.2 Accessibility baseline · 8.3 TanStack Query data layer · 8.4 patient identity banner
+- [ ] 8.5 Prescribe/plan drawer · 8.6 autosave & drafts · 8.7 offline queue
+- [ ] 8.8 Error boundary · 8.9 confirmations · 8.10 performance budget · 8.11 i18n · 8.12 CSP/security headers
+
+## Carried into Phase 8+
+- Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering with the clinical platform core (Phase 9)
 - AI-Vaidya context builder still calls legacy `/patient/*` paths (N-31, Phase 11)
-- Screens for erasure requests and clinical photographs (API done in Phase 6) — Phase 8; photographs move from appointments to encounters with 7.x/9
+- Teleconsult media E2E with two browsers (RT-2) — Phase 13; login_history archival (DB-3) — Phase 12
+- Screens for erasure requests and clinical photographs (API done in Phase 6) — Phase 8; photographs move from appointments to encounters in Phase 9
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 7. `npm run verify:quick` (63 unit tests),
-`npm run test:integration -w backend` (104), `npm run routes:diff` (0), `npm run removed-tech` (0),
-`node backend/scripts/e2e-seed.js && npm run test:e2e` (4, dev stack up incl. `clamav`).
-Gate 6 evidence: [phase6-gate.md](../validation/reports/phase6-gate.md).
-Schema changes: `npm run prisma:migrate -w backend` (owner URL), then regenerate the client in the api container. Start 7.1.
+Read AGENTS.md, this file, brief §6 Phase 8. `npm run verify:quick` (63 unit tests),
+`npm run test:integration -w backend` (112), `npm run routes:diff` (0), `npm run removed-tech` (0),
+`node backend/scripts/e2e-seed.js && npm run test:e2e` (4, dev stack up). Two-replica stack: compose.test.yml + `node backend/scripts/gate7.mts`.
+Schema changes: `npm run prisma:migrate -w backend`, then rebuild/regenerate the api + worker containers. Start 8.1.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1

@@ -19,6 +19,8 @@ docker compose -f compose.yml -f compose.dev.yml up -d   # postgres 17, valkey 8
 npm run verify:quick              # lint + typecheck + tests (all workspaces)
 npm run routes:diff               # frontend calls without a backend route
 npm run prisma:migrate -w backend # schema changes (owner URL); the API itself runs as mv_app under RLS
+docker compose -p medivault-test -f compose.yml -f compose.test.yml up -d --build postgres valkey clamav mailpit api worker
+node backend/scripts/gate7.mts       # 2 API replicas + 2 workers (stop the dev stack first on 8 GB)
 ```
 Dev mail/SMS/OTPs: http://127.0.0.1:8025 · API :3002 · web :3000 · Postgres 127.0.0.1:5433.
 

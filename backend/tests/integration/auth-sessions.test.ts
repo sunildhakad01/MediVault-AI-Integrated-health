@@ -46,7 +46,7 @@ async function startReplica(port: number, env: Record<string, string>): Promise<
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 120; i++) {
     try {
-      if ((await fetch(`${url}/health`)).ok) return url;
+      if ((await fetch(`${url}/health/live`)).ok) return url;
     } catch {
       // not listening yet
     }

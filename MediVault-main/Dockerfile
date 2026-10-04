@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root:  docker build -f MediVault-main/Dockerfile .
-FROM node:24-bookworm-slim AS base
+# Base pinned by digest (brief Phase 7.7); bump deliberately.
+FROM node:24-bookworm-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6 AS base
 WORKDIR /repo
 
 FROM base AS deps
