@@ -1,4 +1,4 @@
-# Progress — current: Phase 8, Task 8.1 ▶
+# Progress — current: Phase 8, Task 8.4 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -10,7 +10,7 @@
 | 5 API correctness | ✅ 2026-10-04 | [phase5-gate.md](../validation/reports/phase5-gate.md) |
 | 6 Storage (remove IPFS/Fabric) | ✅ 2026-10-04 | [phase6-gate.md](../validation/reports/phase6-gate.md) |
 | 7 Runtime / scaling | ✅ 2026-10-04 | [phase7-gate.md](../validation/reports/phase7-gate.md) |
-| 8 Frontend foundation | ⏳ | — |
+| 8 Frontend foundation | 🔄 | — |
 | 9 Clinical core | ⏳ | — |
 | 10 Specialty workspaces (a–f) | ⏳ | — |
 | 11 AI-Vaidya hardening | ⏳ | — |
@@ -82,10 +82,12 @@
 - [x] 7.7 Containers: pinned digests, non-root prod stages, limits, grace periods ([runtime notes](../modules/platform-runtime.md))
 
 ## Phase 8 tasks (brief §6 Phase 8 — frontend foundation and UX safety)
-- [ ] 8.1 Design system (`components/ui`, shadcn/Radix) ▶
-- [ ] 8.2 Accessibility baseline · 8.3 TanStack Query data layer · 8.4 patient identity banner
-- [ ] 8.5 Prescribe/plan drawer · 8.6 autosave & drafts · 8.7 offline queue
-- [ ] 8.8 Error boundary · 8.9 confirmations · 8.10 performance budget · 8.11 i18n · 8.12 CSP/security headers
+- [x] 8.1 Design system (`components/ui`: Radix dialogs/tabs, choice controls, combobox, data table, states; web Vitest)
+- [x] 8.3 TanStack Query data layer (`lib/api`: types generated from the contract into `packages/contracts/api.d.ts`, patient-keyed queries)
+- [x] 8.8 Error boundary (app + route, Sentry optional) · 8.12 CSP nonce middleware + headers + `npm run bundle:secrets`
+- [ ] 8.4 Patient identity banner ▶ · 8.5 Prescribe/plan drawer
+- [ ] 8.6 autosave & drafts · 8.7 offline queue
+- [ ] 8.2 Accessibility baseline (axe crawl) · 8.9 confirmations (lint `no-alert` in place) · 8.10 performance budget · 8.11 i18n
 
 ## Carried into Phase 8+
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering with the clinical platform core (Phase 9)

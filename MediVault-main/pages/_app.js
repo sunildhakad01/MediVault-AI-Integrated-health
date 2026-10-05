@@ -1,12 +1,17 @@
 import "../styles/globals.css";
 import "../ai_vaidya/ui/styles/ai_vaidya.css";
+import App from "next/app";
 import Head from "next/head";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Toaster } from "react-hot-toast";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider, homeFor, useAuth } from "../context/AuthContext";
 import AuthPrompts from "../components/auth/AuthPrompts";
 import BreakGlassBanner from "../components/auth/BreakGlassBanner";
 import Layout from "../components/layout/Layout";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+import { makeQueryClient } from "../lib/api/query";
+import { startMonitoring } from "../lib/monitoring";
 
 // Pages that render without the main Layout (Header / Sidebar)
 const NO_LAYOUT_PAGES = [
@@ -88,27 +93,33 @@ function AppShell({ Component, pageProps, router }) {
   if (authLoading && isProtected) return null;
   if (authLoading && isHomePage) return null;
 
-  if (isAuthPage || isHospitalDashboardRoute) {
-    return <Component {...pageProps} />;
-  }
-
-  return (
-    <Layout>
+  // Route-level boundary: a page crash keeps the shell (navigation) usable.
+  const page = (
+    <ErrorBoundary boundary="route" route={router.pathname}>
       <Component {...pageProps} />
-    </Layout>
+    </ErrorBoundary>
   );
+
+  if (isAuthPage || isHospitalDashboardRoute) return page;
+
+  return <Layout>{page}</Layout>;
 }
 
 // ── Root app ──────────────────────────────────────────────────────────────────
 function MyApp({ Component, pageProps, router }) {
+  // One client per browser session (not module scope, so server renders never share one).
+  const [queryClient] = useState(makeQueryClient);
+  useEffect(() => startMonitoring(), []);
+
   return (
-    <>
+    <ErrorBoundary boundary="app" route={router.pathname}>
       <Head>
         <title>{process.env.NEXT_PUBLIC_APP_NAME || "MediVault"}</title>
         <meta name="description" content="Consent-based health records for patients, clinicians and hospitals" />
         <link rel="icon" href="/logo.png" />
       </Head>
 
+      <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <AppShell
           Component={Component}
@@ -135,8 +146,13 @@ function MyApp({ Component, pageProps, router }) {
           }}
         />
       </AuthProvider>
-    </>
+      </QueryClientProvider>
+    </ErrorBoundary>
   );
 }
+
+// Every page is rendered per request so it carries that request's CSP nonce (a page
+// prerendered at build time would have none and its scripts would be blocked).
+MyApp.getInitialProps = async (appContext) => App.getInitialProps(appContext);
 
 export default MyApp;

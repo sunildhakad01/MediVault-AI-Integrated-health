@@ -24,6 +24,7 @@
     "docs:check": "node scripts/docs/check.mjs",
     "routes:diff": "node scripts/docs/route-diff.mjs",
     "removed-tech": "node scripts/security/removed-tech.mjs",
+    "bundle:secrets": "node scripts/security/bundle-secrets.mjs",
     "env:example": "npm run env:example -w backend",
     "prepare": "husky",
     "lint:prune": "eslint . --prune-suppressions",

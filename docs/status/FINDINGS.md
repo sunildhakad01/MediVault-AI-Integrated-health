@@ -90,8 +90,8 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | OPS-4 | No log shipping/retention; PHI IDs and OTPs in logs | 12 | OPEN | — |
 | OPS-5 | No downtime/paper-fallback procedure | 12 | OPEN | — |
 | OPS-6 | CERT-In: NTP, 180-day logs, PoC | 12 (+ human) | OPEN | — |
-| FE-P1 | TanStack Query unused, no code splitting, images unoptimised, debounce unused | 8 | OPEN | — |
-| FE-P2 | MetaMask suppressor swallows errors; no error boundary | 8 | OPEN | — |
+| FE-P1 | TanStack Query unused, no code splitting, images unoptimised, debounce unused | 8 | IN_PROGRESS | TanStack provider + typed contract hooks + `useDebouncedValue` (`tests/query.test.tsx`); code splitting/budget pending |
+| FE-P2 | MetaMask suppressor swallows errors; no error boundary | 8 | FIXED | suppressor already absent (grep); app + route `ErrorBoundary` reporting to Sentry (PHI-stripped, request id tag) — `tests/error-boundary.test.tsx` |
 | FE-A11Y | WCAG 2.1 AA failures (§5.3) | 8 | OPEN | — |
 | DOC-1 | Status docs wrong in both directions; DISHA/HIPAA claims | 0, 14 | IN_PROGRESS | superseded docs archived (docs/archive/2026-10), docs:check guards claims; full doc set Phase 14 |
 | CL-1 | No terminology coding (SNOMED/LOINC/ICD) | 9 | OPEN | — |
@@ -137,3 +137,4 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-35 | Objects created after migration 13 were owned by the bootstrap superuser, and mv_owner (no BYPASSRLS, FORCE RLS) would have run data migrations blind — export guards counting 0 rows | 7 | FIXED | 20261008000003_migration_owner: mv_owner BYPASSRLS + CREATE on public, objects reassigned, event trigger assigns new objects to mv_owner (checked on a fresh database; `data-foundation.test.ts` updated) |
 | N-36 | `audit.seal` had no lock: two sealers would fork the hash chain | 7 | FIXED | per-table advisory lock (`worker-jobs.test.ts` › two sealers racing keep one valid chain) |
 | N-37 | The API role could INSERT/UPDATE `_prisma_migrations` | 7 | FIXED | 20261008000002_runtime_roles: SELECT only |
+| N-38 | Prescription print windows (doctor Rx pad, patient prescriptions) wrote medicine names, instructions and patient details into a same-origin popup unescaped — stored XSS across doctor→patient sessions; the Rx pad also injected an inline `<script>` | 8 | FIXED | `utils/html.js` `escapeHtml` on every interpolation, opener calls `print()`; `MediVault-main/tests/html.test.ts` › neutralises markup; CSP now forbids inline script (`tests/csp.test.ts`) |

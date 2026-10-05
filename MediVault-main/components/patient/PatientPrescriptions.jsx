@@ -7,6 +7,7 @@ import { MdMedicalServices, MdVerifiedUser } from "react-icons/md";
 import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
+import { escapeHtml as esc } from "../../utils/html";
 
 const frequencyLabel = (code) => {
   const map = {
@@ -42,7 +43,7 @@ const PrescriptionCard = ({ rx }) => {
     const printContent = `
       <html>
       <head>
-        <title>Prescription ${displayId}</title>
+        <title>Prescription ${esc(displayId)}</title>
         <style>
           body { font-family: Arial, sans-serif; padding: 32px; color: #111; }
           h1 { font-size: 22px; margin-bottom: 4px; }
@@ -54,11 +55,11 @@ const PrescriptionCard = ({ rx }) => {
         </style>
       </head>
       <body>
-        <h1>${displayId}</h1>
+        <h1>${esc(displayId)}</h1>
         <div class="meta">
-          Date: ${date} &nbsp;|&nbsp;
-          Doctor: ${doctorName ? `Dr. ${doctorName}` : doctorId} &nbsp;|&nbsp;
-          Follow-up: ${formatDateDMY(followUp)}
+          Date: ${esc(date)} &nbsp;|&nbsp;
+          Doctor: ${esc(doctorName ? `Dr. ${doctorName}` : doctorId)} &nbsp;|&nbsp;
+          Follow-up: ${esc(formatDateDMY(followUp))}
         </div>
         <table>
           <thead>
@@ -67,15 +68,15 @@ const PrescriptionCard = ({ rx }) => {
           <tbody>
             ${medicines.map((m) => `
               <tr>
-                <td>${m.name || "—"}</td>
-                <td>${m.dose || m.dosage || "—"}</td>
-                <td>${frequencyLabel(m.frequency)}</td>
-                <td>${m.duration || "—"}</td>
-                <td>${m.instructions || "—"}</td>
+                <td>${esc(m.name || "—")}</td>
+                <td>${esc(m.dose || m.dosage || "—")}</td>
+                <td>${esc(frequencyLabel(m.frequency))}</td>
+                <td>${esc(m.duration || "—")}</td>
+                <td>${esc(m.instructions || "—")}</td>
               </tr>`).join("")}
           </tbody>
         </table>
-        ${specialInstructions ? `<p class="footer"><strong>Special instructions:</strong> ${specialInstructions}</p>` : ""}
+        ${specialInstructions ? `<p class="footer"><strong>Special instructions:</strong> ${esc(specialInstructions)}</p>` : ""}
         <p class="footer">Printed from MediVault on ${new Date().toLocaleDateString("en-IN")}</p>
       </body>
       </html>

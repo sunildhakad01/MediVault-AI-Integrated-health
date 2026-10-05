@@ -323,9 +323,6 @@
     "jsx-a11y/no-noninteractive-element-interactions": {
       "count": 1
     },
-    "no-useless-escape": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }

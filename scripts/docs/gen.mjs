@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { root } from './lib/routes.mjs';
+import { contractTypes } from './contract-types.mjs';
 import { CAPABILITIES, ROLES } from '../../backend/src/platform/authz/permissions.ts';
 import { ENV } from '../../backend/src/platform/config/spec.ts';
 
@@ -133,6 +134,7 @@ export const GENERATORS = {
   'docs/generated/permissions.md': permissions,
   'docs/generated/env.md': env,
   'packages/contracts/openapi.json': openapi,
+  'packages/contracts/api.d.ts': () => contractTypes(JSON.parse(openapi().join('\n'))),
 };
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop())) {

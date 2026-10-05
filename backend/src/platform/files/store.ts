@@ -24,7 +24,7 @@ import { scan, ScannerUnavailable } from './clamav.ts';
 type Tx = Prisma.TransactionClient | PrismaClient;
 
 export const MiB = 1024 * 1024;
-export const CHUNK_BYTES = MiB;
+export const CHUNK_BYTES = 1 * MiB;
 /** Largest upload any route accepts (PDF limit); images are checked against their own limit. */
 export const MAX_UPLOAD_BYTES = 25 * MiB;
 const LIMITS = { image: 20 * MiB, pdf: 25 * MiB } as const;

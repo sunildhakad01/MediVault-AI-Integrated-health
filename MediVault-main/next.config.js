@@ -10,6 +10,27 @@ const nextConfig = {
   // Remove static export so server-side features (dynamic routes) work in Docker
   // output: "export",
   trailingSlash: true,
+  poweredByHeader: false,
+
+  // Static security headers (brief §6 Phase 8.12). The CSP is per request (middleware.ts).
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          // Popups allowed for the payment SDK and print windows.
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+          // Camera and microphone for teleconsults only on this origin; nothing else.
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(), payment=(self "https://api.razorpay.com"), usb=(), interest-cohort=()' },
+          // Browsers ignore HSTS over plain http, so this is inert in local dev.
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+        ],
+      },
+    ];
+  },
 
   // Proxy /api/* requests to the Express backend — runs before pages/api/
   // resolution. EXCEPTION: /api/ai-vaidya/* is served by Next.js itself

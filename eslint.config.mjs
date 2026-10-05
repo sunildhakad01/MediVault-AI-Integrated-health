@@ -83,7 +83,12 @@ export default tseslint.config(
   },
   {
     files: [FRONTEND],
-    rules: { 'react-hooks/exhaustive-deps': 'error', '@next/next/no-img-element': 'error' },
+    rules: {
+      'react-hooks/exhaustive-deps': 'error',
+      '@next/next/no-img-element': 'error',
+      // Brief §6 Phase 8.9 / Gate 8: confirmations are AlertDialogs, never alert/confirm/prompt.
+      'no-alert': 'error',
+    },
   },
   // Test code builds paths and loads modules dynamically by design.
   {

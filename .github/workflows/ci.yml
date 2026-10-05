@@ -54,6 +54,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Client bundle carries no secrets (V12)
+        run: npm run bundle:secrets
+
       - name: Docs check
         run: npm run docs:check
 
