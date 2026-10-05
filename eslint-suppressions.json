@@ -318,12 +318,9 @@
       "count": 2
     },
     "jsx-a11y/label-has-associated-control": {
-      "count": 13
+      "count": 10
     },
     "jsx-a11y/no-noninteractive-element-interactions": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },

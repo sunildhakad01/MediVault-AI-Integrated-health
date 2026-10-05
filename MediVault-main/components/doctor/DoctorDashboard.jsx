@@ -543,7 +543,7 @@ const DoctorDashboard = () => {
                 </div>
               </Button>
               <Button
-                onClick={() => router.push("/doctor/prescribe")}
+                onClick={() => router.push("/doctor/patients")}
                 className="bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-bold py-4 shadow-xl hover:shadow-2xl transform hover:scale-105 transition-all duration-200 rounded-xl"
               >
                 <div className="flex items-center justify-center space-x-3">

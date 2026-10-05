@@ -1,4 +1,4 @@
-# Progress — current: Phase 8, Task 8.4 ▶
+# Progress — current: Phase 8, Task 8.6 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -85,8 +85,8 @@
 - [x] 8.1 Design system (`components/ui`: Radix dialogs/tabs, choice controls, combobox, data table, states; web Vitest)
 - [x] 8.3 TanStack Query data layer (`lib/api`: types generated from the contract into `packages/contracts/api.d.ts`, patient-keyed queries)
 - [x] 8.8 Error boundary (app + route, Sentry optional) · 8.12 CSP nonce middleware + headers + `npm run bundle:secrets`
-- [ ] 8.4 Patient identity banner ▶ · 8.5 Prescribe/plan drawer
-- [ ] 8.6 autosave & drafts · 8.7 offline queue
+- [x] 8.4 Patient identity banner (`components/clinical/PatientBanner.tsx`, allergy tri-state column) · 8.5 Rx drawer in-page; `/doctor/prescribe` removed
+- [ ] 8.6 autosave & drafts ▶ · 8.7 offline queue
 - [ ] 8.2 Accessibility baseline (axe crawl) · 8.9 confirmations (lint `no-alert` in place) · 8.10 performance budget · 8.11 i18n
 
 ## Carried into Phase 8+

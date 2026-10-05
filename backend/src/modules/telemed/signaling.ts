@@ -194,7 +194,9 @@ export async function initTelemedicine(httpServer: HttpServer): Promise<Telemed>
           admitted: state.admitted === true,
           // The doctor sends the WebRTC offer; the patient answers (decided here, not by timing).
           initiator: r.role === 'doctor',
-          ...(r.role === 'doctor' && { patientWaiting: !!state.patientSocketId }),
+          // The doctor's screen pins this patient (identity banner, in-page Rx drawer); the
+          // banner fetch itself is consent-checked.
+          ...(r.role === 'doctor' && { patientWaiting: !!state.patientSocketId, patientId: r.appointment.patientId }),
         });
         if (r.role === 'patient' && state.doctorSocketId) {
           io.to(state.doctorSocketId).emit('patient-waiting', {

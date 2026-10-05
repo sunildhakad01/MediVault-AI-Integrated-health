@@ -8,7 +8,10 @@ FROM base AS deps
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY backend/package.json backend/package.json
 COPY MediVault-main/package.json MediVault-main/package.json
-RUN npm ci --workspace MediVault-main --ignore-scripts --no-audit --no-fund
+# The generated API contract (types the web data hooks) is a workspace package.
+COPY packages/contracts packages/contracts
+# Root devDependencies include typescript, which Next needs for the .ts/.tsx sources.
+RUN npm ci --workspace MediVault-main --include-workspace-root --ignore-scripts --no-audit --no-fund
 
 FROM deps AS dev
 COPY MediVault-main MediVault-main

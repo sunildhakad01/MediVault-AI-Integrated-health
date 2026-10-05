@@ -24,6 +24,14 @@ import { Card, Button, Badge } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
+import dynamic from "next/dynamic";
+import { PatientBannerView, usePatientBanner } from "../clinical/PatientBanner";
+import { Drawer, Skeleton } from "../ui";
+
+const DoctorPrescribeMedicine = dynamic(() => import("./DoctorPrescribeMedicine"), {
+  ssr: false,
+  loading: () => <Skeleton lines={6} />,
+});
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -124,6 +132,9 @@ export default function DoctorConsultation({ appointmentId }) {
   const [saving, setSaving] = useState(false);    // "draft" | "complete" | false
   const [completing, setCompleting] = useState(false);
   const [goingToRx, setGoingToRx] = useState(false);
+  const [rxOpen, setRxOpen] = useState(false);
+  const banner = usePatientBanner(preConsult?.patient?.id ?? null);
+  const pinned = banner.data?.data ?? null;
 
   // ── Fetch pre-consult data ─────────────────────────────────────────────────
 
@@ -258,16 +269,17 @@ export default function DoctorConsultation({ appointmentId }) {
 
   // ── Go to prescription ─────────────────────────────────────────────────────
 
+  // Prescribing opens in an in-page drawer pinned to this appointment's patient (F-FE-4).
   const handleGoToPrescription = async () => {
-    if (!appointmentId) {
-      router.push("/doctor/prescribe");
+    if (!appointmentId || !pinned) {
+      toast.error("The patient is not loaded yet, so a prescription cannot be started.");
       return;
     }
     setGoingToRx(true);
     try {
-      // Save the draft first; do not leave the page with unsaved notes.
+      // Save the draft first so the note and the prescription stay in step.
       await saveNote();
-      router.push(`/doctor/prescribe?appointmentId=${appointmentId}`);
+      setRxOpen(true);
     } catch (err) {
       toast.error(errorMessage(err) || "The note was not saved, so you are still on this page");
     } finally {
@@ -354,6 +366,17 @@ export default function DoctorConsultation({ appointmentId }) {
 
   return (
     <div className="space-y-6">
+      {pinned && <PatientBannerView patient={pinned} className="sticky top-0 z-20 rounded-xl shadow-sm" />}
+      {pinned && (
+        <Drawer
+          open={rxOpen}
+          onOpenChange={setRxOpen}
+          title={`Prescription for ${pinned.fullName}`}
+          header={<PatientBannerView patient={pinned} />}
+        >
+          <DoctorPrescribeMedicine pinnedPatient={pinned} appointmentId={appointmentId} />
+        </Drawer>
+      )}
 
       {/* ── Page Header ── */}
       <div className="bg-gradient-to-br from-teal-600 via-cyan-600 to-blue-600 rounded-2xl p-7 text-white shadow-2xl relative overflow-hidden">

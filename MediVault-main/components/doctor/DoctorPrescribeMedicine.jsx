@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/router";
 import {
   FiPlus, FiX, FiPrinter, FiCheck, FiUser, FiCalendar,
-  FiEdit3, FiDownload, FiLock,
+  FiEdit3, FiDownload,
 } from "react-icons/fi";
 import { MdMedicalServices } from "react-icons/md";
-import apiClient, { errorMessage, errorCode, fetchAllPages, idempotencyKey } from "../../utils/api";
+import apiClient, { errorMessage, errorCode, idempotencyKey } from "../../utils/api";
 import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 import DoctorSignaturePad from "./DoctorSignaturePad";
@@ -266,9 +265,13 @@ function printPrescription(raw) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function DoctorPrescribeMedicine() {
-  const router = useRouter();
-
+/**
+ * The prescription form inside the in-page Rx drawer. `pinnedPatient` ({ id, fullName, age,
+ * gender }) comes from the identity banner of the chart or consultation that opened the
+ * drawer and cannot be changed here, so a prescription only ever goes to the patient on
+ * screen (F-FE-4, B-42).
+ */
+export default function DoctorPrescribeMedicine({ pinnedPatient, appointmentId = null, onIssued }) {
   // Doctor data
   const [doctor, setDoctor] = useState({ name: "", registrationNo: "", specialization: "", id: "" });
   const [signatureUrl, setSignatureUrl] = useState(null);
@@ -294,60 +297,11 @@ export default function DoctorPrescribeMedicine() {
       .catch((err) => toast.error(errorMessage(err) || "Could not load your prescriber details"));
   }, [sessionDoctorId]);
 
-  // Form state
-  const [patientId, setPatientId] = useState("");
-  const [patientName, setPatientName] = useState("");
-  const [patientAge, setPatientAge] = useState("");
-  const [patientGender, setPatientGender] = useState("");
-  const [patientBlood, setPatientBlood] = useState("");
-  const [prefilled, setPrefilled] = useState(false);
-  const [appointmentId, setAppointmentId] = useState("");
-
-  // Pre-fill from URL query params when navigating from appointment card
-  useEffect(() => {
-    if (!router.isReady) return;
-    const q = router.query;
-    if (q.patientId) { setPatientId(q.patientId); setPrefilled(true); }
-    if (q.appointmentId) setAppointmentId(q.appointmentId);
-    if (q.patientName) setPatientName(q.patientName);
-    if (q.patientAge) setPatientAge(q.patientAge);
-    if (q.patientGender) setPatientGender(q.patientGender);
-    if (q.patientBlood) setPatientBlood(q.patientBlood);
-  }, [router.isReady, router.query]);
-
-  // Patients this doctor has seen — used to auto-fetch the patient ID by name
-  const [patients, setPatients] = useState([]);
-  useEffect(() => {
-    if (!doctor.id) return;
-    fetchAllPages(`/v1/doctors/${encodeURIComponent(doctor.id)}/patients`)
-      .then(setPatients)
-      // The name suggestions are a convenience: the ID can still be typed.
-      .catch((err) => toast.error(errorMessage(err) || "Could not load your patient list"));
-  }, [doctor.id]);
-
-  function ageFromDob(dob) {
-    if (!dob) return "";
-    const d = new Date(dob);
-    if (isNaN(d.getTime())) return "";
-    const age = Math.floor((Date.now() - d.getTime()) / (365.25 * 24 * 3600 * 1000));
-    return age > 0 && age < 150 ? String(age) : "";
-  }
-
-  // Auto-fill the patient ID + demographics when a known patient name is selected
-  function handlePatientNameChange(value) {
-    setPatientName(value);
-    const match = patients.find(
-      (p) => (p.fullName || "").toLowerCase() === value.trim().toLowerCase(),
-    );
-    if (match) {
-      setPatientId(match.uniquePatientId || match.id || "");
-      if (match.gender) setPatientGender(match.gender);
-      if (match.bloodGroup) setPatientBlood(match.bloodGroup);
-      const age = ageFromDob(match.dob);
-      if (age) setPatientAge(age);
-      setPrefilled(true);
-    }
-  }
+  // The pinned patient (read-only).
+  const patientId = pinnedPatient.id;
+  const patientName = pinnedPatient.fullName;
+  const patientAge = pinnedPatient.age != null ? String(pinnedPatient.age) : "";
+  const patientGender = pinnedPatient.gender ?? "";
 
   const [medicines, setMedicines] = useState([EMPTY_MEDICINE()]);
   const [specialInstructions, setSpecialInstructions] = useState("");
@@ -419,11 +373,12 @@ export default function DoctorPrescribeMedicine() {
       const res = await apiClient.post("/v1/prescriptions", payload, { headers: { "Idempotency-Key": requestKey } });
       const id = res.data.data.id;
       setPrescriptionId(id);
-      setLastSubmitData({ ...payload, patientName, patientAge, patientGender, patientBlood, doctor });
+      setLastSubmitData({ ...payload, patientName, patientAge, patientGender, doctor });
       setSafetyWarnings(null);
       setOverrideReason("");
       setRequestKey(idempotencyKey());
       toast.success(`Prescription created. ID: ${id}`);
+      onIssued?.(id);
     } catch (err) {
       if (errorCode(err) === "SAFETY_WARNINGS") {
         // Show the warnings in the page; a new attempt (with a reason) gets a new key.
@@ -440,10 +395,9 @@ export default function DoctorPrescribeMedicine() {
 
   // Reset
   function handleReset() {
-    setPatientId(""); setPatientName(""); setPatientAge(""); setPatientGender(""); setPatientBlood("");
-    setAppointmentId(""); setMedicines([EMPTY_MEDICINE()]);
+    setMedicines([EMPTY_MEDICINE()]);
     setSpecialInstructions(""); setFollowUpDate("");
-    setPrescriptionId(null); setLastSubmitData(null); setPrefilled(false);
+    setPrescriptionId(null); setLastSubmitData(null);
     setSafetyWarnings(null); setOverrideReason(""); setRequestKey(idempotencyKey());
   }
 
@@ -477,19 +431,9 @@ export default function DoctorPrescribeMedicine() {
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-gradient-to-br from-cyan-50 via-white to-teal-50 py-8 px-4">
-      <div className="max-w-4xl mx-auto">
+    <div>
+      <div>
 
-        {/* Page header */}
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-teal-500 flex items-center justify-center shadow-lg shadow-cyan-200">
-            <MdMedicalServices className="text-white text-2xl" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Write Prescription</h1>
-            <p className="text-sm text-gray-500 mt-0.5">Create a digital prescription for your patient</p>
-          </div>
-        </div>
 
         {/* Signature pad modal */}
         {showSignaturePad && (
@@ -561,75 +505,6 @@ export default function DoctorPrescribeMedicine() {
             </div>
           </div>
 
-          {/* SECTION 2 – Patient info */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-5">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <FiUser className="text-teal-500" />
-                <h2 className="text-base font-semibold text-gray-800">Patient Information</h2>
-              </div>
-              {prefilled && (
-                <span className="inline-flex items-center gap-1 text-xs bg-teal-50 text-teal-700 border border-teal-200 px-2 py-1 rounded-full font-medium">
-                  <FiLock size={11} /> Auto-filled from appointment
-                </span>
-              )}
-            </div>
-
-            {/* Pre-filled patient summary banner */}
-            {prefilled && (patientName || patientAge || patientGender || patientBlood) && (
-              <div className="mb-4 bg-teal-50 border border-teal-200 rounded-xl p-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-                {patientName && (
-                  <span className="text-gray-700">Name: <span className="font-semibold text-gray-900">{patientName}</span></span>
-                )}
-                {patientAge && (
-                  <span className="text-gray-700">Age: <span className="font-semibold text-gray-900">{patientAge} yrs</span></span>
-                )}
-                {patientGender && (
-                  <span className="text-gray-700">Gender: <span className="font-semibold text-gray-900 capitalize">{patientGender}</span></span>
-                )}
-                {patientBlood && (
-                  <span className="text-gray-700">Blood Group: <span className="font-semibold text-red-600">{patientBlood}</span></span>
-                )}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Patient ID <span className="text-red-500">*</span>
-                </label>
-                <input type="text" className={`${inputCls} ${prefilled ? 'bg-teal-50 border-teal-300 font-medium' : ''}`}
-                  placeholder="e.g. PAT-20240315-A1B2C"
-                  value={patientId} onChange={(e) => setPatientId(e.target.value)} required />
-                {!prefilled && <p className="text-xs text-gray-400 mt-1">Format: PAT-YYYYMMDD-XXXXX</p>}
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Patient Name
-                </label>
-                <input type="text" list="mv-patient-list" autoComplete="off"
-                  className={`${inputCls} ${prefilled && patientName ? 'bg-teal-50 border-teal-300 font-medium' : ''}`}
-                  placeholder="Start typing to find patient…"
-                  value={patientName} onChange={(e) => handlePatientNameChange(e.target.value)} />
-                <datalist id="mv-patient-list">
-                  {patients.map((p) => (
-                    <option key={p.id} value={p.fullName}>{p.uniquePatientId || ''}</option>
-                  ))}
-                </datalist>
-                {patients.length > 0 && (
-                  <p className="text-xs text-gray-400 mt-1">Pick a patient to auto-fill the Patient ID</p>
-                )}
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
-                  Appointment ID <span className="text-gray-400 font-normal">(optional)</span>
-                </label>
-                <input type="text" className={`${inputCls} ${prefilled && appointmentId ? 'bg-teal-50 border-teal-300 font-medium' : ''}`}
-                  placeholder="e.g. APT-20240315-001"
-                  value={appointmentId} onChange={(e) => setAppointmentId(e.target.value)} />
-              </div>
-            </div>
-          </div>
 
           {/* SECTION 3 – Medicines (typed or handwritten e-pen mode) */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-5">
@@ -830,7 +705,7 @@ export default function DoctorPrescribeMedicine() {
               <div className="flex gap-2">
                 <button type="submit" disabled={loading}
                   className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold disabled:opacity-60">
-                  Prescribe anyway
+                  Prescribe anyway{patientName ? ` for ${patientName}` : ""}
                 </button>
                 <button type="button" onClick={() => { setSafetyWarnings(null); setOverrideReason(""); }}
                   className="px-4 py-2 rounded-lg border border-amber-300 text-amber-900 text-sm">
@@ -855,7 +730,7 @@ export default function DoctorPrescribeMedicine() {
                   </svg>
                   Creating Prescription…
                 </>
-              ) : <><FiCheck size={16} /> Create Prescription</>}
+              ) : <><FiCheck size={16} /> {patientName ? <>Issue prescription for <strong>{patientName}</strong></> : "Create Prescription"}</>}
             </button>
 
             {prescriptionId !== null && (

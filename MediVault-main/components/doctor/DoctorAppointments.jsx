@@ -622,21 +622,14 @@ const DoctorAppointments = () => {
     setShowDetailsModal(true);
   };
 
+  // Prescribing happens in the patient's chart (identity banner + in-page drawer, F-FE-4).
+  // Only opaque ids travel in the URL — never names or demographics.
   const handlePrescribe = (appointment) => {
-    const params = new URLSearchParams();
-    const patientId = appointment.patientId || appointment.patient?.id || '';
-    const apptId = appointment._id || appointment.id || '';
-    const patientName = appointment.patientName || appointment.patient?.fullName || '';
-    const patientAge = calcAge(appointment.patient?.dob);
-    const patientGender = appointment.patient?.gender || '';
-    const patientBlood = appointment.patient?.bloodGroup || '';
-    if (patientId) params.set('patientId', patientId);
-    if (apptId) params.set('appointmentId', apptId);
-    if (patientName) params.set('patientName', patientName);
-    if (patientAge !== null) params.set('patientAge', String(patientAge));
-    if (patientGender) params.set('patientGender', patientGender);
-    if (patientBlood) params.set('patientBlood', patientBlood);
-    router.push(`/doctor/prescribe?${params.toString()}`);
+    const patientId = appointment.patientId || appointment.patient?.id;
+    if (!patientId) { toast.error('This appointment has no linked patient record.'); return; }
+    const apptId = appointment._id || appointment.id;
+    const q = apptId ? `?appointmentId=${encodeURIComponent(apptId)}` : '';
+    router.push(`/doctor/patients/${encodeURIComponent(patientId)}${q}`);
   };
 
   const handleStatusChange = async (appointmentId, newStatus) => {

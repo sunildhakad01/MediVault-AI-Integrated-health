@@ -21272,6 +21272,169 @@
         }
       }
     },
+    "/api/v1/patients/{patientId}/banner": {
+      "get": {
+        "operationId": "get_api_v1_patients_patientId_banner",
+        "summary": "Patient identity banner for a clinical screen: name, age/sex, MRN, allergy status, active hospital (brief §6 Phase 8.4)",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "patient.banner",
+          "resource": [
+            "patient",
+            "params.patientId"
+          ],
+          "phi": "DEMOGRAPHICS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "uniquePatientId": {
+                          "type": "string"
+                        },
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "dob": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "age": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "gender": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "allergyStatus": {
+                          "type": "string",
+                          "enum": [
+                            "NO_KNOWN_ALLERGIES",
+                            "KNOWN_ALLERGIES",
+                            "NOT_YET_ASSESSED"
+                          ]
+                        },
+                        "allergyStatusRecordedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "patientReportedAllergies": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "hospital": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "uniquePatientId",
+                        "fullName",
+                        "dob",
+                        "age",
+                        "gender",
+                        "allergyStatus",
+                        "allergyStatusRecordedAt",
+                        "patientReportedAllergies",
+                        "hospital"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/patients/duplicates": {
       "get": {
         "operationId": "get_api_v1_patients_duplicates",

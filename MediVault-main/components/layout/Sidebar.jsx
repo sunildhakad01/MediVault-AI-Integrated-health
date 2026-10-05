@@ -160,12 +160,6 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "cyan",
       },
       {
-        name: "Prescribe Medicine",
-        href: "/doctor/prescribe",
-        icon: FaPrescriptionBottleAlt,
-        color: "blue",
-      },
-      {
         name: "Medical Records",
         href: "/doctor/records",
         icon: FaNotesMedical,
@@ -642,11 +636,11 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         <div className="px-4 py-4 border-t border-emerald-100 bg-gradient-to-r from-emerald-25 to-teal-25 flex-shrink-0">
           {currentRole === "doctor" && (
             <button
-              onClick={() => handleNavigation("/doctor/prescribe")}
-              className="w-full flex items-center justify-center px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-teal-500 to-cyan-500 rounded-xl hover:from-teal-600 hover:to-cyan-600 transition-all duration-200 transform hover:scale-105 shadow-lg"
+              onClick={() => handleNavigation("/doctor/patients")}
+              className="w-full flex items-center justify-center px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-teal-600 to-cyan-700 rounded-xl hover:from-teal-700 hover:to-cyan-800 transition-all duration-200 motion-safe:transform motion-safe:hover:scale-105 shadow-lg"
             >
-              <FaPrescriptionBottleAlt className="mr-2 h-5 w-5" />
-              Quick Prescribe
+              <FaPrescriptionBottleAlt className="mr-2 h-5 w-5" aria-hidden="true" />
+              Prescribe — choose a patient
               <FaSyringe className="ml-2 h-4 w-4" />
             </button>
           )}

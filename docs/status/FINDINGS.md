@@ -45,7 +45,7 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | B-39 | Consent re-grant erases revocation history | 2, 4 | FIXED | routes write consent_grants/consent_events only — `adversarial.test.ts` › consent lifecycle (revoked row kept, GRANTED/REVOKED/GRANTED events) |
 | B-40 | Success toast after failed save | 5, 8 | OPEN | — |
 | B-41 | Six pages call non-existent routes | 5 | FIXED | route diff 0 unmatched, CI step `npm run routes:diff` exits 1 on any unmatched call; admin screens on `/api/v1/platform` (`api-correctness.test.ts` › platform administration); Fabric-era wallet pages retired |
-| B-42 | No patient identity banner; one-click destructive actions | 8 | OPEN | — |
+| B-42 | No patient identity banner; one-click destructive actions | 8 | IN_PROGRESS | banner: `GET /patients/:id/banner` (consent-gated, `api-correctness.test.ts` › patient identity banner), `PatientChartLayout` on every `/doctor/**/patients/[…]` route (`tests/banner-routes.test.ts`), browser `e2e/clinical-shell.spec.mjs`; Rx/issue buttons name the patient. Destructive-action confirmations pending (8.9) |
 | B-43 | No autosave / unsaved-change guard | 8 | OPEN | — |
 | B-44 | Emergency detection is substring matching | 11 | OPEN | — |
 | B-45 | Safety filter destroys meaning | 11 | OPEN | — |
@@ -138,3 +138,5 @@ Source: brief §9 + Phase 0.1 baseline. `FIXED` only with evidence. Detail: [BAS
 | N-36 | `audit.seal` had no lock: two sealers would fork the hash chain | 7 | FIXED | per-table advisory lock (`worker-jobs.test.ts` › two sealers racing keep one valid chain) |
 | N-37 | The API role could INSERT/UPDATE `_prisma_migrations` | 7 | FIXED | 20261008000002_runtime_roles: SELECT only |
 | N-38 | Prescription print windows (doctor Rx pad, patient prescriptions) wrote medicine names, instructions and patient details into a same-origin popup unescaped — stored XSS across doctor→patient sessions; the Rx pad also injected an inline `<script>` | 8 | FIXED | `utils/html.js` `escapeHtml` on every interpolation, opener calls `print()`; `MediVault-main/tests/html.test.ts` › neutralises markup; CSP now forbids inline script (`tests/csp.test.ts`) |
+| N-39 | Doctor patient panel showed "Appointment reminder sent" without calling any server (B-40 pattern) | 8 | FIXED | panel removed; list rows open the consent-gated chart (`tests/banner-routes.test.ts`) |
+| N-40 | "Prescribe" from appointments put patient name, age, sex and blood group in the URL (history, proxy logs) and the standalone `/doctor/prescribe` let any typed patient id be prescribed for with no identity banner | 8 | FIXED | `/doctor/prescribe` removed; prescribing only in the chart/consultation drawer pinned to the bannered patient; URLs carry opaque ids only (`tests/banner-routes.test.ts` › no demographics in the URL; `e2e/clinical-shell.spec.mjs`) |

@@ -3988,6 +3988,33 @@ export interface paths {
       };
     };
   };
+  '/api/v1/patients/{patientId}/banner': {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          uniquePatientId: string;
+          fullName: string;
+          dob: string | null;
+          age: number | null;
+          gender: string | null;
+          allergyStatus: 'NO_KNOWN_ALLERGIES' | 'KNOWN_ALLERGIES' | 'NOT_YET_ASSESSED';
+          allergyStatusRecordedAt: unknown | null;
+          patientReportedAllergies: Array<string>;
+          hospital: {
+            id: string;
+            name: string;
+          } | null;
+        };
+      };
+    };
+  };
   '/api/v1/payments/orders': {
     post: {
       path: never;

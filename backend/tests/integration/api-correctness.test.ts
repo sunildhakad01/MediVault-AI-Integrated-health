@@ -963,6 +963,48 @@ describe('consents (§3.4)', () => {
   });
 });
 
+describe('patient identity banner (8.4, B-42)', () => {
+  test('consented clinician sees identity + allergy status; self-reported allergies never count as assessed', async () => {
+    const patient = A.users.patient;
+    await db.su.consentGrant.updateMany({
+      where: { patientId: A.ids.patient, revokedAt: null },
+      data: { revokedAt: new Date(), revokedBy: 'test', revokeReason: 'test reset' },
+    });
+    await db.su.patient.update({
+      where: { id: A.ids.patient },
+      data: { healthInfo: { allergies: ['Penicillin'] } },
+    });
+    const url = `/api/v1/patients/${A.ids.patient}/banner`;
+    expect((await as(A.users.doctor, 'get', url)).status).toBe(403); // no consent yet
+
+    const g = await as(patient, 'post', '/api/v1/consents')
+      .set('Idempotency-Key', randomUUID())
+      .send({ doctorId: A.ids.doctor });
+    expect(g.status).toBe(201);
+    const res = await as(A.users.doctor, 'get', url);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      id: A.ids.patient,
+      allergyStatus: 'NOT_YET_ASSESSED',
+      allergyStatusRecordedAt: null,
+      patientReportedAllergies: ['Penicillin'],
+      hospital: { id: A.hospitalId },
+    });
+    expect(res.body.data.uniquePatientId).toMatch(/^MV-/);
+
+    // Another hospital's clinician cannot learn the patient exists.
+    expect([403, 404]).toContain((await as(B.users.doctor, 'get', url)).status);
+
+    // A recorded status must say who recorded it and when (DB CHECK).
+    await expect(
+      db.su.patient.update({ where: { id: A.ids.patient }, data: { allergyStatus: 'NO_KNOWN_ALLERGIES' } }),
+    ).rejects.toThrow();
+
+    await as(patient, 'post', `/api/v1/consents/${g.body.data.id}/revoke`).send({});
+    expect((await as(A.users.doctor, 'get', url)).status).toBe(403);
+  });
+});
+
 describe('pharmacy stock ledger (5.7, B-32) and claims (5.12)', () => {
   const key = () => ({ 'Idempotency-Key': randomUUID() });
 

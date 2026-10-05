@@ -60,6 +60,9 @@ export const ACTIONS = {
   'lab.order': a({ capability: 'lab.manage', op: 'write', phi: 'LAB', roles: ['doctor'] }),
   'lab.result': a({ capability: 'lab.manage', op: 'write', phi: 'LAB', roles: ['lab_technician'] }),
   'documents.read': a({ capability: 'encounter.read', op: 'read', phi: 'DOCUMENTS' }),
+  // Identity banner on clinical screens (Phase 8.4): carries allergy information, so unlike
+  // plain demographics it needs consent (or break-glass) and is clinician-only.
+  'patient.banner': a({ capability: 'encounter.read', op: 'read', phi: 'DEMOGRAPHICS', roles: ['doctor', 'nurse'] }),
   // Clinical photographs (§7.2): taken by the appointment's doctor; patients see those marked for them.
   'photos.read': a({ capability: 'encounter.read', op: 'read', phi: 'CLINICAL_PHOTOS', roles: ['doctor', 'patient'] }),
   'photos.write': a({ capability: 'encounter.write', op: 'write', phi: 'CLINICAL_PHOTOS', roles: ['doctor'] }),

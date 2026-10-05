@@ -8,7 +8,7 @@ import { guardedRouter } from '../../platform/http/policy.ts';
 import { cursorArgs, DateOnly, HHMM, Id, Iso, page, Phone, route } from '../../platform/http/route.ts';
 import { AppError, badRequest, conflict, notFound } from '../../platform/http/errors.ts';
 import { callProvider } from '../../platform/outbound/breaker.ts';
-import { toDateOnly } from '../../platform/time/zoned.ts';
+import { instantToZoned, toDateOnly } from '../../platform/time/zoned.ts';
 
 export const patientsRouter = guardedRouter('backend/src/modules/patients/routes.ts');
 
@@ -420,5 +420,69 @@ route(patientsRouter, {
       phoneLast4: r.phone ? r.phone.slice(-4) : null,
       birthYear: r.dob ? r.dob.getUTCFullYear() : null,
     }));
+  },
+});
+
+/** Whole years between a date of birth and a calendar date (both YYYY-MM-DD). */
+export function ageOn(dob: string, today: string): number {
+  const [by, bm, bd] = dob.split('-').map(Number) as [number, number, number];
+  const [ty, tm, td] = today.split('-').map(Number) as [number, number, number];
+  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+}
+
+route(patientsRouter, {
+  method: 'GET',
+  path: '/:patientId/banner',
+  summary:
+    'Patient identity banner for a clinical screen: name, age/sex, MRN, allergy status, active hospital (brief §6 Phase 8.4)',
+  action: 'patient.banner',
+  resource: ['patient', 'params.patientId'],
+  params: z.strictObject({ patientId: Id }),
+  response: z.object({
+    id: z.string(),
+    uniquePatientId: z.string(),
+    fullName: z.string(),
+    dob: z.string().nullable(),
+    age: z.number().int().nullable(),
+    gender: z.string().nullable(),
+    allergyStatus: z.enum(['NO_KNOWN_ALLERGIES', 'KNOWN_ALLERGIES', 'NOT_YET_ASSESSED']),
+    allergyStatusRecordedAt: Iso.nullable(),
+    /** What the patient typed in their profile — unverified, never an assessment. */
+    patientReportedAllergies: z.array(z.string()),
+    hospital: z.object({ id: z.string(), name: z.string() }).nullable(),
+  }),
+  handler: async ({ db, actor, params }) => {
+    const [p, hospital] = await Promise.all([
+      db.patient.findUniqueOrThrow({
+        where: { id: params.patientId },
+        select: {
+          id: true,
+          uniquePatientId: true,
+          fullName: true,
+          dob: true,
+          gender: true,
+          allergyStatus: true,
+          allergyStatusRecordedAt: true,
+          healthInfo: true,
+        },
+      }),
+      actor?.activeHospitalId
+        ? db.hospital.findUnique({ where: { id: actor.activeHospitalId }, select: { id: true, name: true } })
+        : null,
+    ]);
+    const dob = p.dob ? p.dob.toISOString().slice(0, 10) : null;
+    const reported = (p.healthInfo as { allergies?: unknown } | null)?.allergies;
+    return {
+      id: p.id,
+      uniquePatientId: p.uniquePatientId,
+      fullName: p.fullName,
+      dob,
+      age: dob ? ageOn(dob, instantToZoned(new Date()).date) : null,
+      gender: p.gender,
+      allergyStatus: p.allergyStatus,
+      allergyStatusRecordedAt: p.allergyStatusRecordedAt,
+      patientReportedAllergies: Array.isArray(reported) ? reported.map(String).slice(0, 50) : [],
+      hospital,
+    };
   },
 });

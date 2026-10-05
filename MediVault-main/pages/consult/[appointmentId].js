@@ -4,7 +4,16 @@ import Head from "next/head";
 import toast from "react-hot-toast";
 import { io } from "socket.io-client";
 import apiClient, { errorMessage } from "../../utils/api";
+import dynamic from "next/dynamic";
 import { useAuth } from "../../context/AuthContext";
+import { PatientBannerView, usePatientBanner } from "../../components/clinical/PatientBanner";
+import { Drawer, Skeleton } from "../../components/ui";
+
+// Loaded only when the doctor opens the Rx drawer (keeps the call screen light).
+const DoctorPrescribeMedicine = dynamic(() => import("../../components/doctor/DoctorPrescribeMedicine"), {
+  ssr: false,
+  loading: () => <Skeleton lines={6} />,
+});
 import {
   FiMic, FiMicOff, FiVideo, FiVideoOff, FiPhoneOff, FiSend, FiUserCheck, FiRefreshCw,
 } from "react-icons/fi";
@@ -29,6 +38,11 @@ export default function ConsultRoomPage() {
   const [chatInput, setChatInput] = useState("");
   const [notes, setNotes] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
+  // Doctor only: the appointment's patient, pinned for the banner and the in-page Rx drawer.
+  const [patientId, setPatientId] = useState(null);
+  const [rxOpen, setRxOpen] = useState(false);
+  const banner = usePatientBanner(role === "doctor" ? patientId : null);
+  const pinned = banner.data?.data ?? null;
 
   const socketRef = useRef(null);
   const pcRef = useRef(null);
@@ -165,7 +179,10 @@ export default function ConsultRoomPage() {
           }
           setRole(res.role);
           initiatorRef.current = !!res.initiator;
-          if (res.role === "doctor") setPatientWaiting(!!res.patientWaiting);
+          if (res.role === "doctor") {
+            setPatientWaiting(!!res.patientWaiting);
+            setPatientId(res.patientId ?? null);
+          }
           setPhase(res.admitted ? "in_call" : "waiting");
           if (res.admitted) void startWebRTC();
         });
@@ -264,10 +281,11 @@ export default function ConsultRoomPage() {
           {savingNotes ? "Saving…" : "Save note"}
         </button>
         <button
-          onClick={() => window.open(`/doctor/prescribe?appointmentId=${appointmentId}`, "_blank")}
-          className="flex-1 px-3 py-2 bg-indigo-600 rounded-lg text-sm font-medium"
+          onClick={() => setRxOpen(true)}
+          disabled={!pinned}
+          className="flex-1 px-3 py-2 bg-indigo-600 disabled:opacity-40 rounded-lg text-sm font-medium"
         >
-          Prescribe
+          {pinned ? `Prescribe for ${pinned.fullName}` : "Prescribe"}
         </button>
       </div>
     </div>
@@ -281,6 +299,17 @@ export default function ConsultRoomPage() {
           <p className="font-semibold">MediVault Teleconsultation</p>
           <p className="text-xs text-gray-400">Appointment: {appointmentId}</p>
         </div>
+        {pinned && <PatientBannerView patient={pinned} className="sticky top-0 z-20" />}
+        {pinned && (
+          <Drawer
+            open={rxOpen}
+            onOpenChange={setRxOpen}
+            title={`Prescription for ${pinned.fullName}`}
+            header={<PatientBannerView patient={pinned} />}
+          >
+            <DoctorPrescribeMedicine pinnedPatient={pinned} appointmentId={appointmentId} />
+          </Drawer>
+        )}
 
         <div className="flex-1 flex flex-col lg:flex-row gap-3 p-3 min-h-0">
           <div className="flex-1 flex flex-col min-h-0">
