@@ -1,4 +1,4 @@
-# Progress — current: Phase 8, Task 8.6 ▶
+# Progress — current: Phase 8, Task 8.2 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -86,8 +86,8 @@
 - [x] 8.3 TanStack Query data layer (`lib/api`: types generated from the contract into `packages/contracts/api.d.ts`, patient-keyed queries)
 - [x] 8.8 Error boundary (app + route, Sentry optional) · 8.12 CSP nonce middleware + headers + `npm run bundle:secrets`
 - [x] 8.4 Patient identity banner (`components/clinical/PatientBanner.tsx`, allergy tri-state column) · 8.5 Rx drawer in-page; `/doctor/prescribe` removed
-- [ ] 8.6 autosave & drafts ▶ · 8.7 offline queue
-- [ ] 8.2 Accessibility baseline (axe crawl) · 8.9 confirmations (lint `no-alert` in place) · 8.10 performance budget · 8.11 i18n
+- [x] 8.6 autosave & drafts · 8.7 offline queue (`lib/offline/`; per-session draft key sealed in `auth_sessions`)
+- [ ] 8.2 Accessibility baseline (axe crawl) ▶ · 8.9 confirmations (lint `no-alert` in place) · 8.10 performance budget · 8.11 i18n
 
 ## Carried into Phase 8+
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering with the clinical platform core (Phase 9)

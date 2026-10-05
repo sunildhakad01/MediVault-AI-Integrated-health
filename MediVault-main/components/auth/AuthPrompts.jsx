@@ -184,12 +184,16 @@ export default function AuthPrompts() {
           lockIdentifier
           onDone={async () => {
             const data = await refresh();
+            const vault = await import('../../lib/offline/vault');
             if (data?.user?.userId !== lastUser.userId) {
-              // Never show one person's page to another account.
+              // Never show one person's page (or their device drafts) to another account.
+              await vault.wipeOfflineData();
               close(false);
               window.location.assign('/');
               return;
             }
+            // Same person, new session: re-encrypt this device's drafts under the new key.
+            await vault.rekeyForNewSession().catch((err) => console.warn('Could not carry drafts over:', err.message));
             close(true);
           }}
         />

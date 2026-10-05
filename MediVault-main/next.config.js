@@ -41,6 +41,8 @@ const nextConfig = {
     return {
       beforeFiles: [
         { source: '/api/:path((?!ai-vaidya/).*)', destination: `${BACKEND_URL}/api/:path` },
+        // Liveness ping for the online/offline banner (brief §6 Phase 8.7).
+        { source: '/health/live', destination: `${BACKEND_URL}/health/live` },
       ],
     };
   },

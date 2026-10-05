@@ -175,6 +175,35 @@ describe('sessions across replicas', () => {
     expect((await browser.call(A, 'GET', '/api/v1/auth/me')).status).toBe(200);
     expect(await db.su.authSession.count({ where: { userId: user.userId, revokedAt: null } })).toBe(1);
   });
+
+  test('draft key (8.6): stable for the session on every replica, sealed at rest, gone after logout', async () => {
+    const { browser } = await patientWithTrustedDevice('draftkey@test.invalid');
+    await browser.call(A, 'POST', '/api/v1/auth/login', { identifier: 'draftkey@test.invalid', secret: PIN });
+    // Two tabs racing on first use agree on one key.
+    const [k1, k2] = await Promise.all([
+      browser.call(A, 'GET', '/api/v1/auth/draft-key'),
+      browser.call(B, 'GET', '/api/v1/auth/draft-key'),
+    ]);
+    expect(k1.status).toBe(200);
+    expect(Buffer.from(String(k1.data.key), 'base64')).toHaveLength(32);
+    expect(k2.data.key).toBe(k1.data.key);
+    expect((await browser.call(B, 'GET', '/api/v1/auth/draft-key')).data.key).toBe(k1.data.key); // after a reload
+
+    const row = await db.su.authSession.findUniqueOrThrow({ where: { id: String(k1.data.sessionId) } });
+    expect(Buffer.from(row.draftKeySealed as Uint8Array).includes(Buffer.from(String(k1.data.key), 'base64'))).toBe(
+      false,
+    );
+
+    const other = await patientWithTrustedDevice('draftkey2@test.invalid');
+    await other.browser.call(A, 'POST', '/api/v1/auth/login', { identifier: 'draftkey2@test.invalid', secret: PIN });
+    expect((await other.browser.call(A, 'GET', '/api/v1/auth/draft-key')).data.key).not.toBe(k1.data.key);
+
+    const cookies = new Map(browser.jar);
+    await browser.call(A, 'POST', '/api/v1/auth/logout', {});
+    const replay = new Browser();
+    replay.jar = cookies;
+    expect((await replay.call(B, 'GET', '/api/v1/auth/draft-key')).status).toBe(401);
+  });
 });
 
 describe('Valkey outage: Postgres fallback, never fail-open', () => {

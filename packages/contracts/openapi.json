@@ -1733,6 +1733,45 @@
         }
       }
     },
+    "/api/v1/auth/draft-key": {
+      "get": {
+        "operationId": "get_api_v1_auth_draft_key",
+        "summary": "This session's key for encrypting drafts kept on the device",
+        "tags": [
+          "auth"
+        ],
+        "x-policy": {
+          "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "post_api_v1_auth_login",

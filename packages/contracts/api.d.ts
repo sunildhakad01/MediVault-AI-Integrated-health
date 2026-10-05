@@ -319,6 +319,14 @@ export interface paths {
       response: unknown;
     };
   };
+  '/api/v1/auth/draft-key': {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: unknown;
+    };
+  };
   '/api/v1/auth/login': {
     post: {
       path: never;

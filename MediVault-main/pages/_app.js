@@ -12,6 +12,8 @@ import Layout from "../components/layout/Layout";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { makeQueryClient } from "../lib/api/query";
 import { startMonitoring } from "../lib/monitoring";
+// Connection + sync state (its IndexedDB queue is loaded lazily, outside the shared bundle).
+import { OnlineBanner } from "../components/offline/OnlineBanner";
 
 // Pages that render without the main Layout (Header / Sidebar)
 const NO_LAYOUT_PAGES = [
@@ -128,6 +130,7 @@ function MyApp({ Component, pageProps, router }) {
         />
         <AuthPrompts />
         <BreakGlassBanner />
+        <OnlineBanner />
 
         <Toaster
           position="top-right"

@@ -1015,6 +1015,9 @@ model AuthSession {
   deviceId          String?      @db.Uuid
   mfaVerifiedAt     DateTime?    @db.Timestamptz(3)
   unlockedAt        DateTime?    @db.Timestamptz(3)
+  /// Per-session key for drafts held in the browser (sealed by the KEK; Phase 8.6).
+  draftKeySealed    Bytes?
+  draftKeyId        String?      @db.VarChar(64)
   hospital          Hospital?    @relation(fields: [activeHospitalId], references: [id], onDelete: Restrict)
   device            UserDevice?  @relation(fields: [deviceId], references: [id], onDelete: Restrict)
   user              User         @relation(fields: [userId], references: [userId])

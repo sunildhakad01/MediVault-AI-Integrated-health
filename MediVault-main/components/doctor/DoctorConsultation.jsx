@@ -27,6 +27,10 @@ import toast from "react-hot-toast";
 import dynamic from "next/dynamic";
 import { PatientBannerView, usePatientBanner } from "../clinical/PatientBanner";
 import { Drawer, Skeleton } from "../ui";
+import { useAutosave } from "../../lib/offline/useAutosave";
+import { useUnsavedGuard } from "../../lib/offline/useUnsavedGuard";
+import { LeaveUnsavedDialog, RestoredDraftNotice, SaveIndicator } from "../offline/SaveStatus";
+import { ConsultationConflict } from "./ConsultationConflict";
 
 const DoctorPrescribeMedicine = dynamic(() => import("./DoctorPrescribeMedicine"), {
   ssr: false,
@@ -103,6 +107,19 @@ const FormLabel = ({ htmlFor, children, required }) => (
   </label>
 );
 
+/** The form fields for a saved server note (referral detail is stored as one text). */
+const noteToForm = (note) => ({
+  chiefComplaint: note.chiefComplaint ?? "",
+  findings: note.examinationFindings ?? "",
+  diagnosis: note.diagnosis ?? "",
+  treatmentPlan: note.treatmentPlan ?? "",
+  followUpDate: note.followUpDate ?? "",
+  referral: !!note.referral,
+  referralDepartment: "",
+  referralDoctorName: "",
+  referralNotes: note.referral ?? "",
+});
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function DoctorConsultation({ appointmentId }) {
@@ -151,16 +168,7 @@ export default function DoctorConsultation({ appointmentId }) {
         const note = data.note;
         if (note) {
           setNoteVersion(note.version);
-          setForm((prev) => ({
-            ...prev,
-            chiefComplaint: note.chiefComplaint ?? "",
-            findings: note.examinationFindings ?? "",
-            diagnosis: note.diagnosis ?? "",
-            treatmentPlan: note.treatmentPlan ?? "",
-            followUpDate: note.followUpDate ?? "",
-            referral: !!note.referral,
-            referralNotes: note.referral ?? "",
-          }));
+          setForm(noteToForm(note));
         } else if (data.appointment.reason) {
           // Pre-fill the chief complaint from the booking reason.
           setForm((prev) => ({ ...prev, chiefComplaint: data.appointment.reason }));
@@ -185,32 +193,69 @@ export default function DoctorConsultation({ appointmentId }) {
 
   // ── Build payload ──────────────────────────────────────────────────────────
 
-  const buildPayload = () => {
+  const buildPayload = (f = form, version = noteVersion) => {
     const text = (v) => (v && v.trim() ? v.trim() : null);
-    const referral = form.referral
+    const referral = f.referral
       ? [
-          form.referralDepartment.trim() && `Department: ${form.referralDepartment.trim()}`,
-          form.referralDoctorName.trim() && `Doctor: ${form.referralDoctorName.trim()}`,
-          form.referralNotes.trim(),
+          f.referralDepartment.trim() && `Department: ${f.referralDepartment.trim()}`,
+          f.referralDoctorName.trim() && `Doctor: ${f.referralDoctorName.trim()}`,
+          f.referralNotes.trim(),
         ]
           .filter(Boolean)
           .join("; ")
       : null;
     return {
-      chiefComplaint: text(form.chiefComplaint),
-      examinationFindings: text(form.findings),
-      diagnosis: text(form.diagnosis),
-      treatmentPlan: text(form.treatmentPlan),
-      followUpDate: form.followUpDate || null,
+      chiefComplaint: text(f.chiefComplaint),
+      examinationFindings: text(f.findings),
+      diagnosis: text(f.diagnosis),
+      treatmentPlan: text(f.treatmentPlan),
+      followUpDate: f.followUpDate || null,
       referral: referral || null,
-      ...(noteVersion && { version: noteVersion }),
+      ...(version && { version }),
     };
+  };
+
+  // ── Autosave (device copy 1 s, server draft 10 s; brief §6 Phase 8.6) ───────
+  const formKey = `consultation:${appointmentId}`;
+  const autosave = useAutosave({
+    formKey,
+    value: form,
+    ready: Boolean(appointmentId && preConsult && !preLoading),
+    serverWrite: (v) => ({
+      method: "PUT",
+      url: `/v1/consultations/${appointmentId}`,
+      body: buildPayload(v),
+      coalesceKey: formKey,
+      label: "Consultation note draft",
+    }),
+    onServerSaved: (res) => {
+      const v = res?.data?.version;
+      if (v) setNoteVersion(v);
+    },
+  });
+  const guard = useUnsavedGuard(autosave.dirty || autosave.serverState === "queued");
+  const [conflictOpen, setConflictOpen] = useState(false);
+  const conflict = autosave.serverState === "conflict";
+
+  // Merge-dialog outcomes (409): resend mine on top of the saved version, or adopt theirs.
+  const keepMine = async (serverVersion) => {
+    const { data } = await apiClient.put(`/v1/consultations/${appointmentId}`, buildPayload(form, serverVersion));
+    setNoteVersion(data.data.version);
+    await autosave.markSaved(form);
+    toast.success("Your version was saved");
+  };
+  const adoptServer = async (note) => {
+    const next = noteToForm(note);
+    setForm(next);
+    setNoteVersion(note.version);
+    await autosave.markSaved(next);
   };
 
   /** Saves the draft and remembers the new version; throws on failure. */
   const saveNote = async () => {
     const { data } = await apiClient.put(`/v1/consultations/${appointmentId}`, buildPayload());
     setNoteVersion(data.data.version);
+    await autosave.markSaved(form);
   };
 
   // ── Save draft ─────────────────────────────────────────────────────────────
@@ -222,10 +267,12 @@ export default function DoctorConsultation({ appointmentId }) {
     }
     setSaving(true);
     try {
-      await saveNote();
-      toast.success("Draft saved successfully");
-    } catch (err) {
-      toast.error(errorMessage(err) || "Failed to save draft");
+      const result = await autosave.saveNow();
+      // Success is only claimed once the server has the draft.
+      if (result === "saved") toast.success("Draft saved");
+      else if (result === "queued") toast("You are offline: the draft is kept on this device and will be sent when you reconnect.");
+      else if (result === "conflict") toast.error("Someone else changed this note. Review the differences before saving.");
+      else if (result === "error") toast.error(autosave.error || "Failed to save draft");
     } finally {
       setSaving(false);
     }
@@ -377,6 +424,18 @@ export default function DoctorConsultation({ appointmentId }) {
           <DoctorPrescribeMedicine pinnedPatient={pinned} appointmentId={appointmentId} />
         </Drawer>
       )}
+
+      <ConsultationConflict
+        open={conflictOpen}
+        appointmentId={appointmentId}
+        formKey={formKey}
+        mine={form}
+        noteToForm={noteToForm}
+        onKeepMine={keepMine}
+        onUseServer={adoptServer}
+        onClose={() => setConflictOpen(false)}
+      />
+      <LeaveUnsavedDialog open={guard.pending !== null} onStay={guard.stay} onLeave={guard.leave} />
 
       {/* ── Page Header ── */}
       <div className="bg-gradient-to-br from-teal-600 via-cyan-600 to-blue-600 rounded-2xl p-7 text-white shadow-2xl relative overflow-hidden">
@@ -636,6 +695,32 @@ export default function DoctorConsultation({ appointmentId }) {
                   </p>
                 </div>
               </div>
+
+              {/* Draft state (8.6/8.7): restored copy, conflict, server save time */}
+              {autosave.restored && (
+                <RestoredDraftNotice
+                  savedAt={autosave.restored.savedAt}
+                  onKeep={() => {
+                    setForm(autosave.restored.value);
+                    autosave.dismissRestored();
+                  }}
+                  onDiscard={() => void autosave.discardRestored()}
+                />
+              )}
+              {conflict && (
+                <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                  <span className="flex-1">This note was changed elsewhere, so your latest draft was not saved.</span>
+                  <Button size="small" onClick={() => setConflictOpen(true)}>
+                    Review differences
+                  </Button>
+                </div>
+              )}
+              <SaveIndicator
+                state={autosave.serverState}
+                savedAt={autosave.serverSavedAt}
+                error={autosave.error}
+                dirty={autosave.dirty}
+              />
 
               {/* Chief Complaint */}
               <div>

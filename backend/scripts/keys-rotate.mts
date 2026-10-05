@@ -111,11 +111,40 @@ async function invites(): Promise<number> {
   return done;
 }
 
+/** Live sessions' draft keys (Phase 8.6); revoked or expired sessions never need theirs again. */
+async function draftKeys(): Promise<number> {
+  const rows = await withSystemContext(db, 'keys.rotate', (tx) =>
+    tx.authSession.findMany({
+      where: { draftKeyId: { not: null }, NOT: { draftKeyId: target }, revokedAt: null, absoluteExpiresAt: { gt: new Date() } },
+      select: { id: true, draftKeySealed: true, draftKeyId: true },
+    }),
+  );
+  let done = 0;
+  await withSystemContext(db, 'keys.rotate', async (tx) => {
+    for (const r of rows) {
+      try {
+        const sealed = rewrap(r.draftKeySealed as Uint8Array, `draft-key:${r.id}`, r.draftKeyId as string);
+        done += (
+          await tx.authSession.updateMany({
+            where: { id: r.id, draftKeyId: r.draftKeyId },
+            data: { draftKeySealed: sealed, draftKeyId: target },
+          })
+        ).count;
+      } catch (err) {
+        failures.push(r.id);
+        console.error(`auth_sessions ${r.id}: ${(err as Error).message}`);
+      }
+    }
+  });
+  return done;
+}
+
 try {
   console.log(`Re-wrapping under ${target}…`);
   console.log(`file data keys: ${await files()}`);
   console.log(`TOTP secrets: ${await mfa()}`);
   console.log(`queued invite tokens: ${await invites()}`);
+  console.log(`session draft keys: ${await draftKeys()}`);
   if (failures.length) {
     console.error(
       `${failures.length} row(s) could not be opened with MV_KEK or MV_KEK_PREVIOUS — keep both keys and investigate.`,

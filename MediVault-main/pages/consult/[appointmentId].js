@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { useAuth } from "../../context/AuthContext";
 import { PatientBannerView, usePatientBanner } from "../../components/clinical/PatientBanner";
 import { Drawer, Skeleton } from "../../components/ui";
+import { useAutosave } from "../../lib/offline/useAutosave";
 
 // Loaded only when the doctor opens the Rx drawer (keeps the call screen light).
 const DoctorPrescribeMedicine = dynamic(() => import("../../components/doctor/DoctorPrescribeMedicine"), {
@@ -43,6 +44,10 @@ export default function ConsultRoomPage() {
   const [rxOpen, setRxOpen] = useState(false);
   const banner = usePatientBanner(role === "doctor" ? patientId : null);
   const pinned = banner.data?.data ?? null;
+  // Notes typed during the call are kept on this device (encrypted) until saved, so a dropped
+  // call, reconnect or reload never loses them (F-FE-5). "Save note" appends to the server
+  // note, so there is no server autosave here.
+  const notesDraft = useAutosave({ formKey: `teleconsult-notes:${appointmentId}`, value: notes, ready: role === "doctor" });
 
   const socketRef = useRef(null);
   const pcRef = useRef(null);
@@ -252,6 +257,7 @@ export default function ConsultRoomPage() {
       await apiClient.post(`/v1/consultations/${appointmentId}/quick-note`, { note: notes.trim() });
       toast.success("Added to the consultation note");
       setNotes("");
+      await notesDraft.markSaved("");
     } catch (err) {
       toast.error(errorMessage(err) || "Failed to save note");
     } finally {
@@ -264,6 +270,26 @@ export default function ConsultRoomPage() {
   const notesPanel = role === "doctor" && (
     <div className="bg-gray-900 rounded-2xl p-3">
       <label htmlFor="consult-notes" className="block text-xs font-semibold text-gray-400 mb-2">CONSULTATION NOTES</label>
+      {notesDraft.restored && (
+        <div role="alert" className="mb-2 rounded-lg bg-amber-100 p-2 text-xs text-amber-950">
+          Unsaved notes from earlier in this session were kept on this device.
+          <div className="mt-1 flex gap-2">
+            <button
+              type="button"
+              className="rounded bg-amber-700 px-2 py-1 font-semibold text-white"
+              onClick={() => {
+                setNotes(notesDraft.restored.value);
+                notesDraft.dismissRestored();
+              }}
+            >
+              Restore them
+            </button>
+            <button type="button" className="rounded border border-amber-700 px-2 py-1" onClick={() => void notesDraft.discardRestored()}>
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
       <textarea
         id="consult-notes"
         value={notes}

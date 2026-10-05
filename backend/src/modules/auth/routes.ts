@@ -22,6 +22,7 @@ import {
   setSessionCookies,
 } from '../../platform/auth/http.ts';
 import { mayManageUser } from '../../platform/auth/invites.ts';
+import { open, seal } from '../../platform/crypto/secretbox.ts';
 import {
   beginTotpEnrolment,
   consumeRecoveryCode,
@@ -343,6 +344,49 @@ authRouter.post('/logout', signInFlow({ summary: 'Sign out this session' }), asy
   clearSessionCookies(res);
   return ok(res, { signedOut: true });
 });
+
+// ── draft key (Phase 8.6) ────────────────────────────────────────────────────
+
+/**
+ * The key that encrypts this session's drafts and queued writes in the browser. Created on
+ * first use, sealed by the KEK in the session row, returned only to that session and never
+ * cached. A revoked session can no longer obtain it, so drafts left on a shared device are
+ * unreadable after logout. A locked session gets 423 (the unlock prompt) like any request.
+ */
+authRouter.get(
+  '/draft-key',
+  sessionGuarded({ summary: "This session's key for encrypting drafts kept on the device" }),
+  auth(),
+  async (req, res) => {
+    const { session } = actorOf(req);
+    const context = `draft-key:${session.id}`;
+    const row = await db.authSession.findUniqueOrThrow({
+      where: { id: session.id },
+      select: { draftKeySealed: true, draftKeyId: true },
+    });
+    let key: Buffer;
+    if (row.draftKeySealed && row.draftKeyId) {
+      key = open(row.draftKeySealed, context, row.draftKeyId);
+    } else {
+      key = randomBytes(32);
+      const sealed = seal(key, context);
+      // Two tabs racing on first use: the first write wins and both read it back.
+      const won = await db.authSession.updateMany({
+        where: { id: session.id, draftKeySealed: null },
+        data: { draftKeySealed: new Uint8Array(sealed.ciphertext), draftKeyId: sealed.keyId },
+      });
+      if (won.count === 0) {
+        const again = await db.authSession.findUniqueOrThrow({
+          where: { id: session.id },
+          select: { draftKeySealed: true, draftKeyId: true },
+        });
+        key = open(again.draftKeySealed as Uint8Array, context, again.draftKeyId as string);
+      }
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    return ok(res, { key: key.toString('base64'), sessionId: session.id });
+  },
+);
 
 // ── current session ──────────────────────────────────────────────────────────
 

@@ -96,15 +96,30 @@ export const AuthProvider = ({ children }) => {
     [afterStep],
   );
 
-  const logout = useCallback(async () => {
+  // Signing out removes this session's drafts and queued writes from the device (they are
+  // encrypted under a key the server forgets at logout). Unsynced writes are never dropped
+  // silently: the sign-out pauses and the offline banner asks first (`force` = confirmed).
+  const logout = useCallback(async ({ force = false } = {}) => {
+    const offline = await import('../lib/offline/queue');
+    const pending = await offline.pendingCount().catch((err) => {
+      console.warn('Could not count unsynced changes:', err.message);
+      return 0;
+    });
+    if (pending > 0 && !force) {
+      window.dispatchEvent(new CustomEvent('mv:logout-blocked', { detail: { pending } }));
+      return { blocked: true, pending };
+    }
     try {
       await apiClient.post('/v1/auth/logout', {});
     } catch (err) {
       console.warn('Server logout failed:', err.message);
     }
+    const { wipeOfflineData } = await import('../lib/offline/vault');
+    await wipeOfflineData().catch((err) => console.warn('Could not clear device drafts:', err.message));
     setMe(null);
     setLastUser(null);
     router.push('/login');
+    return { blocked: false };
   }, [router]);
 
   // ── registration (patients only) ───────────────────────────────────────────
