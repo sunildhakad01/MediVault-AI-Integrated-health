@@ -130,13 +130,3 @@ export const GENERAL_ENCOUNTER: FormDefinition = {
     }),
   ],
 };
-
-/** Every form the API accepts, by id and version (old versions stay readable). */
-export const FORMS: Readonly<Record<string, Readonly<Record<number, FormDefinition>>>> = {
-  [GENERAL_ENCOUNTER.id]: { [GENERAL_ENCOUNTER.version]: GENERAL_ENCOUNTER },
-};
-
-export const currentForm = (workspace: FormDefinition['workspace']): FormDefinition | null =>
-  workspace === 'GENERAL' ? GENERAL_ENCOUNTER : null;
-
-export const formById = (id: string, version: number): FormDefinition | null => FORMS[id]?.[version] ?? null;

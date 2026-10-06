@@ -158,3 +158,32 @@ export function macroGrams(
   if (kcalPerGram === undefined) return fail('macronutrient must be carbohydrate, protein or fat');
   return ok((kcal * percent) / 100 / kcalPerGram);
 }
+
+export const PER_CAPITA_OIL: CalcMeta = {
+  id: 'per_capita_oil',
+  version: 1,
+  outputUnit: 'mL/d',
+  reference: 'Household oil per month ÷ household size ÷ 30 days',
+};
+/** Household cooking oil per person per day (a month is taken as 30 days). */
+export function perCapitaOil(litresPerMonth: number, householdSize: number): CalcResult<number> {
+  const bad = invalid({ 'oil per month': [litresPerMonth, 0, 100], 'household size': [householdSize, 1, 50] });
+  if (bad) return fail(bad);
+  if (!Number.isInteger(householdSize)) return fail('household size must be a whole number');
+  return ok((litresPerMonth * 1000) / householdSize / 30);
+}
+
+/** Energy per kg of body-weight change used for projections (an approximation, shown as such). */
+export const KCAL_PER_KG = 7700;
+export const PROJECTED_WEEKLY_CHANGE: CalcMeta = {
+  id: 'projected_weekly_change',
+  version: 1,
+  outputUnit: 'kg/wk',
+  reference: '≈ 7,700 kcal per kg of body-weight change (Wishnofsky 1958; approximation)',
+};
+/** Projected weekly weight change from a daily energy target versus TDEE (negative = loss). */
+export function projectedWeeklyChange(targetKcal: number, tdeeKcal: number): CalcResult<number> {
+  const bad = invalid({ 'energy target': [targetKcal, 0, 10000], TDEE: [tdeeKcal, 100, 10000] });
+  if (bad) return fail(bad);
+  return ok(((targetKcal - tdeeKcal) * 7) / KCAL_PER_KG);
+}

@@ -11,7 +11,9 @@
     "./fields": "./src/fields/index.ts",
     "./dental": "./src/dental/notation.ts",
     "./forms": "./src/forms/index.ts",
-    "./rx": "./src/rx/index.ts"
+    "./rx": "./src/rx/index.ts",
+    "./nutrition": "./src/nutrition/index.ts",
+    "./workspace": "./src/workspace/index.ts"
   },
   "scripts": {
     "test": "vitest run --coverage",

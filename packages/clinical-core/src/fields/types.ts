@@ -44,7 +44,9 @@ export type ValueSpec =
   /** Ranked, coded diagnoses (§7.0.12): each coded (ICD-10 and/or SNOMED) or with an uncoded reason. */
   | { type: 'diagnosis-list'; maxItems: number }
   /** A planned follow-up (§7.0.15). */
-  | { type: 'follow-up' };
+  | { type: 'follow-up' }
+  /** 24-hour dietary recall by meal: what was eaten, how much, in household units (§7.1). */
+  | { type: 'recall' };
 
 export interface FieldDefinition {
   /** Stable forever, e.g. 'derm.lesion.morphology'. */

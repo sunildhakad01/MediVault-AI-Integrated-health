@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { checkDraft, valueProblem } from '../src/fields/values.ts';
 import { diffValues, sameValue } from '../src/fields/diff.ts';
 import { definitionProblems, evaluateObligations } from '../src/fields/obligations.ts';
-import { currentForm, formById, GENERAL_ENCOUNTER } from '../src/forms/general.ts';
+import { GENERAL_ENCOUNTER } from '../src/forms/general.ts';
+import { currentForm, formById } from '../src/forms/registry.ts';
 import type { RuleContext } from '../src/fields/rules.ts';
 import type { FieldDefinition } from '../src/fields/types.ts';
 

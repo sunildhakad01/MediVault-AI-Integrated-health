@@ -5,3 +5,5 @@ export * as fields from './fields/index.ts';
 export * as forms from './forms/index.ts';
 export * as dental from './dental/notation.ts';
 export * as rx from './rx/index.ts';
+export * as nutrition from './nutrition/index.ts';
+export * as workspace from './workspace/index.ts';

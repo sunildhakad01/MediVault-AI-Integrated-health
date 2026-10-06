@@ -1,4 +1,5 @@
 import type { FieldDefinition, FormDefinition, ValueSpec } from './types.ts';
+import { HOUSEHOLD_UNITS, MEAL_SLOTS, type HouseholdUnit, type MealSlot } from '../nutrition/plan.ts';
 
 // Value validation for the field engine. The UI and the API run the same checks, so a draft
 // the screen accepts is a draft the server accepts.
@@ -65,6 +66,35 @@ function diagnosisProblem(v: unknown, i: number): string | null {
   return null;
 }
 
+export interface RecallEntry {
+  time?: string;
+  items: Array<{ food: string; quantity?: number; unit?: HouseholdUnit }>;
+}
+/** Meal slot → what was eaten. */
+export type Recall = Partial<Record<MealSlot, RecallEntry>>;
+
+function recallProblem(v: unknown): string | null {
+  if (!isObject(v)) return 'must be a recall by meal';
+  const slots = Object.keys(v);
+  if (!slots.length) return 'record at least one meal';
+  for (const slot of slots) {
+    if (!MEAL_SLOTS.includes(slot as MealSlot)) return `${slot} is not a meal of the day`;
+    const e = v[slot];
+    if (!isObject(e) || !Array.isArray(e.items) || e.items.length === 0 || e.items.length > 30)
+      return `${slot.toLowerCase()}: list what was eaten`;
+    if (e.time !== undefined && !(typeof e.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(e.time)))
+      return `${slot.toLowerCase()}: time must be HH:MM`;
+    for (const it of e.items as unknown[]) {
+      if (!isObject(it) || !text(it.food, 1, 200)) return `${slot.toLowerCase()}: name each food`;
+      if (it.quantity !== undefined && !(typeof it.quantity === 'number' && it.quantity > 0 && it.quantity <= 50))
+        return `${slot.toLowerCase()}: quantity must be more than 0 and at most 50`;
+      if (it.unit !== undefined && !HOUSEHOLD_UNITS.includes(it.unit as HouseholdUnit))
+        return `${slot.toLowerCase()}: choose a household unit`;
+    }
+  }
+  return null;
+}
+
 /** Why `v` does not satisfy `spec`, or null when it does. `undefined`/`null` are "no value" and pass. */
 export function valueProblem(spec: ValueSpec, v: unknown): string | null {
   if (v === undefined || v === null) return null;
@@ -111,6 +141,8 @@ export function valueProblem(spec: ValueSpec, v: unknown): string | null {
       const primaries = v.filter((d) => (d as DiagnosisEntry).rank === 'PRIMARY').length;
       return v.length > 0 && primaries !== 1 ? 'needs exactly one primary diagnosis' : null;
     }
+    case 'recall':
+      return recallProblem(v);
     case 'follow-up':
       if (!isObject(v) || Object.keys(v).some((k) => k !== 'dueDate' && k !== 'purpose'))
         return 'must have a due date and a purpose';

@@ -11,12 +11,15 @@ import {
   evaluateObligations,
   checkDraft,
   diffValues,
+  computeValues,
+  type ComputeFacts,
   type DiagnosisEntry,
   type FormDefinition,
   type RuleContext,
 } from '@medivault/clinical-core/fields';
 import { currentForm, formById } from '@medivault/clinical-core/forms';
 import { age } from '@medivault/clinical-core/calc';
+import { workspaceForSpecialty } from '@medivault/clinical-core/workspace';
 import { guardedRouter } from '../../platform/http/policy.ts';
 import { DateOnly, Id, Iso, page, cursorArgs, route } from '../../platform/http/route.ts';
 import { AppError, conflict, notFound } from '../../platform/http/errors.ts';
@@ -101,25 +104,31 @@ const EncounterOut = z.object({
 const isAuthor = (e: { clinicianId: string }, actor: ActorContext | null) =>
   !!actor?.doctorId && actor.doctorId === e.clinicianId;
 
+/** Sex and age for calculators and rules (null when not recorded). */
+async function patientFacts(db: Db, patientId: string): Promise<ComputeFacts> {
+  const p = await db.patient.findUniqueOrThrow({ where: { id: patientId }, select: { gender: true, dob: true } });
+  const years = p.dob ? age(p.dob.toISOString().slice(0, 10), new Date().toISOString().slice(0, 10)) : null;
+  const sex = p.gender?.toLowerCase();
+  return { sex: sex === 'female' || sex === 'male' ? sex : null, ageYears: years?.ok ? years.value.years : null };
+}
+
 /** Facts the rules read besides the form's own fields. */
 async function ruleContext(
   db: Db,
-  e: Pick<Row, 'id' | 'patientId'>,
+  e: Pick<Row, 'id' | 'patientId' | 'type'>,
   values: Record<string, unknown>,
   actor: ActorContext | null,
 ): Promise<RuleContext> {
-  const [patient, weightBased] = await Promise.all([
-    db.patient.findUniqueOrThrow({ where: { id: e.patientId }, select: { gender: true, dob: true } }),
+  const [facts, weightBased] = await Promise.all([
+    patientFacts(db, e.patientId),
     db.prescriptionItem.count({
       where: { prescription: { encounterId: e.id, status: { not: 'CANCELLED' } }, doseUnit: { endsWith: '/kg' } },
     }),
   ]);
-  const years = patient.dob ? age(patient.dob.toISOString().slice(0, 10), new Date().toISOString().slice(0, 10)) : null;
-  const sex = patient.gender?.toLowerCase();
   return {
-    fields: { ...values, 'rx.weightBasedDrug': weightBased > 0 },
+    fields: { ...values, 'rx.weightBasedDrug': weightBased > 0, 'encounter.type': e.type },
     actor: { ...(actor && { role: actor.role, canPrescribeMedicines: actor.canPrescribe }) },
-    patient: { sex: sex === 'female' || sex === 'male' ? sex : null, ageYears: years?.ok ? years.value.years : null },
+    patient: { sex: facts.sex, ageYears: facts.ageYears },
   };
 }
 
@@ -139,7 +148,7 @@ async function signedValues(
       signedBy: true,
       signedAt: true,
       amendmentReason: true,
-      sections: { select: { content: true } },
+      sections: { select: { sectionKey: true, content: true } },
       diagnoses: {
         select: {
           position: true,
@@ -161,19 +170,12 @@ async function signedValues(
     orderBy: { createdAt: 'desc' },
     select: { dueDate: true, purpose: true },
   });
-  const values = versionValues(form, {
+  const { values, computed } = versionValues(form, {
     sections: v.sections,
     diagnoses: v.diagnoses as Array<DiagnosisEntry & { position: number }>,
-    observations: v.observations.filter((o) => o.provenance !== 'P2_COMPUTED'),
+    observations: v.observations,
     followUp: followUp ? { dueDate: followUp.dueDate.toISOString().slice(0, 10), purpose: followUp.purpose } : null,
   });
-  const computed: Record<string, { value: number; calcId: string; calcVersion: number }> = {};
-  for (const f of form.fields) {
-    if (!f.computed || f.storage.kind !== 'observation') continue;
-    const [, code] = f.storage.code.split(':');
-    const o = v.observations.find((x) => x.code === code && x.provenance === 'P2_COMPUTED');
-    if (o?.valueNumeric != null) computed[f.id] = { value: Number(o.valueNumeric), calcId: f.computed, calcVersion: 1 };
-  }
   return { version: v, values, computed };
 }
 
@@ -188,7 +190,7 @@ async function view(db: Db, e: Row, actor: ActorContext | null) {
     const check = checkDraft(form, values);
     problems = check.errors;
     computed = Object.fromEntries(
-      Object.entries(buildContent(form, check.values).computed).map(([k, c]) => [
+      Object.entries(computeValues(form, check.values, await patientFacts(db, e.patientId))).map(([k, c]) => [
         k,
         { value: c.value, calcId: c.calcId, calcVersion: c.calcVersion },
       ]),
@@ -277,8 +279,13 @@ route(encountersRouter, {
     if (appt.status === 'cancelled' || appt.status === 'no_show')
       throw conflict('APPOINTMENT_CLOSED', `The appointment is ${appt.status.replace('_', ' ')}`);
     if (appt.encounter) return view(db, await load(db, appt.encounter.id), actor);
-    // Workspace routing by specialty arrives with Phase 10f; until then every encounter is GENERAL.
-    const form = currentForm('GENERAL') as FormDefinition;
+    // The doctor's specialty picks the workspace (§7.0.1); one not built yet opens as GENERAL.
+    const doctor = await db.doctor.findUniqueOrThrow({
+      where: { id: appt.doctorId },
+      select: { specialization: true },
+    });
+    const mapped = workspaceForSpecialty(doctor.specialization);
+    const form = currentForm(mapped) ?? (currentForm('GENERAL') as FormDefinition);
     const seenBefore = await db.encounter.count({
       where: { patientId: appt.patientId, clinicianId: appt.doctorId, status: 'SIGNED' },
     });
@@ -288,7 +295,7 @@ route(encountersRouter, {
         patientId: appt.patientId,
         clinicianId: appt.doctorId,
         appointmentId: appt.id,
-        workspace: 'GENERAL',
+        workspace: form.workspace === 'CORE' ? 'GENERAL' : form.workspace,
         type: appt.consultationType === 'online' ? 'TELE' : seenBefore ? 'FOLLOW_UP' : 'NEW',
         formDefinitionId: form.id,
         formDefinitionVersion: form.version,
@@ -550,7 +557,7 @@ async function signVersion(db: Db, e: Row, actor: ActorContext, amendmentReason:
   const pendingRx = await db.prescription.count({ where: { encounterId: e.id, status: 'DRAFT' } });
   if (pendingRx) throw conflict('PRESCRIPTION_PENDING', 'Issue or cancel the draft prescription before signing');
 
-  const content: VersionContent = buildContent(form, check.values);
+  const content: VersionContent = buildContent(form, check.values, await patientFacts(db, e.patientId));
   const unknown = await unknownCodes(db, content.diagnoses);
   if (unknown.length)
     throw new AppError(422, 'UNKNOWN_CODE', 'A diagnosis code is not in the terminology', { codes: unknown });

@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { formById } from '@medivault/clinical-core/forms';
 import { age } from '@medivault/clinical-core/calc';
-import type { DiagnosisEntry, FollowUpEntry } from '@medivault/clinical-core/fields';
+import type { DiagnosisEntry, FieldDefinition, FollowUpEntry, RecallEntry } from '@medivault/clinical-core/fields';
+import { MEAL_SLOTS } from '@medivault/clinical-core/nutrition';
 import { canonicalJSON } from '../../platform/audit/chain.ts';
 import { uuidv7 } from '../../platform/http/errors.ts';
 import { enqueue } from '../../platform/outbox/outbox.ts';
@@ -79,6 +80,62 @@ interface Prepared {
   documentDate: Date;
 }
 
+const SECTION_TITLES: Record<string, string> = {
+  complaint: 'Chief complaint',
+  intake: 'Goal',
+  vitals: 'Vitals',
+  anthropometry: 'Anthropometry',
+  dietary: 'Dietary history',
+  pattern: 'Dietary pattern',
+  lifestyle: 'Lifestyle',
+  screening: 'Screening',
+  analysis: 'Nutrition analysis (computed)',
+  assessment: 'Assessment',
+  plan: 'Plan',
+};
+
+/** "NON_VEGETARIAN" / "very_active" → "Non vegetarian" / "Very active". */
+export const human = (code: string) => {
+  const t = code.replace(/_/g, ' ').toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const UNIT: Record<string, string> = {
+  Cel: '°C',
+  'mm[Hg]': 'mmHg',
+  '{score}': '',
+  '{level}': '',
+  '{persons}': '',
+  'kg/m2': 'kg/m²',
+  d: 'days',
+};
+/** A recorded value as printed: choices as words, numbers with their unit, text as written. */
+function display(v: unknown, f: FieldDefinition): string {
+  if (typeof v === 'number') {
+    const u = f.unit === undefined ? '' : (UNIT[f.unit] ?? f.unit);
+    return u ? `${v} ${u}` : String(v);
+  }
+  const choice = f.value.type === 'enum' || f.value.type === 'multi' || f.value.type === 'tri-state';
+  if (Array.isArray(v)) return v.map((x) => (choice && typeof x === 'string' ? human(x) : String(x))).join(', ');
+  if (typeof v === 'string') return choice ? human(v) : v;
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  return JSON.stringify(v);
+}
+function recallTable(r: Record<string, RecallEntry>): NonNullable<DocSection['table']> {
+  const rows: string[][] = [];
+  for (const slot of MEAL_SLOTS) {
+    const e = r[slot];
+    if (!e) continue;
+    for (const [i, it] of e.items.entries())
+      rows.push([
+        i === 0 ? human(slot) : '',
+        i === 0 ? (e.time ?? '') : '',
+        it.food,
+        [it.quantity, it.unit].filter((x) => x !== undefined).join(' '),
+      ]);
+  }
+  return { columns: ['Meal', 'Time', 'Food', 'Amount'], widths: [0.2, 0.12, 0.43, 0.25], rows };
+}
+
 async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
   const enc = await db.encounter.findUniqueOrThrow({
     where: { id: e.sourceId },
@@ -101,7 +158,7 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
       signedBy: true,
       contentHash: true,
       amendmentReason: true,
-      sections: { select: { content: true } },
+      sections: { select: { sectionKey: true, content: true } },
       diagnoses: {
         select: {
           position: true,
@@ -127,31 +184,31 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
   const fu: FollowUpEntry | null = followUp
     ? { dueDate: followUp.dueDate.toISOString().slice(0, 10), purpose: followUp.purpose }
     : null;
-  const values = versionValues(form, {
+  const { values, computed } = versionValues(form, {
     sections: v.sections,
     diagnoses: v.diagnoses as Array<DiagnosisEntry & { position: number }>,
-    observations: v.observations.filter((o) => o.provenance !== 'P2_COMPUTED'),
+    observations: v.observations,
     followUp: fu,
   });
-  const text = (id: string) => (typeof values[id] === 'string' ? (values[id] as string) : null);
   const sections: DocSection[] = [];
-  const complaint = text('core.complaint');
-  const days = values['core.complaint.durationDays'];
-  if (complaint)
-    sections.push({
-      heading: 'Chief complaint',
-      paragraphs: [`${complaint}${typeof days === 'number' ? ` (for ${days} day${days === 1 ? '' : 's'})` : ''}`],
-    });
-  const vitals = v.observations.map(
-    (o) =>
-      [
-        o.display + (o.provenance === 'P2_COMPUTED' ? ' (computed)' : ''),
-        `${Number(o.valueNumeric)}${o.unit ? ` ${o.unit.replace(/[[\]{}]/g, '')}` : ''}`,
-      ] as [string, string],
-  );
-  if (vitals.length) sections.push({ heading: 'Vitals', rows: vitals });
-  const impression = text('core.impression');
-  if (impression) sections.push({ heading: 'Clinical impression', paragraphs: [impression] });
+  // Every section of the form in its own order, with the values that were recorded.
+  for (const key of [...new Set(form.fields.map((f) => f.section))]) {
+    const rows: Array<[string, string]> = [];
+    let recall: DocSection | null = null;
+    for (const f of form.fields.filter((x) => x.section === key)) {
+      if (f.storage.kind === 'column') continue; // diagnoses and follow-up below
+      const c = computed[f.id];
+      const raw = c ? c.value : values[f.id];
+      if (raw === undefined || raw === null) continue;
+      if (f.value.type === 'recall') {
+        recall = { heading: f.label, table: recallTable(raw as Record<string, RecallEntry>) };
+        continue;
+      }
+      rows.push([`${f.label}${c ? ' (computed)' : ''}`, display(raw, f)]);
+    }
+    if (rows.length) sections.push({ heading: SECTION_TITLES[key] ?? key, rows });
+    if (recall) sections.push(recall);
+  }
   const dx = [...v.diagnoses].sort((a, b) => a.position - b.position);
   if (dx.length)
     sections.push({
@@ -160,17 +217,15 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
         columns: ['Rank', 'Diagnosis', 'Code', 'Certainty'],
         widths: [0.16, 0.5, 0.18, 0.16],
         rows: dx.map((d) => [
-          d.rank.charAt(0) + d.rank.slice(1).toLowerCase(),
+          human(d.rank),
           [d.display, d.freeText].filter(Boolean).join(' — '),
           [d.icd10Code && `ICD-10 ${d.icd10Code}`, d.snomedCode && `SNOMED ${d.snomedCode}`]
             .filter(Boolean)
             .join(', ') || `Uncoded: ${d.uncodedReason ?? ''}`,
-          d.certainty.charAt(0) + d.certainty.slice(1).toLowerCase(),
+          human(d.certainty),
         ]),
       },
     });
-  const plan = text('core.plan');
-  if (plan) sections.push({ heading: 'Plan', paragraphs: [plan] });
   if (fu)
     sections.push({
       heading: 'Follow-up',

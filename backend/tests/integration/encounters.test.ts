@@ -224,6 +224,13 @@ describe('encounter lifecycle (General)', () => {
       ['8867-4', 72, 'P6_AUTHORED'],
     ]);
     expect(await db.su.followUp.count({ where: { encounterId: id, status: 'PLANNED' } })).toBe(1);
+    // §7.0.8: computed values are stored with their calculator, version and input snapshot.
+    const computedSection = await db.su.encounterSection.findFirstOrThrow({
+      where: { encounterId: id, sectionKey: '_computed' },
+    });
+    expect(computedSection.content).toEqual({
+      'vitals.bmi': { value: 22, calcId: 'bmi', calcVersion: 1, inputs: { weightKg: 60, heightCm: 165 } },
+    });
 
     const again = await as(A.users.doctor, 'post', `${path()}/sign`).send({ version });
     expect(again.body.error.code).toBe('ALREADY_SIGNED');

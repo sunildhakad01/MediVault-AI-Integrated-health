@@ -3,7 +3,7 @@
 // transaction writes (sections, diagnoses, observations, follow-up, computed values and the
 // carry-forward confirmations), as canonical JSON (brief §7.0.4).
 import { createHash } from 'node:crypto';
-import { bmi, BMI } from '@medivault/clinical-core/calc';
+import { computeValues, type ComputeFacts, type ComputedValue } from '@medivault/clinical-core/fields';
 import type {
   DiagnosisEntry,
   FieldDefinition,
@@ -13,32 +13,10 @@ import type {
 } from '@medivault/clinical-core/fields';
 import { canonicalJSON } from '../../platform/audit/chain.ts';
 
-export interface ComputedValue {
-  value: number;
-  calcId: string;
-  calcVersion: number;
-  inputs: Record<string, number>;
-}
+export type { ComputedValue };
 
-/** Calculator-backed fields: computed from the entered values, never typed in (P2). */
-export function computeValues(form: FormDefinition, values: Record<string, unknown>): Record<string, ComputedValue> {
-  const out: Record<string, ComputedValue> = {};
-  for (const f of form.fields) {
-    if (f.computed !== 'bmi') continue;
-    const w = values['vitals.weight'];
-    const h = values['vitals.height'];
-    if (typeof w !== 'number' || typeof h !== 'number') continue;
-    const r = bmi(w, h);
-    if (r.ok)
-      out[f.id] = {
-        value: Math.round(r.value * 10) / 10,
-        calcId: BMI.id,
-        calcVersion: BMI.version,
-        inputs: { weightKg: w, heightCm: h },
-      };
-  }
-  return out;
-}
+/** The version section holding every computed value with its calculator, version and inputs (§7.0.8). */
+export const COMPUTED_SECTION = '_computed';
 
 export interface SectionRow {
   sectionKey: string;
@@ -72,8 +50,12 @@ const observationCode = (f: FieldDefinition): Pick<ObservationRow, 'codeSystem' 
 };
 
 /** Splits validated values into the rows of a version. */
-export function buildContent(form: FormDefinition, values: Record<string, unknown>): VersionContent {
-  const computed = computeValues(form, values);
+export function buildContent(
+  form: FormDefinition,
+  values: Record<string, unknown>,
+  facts?: ComputeFacts,
+): VersionContent {
+  const computed = computeValues(form, values, facts);
   const sections = new Map<string, SectionRow>();
   const content: VersionContent = {
     sections: [],
@@ -98,7 +80,7 @@ export function buildContent(form: FormDefinition, values: Record<string, unknow
         unit: f.unit ?? null,
         provenance: f.provenance,
       });
-    } else if (f.storage.kind === 'json') {
+    } else if (f.storage.kind === 'json' && !f.computed) {
       const key = f.section;
       const s = sections.get(key) ?? { sectionKey: key, schemaVersion: f.storage.schemaVersion, content: {} };
       s.content[f.id] = v;
@@ -110,6 +92,12 @@ export function buildContent(form: FormDefinition, values: Record<string, unknow
     }
   }
   content.sections = [...sections.values()];
+  if (Object.keys(computed).length)
+    content.sections.push({
+      sectionKey: COMPUTED_SECTION,
+      schemaVersion: 1,
+      content: computed as unknown as Record<string, unknown>,
+    });
   return content;
 }
 
@@ -135,22 +123,42 @@ export interface HashInput {
 
 export const contentHash = (h: HashInput): string => createHash('sha256').update(canonicalJSON(h)).digest('hex');
 
-/** Field values of a signed version, rebuilt from its rows (for viewing and diffing versions). */
+/** Field values and computed values of a signed version, rebuilt from its rows (for viewing and diffing). */
 export function versionValues(
   form: FormDefinition,
   rows: {
-    sections: Array<{ content: unknown }>;
+    sections: Array<{ sectionKey?: string; content: unknown }>;
     diagnoses: Array<DiagnosisEntry & { position: number }>;
-    observations: Array<{ codeSystem: string; code: string; valueNumeric: unknown }>;
+    observations: Array<{ codeSystem: string; code: string; valueNumeric: unknown; provenance?: string }>;
     followUp: FollowUpEntry | null;
   },
-): Record<string, unknown> {
+): { values: Record<string, unknown>; computed: Record<string, ComputedValue> } {
   const values: Record<string, unknown> = {};
-  for (const s of rows.sections) Object.assign(values, s.content as Record<string, unknown>);
+  let computed: Record<string, ComputedValue> = {};
+  const computedIds = new Set(form.fields.filter((f) => f.computed).map((f) => f.id));
+  for (const s of rows.sections) {
+    if (s.sectionKey === COMPUTED_SECTION) computed = { ...(s.content as Record<string, ComputedValue>) };
+    else
+      for (const [k, v] of Object.entries(s.content as Record<string, unknown>)) if (!computedIds.has(k)) values[k] = v;
+  }
   for (const f of form.fields) {
+    if (f.computed) {
+      // Versions signed before the computed section existed kept computed values as observations.
+      if (!computed[f.id] && f.storage.kind === 'observation') {
+        const { codeSystem, code } = observationCode(f);
+        const o = rows.observations.find(
+          (x) => x.codeSystem === codeSystem && x.code === code && x.provenance === 'P2_COMPUTED',
+        );
+        if (o && o.valueNumeric !== null)
+          computed[f.id] = { value: Number(o.valueNumeric), calcId: f.computed, calcVersion: 1, inputs: {} };
+      }
+      continue;
+    }
     if (f.storage.kind === 'observation') {
       const { codeSystem, code } = observationCode(f);
-      const o = rows.observations.find((x) => x.codeSystem === codeSystem && x.code === code);
+      const o = rows.observations.find(
+        (x) => x.codeSystem === codeSystem && x.code === code && x.provenance !== 'P2_COMPUTED',
+      );
       if (o && o.valueNumeric !== null) values[f.id] = Number(o.valueNumeric);
     } else if (f.storage.kind === 'column' && f.storage.table === 'diagnoses' && rows.diagnoses.length) {
       values[f.id] = [...rows.diagnoses]
@@ -166,5 +174,5 @@ export function versionValues(
       values[f.id] = rows.followUp;
     }
   }
-  return values;
+  return { values, computed };
 }
