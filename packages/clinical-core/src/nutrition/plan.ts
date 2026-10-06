@@ -132,3 +132,41 @@ export function planProblems(c: DietPlanContent): string[] {
 /** Meals in the order of the day. */
 export const orderedMeals = (meals: readonly Meal[]) =>
   [...meals].sort((a, b) => MEAL_SLOTS.indexOf(a.slot) - MEAL_SLOTS.indexOf(b.slot));
+
+export interface PlanChange {
+  /** e.g. "targets.energyKcal", "meal.BREAKFAST", "rules", "exercise". */
+  path: string;
+  kind: 'added' | 'removed' | 'changed';
+  before: unknown;
+  after: unknown;
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** What changed between two versions of a plan, by target, by meal, and by section. */
+export function diffPlans(before: DietPlanContent | null, after: DietPlanContent): PlanChange[] {
+  const out: PlanChange[] = [];
+  const push = (path: string, a: unknown, b: unknown) => {
+    if (same(a, b)) return;
+    out.push({
+      path,
+      kind: a === undefined || a === null ? 'added' : b === undefined || b === null ? 'removed' : 'changed',
+      before: a ?? null,
+      after: b ?? null,
+    });
+  };
+  push('pattern', before?.pattern, after.pattern);
+  const keys = [...new Set([...Object.keys(before?.targets ?? {}), ...Object.keys(after.targets ?? {})])].sort();
+  for (const k of keys)
+    push(`targets.${k}`, before?.targets?.[k as keyof PlanTargets], after.targets?.[k as keyof PlanTargets]);
+  for (const slot of MEAL_SLOTS)
+    push(
+      `meal.${slot}`,
+      before?.meals.find((m) => m.slot === slot),
+      after.meals.find((m) => m.slot === slot),
+    );
+  push('rules', before?.rules?.length ? before.rules : undefined, after.rules?.length ? after.rules : undefined);
+  push('exercise', before?.exercise, after.exercise);
+  push('followUpDate', before?.followUpDate, after.followUpDate);
+  return out;
+}

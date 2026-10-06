@@ -8,7 +8,8 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { formById } from '@medivault/clinical-core/forms';
 import { age } from '@medivault/clinical-core/calc';
 import type { DiagnosisEntry, FieldDefinition, FollowUpEntry, RecallEntry } from '@medivault/clinical-core/fields';
-import { MEAL_SLOTS } from '@medivault/clinical-core/nutrition';
+import { MEAL_SLOTS, orderedMeals, type DietPlanContent } from '@medivault/clinical-core/nutrition';
+import { DIET_LABELS } from './diet-labels.ts';
 import { canonicalJSON } from '../../platform/audit/chain.ts';
 import { uuidv7 } from '../../platform/http/errors.ts';
 import { enqueue } from '../../platform/outbox/outbox.ts';
@@ -18,14 +19,18 @@ import { istDate, renderPdf, type DocModel, type DocSection } from './pdf.ts';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-export type DocumentKind = 'ENCOUNTER_SUMMARY' | 'GENERAL_RX';
+export type DocumentKind = 'ENCOUNTER_SUMMARY' | 'GENERAL_RX' | 'DIET_PLAN';
 export interface RenderEvent {
   kind: DocumentKind;
   sourceId: string;
   sourceVersion: number;
 }
 
-const TITLES: Record<DocumentKind, string> = { ENCOUNTER_SUMMARY: 'Encounter summary', GENERAL_RX: 'Prescription' };
+const TITLES: Record<DocumentKind, string> = {
+  ENCOUNTER_SUMMARY: 'Encounter summary',
+  GENERAL_RX: 'Prescription',
+  DIET_PLAN: 'Diet plan',
+};
 
 /** Queues a render inside the caller's transaction (delivered by the worker after commit). */
 export const queueRender = (db: Db, e: RenderEvent, hospitalId: string) =>
@@ -78,6 +83,11 @@ interface Prepared {
   hospitalId: string;
   createdBy: string;
   documentDate: Date;
+  /** As listed in the patient's documents. */
+  listTitle: string;
+  filePrefix: string;
+  category: 'prescription' | 'other';
+  sourceType: 'encounter' | 'prescription' | 'diet_plan';
 }
 
 const SECTION_TITLES: Record<string, string> = {
@@ -261,6 +271,11 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
     hospitalId: enc.hospital.id,
     createdBy: v.signedBy,
     documentDate: v.signedAt,
+    // Dated, so a patient's list tells encounters apart.
+    listTitle: `${TITLES.ENCOUNTER_SUMMARY}, ${istDate(v.signedAt)} (v${e.sourceVersion})`,
+    filePrefix: 'Encounter-summary',
+    category: 'other',
+    sourceType: 'encounter',
   };
 }
 
@@ -371,8 +386,99 @@ async function generalRx(db: Db, e: RenderEvent): Promise<Prepared> {
     hospitalId: rx.hospital.id,
     createdBy: rx.doctor.userId ?? 'system',
     documentDate: issuedAt,
+    listTitle: `${TITLES.GENERAL_RX} ${rx.id}`,
+    filePrefix: 'Prescription',
+    category: 'prescription',
+    sourceType: 'prescription',
   };
 }
+
+/** The patient's diet plan in their chosen language, with household measures (§7.1). */
+async function dietPlan(db: Db, e: RenderEvent): Promise<Prepared> {
+  const v = await db.nutritionDietPlanVersion.findFirstOrThrow({
+    where: { planId: e.sourceId, versionNo: e.sourceVersion, status: { in: ['PUBLISHED', 'SUPERSEDED'] } },
+    select: {
+      versionNo: true,
+      publishedAt: true,
+      reasonForChange: true,
+      content: true,
+      authorUserId: true,
+      author: { select: doctorSelect },
+      patient: { select: patientSelect },
+      hospital: { select: hospitalSelect },
+    },
+  });
+  const c = v.content as unknown as DietPlanContent;
+  const L = DIET_LABELS[c.language === 'hi' ? 'hi' : 'en'];
+  const publishedAt = v.publishedAt ?? new Date();
+  const portion = (it: DietPlanContent['meals'][number]['items'][number]) =>
+    `${it.portion} ${L.units[it.unit]}${it.gramsEquivalent ? ` (${it.gramsEquivalent} ${L.grams})` : ''}`;
+  const rows: string[][] = [];
+  for (const m of orderedMeals(c.meals))
+    for (const [i, it] of m.items.entries())
+      rows.push([
+        i === 0 ? (m.time ?? '') : '',
+        i === 0 ? L.slots[m.slot] : '',
+        it.food,
+        portion(it),
+        (it.alternatives ?? []).join(', '),
+      ]);
+  const sections: DocSection[] = [
+    { heading: L.pattern, paragraphs: [L.patterns[c.pattern]] },
+    { heading: L.schedule, table: { columns: L.columns, widths: [0.1, 0.18, 0.3, 0.17, 0.25], rows } },
+  ];
+  const units: Record<string, string> = {
+    energyKcal: 'kcal',
+    proteinG: 'g',
+    carbsG: 'g',
+    fatG: 'g',
+    fibreG: 'g',
+    fluidMl: 'mL',
+    goalWeightKg: 'kg',
+  };
+  const targets = (Object.keys(L.target) as Array<keyof typeof L.target>)
+    .filter((k) => c.targets[k] !== undefined)
+    .map(
+      (k) =>
+        [L.target[k], `${c.targets[k]} ${units[k]}${k === 'goalWeightKg' ? '' : ` ${L.perDay}`}`] as [string, string],
+    );
+  if (targets.length) sections.push({ heading: L.targets, rows: targets });
+  if (c.rules.length)
+    sections.push({ heading: L.instructions, rows: c.rules.map((r) => [L.rule[r.kind], r.text] as [string, string]) });
+  if (c.exercise) sections.push({ heading: L.exercise, paragraphs: [c.exercise] });
+  if (c.followUpDate) sections.push({ heading: L.followUp, paragraphs: [c.followUpDate] });
+  return {
+    model: {
+      title: L.title(v.versionNo),
+      documentVersion: v.versionNo,
+      date: publishedAt,
+      hospital: { name: v.hospital.name, address: addressOf(v.hospital), phone: v.hospital.phone || null },
+      clinician: clinicianOf(v.author),
+      patient: {
+        name: v.patient.fullName,
+        mrn: v.patient.uniquePatientId,
+        ageSex: ageSex(v.patient.dob, v.patient.gender, publishedAt),
+      },
+      notice: v.reasonForChange ? `${L.reason}: ${v.reasonForChange}` : null,
+      sections,
+      signature: signatureBytes(v.author.digitalSignatureUrl),
+    },
+    patientId: v.patient.id,
+    hospitalId: v.hospital.id,
+    createdBy: v.authorUserId,
+    documentDate: publishedAt,
+    listTitle: `${TITLES.DIET_PLAN}, ${istDate(publishedAt)} (v${v.versionNo})`,
+    filePrefix: 'Diet-plan',
+    category: 'other',
+    sourceType: 'diet_plan',
+  };
+}
+
+const PREPARE: Record<DocumentKind, (db: Db, e: RenderEvent) => Promise<Prepared>> = {
+  ENCOUNTER_SUMMARY: encounterSummary,
+  GENERAL_RX: generalRx,
+  DIET_PLAN: dietPlan,
+};
 
 /** Renders and stores one document; returns its id (existing or new). */
 export async function renderDocument(db: Db, e: RenderEvent): Promise<string> {
@@ -381,7 +487,7 @@ export async function renderDocument(db: Db, e: RenderEvent): Promise<string> {
     select: { id: true },
   });
   if (existing) return existing.id;
-  const prepared = e.kind === 'ENCOUNTER_SUMMARY' ? await encounterSummary(db, e) : await generalRx(db, e);
+  const prepared = await PREPARE[e.kind](db, e);
   // The hash covers what is printed (not the bytes, which carry pdfkit's object ids).
   const renderHash = createHash('sha256')
     .update(
@@ -397,7 +503,7 @@ export async function renderDocument(db: Db, e: RenderEvent): Promise<string> {
   const pdf = await renderPdf({ ...prepared.model, documentId, hashPrefix: renderHash.slice(0, 16) });
   const file = await storeGenerated(db, {
     data: pdf,
-    filename: `${e.kind === 'GENERAL_RX' ? 'Prescription' : 'Encounter-summary'}-${documentId}.pdf`,
+    filename: `${prepared.filePrefix}-${documentId}.pdf`,
     patientId: prepared.patientId,
     hospitalId: prepared.hospitalId,
     createdBy: prepared.createdBy,
@@ -409,16 +515,12 @@ export async function renderDocument(db: Db, e: RenderEvent): Promise<string> {
       hospitalId: prepared.hospitalId,
       fileId: file.id,
       source: 'GENERATED',
-      category: e.kind === 'GENERAL_RX' ? 'prescription' : 'other',
-      // Dated, so a patient's list tells encounters apart.
-      title:
-        e.kind === 'GENERAL_RX'
-          ? prepared.model.title
-          : `${TITLES.ENCOUNTER_SUMMARY}, ${istDate(prepared.documentDate)} (v${e.sourceVersion})`,
+      category: prepared.category,
+      title: prepared.listTitle,
       documentDate: prepared.documentDate,
       createdBy: prepared.createdBy,
       generatedKind: e.kind,
-      sourceType: e.kind === 'GENERAL_RX' ? 'prescription' : 'encounter',
+      sourceType: prepared.sourceType,
       sourceId: e.sourceId,
       sourceVersion: e.sourceVersion,
       renderHash,

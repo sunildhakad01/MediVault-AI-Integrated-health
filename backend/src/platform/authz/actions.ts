@@ -62,6 +62,11 @@ export const ACTIONS = {
   'encounter.detail': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
   // The unified timeline (§7.0.10): entry under ENCOUNTERS consent, then each category filtered
   // by its own consent.
+  // Nutrition workspace (§7.1): plans are written inside the author's encounter; reading a
+  // patient's plans and trends needs NUTRITION consent; templates stay in the hospital.
+  'nutrition.plan.write': a({ capability: 'encounter.write', op: 'write', phi: 'NUTRITION', roles: ['doctor'] }),
+  'nutrition.read': a({ capability: 'encounter.read', op: 'read', phi: 'NUTRITION', roles: ['doctor', 'patient'] }),
+  'nutrition.templates': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'] }),
   'patient.timeline': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
   'prescription.read': a({ capability: 'encounter.read', op: 'read', phi: 'PRESCRIPTIONS' }),
   'prescription.issue': a({

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { perCapitaOil, projectedWeeklyChange, KCAL_PER_KG } from '../src/calc/nutrition.ts';
 import { checkPlan, blocking, minimumGoalWeight, type PlanCheckInput } from '../src/nutrition/safety.ts';
-import { planProblems, orderedMeals, type DietPlanContent } from '../src/nutrition/plan.ts';
+import { diffPlans, planProblems, orderedMeals, type DietPlanContent } from '../src/nutrition/plan.ts';
 import { workspaceForSpecialty } from '../src/workspace/map.ts';
 import { valueProblem } from '../src/fields/values.ts';
 import { computeValues } from '../src/fields/computed.ts';
@@ -163,6 +163,37 @@ describe('diet plan content', () => {
     ]);
     expect(planProblems(plan({ meals: [] }))).toEqual(['Add at least one meal']);
   });
+  it('diffs versions by target, by meal and by section', () => {
+    const a = plan();
+    const b = plan({
+      targets: { energyKcal: 1500, proteinG: 60 },
+      meals: [
+        a.meals[0] as DietPlanContent['meals'][number],
+        { slot: 'DINNER', items: [{ food: 'Khichdi', portion: 1, unit: 'bowl' }] },
+      ],
+      rules: [],
+      exercise: 'Walk 30 minutes daily',
+    });
+    expect(diffPlans(a, b).map((c) => [c.path, c.kind])).toEqual([
+      ['targets.energyKcal', 'changed'],
+      ['targets.fluidMl', 'removed'],
+      ['meal.BREAKFAST', 'removed'],
+      ['meal.DINNER', 'added'],
+      ['rules', 'removed'],
+      ['exercise', 'added'],
+    ]);
+    expect(diffPlans(null, a).map((c) => c.path)).toEqual([
+      'pattern',
+      'targets.energyKcal',
+      'targets.fluidMl',
+      'targets.proteinG',
+      'meal.BREAKFAST',
+      'meal.LUNCH',
+      'rules',
+    ]);
+    expect(diffPlans(a, a)).toEqual([]);
+  });
+
   it('24-hour recall by meal', () => {
     const spec = { type: 'recall' } as const;
     expect(

@@ -348,5 +348,10 @@ export async function buildTenant(su: PrismaClient, tag: string): Promise<Tenant
       },
     })
   ).id;
+  ids.diet_plan = (
+    await su.nutritionDietPlan.create({
+      data: { hospitalId: hospital.id, patientId: patient.id, createdBy: users.doctor.userId },
+    })
+  ).id;
   return { tag, hospitalId: hospital.id, users, ids };
 }

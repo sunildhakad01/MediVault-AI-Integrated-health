@@ -4236,6 +4236,804 @@ export interface paths {
       };
     };
   };
+  "/api/v1/nutrition/encounters/{encounterId}/plan": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          basis: {
+            sex: string | null;
+            ageYears: number | null;
+            heightCm: number | null;
+            weightKg: number | null;
+            tdeeKcal: number | null;
+            eatingConcern: boolean;
+            eatingConcernDecision: string | null;
+          };
+          findings: Array<{
+            rule: string;
+            severity: "block" | "warn";
+            message: string;
+          }>;
+          problems: Array<string>;
+        };
+      };
+    };
+    put: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version?: number;
+        content: {
+          pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+          language: "en" | "hi";
+          targets: {
+            energyKcal?: number;
+            proteinG?: number;
+            carbsG?: number;
+            fatG?: number;
+            fibreG?: number;
+            fluidMl?: number;
+            goalWeightKg?: number;
+          };
+          meals: Array<{
+            slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+            time?: string;
+            items: Array<{
+              food: string;
+              portion: number;
+              unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+              gramsEquivalent?: number;
+              alternatives?: Array<string>;
+            }>;
+          }>;
+          rules: Array<{
+            kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+            text: string;
+          }>;
+          exercise?: string;
+          followUpDate?: string;
+          floorOverrideReason?: string;
+        };
+      };
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          basis: {
+            sex: string | null;
+            ageYears: number | null;
+            heightCm: number | null;
+            weightKg: number | null;
+            tdeeKcal: number | null;
+            eatingConcern: boolean;
+            eatingConcernDecision: string | null;
+          };
+          findings: Array<{
+            rule: string;
+            severity: "block" | "warn";
+            message: string;
+          }>;
+          problems: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/nutrition/encounters/{encounterId}/plan/from-template": {
+    post: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        templateId: string;
+        version?: number;
+      };
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          basis: {
+            sex: string | null;
+            ageYears: number | null;
+            heightCm: number | null;
+            weightKg: number | null;
+            tdeeKcal: number | null;
+            eatingConcern: boolean;
+            eatingConcernDecision: string | null;
+          };
+          findings: Array<{
+            rule: string;
+            severity: "block" | "warn";
+            message: string;
+          }>;
+          problems: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/nutrition/encounters/{encounterId}/plan/publish": {
+    post: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        reasonForChange?: string;
+      };
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          basis: {
+            sex: string | null;
+            ageYears: number | null;
+            heightCm: number | null;
+            weightKg: number | null;
+            tdeeKcal: number | null;
+            eatingConcern: boolean;
+            eatingConcernDecision: string | null;
+          };
+          findings: Array<{
+            rule: string;
+            severity: "block" | "warn";
+            message: string;
+          }>;
+          problems: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/nutrition/me": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          weights: Array<{
+            at: unknown;
+            value: number;
+            source: "clinic" | "patient-reported";
+          }>;
+          adherence: Array<{
+            at: unknown;
+            value: number;
+            source: "clinic" | "patient-reported";
+          }>;
+          latest: {
+            weightKg: number | null;
+            bmi: number | null;
+            bmiBand: string | null;
+            waistCm: number | null;
+            whr: number | null;
+            measuredAt?: (unknown | null);
+          };
+          previousWeightKg: number | null;
+          plan: ({
+            planId: string;
+            versionNo: number;
+            publishedAt?: (unknown | null);
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+          } | null);
+          nextFollowUp: string | null;
+          dropoutRisk: boolean;
+        };
+      };
+    };
+  };
+  "/api/v1/nutrition/me/log": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        weightKg?: number;
+        adherence?: number;
+      };
+      response: {
+        success: true;
+        data: {
+          recorded: number;
+        };
+      };
+    };
+  };
+  "/api/v1/nutrition/patients/{patientId}/summary": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          weights: Array<{
+            at: unknown;
+            value: number;
+            source: "clinic" | "patient-reported";
+          }>;
+          adherence: Array<{
+            at: unknown;
+            value: number;
+            source: "clinic" | "patient-reported";
+          }>;
+          latest: {
+            weightKg: number | null;
+            bmi: number | null;
+            bmiBand: string | null;
+            waistCm: number | null;
+            whr: number | null;
+            measuredAt?: (unknown | null);
+          };
+          previousWeightKg: number | null;
+          plan: ({
+            planId: string;
+            versionNo: number;
+            publishedAt?: (unknown | null);
+            content: {
+              pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+              language: "en" | "hi";
+              targets: {
+                energyKcal?: number;
+                proteinG?: number;
+                carbsG?: number;
+                fatG?: number;
+                fibreG?: number;
+                fluidMl?: number;
+                goalWeightKg?: number;
+              };
+              meals: Array<{
+                slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+                time?: string;
+                items: Array<{
+                  food: string;
+                  portion: number;
+                  unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                  gramsEquivalent?: number;
+                  alternatives?: Array<string>;
+                }>;
+              }>;
+              rules: Array<{
+                kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+                text: string;
+              }>;
+              exercise?: string;
+              followUpDate?: string;
+              floorOverrideReason?: string;
+            };
+          } | null);
+          nextFollowUp: string | null;
+          dropoutRisk: boolean;
+        };
+      };
+    };
+  };
+  "/api/v1/nutrition/plans/{planId}/versions": {
+    get: {
+      path: {
+        planId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          planId: string;
+          versionNo: number;
+          status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+          encounterId: string | null;
+          authorName: string;
+          reasonForChange: string | null;
+          publishedAt?: (unknown | null);
+          version: number;
+        }>;
+      };
+    };
+  };
+  "/api/v1/nutrition/plans/{planId}/versions/{versionNo}": {
+    get: {
+      path: {
+        planId: string;
+        versionNo: number;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          planId: string;
+          versionNo: number;
+          status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+          encounterId: string | null;
+          authorName: string;
+          reasonForChange: string | null;
+          content: {
+            pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+            language: "en" | "hi";
+            targets: {
+              energyKcal?: number;
+              proteinG?: number;
+              carbsG?: number;
+              fatG?: number;
+              fibreG?: number;
+              fluidMl?: number;
+              goalWeightKg?: number;
+            };
+            meals: Array<{
+              slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+              time?: string;
+              items: Array<{
+                food: string;
+                portion: number;
+                unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+                gramsEquivalent?: number;
+                alternatives?: Array<string>;
+              }>;
+            }>;
+            rules: Array<{
+              kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+              text: string;
+            }>;
+            exercise?: string;
+            followUpDate?: string;
+            floorOverrideReason?: string;
+          };
+          publishedAt?: (unknown | null);
+          version: number;
+          changes: Array<{
+            path: string;
+            kind: "added" | "removed" | "changed";
+            before: unknown;
+            after: unknown;
+          }>;
+        };
+      };
+    };
+  };
+  "/api/v1/nutrition/templates": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          name: string;
+          pattern: string;
+          energyKcal: number | null;
+          createdAt: unknown;
+        }>;
+      };
+    };
+    post: {
+      path: never;
+      query: never;
+      body: {
+        name: string;
+        content: {
+          pattern: "VEGETARIAN" | "VEGAN" | "JAIN" | "EGGETARIAN" | "NON_VEGETARIAN";
+          language: "en" | "hi";
+          targets: {
+            energyKcal?: number;
+            proteinG?: number;
+            carbsG?: number;
+            fatG?: number;
+            fibreG?: number;
+            fluidMl?: number;
+            goalWeightKg?: number;
+          };
+          meals: Array<{
+            slot: "EARLY_MORNING" | "BREAKFAST" | "MID_MORNING" | "LUNCH" | "EVENING" | "DINNER" | "BEDTIME";
+            time?: string;
+            items: Array<{
+              food: string;
+              portion: number;
+              unit: "roti" | "katori" | "glass" | "cup" | "teaspoon" | "tablespoon" | "bowl" | "piece" | "handful";
+              gramsEquivalent?: number;
+              alternatives?: Array<string>;
+            }>;
+          }>;
+          rules: Array<{
+            kind: "RESTRICTION" | "SUBSTITUTION" | "SUPPLEMENT" | "BEHAVIOURAL";
+            text: string;
+          }>;
+          exercise?: string;
+          followUpDate?: string;
+          floorOverrideReason?: string;
+        };
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          name: string;
+          pattern: string;
+          energyKcal: number | null;
+          createdAt: unknown;
+        };
+      };
+    };
+  };
   "/api/v1/patients/duplicates": {
     get: {
       path: never;
