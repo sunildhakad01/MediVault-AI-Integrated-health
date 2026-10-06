@@ -72,6 +72,10 @@ export const ACTIONS = {
   'nutrition.plan.write': a({ capability: 'encounter.write', op: 'write', phi: 'NUTRITION', roles: ['doctor'] }),
   'nutrition.read': a({ capability: 'encounter.read', op: 'read', phi: 'NUTRITION', roles: ['doctor', 'patient'] }),
   'nutrition.templates': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'] }),
+  // Physiotherapy (§7.5): plans inside the author's encounter; reads with PHYSIOTHERAPY consent.
+  'physio.plan.write': a({ capability: 'encounter.write', op: 'write', phi: 'PHYSIOTHERAPY', roles: ['doctor'] }),
+  'physio.read': a({ capability: 'encounter.read', op: 'read', phi: 'PHYSIOTHERAPY', roles: ['doctor', 'patient'] }),
+  'physio.exercises': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'] }),
   'patient.timeline': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
   'prescription.read': a({ capability: 'encounter.read', op: 'read', phi: 'PRESCRIPTIONS' }),
   'prescription.issue': a({

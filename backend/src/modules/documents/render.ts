@@ -9,6 +9,8 @@ import { formById } from '@medivault/clinical-core/forms';
 import { age } from '@medivault/clinical-core/calc';
 import type { DiagnosisEntry, FieldDefinition, FollowUpEntry, RecallEntry } from '@medivault/clinical-core/fields';
 import { MEAL_SLOTS, orderedMeals, type DietPlanContent } from '@medivault/clinical-core/nutrition';
+import { dosageText, homeProgramme, type RehabPlanContent } from '@medivault/clinical-core/physio';
+import { BODY_CHART, siteLabel, type Annotation } from '@medivault/clinical-core/diagrams';
 import { DIET_LABELS } from './diet-labels.ts';
 import { canonicalJSON } from '../../platform/audit/chain.ts';
 import { uuidv7 } from '../../platform/http/errors.ts';
@@ -19,7 +21,7 @@ import { istDate, renderPdf, type DocModel, type DocSection } from './pdf.ts';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-export type DocumentKind = 'ENCOUNTER_SUMMARY' | 'GENERAL_RX' | 'DIET_PLAN';
+export type DocumentKind = 'ENCOUNTER_SUMMARY' | 'GENERAL_RX' | 'DIET_PLAN' | 'REHAB_PLAN';
 export interface RenderEvent {
   kind: DocumentKind;
   sourceId: string;
@@ -30,6 +32,7 @@ const TITLES: Record<DocumentKind, string> = {
   ENCOUNTER_SUMMARY: 'Encounter summary',
   GENERAL_RX: 'Prescription',
   DIET_PLAN: 'Diet plan',
+  REHAB_PLAN: 'Exercise plan',
 };
 
 /** Queues a render inside the caller's transaction (delivered by the worker after commit). */
@@ -87,7 +90,7 @@ interface Prepared {
   listTitle: string;
   filePrefix: string;
   category: 'prescription' | 'other';
-  sourceType: 'encounter' | 'prescription' | 'diet_plan';
+  sourceType: 'encounter' | 'prescription' | 'diet_plan' | 'rehab_plan';
 }
 
 const SECTION_TITLES: Record<string, string> = {
@@ -102,6 +105,16 @@ const SECTION_TITLES: Record<string, string> = {
   analysis: 'Nutrition analysis (computed)',
   assessment: 'Assessment',
   plan: 'Plan',
+};
+/** Physiotherapy section headings (the same section keys mean different things per workspace). */
+const PHYSIO_SECTION_TITLES: Record<string, string> = {
+  intake: 'Intake',
+  safety: 'Precautions and flags',
+  pain: 'Pain',
+  examination: 'Examination',
+  neuro: 'Neurological screen',
+  outcomes: 'Outcome measures',
+  session: 'Session',
 };
 
 /** "NON_VEGETARIAN" / "very_active" → "Non vegetarian" / "Very active". */
@@ -129,6 +142,38 @@ function display(v: unknown, f: FieldDefinition): string {
   if (typeof v === 'string') return choice ? human(v) : v;
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   return JSON.stringify(v);
+}
+/** A 'rows' value as a printed table, its columns in definition order. */
+function rowsTable(f: FieldDefinition, rows: Array<Record<string, unknown>>): NonNullable<DocSection['table']> | null {
+  if (f.value.type !== 'rows' || !rows.length) return null;
+  const cols = f.value.columns.filter((c) =>
+    rows.some((r) => r[c.id] !== undefined && r[c.id] !== null && r[c.id] !== ''),
+  );
+  const cell = (v: unknown, enumCol: boolean, unit?: string) => {
+    if (v === undefined || v === null) return '';
+    if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+    if (enumCol && typeof v === 'string') return human(v);
+    return `${String(v)}${unit === 'deg' ? '°' : unit ? ` ${unit}` : ''}`;
+  };
+  return {
+    columns: cols.map((c) => c.label),
+    widths: cols.map(() => 1 / cols.length),
+    rows: rows.map((r) => cols.map((c) => cell(r[c.id], c.value.type === 'enum', c.unit))),
+  };
+}
+/** Body-chart findings as a table (site, finding, intensity, note); coordinates stay in the record. */
+function chartTable(list: Annotation[]): NonNullable<DocSection['table']> {
+  return {
+    columns: ['Site', 'View', 'Finding', 'Intensity', 'Note'],
+    widths: [0.28, 0.12, 0.18, 0.12, 0.3],
+    rows: list.map((a) => [
+      siteLabel(BODY_CHART, a),
+      human(a.view),
+      `${human(a.finding)}${a.kind === 'arrow' ? ' (radiating)' : ''}`,
+      a.intensity === undefined ? '' : `${a.intensity}/10`,
+      a.note ?? '',
+    ]),
+  };
 }
 function recallTable(r: Record<string, RecallEntry>): NonNullable<DocSection['table']> {
   const rows: string[][] = [];
@@ -204,20 +249,31 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
   // Every section of the form in its own order, with the values that were recorded.
   for (const key of [...new Set(form.fields.map((f) => f.section))]) {
     const rows: Array<[string, string]> = [];
-    let recall: DocSection | null = null;
+    const tables: DocSection[] = [];
     for (const f of form.fields.filter((x) => x.section === key)) {
       if (f.storage.kind === 'column') continue; // diagnoses and follow-up below
       const c = computed[f.id];
       const raw = c ? c.value : values[f.id];
       if (raw === undefined || raw === null) continue;
       if (f.value.type === 'recall') {
-        recall = { heading: f.label, table: recallTable(raw as Record<string, RecallEntry>) };
+        tables.push({ heading: f.label, table: recallTable(raw as Record<string, RecallEntry>) });
+        continue;
+      }
+      if (f.value.type === 'rows') {
+        const t = rowsTable(f, raw as Array<Record<string, unknown>>);
+        if (t) tables.push({ heading: f.label, table: t });
+        continue;
+      }
+      if (f.value.type === 'diagram') {
+        if ((raw as Annotation[]).length) tables.push({ heading: f.label, table: chartTable(raw as Annotation[]) });
         continue;
       }
       rows.push([`${f.label}${c ? ' (computed)' : ''}`, display(raw, f)]);
     }
-    if (rows.length) sections.push({ heading: SECTION_TITLES[key] ?? key, rows });
-    if (recall) sections.push(recall);
+    const titles =
+      form.workspace === 'PHYSIOTHERAPY' ? { ...SECTION_TITLES, ...PHYSIO_SECTION_TITLES } : SECTION_TITLES;
+    if (rows.length) sections.push({ heading: titles[key] ?? key, rows });
+    sections.push(...tables);
   }
   const dx = [...v.diagnoses].sort((a, b) => a.position - b.position);
   if (dx.length)
@@ -474,10 +530,104 @@ async function dietPlan(db: Db, e: RenderEvent): Promise<Prepared> {
   };
 }
 
+/** The patient's exercise plan: goals, the home programme with dosage and instructions, supervised work (§7.5). */
+async function rehabPlan(db: Db, e: RenderEvent): Promise<Prepared> {
+  const v = await db.physioRehabPlanVersion.findFirstOrThrow({
+    where: { planId: e.sourceId, versionNo: e.sourceVersion, status: { in: ['PUBLISHED', 'SUPERSEDED'] } },
+    select: {
+      versionNo: true,
+      publishedAt: true,
+      reasonForChange: true,
+      content: true,
+      safety: true,
+      authorUserId: true,
+      author: { select: doctorSelect },
+      patient: { select: patientSelect },
+      hospital: { select: hospitalSelect },
+    },
+  });
+  const c = v.content as unknown as RehabPlanContent;
+  const publishedAt = v.publishedAt ?? new Date();
+  const safety = v.safety as { basis?: { precautions?: Array<{ text: string }> } } | null;
+  const precautions = (safety?.basis?.precautions ?? []).map((p) => p.text);
+  const exerciseRows = (list: RehabPlanContent['exercises']) =>
+    list.map((x, i) => [
+      String(i + 1),
+      x.name,
+      dosageText(x),
+      [x.instructions, x.progression && `Progress: ${x.progression}`, x.precautions && `Care: ${x.precautions}`]
+        .filter(Boolean)
+        .join(' '),
+    ]);
+  const home = homeProgramme(c);
+  const supervised = c.exercises.filter((x) => x.setting === 'SUPERVISED');
+  const columns = ['#', 'Exercise', 'Dose', 'How to do it'];
+  const widths = [0.05, 0.22, 0.25, 0.48];
+  const sections: DocSection[] = [{ heading: 'Goals', paragraphs: c.goals }];
+  if (precautions.length) sections.push({ heading: 'Precautions', paragraphs: precautions });
+  if (home.length)
+    sections.push({ heading: 'Home exercise programme', table: { columns, widths, rows: exerciseRows(home) } });
+  if (supervised.length)
+    sections.push({
+      heading: 'In the clinic (supervised)',
+      table: { columns, widths, rows: exerciseRows(supervised) },
+    });
+  if (c.manualTherapy) sections.push({ heading: 'Manual therapy', paragraphs: [c.manualTherapy] });
+  if (c.modalities.length)
+    sections.push({
+      heading: 'Modalities',
+      rows: c.modalities.map((m): [string, string] => [
+        human(m.type),
+        [
+          m.region,
+          m.parameters,
+          m.durationMin && `${m.durationMin} min`,
+          m.sessionsPerWeek && `${m.sessionsPerWeek}/week`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      ]),
+    });
+  if (c.education) sections.push({ heading: 'Advice', paragraphs: [c.education] });
+  sections.push({
+    heading: 'Safety',
+    paragraphs: [
+      'Stop an exercise and contact your physiotherapist if it causes new or increasing pain, numbness or swelling.',
+    ],
+  });
+  if (c.reviewDate) sections.push({ heading: 'Review', paragraphs: [c.reviewDate] });
+  return {
+    model: {
+      title: `Exercise plan — version ${v.versionNo}`,
+      documentVersion: v.versionNo,
+      date: publishedAt,
+      hospital: { name: v.hospital.name, address: addressOf(v.hospital), phone: v.hospital.phone || null },
+      clinician: clinicianOf(v.author),
+      patient: {
+        name: v.patient.fullName,
+        mrn: v.patient.uniquePatientId,
+        ageSex: ageSex(v.patient.dob, v.patient.gender, publishedAt),
+      },
+      notice: v.reasonForChange ? `Changed: ${v.reasonForChange}` : null,
+      sections,
+      signature: signatureBytes(v.author.digitalSignatureUrl),
+    },
+    patientId: v.patient.id,
+    hospitalId: v.hospital.id,
+    createdBy: v.authorUserId,
+    documentDate: publishedAt,
+    listTitle: `${TITLES.REHAB_PLAN}, ${istDate(publishedAt)} (v${v.versionNo})`,
+    filePrefix: 'Exercise-plan',
+    category: 'other',
+    sourceType: 'rehab_plan',
+  };
+}
+
 const PREPARE: Record<DocumentKind, (db: Db, e: RenderEvent) => Promise<Prepared>> = {
   ENCOUNTER_SUMMARY: encounterSummary,
   GENERAL_RX: generalRx,
   DIET_PLAN: dietPlan,
+  REHAB_PLAN: rehabPlan,
 };
 
 /** Renders and stores one document; returns its id (existing or new). */

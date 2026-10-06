@@ -130,7 +130,9 @@ export const PHYSIO_ENCOUNTER: FormDefinition = {
     }),
     p('mechanismDetails', 'How it started', 'intake', { type: 'text', maxLength: 500 }, 'R'),
     p('previousEpisodes', 'Previous episodes', 'intake', { type: 'text', maxLength: 500 }, 'R'),
-    p('functionalLimitations', 'Functional limitations', 'intake', { type: 'text', maxLength: 1000 }, 'M'),
+    p('functionalLimitations', 'Functional limitations', 'intake', { type: 'text', maxLength: 1000 }, 'C', {
+      condition: NEW,
+    }),
     p('activityRestrictions', 'Activity restrictions', 'intake', { type: 'text', maxLength: 500 }, 'R'),
     p('premorbidFunction', 'Premorbid function and mobility', 'intake', { type: 'text', maxLength: 500 }, 'R'),
     p('adl', 'ADL / IADL', 'intake', { type: 'text', maxLength: 500 }, 'R'),
@@ -199,7 +201,8 @@ export const PHYSIO_ENCOUNTER: FormDefinition = {
           { id: 'status', label: 'Status', value: { type: 'enum', values: ['NOT_STARTED', 'PARTLY_MET', 'MET'] } },
         ],
       },
-      'M',
+      'C',
+      { condition: NEW, helpText: 'Set at the assessment; update their status at sessions' },
     ),
     // ── safety: precautions, red and yellow flags ──
     p(

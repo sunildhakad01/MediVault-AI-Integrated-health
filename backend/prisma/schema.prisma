@@ -189,6 +189,10 @@ model Hospital {
   dietPlans           NutritionDietPlan[]
   dietPlanVersions    NutritionDietPlanVersion[]
   nutritionTemplates  NutritionPlanTemplate[]
+  rehabPlans          PhysioRehabPlan[]
+  rehabPlanVersions   PhysioRehabPlanVersion[]
+  physioExercises     PhysioExercise[]
+  physioPrecautions   PhysioPrecaution[]
 
   @@map("hospitals")
 }
@@ -262,6 +266,7 @@ model Doctor {
   ratings                  Rating[]
   encounters               Encounter[]
   dietPlanVersions         NutritionDietPlanVersion[]
+  rehabPlanVersions        PhysioRehabPlanVersion[]
 
   @@index([hospitalId, status, specialization, clinicCity])
   @@map("doctors")
@@ -334,6 +339,9 @@ model Patient {
   followUps           FollowUp[]
   dietPlans           NutritionDietPlan[]
   dietPlanVersions    NutritionDietPlanVersion[]
+  rehabPlans          PhysioRehabPlan[]
+  rehabPlanVersions   PhysioRehabPlanVersion[]
+  physioPrecautions   PhysioPrecaution[]
 
   @@index([email])
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -2145,6 +2153,8 @@ model Encounter {
   followUps             FollowUp[]
   prescriptions         Prescription[]
   dietPlanVersions      NutritionDietPlanVersion[]
+  rehabPlanVersions     PhysioRehabPlanVersion[]
+  physioPrecautions     PhysioPrecaution[]
 
   @@index([patientId, createdAt])
   @@index([clinicianId, status])
@@ -2450,4 +2460,109 @@ model NutritionPlanTemplate {
 
   @@index([hospitalId])
   @@map("nutrition_plan_templates")
+}
+
+// ── Phase 10b: physiotherapy & rehabilitation ────────────────────────────────
+
+enum RehabPlanStatus {
+  DRAFT
+  PUBLISHED
+  SUPERSEDED
+}
+
+model PhysioRehabPlan {
+  id               String                   @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId       String
+  patientId        String
+  currentVersionId String?                  @db.Uuid
+  createdBy        String
+  createdAt        DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                 @updatedAt @db.Timestamptz(3)
+  version          Int                      @default(1)
+  hospital         Hospital                 @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient          Patient                  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  currentVersion   PhysioRehabPlanVersion?  @relation("rehab_current_version", fields: [currentVersionId], references: [id], onDelete: Restrict)
+  versions         PhysioRehabPlanVersion[] @relation("rehab_plan_versions")
+
+  @@unique([hospitalId, patientId])
+  @@index([patientId])
+  @@map("physio_rehab_plans")
+}
+
+model PhysioRehabPlanVersion {
+  id                String                   @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  planId            String                   @db.Uuid
+  hospitalId        String
+  patientId         String
+  versionNo         Int
+  status            RehabPlanStatus          @default(DRAFT)
+  encounterId       String?                  @db.Uuid
+  authorDoctorId    String
+  authorUserId      String
+  previousVersionId String?                  @db.Uuid
+  reasonForChange   String?                  @db.VarChar(1000)
+  content           Json
+  safety            Json?
+  contentHash       String?                  @db.Char(64)
+  publishedAt       DateTime?                @db.Timestamptz(3)
+  createdAt         DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                 @updatedAt @db.Timestamptz(3)
+  version           Int                      @default(1)
+  plan              PhysioRehabPlan          @relation("rehab_plan_versions", fields: [planId], references: [id], onDelete: Restrict)
+  currentOf         PhysioRehabPlan[]        @relation("rehab_current_version")
+  hospital          Hospital                 @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient           Patient                  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter         Encounter?               @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  author            Doctor                   @relation(fields: [authorDoctorId], references: [id], onDelete: Restrict)
+  previous          PhysioRehabPlanVersion?  @relation("rehab_version_chain", fields: [previousVersionId], references: [id], onDelete: Restrict)
+  next              PhysioRehabPlanVersion[] @relation("rehab_version_chain")
+
+  @@unique([planId, versionNo])
+  @@index([patientId])
+  @@map("physio_rehab_plan_versions")
+}
+
+model PhysioExercise {
+  id           String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId   String
+  createdBy    String
+  name         String    @db.VarChar(120)
+  region       String    @db.VarChar(20)
+  category     String    @db.VarChar(20)
+  tags         String[]  @default([])
+  dosage       Json
+  instructions String    @db.VarChar(1000)
+  archivedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  version      Int       @default(1)
+  hospital     Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+
+  @@index([hospitalId])
+  @@map("physio_exercises")
+}
+
+model PhysioPrecaution {
+  id                String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId        String
+  patientId         String
+  type              String    @db.VarChar(40)
+  weightBearing     String?   @db.VarChar(8)
+  weightBearingPct  Int?
+  region            String?   @db.VarChar(20)
+  side              String?   @db.VarChar(10)
+  details           String?   @db.VarChar(300)
+  until             DateTime? @db.Date
+  sourceEncounterId String    @db.Uuid
+  recordedBy        String
+  recordedAt        DateTime  @default(now()) @db.Timestamptz(3)
+  endedAt           DateTime? @db.Timestamptz(3)
+  endedBy           String?
+  endReason         String?   @db.VarChar(300)
+  hospital          Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient           Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  sourceEncounter   Encounter @relation(fields: [sourceEncounterId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, endedAt], map: "physio_precautions_patientId_idx")
+  @@map("physio_precautions")
 }

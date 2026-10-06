@@ -27,6 +27,7 @@ import type { ActorContext } from '../../platform/authz/engine.ts';
 import { buildContent, contentHash, versionValues, type VersionContent } from './content.ts';
 import { DAY, patientReported, platformMedications } from '../prescriptions/facts.ts';
 import { AllergyReviewBody, AllergyReviewOut, recordAllergyReview } from './allergies.ts';
+import { syncPrecautions } from '../physio/precautions.ts';
 import { queueRender } from '../documents/render.ts';
 
 export const encountersRouter = guardedRouter('backend/src/modules/encounters/routes.ts');
@@ -680,6 +681,9 @@ async function signVersion(db: Db, e: Row, actor: ActorContext, amendmentReason:
         createdAt: signedAt,
       },
     });
+
+  // Physiotherapy: the signed precautions checklist becomes the patient's current set (§7.5).
+  if (e.workspace === 'PHYSIOTHERAPY') await syncPrecautions(db, e, check.values, actor.userId, signedAt);
 
   const { count } = await db.encounter.updateMany({
     where: { id: e.id, version: e.version },

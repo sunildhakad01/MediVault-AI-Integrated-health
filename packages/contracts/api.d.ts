@@ -5678,6 +5678,754 @@ export interface paths {
       };
     };
   };
+  "/api/v1/physio/encounters/{encounterId}/plan": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              goals: Array<string>;
+              exercises: Array<{
+                libraryKey?: string;
+                customId?: string;
+                name: string;
+                region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+                category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+                tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+                sets?: number;
+                reps?: number;
+                holdS?: number;
+                perDay?: number;
+                daysPerWeek?: number;
+                durationMin?: number;
+                rpe?: number;
+                loadKg?: number;
+                progression?: string;
+                precautions?: string;
+                setting: "HOME" | "SUPERVISED";
+                instructions?: string;
+                conflictReason?: string;
+              }>;
+              manualTherapy?: string;
+              modalities: Array<{
+                type: "TENS" | "IFT" | "ULTRASOUND" | "HEAT" | "COLD" | "TRACTION" | "SWD" | "LASER" | "EMS" | "OTHER";
+                region?: string;
+                parameters: string;
+                durationMin?: number;
+                sessionsPerWeek?: number;
+              }>;
+              education?: string;
+              reviewDate?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              goals: Array<string>;
+              exercises: Array<{
+                libraryKey?: string;
+                customId?: string;
+                name: string;
+                region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+                category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+                tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+                sets?: number;
+                reps?: number;
+                holdS?: number;
+                perDay?: number;
+                daysPerWeek?: number;
+                durationMin?: number;
+                rpe?: number;
+                loadKg?: number;
+                progression?: string;
+                precautions?: string;
+                setting: "HOME" | "SUPERVISED";
+                instructions?: string;
+                conflictReason?: string;
+              }>;
+              manualTherapy?: string;
+              modalities: Array<{
+                type: "TENS" | "IFT" | "ULTRASOUND" | "HEAT" | "COLD" | "TRACTION" | "SWD" | "LASER" | "EMS" | "OTHER";
+                region?: string;
+                parameters: string;
+                durationMin?: number;
+                sessionsPerWeek?: number;
+              }>;
+              education?: string;
+              reviewDate?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          basis: {
+            precautions: Array<{
+              type: string;
+              text: string;
+              until: string | null;
+              region: string | null;
+              side: string | null;
+            }>;
+            precautionSource: "encounter" | "record";
+            redFlags: {
+              positive: Array<string>;
+              decision: string | null;
+              rationale: string | null;
+            };
+          };
+          findings: Array<{
+            code: string;
+            severity: "BLOCK" | "WARN";
+            message: string;
+            exerciseIndex?: number;
+            precaution?: string;
+          }>;
+          problems: Array<string>;
+        };
+      };
+    };
+    put: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version?: number;
+        content: {
+          goals: Array<string>;
+          exercises: Array<{
+            libraryKey?: string;
+            customId?: string;
+            name: string;
+            region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+            category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+            tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+            sets?: number;
+            reps?: number;
+            holdS?: number;
+            perDay?: number;
+            daysPerWeek?: number;
+            durationMin?: number;
+            rpe?: number;
+            loadKg?: number;
+            progression?: string;
+            precautions?: string;
+            setting: "HOME" | "SUPERVISED";
+            instructions?: string;
+            conflictReason?: string;
+          }>;
+          manualTherapy?: string;
+          modalities: Array<{
+            type: "TENS" | "IFT" | "ULTRASOUND" | "HEAT" | "COLD" | "TRACTION" | "SWD" | "LASER" | "EMS" | "OTHER";
+            region?: string;
+            parameters: string;
+            durationMin?: number;
+            sessionsPerWeek?: number;
+          }>;
+          education?: string;
+          reviewDate?: string;
+        };
+      };
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              goals: Array<string>;
+              exercises: Array<{
+                libraryKey?: string;
+                customId?: string;
+                name: string;
+                region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+                category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+                tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+                sets?: number;
+                reps?: number;
+                holdS?: number;
+                perDay?: number;
+                daysPerWeek?: number;
+                durationMin?: number;
+                rpe?: number;
+                loadKg?: number;
+                progression?: string;
+                precautions?: string;
+                setting: "HOME" | "SUPERVISED";
+                instructions?: string;
+                conflictReason?: string;
+              }>;
+              manualTherapy?: string;
+              modalities: Array<{
+                type: "TENS" | "IFT" | "ULTRASOUND" | "HEAT" | "COLD" | "TRACTION" | "SWD" | "LASER" | "EMS" | "OTHER";
+                region?: string;
+                parameters: string;
+                durationMin?: number;
+                sessionsPerWeek?: number;
+              }>;
+              education?: string;
+              reviewDate?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              goals: Array<string>;
+              exercises: Array<{
+                libraryKey?: string;
+                customId?: string;
+                name: string;
+                region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+                category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+                tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+                sets?: number;
+                reps?: number;
+                holdS?: number;
+                perDay?: number;
+                daysPerWeek?: number;
+                durationMin?: number;
+                rpe?: number;
+                loadKg?: number;
+                progression?: string;
+                precautions?: string;
+                setting: "HOME" | "SUPERVISED";
+                instructions?: string;
+                conflictReason?: string;
+              }>;
+              manualTherapy?: string;
+              modalities: Array<{
+                type: "TENS" | "IFT" | "ULTRASOUND" | "HEAT" | "COLD" | "TRACTION" | "SWD" | "LASER" | "EMS" | "OTHER";
+                region?: string;
+                parameters: string;
+                durationMin?: number;
+                sessionsPerWeek?: number;
+              }>;
+              education?: string;
+              reviewDate?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          basis: {
+            precautions: Array<{
+              type: string;
+              text: string;
+              until: string | null;
+              region: string | null;
+              side: string | null;
+            }>;
+            precautionSource: "encounter" | "record";
+            redFlags: {
+              positive: Array<string>;
+              decision: string | null;
+              rationale: string | null;
+            };
+          };
+          findings: Array<{
+            code: string;
+            severity: "BLOCK" | "WARN";
+            message: string;
+            exerciseIndex?: number;
+            precaution?: string;
+          }>;
+          problems: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/physio/encounters/{encounterId}/plan/publish": {
+    post: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        reasonForChange?: string;
+      };
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              goals: Array<string>;
+              exercises: Array<{
+                libraryKey?: string;
+                customId?: string;
+                name: string;
+                region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+                category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+                tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+                sets?: number;
+                reps?: number;
+                holdS?: number;
+                perDay?: number;
+                daysPerWeek?: number;
+                durationMin?: number;
+                rpe?: number;
+                loadKg?: number;
+                progression?: string;
+                precautions?: string;
+                setting: "HOME" | "SUPERVISED";
+                instructions?: string;
+                conflictReason?: string;
+              }>;
+              manualTherapy?: string;
+              modalities: Array<{
+                type: "TENS" | "IFT" | "ULTRASOUND" | "HEAT" | "COLD" | "TRACTION" | "SWD" | "LASER" | "EMS" | "OTHER";
+                region?: string;
+                parameters: string;
+                durationMin?: number;
+                sessionsPerWeek?: number;
+              }>;
+              education?: string;
+              reviewDate?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: {
+              goals: Array<string>;
+              exercises: Array<{
+                libraryKey?: string;
+                customId?: string;
+                name: string;
+                region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+                category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+                tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+                sets?: number;
+                reps?: number;
+                holdS?: number;
+                perDay?: number;
+                daysPerWeek?: number;
+                durationMin?: number;
+                rpe?: number;
+                loadKg?: number;
+                progression?: string;
+                precautions?: string;
+                setting: "HOME" | "SUPERVISED";
+                instructions?: string;
+                conflictReason?: string;
+              }>;
+              manualTherapy?: string;
+              modalities: Array<{
+                type: "TENS" | "IFT" | "ULTRASOUND" | "HEAT" | "COLD" | "TRACTION" | "SWD" | "LASER" | "EMS" | "OTHER";
+                region?: string;
+                parameters: string;
+                durationMin?: number;
+                sessionsPerWeek?: number;
+              }>;
+              education?: string;
+              reviewDate?: string;
+            };
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          basis: {
+            precautions: Array<{
+              type: string;
+              text: string;
+              until: string | null;
+              region: string | null;
+              side: string | null;
+            }>;
+            precautionSource: "encounter" | "record";
+            redFlags: {
+              positive: Array<string>;
+              decision: string | null;
+              rationale: string | null;
+            };
+          };
+          findings: Array<{
+            code: string;
+            severity: "BLOCK" | "WARN";
+            message: string;
+            exerciseIndex?: number;
+            precaution?: string;
+          }>;
+          problems: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/physio/exercises": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          reviewStatus: string;
+          exercises: Array<{
+            libraryKey: string | null;
+            customId: string | null;
+            name: string;
+            region: string;
+            category: string;
+            tags: Array<string>;
+            dosage: {
+              [key: string]: number;
+            };
+            instructions: string;
+          }>;
+        };
+      };
+    };
+    post: {
+      path: never;
+      query: never;
+      body: {
+        name: string;
+        region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+        category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+        tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+        dosage: {
+          sets?: number;
+          reps?: number;
+          holdS?: number;
+          perDay?: number;
+          daysPerWeek?: number;
+          durationMin?: number;
+        };
+        instructions: string;
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          name: string;
+        };
+      };
+    };
+  };
+  "/api/v1/physio/me": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          plan: ({
+            planId: string;
+            versionNo: number;
+            publishedAt?: (unknown | null);
+            goals: Array<string>;
+            home: Array<{
+              libraryKey?: string;
+              customId?: string;
+              name: string;
+              region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+              category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+              tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+              sets?: number;
+              reps?: number;
+              holdS?: number;
+              perDay?: number;
+              daysPerWeek?: number;
+              durationMin?: number;
+              rpe?: number;
+              loadKg?: number;
+              progression?: string;
+              precautions?: string;
+              setting: "HOME" | "SUPERVISED";
+              instructions?: string;
+              conflictReason?: string;
+            }>;
+            education: string | null;
+            reviewDate: string | null;
+          } | null);
+          precautions: Array<{
+            type: string;
+            text: string;
+            until: string | null;
+            region: string | null;
+            side: string | null;
+          }>;
+          doneToday: Array<number>;
+          adherence: Array<{
+            at: unknown;
+            value: number;
+            source: "clinic" | "patient-reported";
+          }>;
+          nextFollowUp: string | null;
+        };
+      };
+    };
+  };
+  "/api/v1/physio/me/log": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        date?: string;
+        done: Array<number>;
+      };
+      response: {
+        success: true;
+        data: {
+          adherencePct: number;
+          done: number;
+          of: number;
+        };
+      };
+    };
+  };
+  "/api/v1/physio/patients/{patientId}/summary": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          precautions: Array<{
+            type: string;
+            text: string;
+            until: string | null;
+            region: string | null;
+            side: string | null;
+          }>;
+          redFlags: {
+            positive: Array<string>;
+            decision: string | null;
+          };
+          plan: ({
+            planId: string;
+            versionNo: number;
+            publishedAt?: (unknown | null);
+            content: {
+              goals: Array<string>;
+              exercises: Array<{
+                libraryKey?: string;
+                customId?: string;
+                name: string;
+                region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+                category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+                tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+                sets?: number;
+                reps?: number;
+                holdS?: number;
+                perDay?: number;
+                daysPerWeek?: number;
+                durationMin?: number;
+                rpe?: number;
+                loadKg?: number;
+                progression?: string;
+                precautions?: string;
+                setting: "HOME" | "SUPERVISED";
+                instructions?: string;
+                conflictReason?: string;
+              }>;
+              manualTherapy?: string;
+              modalities: Array<{
+                type: "TENS" | "IFT" | "ULTRASOUND" | "HEAT" | "COLD" | "TRACTION" | "SWD" | "LASER" | "EMS" | "OTHER";
+                region?: string;
+                parameters: string;
+                durationMin?: number;
+                sessionsPerWeek?: number;
+              }>;
+              education?: string;
+              reviewDate?: string;
+            };
+          } | null);
+          measures: Array<{
+            code: string;
+            label: string;
+            unit: string;
+            points: Array<{
+              at: unknown;
+              value: number;
+              source: "clinic" | "patient-reported";
+            }>;
+          }>;
+          rom: Array<{
+            key: string;
+            label: string;
+            points: Array<{
+              at: unknown;
+              active: number;
+              passive: number | null;
+            }>;
+          }>;
+          strength: Array<{
+            key: string;
+            label: string;
+            points: Array<{
+              at: unknown;
+              grade: string;
+              value: number;
+            }>;
+          }>;
+          psfs: Array<{
+            at: unknown;
+            average: number;
+          }>;
+          goals: Array<{
+            goal: string;
+            targetDate: string | null;
+            status: string | null;
+          }>;
+          chart: {
+            from?: (unknown | null);
+            to?: (unknown | null);
+            changes: Array<{
+              site: string;
+              finding: string;
+              kind: "added" | "removed" | "changed" | "unchanged";
+              before: number | null;
+              after: number | null;
+            }>;
+          };
+          nextFollowUp: string | null;
+          dropoutRisk: boolean;
+          sessions: number;
+        };
+      };
+    };
+  };
+  "/api/v1/physio/plans/{planId}/versions": {
+    get: {
+      path: {
+        planId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          planId: string;
+          versionNo: number;
+          status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+          encounterId: string | null;
+          authorName: string;
+          reasonForChange: string | null;
+          publishedAt?: (unknown | null);
+          version: number;
+        }>;
+      };
+    };
+  };
+  "/api/v1/physio/plans/{planId}/versions/{versionNo}": {
+    get: {
+      path: {
+        planId: string;
+        versionNo: number;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          planId: string;
+          versionNo: number;
+          status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+          encounterId: string | null;
+          authorName: string;
+          reasonForChange: string | null;
+          content: {
+            goals: Array<string>;
+            exercises: Array<{
+              libraryKey?: string;
+              customId?: string;
+              name: string;
+              region: "cervical" | "thoracic" | "lumbar" | "shoulder" | "elbow" | "wrist_hand" | "hip" | "knee" | "ankle_foot" | "core" | "whole_body";
+              category: "ROM" | "STRETCHING" | "STRENGTHENING" | "BALANCE" | "GAIT" | "FUNCTIONAL" | "NEURO" | "AEROBIC";
+              tags: Array<"UPPER_LIMB_LOAD" | "OVERHEAD" | "LOWER_LIMB_WEIGHT_BEARING" | "HIGH_IMPACT" | "SPINAL_FLEXION" | "SPINAL_ROTATION" | "SPINAL_EXTENSION" | "LIFTING" | "RESISTANCE" | "END_RANGE_STRETCH">;
+              sets?: number;
+              reps?: number;
+              holdS?: number;
+              perDay?: number;
+              daysPerWeek?: number;
+              durationMin?: number;
+              rpe?: number;
+              loadKg?: number;
+              progression?: string;
+              precautions?: string;
+              setting: "HOME" | "SUPERVISED";
+              instructions?: string;
+              conflictReason?: string;
+            }>;
+            manualTherapy?: string;
+            modalities: Array<{
+              type: "TENS" | "IFT" | "ULTRASOUND" | "HEAT" | "COLD" | "TRACTION" | "SWD" | "LASER" | "EMS" | "OTHER";
+              region?: string;
+              parameters: string;
+              durationMin?: number;
+              sessionsPerWeek?: number;
+            }>;
+            education?: string;
+            reviewDate?: string;
+          };
+          publishedAt?: (unknown | null);
+          version: number;
+          changes: Array<{
+            path: string;
+            label: string;
+            kind: "added" | "removed" | "changed";
+            before: unknown;
+            after: unknown;
+          }>;
+        };
+      };
+    };
+  };
   "/api/v1/platform/audit": {
     get: {
       path: never;
