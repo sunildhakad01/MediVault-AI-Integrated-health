@@ -154,10 +154,10 @@ const ReasonModal = ({ isOpen, onClose, onConfirm, title, confirmLabel, confirmC
             <h3 className="text-xl font-bold text-gray-900">{title}</h3>
           </div>
           <div className="mb-6">
-            <label className="block text-sm font-bold text-gray-700 mb-2">
+            <label htmlFor="adminhospitals-reason" className="block text-sm font-bold text-gray-700 mb-2">
               Reason <span className="text-red-500">*</span>
             </label>
-            <textarea
+            <textarea id="adminhospitals-reason"
               rows={4}
               value={reason}
               onChange={(e) => { setReason(e.target.value); setError(""); }}
@@ -783,6 +783,7 @@ const AdminHospitals = () => {
                 <FiFilter className="h-4 w-4" /> Filter by Status
               </label>
               <Select
+                aria-label="Filter hospitals by status"
                 value={statusTab}
                 onChange={(e) => setStatusTab(e.target.value)}
                 className="border-2 border-blue-200 focus:border-blue-400 rounded-xl shadow-md"

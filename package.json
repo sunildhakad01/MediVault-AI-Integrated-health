@@ -25,6 +25,7 @@
     "routes:diff": "node scripts/docs/route-diff.mjs",
     "removed-tech": "node scripts/security/removed-tech.mjs",
     "bundle:secrets": "node scripts/security/bundle-secrets.mjs",
+    "bundle:budget": "node scripts/web/bundle-budget.mjs",
     "env:example": "npm run env:example -w backend",
     "prepare": "husky",
     "lint:prune": "eslint . --prune-suppressions",
@@ -35,6 +36,7 @@
     "seed:load": "npm run seed:load -w backend"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
     "@eslint/js": "^9.39.5",

@@ -132,10 +132,12 @@ const Header = ({ onMenuClick, userType }) => {
           {/* Left section - Enhanced */}
           <div className="flex items-center">
             <button
+              type="button"
               onClick={onMenuClick}
+              aria-label="Open navigation menu"
               className="p-3 rounded-xl text-gray-500 hover:text-emerald-600 hover:bg-gradient-to-r hover:from-emerald-50 hover:to-teal-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 lg:hidden transition-all duration-200 transform hover:scale-105"
             >
-              <FiMenu className="h-6 w-6" />
+              <FiMenu className="h-6 w-6" aria-hidden="true" />
             </button>
 
             {/* Enhanced Logo */}
@@ -212,10 +214,13 @@ const Header = ({ onMenuClick, userType }) => {
             {isAuthenticated && (
               <div className="relative">
                 <button
+                  type="button"
                   onClick={() => setShowNotifications(!showNotifications)}
+                  aria-label={notifications.length ? `Notifications (${notifications.length} unread)` : 'Notifications'}
+                  aria-expanded={showNotifications}
                   className="relative p-3 text-gray-500 hover:text-emerald-600 hover:bg-gradient-to-r hover:from-emerald-50 hover:to-teal-50 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all duration-200 transform hover:scale-105"
                 >
-                  <MdNotifications className="h-6 w-6" />
+                  <MdNotifications className="h-6 w-6" aria-hidden="true" />
                   {notifications.length > 0 && (
                     <div className="absolute -top-1 -right-1">
                       <div className="relative">
@@ -300,7 +305,10 @@ const Header = ({ onMenuClick, userType }) => {
             {isAuthenticated && (
               <div className="relative">
                 <button
+                  type="button"
                   onClick={() => setShowProfile(!showProfile)}
+                  aria-label="Account menu"
+                  aria-expanded={showProfile}
                   className="relative p-3 text-gray-500 hover:text-emerald-600 hover:bg-gradient-to-r hover:from-emerald-50 hover:to-teal-50 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all duration-200 transform hover:scale-105"
                 >
                   <div className="relative">

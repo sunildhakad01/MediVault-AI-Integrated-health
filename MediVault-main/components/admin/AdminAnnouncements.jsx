@@ -203,10 +203,10 @@ const AdminAnnouncements = () => {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Title */}
             <div>
-              <label className="block text-sm font-bold text-indigo-700 uppercase tracking-wide mb-2">
+              <label htmlFor="adminannouncements-title" className="block text-sm font-bold text-indigo-700 uppercase tracking-wide mb-2">
                 Title <span className="text-red-500">*</span>
               </label>
-              <input
+              <input id="adminannouncements-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -288,14 +288,15 @@ const AdminAnnouncements = () => {
 
             {/* Schedule */}
             <div>
-              <label className="block text-sm font-bold text-indigo-700 uppercase tracking-wide mb-2">
+              <label htmlFor="adminannouncements-schedule-for-later-optional-ist" className="block text-sm font-bold text-indigo-700 uppercase tracking-wide mb-2">
                 Schedule for Later{" "}
                 <span className="text-gray-400 font-normal normal-case">
                   (optional — IST)
                 </span>
               </label>
-              <input
+              <input id="adminannouncements-schedule-for-later-optional-ist"
                 type="datetime-local"
+                aria-label="Publish at (optional, IST)"
                 value={scheduledAt}
                 onChange={(e) => setScheduledAt(e.target.value)}
                 className="w-full md:w-72 px-4 py-3 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition-all bg-white text-gray-900"

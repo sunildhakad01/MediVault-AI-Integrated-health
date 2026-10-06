@@ -1,9 +1,7 @@
+import dynamic from 'next/dynamic';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/router';
 import toast from 'react-hot-toast';
-import HospitalBeds from './HospitalBeds';
-import HospitalLab from './HospitalLab';
-import HospitalBilling from './HospitalBilling';
 import {
   MdLocalHospital,
   MdVerifiedUser,
@@ -49,10 +47,17 @@ import { rupeesToPaise } from '../../utils/money';
 import { setAppointmentStatus, toApptRow } from '../../utils/appointments';
 import { useAuth } from '../../context/AuthContext';
 import SecuritySettings from '../auth/SecuritySettings';
+import { useConfirmAction } from '../ui/confirm';
 import {
   FaUserMd,
   FaHospitalUser,
 } from 'react-icons/fa';
+
+// Each section loads when it is opened, not with the dashboard (Phase 8.10 budget).
+const sectionLoading = () => <p role="status" className="p-6 text-sm text-gray-700">Loading…</p>;
+const HospitalBeds = dynamic(() => import('./HospitalBeds'), { loading: sectionLoading });
+const HospitalLab = dynamic(() => import('./HospitalLab'), { loading: sectionLoading });
+const HospitalBilling = dynamic(() => import('./HospitalBilling'), { loading: sectionLoading });
 
 // Feeds below are wired to the API in Phase 5 (B-41). Until then they are empty —
 // never placeholder people or events (brief §2.5).
@@ -346,19 +351,19 @@ function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
             </div>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Audience</label>
-                <select value={sendForm.audience} onChange={e => setSendForm(f => ({ ...f, audience: e.target.value }))} className={inputCls2}>
+                <label htmlFor="hospitaldashboard-audience" className="block text-xs font-semibold text-gray-600 mb-1">Audience</label>
+                <select id="hospitaldashboard-audience" value={sendForm.audience} onChange={e => setSendForm(f => ({ ...f, audience: e.target.value }))} className={inputCls2}>
                   <option value="all">All Patients</option>
                   <option value="upcoming">Patients with Upcoming Appointments</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Title *</label>
-                <input value={sendForm.title} onChange={e => setSendForm(f => ({ ...f, title: e.target.value }))} placeholder="Notification title" className={inputCls2} />
+                <label htmlFor="hospitaldashboard-title" className="block text-xs font-semibold text-gray-600 mb-1">Title *</label>
+                <input id="hospitaldashboard-title" value={sendForm.title} onChange={e => setSendForm(f => ({ ...f, title: e.target.value }))} placeholder="Notification title" className={inputCls2} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Message *</label>
-                <textarea value={sendForm.body} onChange={e => setSendForm(f => ({ ...f, body: e.target.value }))} rows={3} placeholder="Notification message" className={inputCls2 + ' resize-none'} />
+                <label htmlFor="hospitaldashboard-message" className="block text-xs font-semibold text-gray-600 mb-1">Message *</label>
+                <textarea id="hospitaldashboard-message" value={sendForm.body} onChange={e => setSendForm(f => ({ ...f, body: e.target.value }))} rows={3} placeholder="Notification message" className={inputCls2 + ' resize-none'} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1">Channels</label>
@@ -393,6 +398,7 @@ function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 const HospitalDashboard = ({ defaultTab = 'overview' }) => {
+  const [ask, confirmDialog] = useConfirmAction();
   const { user, logout } = useAuth();
   // The active hospital comes from the signed-in session (membership-checked by the API).
   const sessionHospitalId = user?.hospitalId || '';
@@ -571,15 +577,30 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
       .finally(() => setStaffSaving(false));
   };
 
-  const handleToggleStaff = (staffId, current) => {
-    const hospitalId = sessionHospitalId;
-    if (!hospitalId) return;
-    apiClient.post(`/v1/staff/${staffId}/${current ? 'deactivate' : 'reactivate'}`)
-      .then((res) => {
-        setStaff(prev => prev.map(s => s.id === staffId ? res.data.data : s));
-        toast.success(current ? 'Staff deactivated' : 'Staff activated');
-      })
-      .catch((err) => toast.error(errorMessage(err) || 'Failed to update staff status'));
+  // Deactivation signs the person out everywhere: confirmed in-app, naming them (Phase 8.9).
+  // The API also requires a fresh step-up for staff management (§8.1).
+  const handleToggleStaff = (member) => {
+    if (!sessionHospitalId) return;
+    const deactivate = member.isActive;
+    const name = member.fullName || 'this staff member';
+    const run = async () => {
+      try {
+        const res = await apiClient.post(`/v1/staff/${member.id}/${deactivate ? 'deactivate' : 'reactivate'}`);
+        setStaff(prev => prev.map(s => (s.id === member.id ? res.data.data : s)));
+        toast.success(deactivate ? `${name} deactivated` : `${name} reactivated`);
+      } catch (err) {
+        throw new Error(errorMessage(err) || 'Failed to update staff status');
+      }
+    };
+    ask({
+      title: deactivate ? `Deactivate ${name}?` : `Reactivate ${name}?`,
+      description: deactivate
+        ? `${name} will be signed out on every device and cannot sign in to this hospital until reactivated.`
+        : `${name} will be able to sign in to this hospital again.`,
+      confirmLabel: deactivate ? `Deactivate ${name}'s account` : `Reactivate ${name}'s account`,
+      destructive: deactivate,
+      action: run,
+    });
   };
 
   // ── Profile handler ──
@@ -773,14 +794,23 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     }
   };
 
-  const handleCancelInvite = async (inviteId) => {
-    const hospitalId = sessionHospitalId;
-    if (!hospitalId) return;
-    try {
-      const res = await apiClient.post(`/v1/hospitals/me/doctor-invites/${inviteId}/cancel`);
-      setInvites(prev => prev.map(i => (i.id === inviteId ? res.data.data : i)));
-      toast.success('Invite cancelled');
-    } catch (err) { toast.error(errorMessage(err) || 'Failed to cancel invite'); }
+  const handleCancelInvite = (invite) => {
+    if (!sessionHospitalId) return;
+    const who = invite.fullName || invite.email;
+    ask({
+      title: `Cancel the invitation to ${who}?`,
+      description: 'The link in their e-mail will stop working. You can send a new invitation later.',
+      confirmLabel: `Cancel ${who}'s invitation`,
+      action: async () => {
+        try {
+          const res = await apiClient.post(`/v1/hospitals/me/doctor-invites/${invite.id}/cancel`);
+          setInvites(prev => prev.map(i => (i.id === invite.id ? res.data.data : i)));
+          toast.success('Invite cancelled');
+        } catch (err) {
+          throw new Error(errorMessage(err) || 'Failed to cancel invite');
+        }
+      },
+    });
   };
 
   const handleResendInvite = async (inviteId) => {
@@ -856,29 +886,53 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
     }
   };
 
-  const handleDeleteDept = async (deptId) => {
-    const hospitalId = sessionHospitalId;
-    if (!hospitalId) return;
-    try {
-      await apiClient.post(`/v1/hospitals/me/departments/${deptId}/deactivate`);
-      toast.success('Department removed');
-      fetchDepartments();
-    } catch (err) {
-      toast.error(errorMessage(err) || 'Failed to remove department');
-    }
+  const handleDeleteDept = (dept) => {
+    if (!sessionHospitalId) return;
+    ask({
+      title: `Remove the ${dept.name} department?`,
+      description: 'It will no longer be offered for new appointments. Existing appointments and records are kept.',
+      confirmLabel: `Remove ${dept.name}`,
+      action: async () => {
+        try {
+          await apiClient.post(`/v1/hospitals/me/departments/${dept.id}/deactivate`);
+        } catch (err) {
+          throw new Error(errorMessage(err) || 'Failed to remove department');
+        }
+        toast.success('Department removed');
+        fetchDepartments();
+      },
+    });
   };
 
   // ── Appointment status change handler ──
   const handleApptStatusChange = async (apptId, newStatus) => {
     const hospitalId = sessionHospitalId;
     if (!hospitalId) return;
+    if (newStatus === 'cancelled') {
+      // Cancelling frees the slot and notifies the patient: confirmed, naming them (Phase 8.9).
+      const appt = appointments.find((a) => a.id === apptId);
+      const who = appt?.patientName || 'the patient';
+      ask({
+        title: `Cancel ${who}'s appointment?`,
+        description: `The slot is released and ${who} is told the hospital cancelled it. This cannot be undone; book again if needed.`,
+        confirmLabel: `Cancel ${who}'s appointment`,
+        action: async () => {
+          try {
+            const updated = toApptRow((await apiClient.post(`/v1/appointments/${apptId}/cancel`, { reason: 'Cancelled by the hospital' })).data.data);
+            setAppointments((prev) => prev.map((a) => (a.id === apptId ? updated : a)));
+          } catch (err) {
+            throw new Error(errorMessage(err) || 'Failed to cancel the appointment');
+          }
+          toast.success('Appointment cancelled');
+        },
+      });
+      return;
+    }
     setApptStatusChanging(apptId);
     try {
       const current = appointments.find((a) => a.id === apptId);
       if (!current) return;
-      const updated = newStatus === 'cancelled'
-        ? toApptRow((await apiClient.post(`/v1/appointments/${apptId}/cancel`, { reason: 'Cancelled by the hospital' })).data.data)
-        : await setAppointmentStatus(current, newStatus);
+      const updated = await setAppointmentStatus(current, newStatus);
       setAppointments((prev) => prev.map((a) => (a.id === apptId ? updated : a)));
       toast.success(`Appointment marked as ${newStatus.replace('_', ' ')}`);
     } catch (err) {
@@ -999,6 +1053,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
+      {confirmDialog}
 
       {/* ── Sidebar ── */}
       <aside
@@ -1312,6 +1367,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                   <div className="relative flex-1 max-w-xs">
                     <FiSearch className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
                     <input
+                      aria-label="Search doctors by name or specialization"
                       value={doctorSearch}
                       onChange={e => setDoctorSearch(e.target.value)}
                       onKeyDown={e => e.key === 'Enter' && fetchDoctors()}
@@ -1320,6 +1376,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                     />
                   </div>
                   <select
+                    aria-label="Filter doctors by status"
                     value={doctorStatusFilter}
                     onChange={e => setDoctorStatusFilter(e.target.value)}
                     className="text-sm border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-300"
@@ -1518,38 +1575,38 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         { label: 'Consultation Fee ₹ *', key: 'consultationFee', placeholder: '500', type: 'number' },
                       ].map(({ label, key, placeholder, type }) => (
                         <div key={key}>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1">{label}</label>
-                          <input type={type || 'text'} value={regDoctorForm[key]} onChange={e => setRegDoctorForm(f => ({ ...f, [key]: e.target.value }))} placeholder={placeholder} className={inputCls} />
+                          <label htmlFor={`reg-doctor-${key}`} className="block text-xs font-semibold text-gray-600 mb-1">{label}</label>
+                          <input id={`reg-doctor-${key}`} type={type || 'text'} value={regDoctorForm[key]} onChange={e => setRegDoctorForm(f => ({ ...f, [key]: e.target.value }))} placeholder={placeholder} className={inputCls} />
                         </div>
                       ))}
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Degree *</label>
-                        <select value={regDoctorForm.degree} onChange={e => setRegDoctorForm(f => ({ ...f, degree: e.target.value }))} className={inputCls}>
+                        <label htmlFor="hospitaldashboard-degree" className="block text-xs font-semibold text-gray-600 mb-1">Degree *</label>
+                        <select id="hospitaldashboard-degree" value={regDoctorForm.degree} onChange={e => setRegDoctorForm(f => ({ ...f, degree: e.target.value }))} className={inputCls}>
                           {DEGREES.map(d => <option key={d}>{d}</option>)}
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Medical Council *</label>
-                        <select value={regDoctorForm.medicalCouncil} onChange={e => setRegDoctorForm(f => ({ ...f, medicalCouncil: e.target.value }))} className={inputCls}>
+                        <label htmlFor="hospitaldashboard-medical-council" className="block text-xs font-semibold text-gray-600 mb-1">Medical Council *</label>
+                        <select id="hospitaldashboard-medical-council" value={regDoctorForm.medicalCouncil} onChange={e => setRegDoctorForm(f => ({ ...f, medicalCouncil: e.target.value }))} className={inputCls}>
                           <option value="">Select council…</option>
                           {MEDICAL_COUNCILS.map(c => <option key={c}>{c}</option>)}
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Gender *</label>
-                        <select value={regDoctorForm.gender} onChange={e => setRegDoctorForm(f => ({ ...f, gender: e.target.value }))} className={inputCls}>
+                        <label htmlFor="hospitaldashboard-gender" className="block text-xs font-semibold text-gray-600 mb-1">Gender *</label>
+                        <select id="hospitaldashboard-gender" value={regDoctorForm.gender} onChange={e => setRegDoctorForm(f => ({ ...f, gender: e.target.value }))} className={inputCls}>
                           <option value="Male">Male</option>
                           <option value="Female">Female</option>
                           <option value="Other">Other</option>
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Date of Birth</label>
-                        <input type="date" value={regDoctorForm.dateOfBirth} onChange={e => setRegDoctorForm(f => ({ ...f, dateOfBirth: e.target.value }))} className={inputCls} />
+                        <label htmlFor="hospitaldashboard-date-of-birth" className="block text-xs font-semibold text-gray-600 mb-1">Date of Birth</label>
+                        <input id="hospitaldashboard-date-of-birth" type="date" value={regDoctorForm.dateOfBirth} onChange={e => setRegDoctorForm(f => ({ ...f, dateOfBirth: e.target.value }))} className={inputCls} />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Department *</label>
-                        <select value={regDoctorForm.department} onChange={e => setRegDoctorForm(f => ({ ...f, department: e.target.value }))} className={inputCls}>
+                        <label htmlFor="hospitaldashboard-department" className="block text-xs font-semibold text-gray-600 mb-1">Department *</label>
+                        <select id="hospitaldashboard-department" value={regDoctorForm.department} onChange={e => setRegDoctorForm(f => ({ ...f, department: e.target.value }))} className={inputCls}>
                           <option value="">Select department…</option>
                           {departments.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
                           <option value="__other__">Other (type below)</option>
@@ -1559,14 +1616,14 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         )}
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Designation</label>
-                        <select value={regDoctorForm.designation} onChange={e => setRegDoctorForm(f => ({ ...f, designation: e.target.value }))} className={inputCls}>
+                        <label htmlFor="hospitaldashboard-designation" className="block text-xs font-semibold text-gray-600 mb-1">Designation</label>
+                        <select id="hospitaldashboard-designation" value={regDoctorForm.designation} onChange={e => setRegDoctorForm(f => ({ ...f, designation: e.target.value }))} className={inputCls}>
                           {DESIGNATIONS.map(d => <option key={d}>{d}</option>)}
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Joining Date</label>
-                        <input type="date" value={regDoctorForm.joiningDate} onChange={e => setRegDoctorForm(f => ({ ...f, joiningDate: e.target.value }))} className={inputCls} />
+                        <label htmlFor="hospitaldashboard-joining-date" className="block text-xs font-semibold text-gray-600 mb-1">Joining Date</label>
+                        <input id="hospitaldashboard-joining-date" type="date" value={regDoctorForm.joiningDate} onChange={e => setRegDoctorForm(f => ({ ...f, joiningDate: e.target.value }))} className={inputCls} />
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block text-xs font-semibold text-gray-600 mb-1">Languages Spoken</label>
@@ -1589,8 +1646,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         </div>
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Bio (optional)</label>
-                        <textarea value={regDoctorForm.bio} onChange={e => setRegDoctorForm(f => ({ ...f, bio: e.target.value }))} placeholder="Short bio…" rows={2} maxLength={500} className={`${inputCls} resize-none`} />
+                        <label htmlFor="hospitaldashboard-bio-optional" className="block text-xs font-semibold text-gray-600 mb-1">Bio (optional)</label>
+                        <textarea id="hospitaldashboard-bio-optional" value={regDoctorForm.bio} onChange={e => setRegDoctorForm(f => ({ ...f, bio: e.target.value }))} placeholder="Short bio…" rows={2} maxLength={500} className={`${inputCls} resize-none`} />
                       </div>
                     </div>
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mt-4 text-xs text-amber-700">
@@ -1649,7 +1706,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                                   </button>
                                 )}
                                 {inv.status === 'pending' && (
-                                  <button onClick={() => handleCancelInvite(inv.id)} className="text-xs text-red-500 hover:underline font-medium flex items-center gap-1">
+                                  <button onClick={() => handleCancelInvite(inv)} className="text-xs text-red-500 hover:underline font-medium flex items-center gap-1">
                                     <FiX className="h-3 w-3" /> Cancel
                                   </button>
                                 )}
@@ -1680,19 +1737,19 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         { label: 'Consultation Fee ₹ *', key: 'consultationFee', placeholder: '500', type: 'number' },
                       ].map(({ label, key, placeholder, type }) => (
                         <div key={key}>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1">{label}</label>
-                          <input type={type || 'text'} value={inviteForm[key]} onChange={e => setInviteForm(f => ({ ...f, [key]: e.target.value }))} placeholder={placeholder} className={inputCls} />
+                          <label htmlFor={`invite-${key}`} className="block text-xs font-semibold text-gray-600 mb-1">{label}</label>
+                          <input id={`invite-${key}`} type={type || 'text'} value={inviteForm[key]} onChange={e => setInviteForm(f => ({ ...f, [key]: e.target.value }))} placeholder={placeholder} className={inputCls} />
                         </div>
                       ))}
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Designation *</label>
-                        <select value={inviteForm.designation} onChange={e => setInviteForm(f => ({ ...f, designation: e.target.value }))} className={inputCls}>
+                        <label htmlFor="hospitaldashboard-designation-2" className="block text-xs font-semibold text-gray-600 mb-1">Designation *</label>
+                        <select id="hospitaldashboard-designation-2" value={inviteForm.designation} onChange={e => setInviteForm(f => ({ ...f, designation: e.target.value }))} className={inputCls}>
                           {DESIGNATIONS.map(d => <option key={d}>{d}</option>)}
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Message to doctor (optional)</label>
-                        <textarea value={inviteForm.message} onChange={e => setInviteForm(f => ({ ...f, message: e.target.value }))} placeholder="We'd love to have you on our team…" rows={2} maxLength={300} className={`${inputCls} resize-none`} />
+                        <label htmlFor="hospitaldashboard-message-to-doctor-optional" className="block text-xs font-semibold text-gray-600 mb-1">Message to doctor (optional)</label>
+                        <textarea id="hospitaldashboard-message-to-doctor-optional" value={inviteForm.message} onChange={e => setInviteForm(f => ({ ...f, message: e.target.value }))} placeholder="We'd love to have you on our team…" rows={2} maxLength={300} className={`${inputCls} resize-none`} />
                       </div>
                     </div>
                     <p className="text-xs text-gray-400 mt-3">An invitation link (valid 48 hours) will be sent via SMS and email.</p>
@@ -1771,9 +1828,10 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                                   <FiEdit2 className="h-4 w-4" />
                                 </button>
                                 <button
-                                  onClick={() => handleDeleteDept(dept.id)}
-                                  className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                                  title="Delete"
+                                  onClick={() => handleDeleteDept(dept)}
+                                  className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                                  aria-label={`Remove the ${dept.name} department`}
+                                  title="Remove"
                                 >
                                   <FiTrash2 className="h-4 w-4" />
                                 </button>
@@ -1799,8 +1857,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                     </div>
                     <div className="space-y-3">
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Department Name *</label>
-                        <input
+                        <label htmlFor="hospitaldashboard-department-name" className="block text-xs font-semibold text-gray-600 mb-1">Department Name *</label>
+                        <input id="hospitaldashboard-department-name"
                           value={deptForm.name}
                           onChange={e => setDeptForm(f => ({ ...f, name: e.target.value }))}
                           placeholder="e.g. Cardiology"
@@ -1808,8 +1866,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Description</label>
-                        <textarea
+                        <label htmlFor="hospitaldashboard-description" className="block text-xs font-semibold text-gray-600 mb-1">Description</label>
+                        <textarea id="hospitaldashboard-description"
                           value={deptForm.description}
                           onChange={e => setDeptForm(f => ({ ...f, description: e.target.value }))}
                           placeholder="Brief description of the department…"
@@ -1818,8 +1876,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Head of Department</label>
-                        <select
+                        <label htmlFor="hospitaldashboard-head-of-department" className="block text-xs font-semibold text-gray-600 mb-1">Head of Department</label>
+                        <select id="hospitaldashboard-head-of-department"
                           value={deptForm.headDoctorId || ''}
                           onChange={e => setDeptForm(f => ({ ...f, headDoctorId: e.target.value || null }))}
                           className={inputCls}
@@ -1832,8 +1890,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1">Daily Capacity</label>
-                          <input
+                          <label htmlFor="hospitaldashboard-daily-capacity" className="block text-xs font-semibold text-gray-600 mb-1">Daily Capacity</label>
+                          <input id="hospitaldashboard-daily-capacity"
                             type="number"
                             min={1}
                             value={deptForm.dailyCapacity}
@@ -1842,8 +1900,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1">Slot Duration (min)</label>
-                          <input
+                          <label htmlFor="hospitaldashboard-slot-duration-min" className="block text-xs font-semibold text-gray-600 mb-1">Slot Duration (min)</label>
+                          <input id="hospitaldashboard-slot-duration-min"
                             type="number"
                             min={5}
                             step={5}
@@ -1982,6 +2040,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                 <div className="flex items-center gap-2">
                   <FiFilter className="h-4 w-4 text-gray-400" />
                   <select
+                    aria-label="Filter appointments by status"
                     value={apptStatusFilter}
                     onChange={e => setApptStatusFilter(e.target.value)}
                     className="text-sm border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-300"
@@ -2059,6 +2118,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           </span>
                           {!['completed','cancelled','no_show'].includes(appt.status) && (
                             <select
+                              aria-label={`Change status of ${appt.patientName || 'this patient'}'s appointment`}
                               disabled={apptStatusChanging === appt.id}
                               onChange={e => { if (e.target.value) handleApptStatusChange(appt.id, e.target.value); }}
                               defaultValue=""
@@ -2097,8 +2157,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         inputCls={inputCls}
                       />
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Doctor *</label>
-                        <select
+                        <label htmlFor="hospitaldashboard-doctor" className="block text-xs font-semibold text-gray-600 mb-1">Doctor *</label>
+                        <select id="hospitaldashboard-doctor"
                           value={walkIn.doctorId}
                           onChange={e => setWalkIn(w => ({ ...w, doctorId: e.target.value }))}
                           className={inputCls}
@@ -2111,8 +2171,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1">Date *</label>
-                          <input
+                          <label htmlFor="hospitaldashboard-date" className="block text-xs font-semibold text-gray-600 mb-1">Date *</label>
+                          <input id="hospitaldashboard-date"
                             type="date"
                             value={walkIn.date}
                             onChange={e => setWalkIn(w => ({ ...w, date: e.target.value }))}
@@ -2120,8 +2180,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1">Time *</label>
-                          <input
+                          <label htmlFor="hospitaldashboard-time" className="block text-xs font-semibold text-gray-600 mb-1">Time *</label>
+                          <input id="hospitaldashboard-time"
                             type="time"
                             value={walkIn.time}
                             onChange={e => setWalkIn(w => ({ ...w, time: e.target.value }))}
@@ -2209,7 +2269,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                             </td>
                             <td className="px-5 py-3.5">
                               <button
-                                onClick={() => handleToggleStaff(s.id, s.isActive)}
+                                onClick={() => handleToggleStaff(s)}
                                 className={`flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full transition-colors ${
                                   s.isActive ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
                                 }`}
@@ -2238,8 +2298,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                     </div>
                     <div className="space-y-3">
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Full Name</label>
-                        <input
+                        <label htmlFor="hospitaldashboard-full-name" className="block text-xs font-semibold text-gray-600 mb-1">Full Name</label>
+                        <input id="hospitaldashboard-full-name"
                           value={staffForm.fullName}
                           onChange={e => setStaffForm(f => ({ ...f, fullName: e.target.value }))}
                           placeholder="e.g. Sunita Rao"
@@ -2247,8 +2307,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Role</label>
-                        <select
+                        <label htmlFor="hospitaldashboard-role" className="block text-xs font-semibold text-gray-600 mb-1">Role</label>
+                        <select id="hospitaldashboard-role"
                           value={staffForm.role}
                           onChange={e => setStaffForm(f => ({ ...f, role: e.target.value }))}
                           className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-300"
@@ -2260,8 +2320,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Phone</label>
-                        <input
+                        <label htmlFor="hospitaldashboard-phone" className="block text-xs font-semibold text-gray-600 mb-1">Phone</label>
+                        <input id="hospitaldashboard-phone"
                           value={staffForm.phone}
                           onChange={e => setStaffForm(f => ({ ...f, phone: e.target.value }))}
                           placeholder="+91XXXXXXXXXX"
@@ -2269,8 +2329,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Email</label>
-                        <input
+                        <label htmlFor="hospitaldashboard-email" className="block text-xs font-semibold text-gray-600 mb-1">Email</label>
+                        <input id="hospitaldashboard-email"
                           value={staffForm.email}
                           onChange={e => setStaffForm(f => ({ ...f, email: e.target.value }))}
                           placeholder="staff@hospital.com"
@@ -2279,8 +2339,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Department</label>
-                        <input
+                        <label htmlFor="hospitaldashboard-department-2" className="block text-xs font-semibold text-gray-600 mb-1">Department</label>
+                        <input id="hospitaldashboard-department-2"
                           value={staffForm.department}
                           onChange={e => setStaffForm(f => ({ ...f, department: e.target.value }))}
                           placeholder="e.g. Cardiology, OPD"
@@ -2289,8 +2349,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1">Shift Start</label>
-                          <input
+                          <label htmlFor="hospitaldashboard-shift-start" className="block text-xs font-semibold text-gray-600 mb-1">Shift Start</label>
+                          <input id="hospitaldashboard-shift-start"
                             type="time"
                             value={staffForm.shiftStart}
                             onChange={e => setStaffForm(f => ({ ...f, shiftStart: e.target.value }))}
@@ -2298,8 +2358,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-gray-600 mb-1">Shift End</label>
-                          <input
+                          <label htmlFor="hospitaldashboard-shift-end" className="block text-xs font-semibold text-gray-600 mb-1">Shift End</label>
+                          <input id="hospitaldashboard-shift-end"
                             type="time"
                             value={staffForm.shiftEnd}
                             onChange={e => setStaffForm(f => ({ ...f, shiftEnd: e.target.value }))}
@@ -2358,7 +2418,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-cyan-500 rounded-full flex items-center justify-center border-2 border-white cursor-pointer" onClick={() => profileLogoRef.current?.click()}>
                           <FiEdit2 className="h-2.5 w-2.5 text-white" />
                         </div>
-                        <input ref={profileLogoRef} type="file" accept=".jpg,.jpeg,.png" className="sr-only" onChange={handleLogoUpload} />
+                        <input ref={profileLogoRef} type="file" accept=".jpg,.jpeg,.png" className="sr-only" aria-label="Upload hospital logo" onChange={handleLogoUpload} />
                       </div>
                       <div className="flex-1 min-w-0">
                         <h2 className="text-xl font-bold text-gray-900 truncate">{profileData?.name || '—'}</h2>
@@ -2442,9 +2502,10 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           { label:'Specialisations',   key:'specialisations',editable:true },
                         ].map(({ label, key, editable, type }) => (
                           <div key={key}>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">{label}</label>
+                            <label htmlFor={`profile-${key}`} className="block text-xs font-semibold text-gray-500 mb-1">{label}</label>
                             {profileEditMode && editable ? (
                               <input
+                                id={`profile-${key}`}
                                 type={type || 'text'}
                                 value={profileForm[key] || ''}
                                 onChange={e => setProfileForm(f => ({ ...f, [key]: e.target.value }))}
@@ -2498,11 +2559,12 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           { label:'Emergency Phone',  key:'emergencyPhone',icon:FiPhone, editable:true },
                         ].map(({ label, key, icon: Icon, editable }) => (
                           <div key={key}>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1 flex items-center gap-1">
-                              <Icon className="h-3 w-3" /> {label}
+                            <label htmlFor={`profile-${key}`} className="block text-xs font-semibold text-gray-500 mb-1 flex items-center gap-1">
+                              <Icon className="h-3 w-3" aria-hidden="true" /> {label}
                             </label>
                             {profileEditMode && editable ? (
                               <input
+                                id={`profile-${key}`}
                                 type="text"
                                 value={profileForm[key] || ''}
                                 onChange={e => setProfileForm(f => ({ ...f, [key]: e.target.value }))}
@@ -2542,9 +2604,10 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           { label:'Google Maps Link',key:'googleMapsLink',editable:true },
                         ].map(({ label, key, editable }) => (
                           <div key={key}>
-                            <label className="block text-xs font-semibold text-gray-500 mb-1">{label}</label>
+                            <label htmlFor={`profile-${key}`} className="block text-xs font-semibold text-gray-500 mb-1">{label}</label>
                             {profileEditMode && editable ? (
                               <input
+                                id={`profile-${key}`}
                                 type="text"
                                 value={profileForm[key] || ''}
                                 onChange={e => setProfileForm(f => ({ ...f, [key]: e.target.value }))}
@@ -2583,6 +2646,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                               <button
                                 type="button"
                                 onClick={() => setProfileWorkingHours(p => ({ ...p, [day]: { ...p[day], open: !p[day]?.open } }))}
+                                aria-pressed={Boolean(profileWorkingHours[day]?.open)}
+                                aria-label={`${DAY_LABELS[day]}: ${profileWorkingHours[day]?.open ? 'open' : 'closed'}`}
                                 className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all flex-shrink-0 ${
                                   profileWorkingHours[day]?.open
                                     ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
@@ -2593,9 +2658,9 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                               </button>
                               {profileWorkingHours[day]?.open && (
                                 <div className="flex items-center gap-2 flex-1">
-                                  <input type="time" value={profileWorkingHours[day]?.start || '09:00'} onChange={e => setProfileWorkingHours(p => ({ ...p, [day]: { ...p[day], start: e.target.value } }))} className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-gray-700 focus:ring-1 focus:ring-cyan-500 focus:outline-none" />
+                                  <input type="time" aria-label={`${DAY_LABELS[day]} opening time`} value={profileWorkingHours[day]?.start || '09:00'} onChange={e => setProfileWorkingHours(p => ({ ...p, [day]: { ...p[day], start: e.target.value } }))} className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-gray-700 focus:ring-1 focus:ring-cyan-500 focus:outline-none" />
                                   <span className="text-gray-400 text-xs">to</span>
-                                  <input type="time" value={profileWorkingHours[day]?.end || '17:00'}   onChange={e => setProfileWorkingHours(p => ({ ...p, [day]: { ...p[day], end:   e.target.value } }))} className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-gray-700 focus:ring-1 focus:ring-cyan-500 focus:outline-none" />
+                                  <input type="time" aria-label={`${DAY_LABELS[day]} closing time`} value={profileWorkingHours[day]?.end || '17:00'}   onChange={e => setProfileWorkingHours(p => ({ ...p, [day]: { ...p[day], end:   e.target.value } }))} className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-gray-700 focus:ring-1 focus:ring-cyan-500 focus:outline-none" />
                                 </div>
                               )}
                             </div>
@@ -2649,8 +2714,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           <h3 className="font-semibold text-gray-900 mb-3">Admin Details</h3>
                           <div className="space-y-3">
                             <div>
-                              <label className="block text-xs font-semibold text-gray-500 mb-1">Admin Name</label>
-                              <input
+                              <label htmlFor="hospitaldashboard-admin-name" className="block text-xs font-semibold text-gray-500 mb-1">Admin Name</label>
+                              <input id="hospitaldashboard-admin-name"
                                 type="text"
                                 value={adminForm.adminName}
                                 onChange={e => setAdminForm(f => ({ ...f, adminName: e.target.value }))}

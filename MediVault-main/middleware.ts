@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp, makeNonce } from './lib/csp';
+import { API_ORIGIN } from './lib/apiOrigin';
 
 // Per-request CSP nonce. The nonce reaches _document through the x-nonce request header
 // and is put on every script Next renders. Static assets and the API proxy are skipped.
@@ -9,7 +10,7 @@ export function middleware(req: NextRequest) {
     nonce,
     dev: process.env.NODE_ENV !== 'production',
     https: req.nextUrl.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https',
-    apiOrigin: process.env.NEXT_PUBLIC_API_URL ?? null,
+    apiOrigin: API_ORIGIN,
   });
   const headers = new Headers(req.headers);
   headers.set('x-nonce', nonce);

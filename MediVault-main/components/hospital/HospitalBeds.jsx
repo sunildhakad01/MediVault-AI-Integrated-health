@@ -52,18 +52,18 @@ function AddWardModal({ onClose, onSaved }) {
         </div>
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Ward Name *</label>
-            <input value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. General Ward A" className={inputCls} />
+            <label htmlFor="hospitalbeds-ward-name" className="block text-xs font-semibold text-gray-600 mb-1">Ward Name *</label>
+            <input id="hospitalbeds-ward-name" value={form.name} onChange={e => set('name', e.target.value)} placeholder="e.g. General Ward A" className={inputCls} />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Ward Type *</label>
-            <select value={form.type} onChange={e => set('type', e.target.value)} className={selectCls}>
+            <label htmlFor="hospitalbeds-ward-type" className="block text-xs font-semibold text-gray-600 mb-1">Ward Type *</label>
+            <select id="hospitalbeds-ward-type" value={form.type} onChange={e => set('type', e.target.value)} className={selectCls}>
               {WARD_TYPES.map(t => <option key={t} value={t}>{WARD_TYPE_LABELS[t]}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Total Beds *</label>
-            <input type="number" min="1" max="200" value={form.totalBeds} onChange={e => set('totalBeds', e.target.value)} placeholder="e.g. 20" className={inputCls} />
+            <label htmlFor="hospitalbeds-total-beds" className="block text-xs font-semibold text-gray-600 mb-1">Total Beds *</label>
+            <input id="hospitalbeds-total-beds" type="number" min="1" max="200" value={form.totalBeds} onChange={e => set('totalBeds', e.target.value)} placeholder="e.g. 20" className={inputCls} />
           </div>
         </div>
         <p className="text-xs text-gray-400 mt-3">Bed records will be auto-created based on total count.</p>
@@ -123,19 +123,19 @@ function AdmitModal({ bed, doctors, onClose, onSaved }) {
         </div>
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Patient MediVault ID</label>
-            <input value={form.patientId} onChange={e => set('patientId', e.target.value)} placeholder="MV-XXXXXXXXXX (register new patients first)" className={inputCls} />
+            <label htmlFor="hospitalbeds-patient-medivault-id" className="block text-xs font-semibold text-gray-600 mb-1">Patient MediVault ID</label>
+            <input id="hospitalbeds-patient-medivault-id" value={form.patientId} onChange={e => set('patientId', e.target.value)} placeholder="MV-XXXXXXXXXX (register new patients first)" className={inputCls} />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Admitting Doctor</label>
-            <select value={form.doctorId} onChange={e => set('doctorId', e.target.value)} className={selectCls}>
+            <label htmlFor="hospitalbeds-admitting-doctor" className="block text-xs font-semibold text-gray-600 mb-1">Admitting Doctor</label>
+            <select id="hospitalbeds-admitting-doctor" value={form.doctorId} onChange={e => set('doctorId', e.target.value)} className={selectCls}>
               <option value="">Select doctor (optional)</option>
               {doctors.map(d => <option key={d.id} value={d.id}>{d.fullName} — {d.specialization}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Admission Type *</label>
-            <select value={form.admissionType} onChange={e => set('admissionType', e.target.value)} className={selectCls}>
+            <label htmlFor="hospitalbeds-admission-type" className="block text-xs font-semibold text-gray-600 mb-1">Admission Type *</label>
+            <select id="hospitalbeds-admission-type" value={form.admissionType} onChange={e => set('admissionType', e.target.value)} className={selectCls}>
               <option value="elective">Elective</option>
               <option value="emergency">Emergency</option>
               <option value="transfer">Transfer in</option>
@@ -143,8 +143,8 @@ function AdmitModal({ bed, doctors, onClose, onSaved }) {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Reason for Admission *</label>
-            <textarea value={form.reason} onChange={e => set('reason', e.target.value)} rows={3} placeholder="Describe the reason for admission" className={inputCls + ' resize-none'} />
+            <label htmlFor="hospitalbeds-reason-for-admission" className="block text-xs font-semibold text-gray-600 mb-1">Reason for Admission *</label>
+            <textarea id="hospitalbeds-reason-for-admission" value={form.reason} onChange={e => set('reason', e.target.value)} rows={3} placeholder="Describe the reason for admission" className={inputCls + ' resize-none'} />
           </div>
         </div>
         <div className="flex gap-3 mt-5">
@@ -200,12 +200,12 @@ function DischargeModal({ bed, onClose, onSaved }) {
         </div>
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Discharge Summary *</label>
-            <textarea value={form.summary} onChange={e => set('summary', e.target.value)} rows={4} placeholder="Summarise the patient's treatment and outcome" className={inputCls + ' resize-none'} />
+            <label htmlFor="hospitalbeds-discharge-summary" className="block text-xs font-semibold text-gray-600 mb-1">Discharge Summary *</label>
+            <textarea id="hospitalbeds-discharge-summary" value={form.summary} onChange={e => set('summary', e.target.value)} rows={4} placeholder="Summarise the patient's treatment and outcome" className={inputCls + ' resize-none'} />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Condition at Discharge</label>
-            <select value={form.condition} onChange={e => set('condition', e.target.value)} className={selectCls}>
+            <label htmlFor="hospitalbeds-condition-at-discharge" className="block text-xs font-semibold text-gray-600 mb-1">Condition at Discharge</label>
+            <select id="hospitalbeds-condition-at-discharge" value={form.condition} onChange={e => set('condition', e.target.value)} className={selectCls}>
               <option value="stable">Stable</option>
               <option value="improved">Improved</option>
               <option value="referred">Referred</option>
@@ -213,8 +213,8 @@ function DischargeModal({ bed, onClose, onSaved }) {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-gray-600 mb-1">Follow-up Date (DD/MM/YYYY)</label>
-            <input type="date" value={form.followUpDate} onChange={e => set('followUpDate', e.target.value)} className={inputCls} />
+            <label htmlFor="hospitalbeds-follow-up-date-dd-mm-yyyy" className="block text-xs font-semibold text-gray-600 mb-1">Follow-up Date (DD/MM/YYYY)</label>
+            <input id="hospitalbeds-follow-up-date-dd-mm-yyyy" type="date" value={form.followUpDate} onChange={e => set('followUpDate', e.target.value)} className={inputCls} />
           </div>
         </div>
         <div className="flex gap-3 mt-5">

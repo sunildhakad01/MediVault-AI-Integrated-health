@@ -26,9 +26,10 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
   const pUser = await upsertUser('e2e.patient@test.mv', 'patient');
   const dUser = await upsertUser('e2e.doctor@test.mv', 'doctor');
   const aUser = await upsertUser('e2e.admin@test.mv', 'super_admin', { firstName: 'E2E', lastName: 'Admin' });
+  const hUser = await upsertUser('e2e.hadmin@test.mv', 'hospital_admin', { firstName: 'E2E', lastName: 'Hospital Admin' });
   // Every run starts without TOTP so the E2E flow enrols the factor itself (synthetic users only).
-  await prisma.mfaFactor.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId] }, disabledAt: null }, data: { disabledAt: new Date() } });
-  await prisma.recoveryCode.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId] }, usedAt: null }, data: { usedAt: new Date() } });
+  await prisma.mfaFactor.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId, hUser.userId] }, disabledAt: null }, data: { disabledAt: new Date() } });
+  await prisma.recoveryCode.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId, hUser.userId] }, usedAt: null }, data: { usedAt: new Date() } });
 
   let patient = await prisma.patient.findFirst({ where: { userId: pUser.userId } });
   if (!patient) {
@@ -62,6 +63,12 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
     create: { userId: dUser.userId, hospitalId: hospital.id, role: 'doctor' },
   });
 
+  await prisma.hospitalMembership.upsert({
+    where: { userId_hospitalId: { userId: hUser.userId, hospitalId: hospital.id } },
+    update: { status: 'ACTIVE', role: 'hospital_admin' },
+    create: { userId: hUser.userId, hospitalId: hospital.id, role: 'hospital_admin' },
+  });
+
   let doctor = await prisma.doctor.findFirst({ where: { userId: dUser.userId } });
   if (!doctor) {
     doctor = await prisma.doctor.create({
@@ -93,7 +100,7 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
   console.log(JSON.stringify({
     patientUserId: pUser.userId, patientId: patient.id,
     doctorUserId: dUser.userId, doctorId: doctor.id,
-    adminUserId: aUser.userId, appointmentId: appt.id,
+    adminUserId: aUser.userId, hospitalAdminUserId: hUser.userId, hospitalId: hospital.id, appointmentId: appt.id,
   }));
   await prisma.$disconnect();
 })().catch((e) => { console.error(e.message); process.exit(1); });

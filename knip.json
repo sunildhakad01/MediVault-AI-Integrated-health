@@ -2,13 +2,26 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["scripts/**/*.{js,mjs}"],
-      "project": ["scripts/**/*.{js,mjs}"],
-      "ignoreDependencies": ["@prisma/client"]
+      "entry": [
+        "scripts/**/*.{js,mjs}"
+      ],
+      "project": [
+        "scripts/**/*.{js,mjs}"
+      ],
+      "ignoreDependencies": [
+        "@prisma/client"
+      ]
     },
     "backend": {
-      "entry": ["server.js", "scripts/*.{js,mjs,mts}", "prisma/seed/*.ts", "tests/**/*.test.{js,ts}"],
-      "project": ["**/*.{js,cjs,mjs,ts,mts}"]
+      "entry": [
+        "server.js",
+        "scripts/*.{js,mjs,mts}",
+        "prisma/seed/*.ts",
+        "tests/**/*.test.{js,ts}"
+      ],
+      "project": [
+        "**/*.{js,cjs,mjs,ts,mts}"
+      ]
     },
     "MediVault-main": {
       "entry": [
@@ -18,8 +31,15 @@
         "ai_vaidya/tests/**/*.js",
         "ai_vaidya/services/finetune/**/*.js"
       ],
-      "project": ["**/*.{js,jsx,ts,tsx}"],
-      "ignore": ["ai_vaidya/vector_store/**"]
+      "project": [
+        "**/*.{js,jsx,ts,tsx}"
+      ],
+      "ignore": [
+        "ai_vaidya/vector_store/**"
+      ],
+      "ignoreDependencies": [
+        "socket.io-client"
+      ]
     }
   }
 }

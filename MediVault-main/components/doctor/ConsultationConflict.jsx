@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import apiClient, { errorMessage } from "../../utils/api";
-import { Button, Dialog, ErrorState, Skeleton } from "../ui";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/overlay";
+import { ErrorState, Skeleton } from "../ui/states";
 import { dismissConflicts } from "../../lib/offline/queue";
 
 // Merge dialog for a consultation note that changed on the server while this draft was

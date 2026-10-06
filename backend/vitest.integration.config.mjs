@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { defineConfig } from 'vitest/config';
 import { ISOLATED_ENV } from './tests/helpers/isolated-env.mjs';
 
@@ -15,6 +16,8 @@ export default defineConfig({
     // The global limiter would throttle suites that issue thousands of requests;
     // api-correctness.test.ts switches it back on to test it.
     // Provider settings are blanked (tests/helpers/isolated-env.mjs).
-    env: { ...ISOLATED_ENV, MV_RATE_LIMITS: 'off' },
+    // A throwaway key-encryption key per run: the test process derives CSRF tokens and seals
+    // fixtures with it, and must never fall back to a developer's backend/.env key.
+    env: { ...ISOLATED_ENV, MV_RATE_LIMITS: 'off', MV_KEK: randomBytes(32).toString('base64') },
   },
 });

@@ -201,7 +201,8 @@ describe('limits and credentials', () => {
     );
     const ttl = new Date(data.expiresAt).getTime() - Date.now();
     expect(ttl).toBeGreaterThan(50 * 60_000);
-    expect(ttl).toBeLessThanOrEqual(3_600_000);
+    // Expiry has whole-second granularity and is read against this process's clock: allow 1 s.
+    expect(ttl).toBeLessThanOrEqual(3_601_000);
     expect((await fetch(`${A}/api/v1/telemed/ice-servers`)).status).toBe(401);
   });
 });

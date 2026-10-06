@@ -170,10 +170,10 @@ function ReminderForm({ medicine, prescriptionId, existingReminder, onSaved, onC
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-700 mb-1 block">
+            <label htmlFor="patientmedicationreminders-note-optional" className="text-xs font-semibold text-gray-700 mb-1 block">
               Note <span className="text-gray-400 font-normal">(optional)</span>
             </label>
-            <input
+            <input id="patientmedicationreminders-note-optional"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}

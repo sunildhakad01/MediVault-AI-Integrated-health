@@ -1,0 +1,122 @@
+{
+  "_meta": {
+    "locale": "en",
+    "needsReview": false
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "hi": "हिन्दी (Hindi)"
+  },
+  "nav": {
+    "patient": {
+      "dashboard": "Dashboard",
+      "aiVaidya": "AI-Vaidya",
+      "book": "Book Appointment",
+      "history": "Medical History",
+      "records": "Records Vault",
+      "prescriptions": "My Prescriptions",
+      "invoices": "Invoices & Bills",
+      "reminders": "Med Reminders",
+      "notifications": "Notifications",
+      "consents": "Consent Control",
+      "accessLog": "Who Accessed My Record",
+      "devices": "IoT Devices (Soon)",
+      "profile": "Profile",
+      "erasure": "Data Erasure Requests"
+    }
+  },
+  "common": {
+    "loading": "Loading…",
+    "cancel": "Cancel"
+  },
+  "consents": {
+    "title": "Consent Control",
+    "intro": "You decide who can see your medical records, for what and until when. Withdrawing access takes effect immediately, and your consent history is kept. Every access is logged —",
+    "introLink": "see who accessed your record",
+    "doctorsUnavailable": "You can still review and revoke existing access below.",
+    "grantHeading": "Grant access to a doctor",
+    "doctorLabel": "Doctor to give access to",
+    "selectDoctor": "Select a doctor…",
+    "granting": "Granting…",
+    "grant": "Grant access",
+    "careTeam": "Also allow this doctor's hospital care team (nurses, lab and pharmacy staff) to see my records for treatment.",
+    "granted": "Access granted. Every access to your records is logged — see “Who accessed my record”.",
+    "grantFailed": "Failed to grant access",
+    "pickDoctorFirst": "Select a doctor first",
+    "activeHeading": "Active permissions ({count})",
+    "noneActive": "No doctor currently has access to your records.",
+    "grantedAt": "Granted {when}",
+    "until": "until {when}",
+    "endedAt": "Ended {when}",
+    "expiredAt": "Expired {when}",
+    "allExceptNotes": "All records except psychotherapy notes",
+    "active": "Active",
+    "revoke": "Revoke",
+    "endedHeading": "Ended ({count})",
+    "expired": "Expired",
+    "revoked": "Revoked",
+    "careTeamOf": "{hospital} care team",
+    "revokeTitle": "Revoke access to your records?",
+    "revokeBody": "{who} will no longer be able to open your records, starting with their next request. You can grant access again later; this change is kept in your consent history.",
+    "revokeConfirm": "Revoke {who}'s access",
+    "revokeDone": "Access revoked. {who} can no longer view your records.",
+    "revokeFailed": "Failed to revoke access",
+    "loadFailed": "Failed to load consents"
+  },
+  "accessLog": {
+    "pageTitle": "Who accessed my record – MediVault",
+    "title": "Who accessed my record",
+    "intro": "Every time someone other than you opens or changes your records it is logged. Refused attempts are shown too. If something looks wrong, withdraw access under",
+    "introLink": "Consent Control",
+    "showLast": "Show the last",
+    "days": "{count} days",
+    "loadFailed": "Could not load the access log",
+    "none": "Nobody else has accessed your records in this period.",
+    "times": "{count, plural, one {# time} other {# times}}",
+    "refused": "refused",
+    "loading": "Loading…",
+    "how": {
+      "your consent": "your consent",
+      "emergency access": "emergency access",
+      "care relationship": "care relationship"
+    }
+  },
+  "erasure": {
+    "title": "Data erasure requests",
+    "intro": "You can ask a hospital to erase data it holds about you. The hospital decides against the law on keeping medical records (some records must be kept for a set number of years) and tells you the outcome and the reason. Nothing is erased automatically.",
+    "newHeading": "Ask a hospital to erase data",
+    "hospital": "Hospital",
+    "chooseHospital": "Choose a hospital you have visited…",
+    "alreadyPending": "{hospital} — a request is already waiting",
+    "hospitalRequired": "Choose the hospital",
+    "scope": "Which data",
+    "scopeHelp": "For example: my profile photo and contact details, or the records of my visit in March.",
+    "scopeTooShort": "Say which data (at least 10 characters)",
+    "reason": "Why",
+    "reasonTooShort": "Give a reason (at least 10 characters)",
+    "send": "Send request",
+    "sending": "Sending…",
+    "sent": "Request sent. The hospital will tell you its decision.",
+    "sendFailed": "The request was not sent",
+    "mineHeading": "My requests",
+    "none": "You have not made any erasure requests.",
+    "loadFailed": "Could not load your requests",
+    "askedOn": "Asked on {when}",
+    "outcome": "Decision on {when}",
+    "retention": "retention rule",
+    "withdraw": "Withdraw request",
+    "withdrawTitle": "Withdraw this request?",
+    "withdrawBody": "{hospital} will stop considering it. You can make a new request later.",
+    "withdrawConfirm": "Withdraw my request to {hospital}",
+    "withdrawn": "Request withdrawn",
+    "withdrawFailed": "The request was not withdrawn",
+    "status": {
+      "SUBMITTED": "Waiting for decision",
+      "ACCEPTED": "Accepted",
+      "PARTIALLY_ACCEPTED": "Partly accepted",
+      "REJECTED": "Refused",
+      "WITHDRAWN": "Withdrawn"
+    }
+  }
+}

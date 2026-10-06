@@ -203,10 +203,10 @@ const PatientRegistration = () => {
 
             {secondaryType === "mobile" ? (
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Mobile Number *</label>
+                <label htmlFor="patientregistration-mobile-number" className="block text-sm font-semibold text-gray-700 mb-2">Mobile Number *</label>
                 <div className="flex items-center border-2 border-emerald-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500 bg-white">
                   <span className="px-4 py-3 bg-emerald-50 text-emerald-700 font-bold border-r-2 border-emerald-200 text-sm">+91</span>
-                  <input
+                  <input id="patientregistration-mobile-number"
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
@@ -218,8 +218,8 @@ const PatientRegistration = () => {
               </div>
             ) : (
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">Email Address *</label>
-                <input
+                <label htmlFor="patientregistration-email-address" className="block text-sm font-semibold text-gray-700 mb-2">Email Address *</label>
+                <input id="patientregistration-email-address"
                   type="email"
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}
@@ -289,24 +289,24 @@ const PatientRegistration = () => {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Full Name *</label>
-                <input type="text" value={fullName} onChange={e => setFullName(e.target.value)}
+                <label htmlFor="patientregistration-full-name" className="block text-sm font-semibold text-gray-700 mb-1.5">Full Name *</label>
+                <input id="patientregistration-full-name" type="text" value={fullName} onChange={e => setFullName(e.target.value)}
                   placeholder="As per Aadhaar" className={inputCls} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Date of Birth *</label>
-                <input type="date" value={dob} onChange={e => setDob(e.target.value)} className={inputCls} required />
+                <label htmlFor="patientregistration-date-of-birth" className="block text-sm font-semibold text-gray-700 mb-1.5">Date of Birth *</label>
+                <input id="patientregistration-date-of-birth" type="date" value={dob} onChange={e => setDob(e.target.value)} className={inputCls} required />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Gender *</label>
-                <select value={gender} onChange={e => setGender(e.target.value)} className={inputCls} required>
+                <label htmlFor="patientregistration-gender" className="block text-sm font-semibold text-gray-700 mb-1.5">Gender *</label>
+                <select id="patientregistration-gender" value={gender} onChange={e => setGender(e.target.value)} className={inputCls} required>
                   <option value="">Select gender</option>
                   <option>Male</option><option>Female</option><option>Other</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Blood Group</label>
-                <select value={bloodGroup} onChange={e => setBloodGroup(e.target.value)} className={inputCls}>
+                <label htmlFor="patientregistration-blood-group" className="block text-sm font-semibold text-gray-700 mb-1.5">Blood Group</label>
+                <select id="patientregistration-blood-group" value={bloodGroup} onChange={e => setBloodGroup(e.target.value)} className={inputCls}>
                   <option value="">Select</option>
                   {["A+","A-","B+","B-","AB+","AB-","O+","O-"].map(g => <option key={g}>{g}</option>)}
                 </select>
@@ -319,21 +319,21 @@ const PatientRegistration = () => {
             <h2 className="text-lg font-bold text-gray-900 mb-4">Address</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Street Address</label>
-                <input type="text" value={address} onChange={e => setAddress(e.target.value)}
+                <label htmlFor="patientregistration-street-address" className="block text-sm font-semibold text-gray-700 mb-1.5">Street Address</label>
+                <input id="patientregistration-street-address" type="text" value={address} onChange={e => setAddress(e.target.value)}
                   placeholder="House no, Street, Area" className={inputCls} />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">City</label>
-                <input type="text" value={city} onChange={e => setCity(e.target.value)} className={inputCls} />
+                <label htmlFor="patientregistration-city" className="block text-sm font-semibold text-gray-700 mb-1.5">City</label>
+                <input id="patientregistration-city" type="text" value={city} onChange={e => setCity(e.target.value)} className={inputCls} />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">State</label>
-                <input type="text" value={state} onChange={e => setState(e.target.value)} className={inputCls} />
+                <label htmlFor="patientregistration-state" className="block text-sm font-semibold text-gray-700 mb-1.5">State</label>
+                <input id="patientregistration-state" type="text" value={state} onChange={e => setState(e.target.value)} className={inputCls} />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Pincode</label>
-                <input type="text" value={pincode}
+                <label htmlFor="patientregistration-pincode" className="block text-sm font-semibold text-gray-700 mb-1.5">Pincode</label>
+                <input id="patientregistration-pincode" type="text" value={pincode}
                   onChange={e => setPincode(e.target.value.replace(/\D/g,"").slice(0,6))}
                   placeholder="6-digit pincode" className={inputCls} maxLength={6} />
               </div>
@@ -345,18 +345,18 @@ const PatientRegistration = () => {
             <h2 className="text-lg font-bold text-gray-900 mb-4">Emergency Contact <span className="text-sm font-normal text-gray-400">(optional)</span></h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Name</label>
-                <input type="text" value={emergencyName} onChange={e => setEmergencyName(e.target.value)}
+                <label htmlFor="patientregistration-name" className="block text-sm font-semibold text-gray-700 mb-1.5">Name</label>
+                <input id="patientregistration-name" type="text" value={emergencyName} onChange={e => setEmergencyName(e.target.value)}
                   placeholder="Contact name" className={inputCls} />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Phone</label>
-                <input type="tel" value={emergencyPhone} onChange={e => setEmergencyPhone(e.target.value)}
+                <label htmlFor="patientregistration-phone" className="block text-sm font-semibold text-gray-700 mb-1.5">Phone</label>
+                <input id="patientregistration-phone" type="tel" value={emergencyPhone} onChange={e => setEmergencyPhone(e.target.value)}
                   placeholder="+91XXXXXXXXXX" className={inputCls} />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">Relation</label>
-                <input type="text" value={emergencyRelation} onChange={e => setEmergencyRelation(e.target.value)}
+                <label htmlFor="patientregistration-relation" className="block text-sm font-semibold text-gray-700 mb-1.5">Relation</label>
+                <input id="patientregistration-relation" type="text" value={emergencyRelation} onChange={e => setEmergencyRelation(e.target.value)}
                   placeholder="e.g. Father" className={inputCls} />
               </div>
             </div>

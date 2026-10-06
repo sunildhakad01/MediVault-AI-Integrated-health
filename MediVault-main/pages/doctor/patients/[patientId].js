@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
+
+// The Rx drawer (Radix) loads when first opened (Phase 8.10).
+const Drawer = dynamic(() => import('../../../components/ui/overlay').then((m) => m.Drawer), { ssr: false });
 import { PatientBannerView, PatientChartLayout, usePinnedPatient } from '../../../components/clinical/PatientBanner';
-import { Button, Drawer, EmptyState, ErrorState, Skeleton } from '../../../components/ui';
+import { Button } from '../../../components/ui/button';
+import { EmptyState, ErrorState, Skeleton } from '../../../components/ui/states';
 import { requestIdOf, usePatientQuery } from '../../../lib/api/query';
 import { formatDateDMY } from '../../../utils/helpers';
 
@@ -99,6 +103,7 @@ function Chart() {
         );
       })()}
 
+      {rxOpen && (
       <Drawer
         open={rxOpen}
         onOpenChange={setRxOpen}
@@ -107,6 +112,7 @@ function Chart() {
       >
         <DoctorPrescribeMedicine pinnedPatient={patient} appointmentId={appointmentId} />
       </Drawer>
+      )}
     </div>
   );
 }

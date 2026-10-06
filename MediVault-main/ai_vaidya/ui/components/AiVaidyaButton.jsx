@@ -5,7 +5,10 @@ import ReactDOM from 'react-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { usePortalContext } from '../hooks/usePortalContext';
 import AiVaidyaAvatar from './AiVaidyaAvatar';
-import AiVaidyaChat from './AiVaidyaChat';
+import dynamic from 'next/dynamic';
+
+// The chat UI loads on first open, keeping it out of every page's first-load JS (Phase 8.10).
+const AiVaidyaChat = dynamic(() => import('./AiVaidyaChat'), { ssr: false });
 
 /**
  * Floating trigger button — appears on every authenticated portal page.
@@ -49,11 +52,13 @@ export default function AiVaidyaButton() {
         <span>Ask AI-Vaidya</span>
       </button>
 
-      {/* ── Chat Drawer ── */}
-      <AiVaidyaChat
-        isOpen={chatOpen}
-        onClose={() => setChatOpen(false)}
-      />
+      {/* ── Chat Drawer (mounted once opened) ── */}
+      {chatOpen && (
+        <AiVaidyaChat
+          isOpen={chatOpen}
+          onClose={() => setChatOpen(false)}
+        />
+      )}
     </>
   );
 

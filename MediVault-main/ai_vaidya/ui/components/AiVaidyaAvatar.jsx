@@ -14,6 +14,7 @@ export default function AiVaidyaAvatar({ size = 40, animated = false, showPulse 
     <span
       className={`inline-block relative flex-shrink-0${animated ? ' aivaidya-avatar-breathing' : ''}`}
       style={{ width: size, height: size }}
+      role="img"
       aria-label="AI-Vaidya"
     >
       <svg

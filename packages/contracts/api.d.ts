@@ -16,7 +16,7 @@ export interface Schemas {
 
 /** Every API operation: path params, query, JSON body and the success response body. */
 export interface paths {
-  '/api/v1/announcements': {
+  "/api/v1/announcements": {
     get: {
       path: never;
       query: {
@@ -31,9 +31,9 @@ export interface paths {
           title: string;
           message: string;
           targets: Array<string>;
-          scheduledAt?: unknown | null;
+          scheduledAt?: (unknown | null);
           publishedAt: unknown;
-          status: 'scheduled' | 'published';
+          status: "scheduled" | "published";
           createdAt: unknown;
         }>;
         meta?: {
@@ -47,8 +47,8 @@ export interface paths {
       body: {
         title: string;
         message: string;
-        targets: Array<'all' | 'hospitals' | 'doctors' | 'individual_doctors' | 'patients'>;
-        scheduledAt?: string | null;
+        targets: Array<"all" | "hospitals" | "doctors" | "individual_doctors" | "patients">;
+        scheduledAt?: (string | null);
       };
       response: {
         success: true;
@@ -57,15 +57,15 @@ export interface paths {
           title: string;
           message: string;
           targets: Array<string>;
-          scheduledAt?: unknown | null;
+          scheduledAt?: (unknown | null);
           publishedAt: unknown;
-          status: 'scheduled' | 'published';
+          status: "scheduled" | "published";
           createdAt: unknown;
         };
       };
     };
   };
-  '/api/v1/appointments': {
+  "/api/v1/appointments": {
     post: {
       path: never;
       query: never;
@@ -73,7 +73,7 @@ export interface paths {
         doctorId: string;
         date: string;
         slotStart: string;
-        consultationType?: 'in_person' | 'online';
+        consultationType?: "in_person" | "online";
         reason: string;
         consentToClinician?: boolean;
       };
@@ -86,9 +86,9 @@ export interface paths {
           date: string;
           slotStart: string;
           slotEnd: string;
-          status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
+          status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
           reason: string | null;
-          consultationType: 'in_person' | 'online';
+          consultationType: "in_person" | "online";
           tokenNumber: number;
           cancellationReason: string | null;
           patient: {
@@ -111,14 +111,14 @@ export interface paths {
       };
     };
   };
-  '/api/v1/appointments/doctor/{doctorId}': {
+  "/api/v1/appointments/doctor/{doctorId}": {
     get: {
       path: {
         doctorId: string;
       };
       query: {
         date?: string;
-        status?: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
+        status?: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
         cursor?: string;
         limit?: number;
       };
@@ -132,9 +132,9 @@ export interface paths {
           date: string;
           slotStart: string;
           slotEnd: string;
-          status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
+          status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
           reason: string | null;
-          consultationType: 'in_person' | 'online';
+          consultationType: "in_person" | "online";
           tokenNumber: number;
           cancellationReason: string | null;
           patient: {
@@ -159,7 +159,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/appointments/mine': {
+  "/api/v1/appointments/mine": {
     get: {
       path: never;
       query: {
@@ -176,9 +176,9 @@ export interface paths {
           date: string;
           slotStart: string;
           slotEnd: string;
-          status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
+          status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
           reason: string | null;
-          consultationType: 'in_person' | 'online';
+          consultationType: "in_person" | "online";
           tokenNumber: number;
           cancellationReason: string | null;
           patient: {
@@ -203,7 +203,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/appointments/{id}/cancel': {
+  "/api/v1/appointments/{id}/cancel": {
     post: {
       path: {
         id: string;
@@ -221,9 +221,9 @@ export interface paths {
           date: string;
           slotStart: string;
           slotEnd: string;
-          status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
+          status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
           reason: string | null;
-          consultationType: 'in_person' | 'online';
+          consultationType: "in_person" | "online";
           tokenNumber: number;
           cancellationReason: string | null;
           patient: {
@@ -245,15 +245,15 @@ export interface paths {
       };
     };
   };
-  '/api/v1/appointments/{id}/status': {
+  "/api/v1/appointments/{id}/status": {
     post: {
       path: {
         id: string;
       };
       query: never;
       body: {
-        from: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
-        to: 'confirmed' | 'completed' | 'no_show';
+        from: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
+        to: "confirmed" | "completed" | "no_show";
       };
       response: {
         success: true;
@@ -264,9 +264,9 @@ export interface paths {
           date: string;
           slotStart: string;
           slotEnd: string;
-          status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
+          status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
           reason: string | null;
-          consultationType: 'in_person' | 'online';
+          consultationType: "in_person" | "online";
           tokenNumber: number;
           cancellationReason: string | null;
           patient: {
@@ -288,7 +288,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/auth/active-hospital': {
+  "/api/v1/auth/active-hospital": {
     post: {
       path: never;
       query: never;
@@ -298,7 +298,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/contact/initiate': {
+  "/api/v1/auth/contact/initiate": {
     post: {
       path: never;
       query: never;
@@ -308,7 +308,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/contact/verify': {
+  "/api/v1/auth/contact/verify": {
     post: {
       path: never;
       query: never;
@@ -319,7 +319,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/draft-key': {
+  "/api/v1/auth/draft-key": {
     get: {
       path: never;
       query: never;
@@ -327,7 +327,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/login': {
+  "/api/v1/auth/login": {
     post: {
       path: never;
       query: never;
@@ -338,21 +338,19 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/login/mfa': {
+  "/api/v1/auth/login/mfa": {
     post: {
       path: never;
       query: never;
-      body:
-        | {
-            code: string;
-          }
-        | {
-            recoveryCode: string;
-          };
+      body: ({
+        code: string;
+      } | {
+        recoveryCode: string;
+      });
       response: unknown;
     };
   };
-  '/api/v1/auth/login/otp': {
+  "/api/v1/auth/login/otp": {
     post: {
       path: never;
       query: never;
@@ -363,7 +361,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/logout': {
+  "/api/v1/auth/logout": {
     post: {
       path: never;
       query: never;
@@ -371,7 +369,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/me': {
+  "/api/v1/auth/me": {
     get: {
       path: never;
       query: never;
@@ -379,7 +377,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/mfa': {
+  "/api/v1/auth/mfa": {
     delete: {
       path: never;
       query: never;
@@ -387,7 +385,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/mfa/recovery-codes': {
+  "/api/v1/auth/mfa/recovery-codes": {
     post: {
       path: never;
       query: never;
@@ -395,7 +393,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/mfa/totp/confirm': {
+  "/api/v1/auth/mfa/totp/confirm": {
     post: {
       path: never;
       query: never;
@@ -405,7 +403,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/mfa/totp/enroll': {
+  "/api/v1/auth/mfa/totp/enroll": {
     post: {
       path: never;
       query: never;
@@ -413,7 +411,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/password-reset/complete': {
+  "/api/v1/auth/password-reset/complete": {
     post: {
       path: never;
       query: never;
@@ -424,7 +422,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/password-reset/initiate': {
+  "/api/v1/auth/password-reset/initiate": {
     post: {
       path: never;
       query: never;
@@ -434,7 +432,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/password-reset/verify': {
+  "/api/v1/auth/password-reset/verify": {
     post: {
       path: never;
       query: never;
@@ -445,7 +443,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/pin-reset/complete': {
+  "/api/v1/auth/pin-reset/complete": {
     post: {
       path: never;
       query: never;
@@ -456,7 +454,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/pin-reset/initiate': {
+  "/api/v1/auth/pin-reset/initiate": {
     post: {
       path: never;
       query: never;
@@ -466,7 +464,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/pin-reset/verify': {
+  "/api/v1/auth/pin-reset/verify": {
     post: {
       path: never;
       query: never;
@@ -477,7 +475,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/register/complete': {
+  "/api/v1/auth/register/complete": {
     post: {
       path: never;
       query: never;
@@ -490,18 +488,18 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/register/initiate': {
+  "/api/v1/auth/register/initiate": {
     post: {
       path: never;
       query: never;
       body: {
-        contactMethod: 'email' | 'mobile';
+        contactMethod: "email" | "mobile";
         contactValue: string;
       };
       response: unknown;
     };
   };
-  '/api/v1/auth/register/verify': {
+  "/api/v1/auth/register/verify": {
     post: {
       path: never;
       query: never;
@@ -512,7 +510,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/secret/change': {
+  "/api/v1/auth/secret/change": {
     post: {
       path: never;
       query: never;
@@ -522,7 +520,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/session-pin': {
+  "/api/v1/auth/session-pin": {
     post: {
       path: never;
       query: never;
@@ -532,7 +530,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/sessions': {
+  "/api/v1/auth/sessions": {
     get: {
       path: never;
       query: never;
@@ -540,7 +538,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/sessions/revoke-others': {
+  "/api/v1/auth/sessions/revoke-others": {
     post: {
       path: never;
       query: never;
@@ -548,7 +546,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/sessions/{id}': {
+  "/api/v1/auth/sessions/{id}": {
     delete: {
       path: {
         id: string;
@@ -558,7 +556,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/step-up': {
+  "/api/v1/auth/step-up": {
     post: {
       path: never;
       query: never;
@@ -570,7 +568,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/unlock': {
+  "/api/v1/auth/unlock": {
     post: {
       path: never;
       query: never;
@@ -580,7 +578,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/users/{userId}/mfa-reset': {
+  "/api/v1/auth/users/{userId}/mfa-reset": {
     post: {
       path: {
         userId: string;
@@ -590,7 +588,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/auth/users/{userId}/sessions/revoke': {
+  "/api/v1/auth/users/{userId}/sessions/revoke": {
     post: {
       path: {
         userId: string;
@@ -600,7 +598,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/availability/{doctorId}': {
+  "/api/v1/availability/{doctorId}": {
     get: {
       path: {
         doctorId: string;
@@ -654,7 +652,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/availability/{doctorId}/leave': {
+  "/api/v1/availability/{doctorId}/leave": {
     post: {
       path: {
         doctorId: string;
@@ -674,7 +672,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/availability/{doctorId}/leave/{leaveId}': {
+  "/api/v1/availability/{doctorId}/leave/{leaveId}": {
     delete: {
       path: {
         doctorId: string;
@@ -690,7 +688,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/availability/{doctorId}/slots': {
+  "/api/v1/availability/{doctorId}/slots": {
     get: {
       path: {
         doctorId: string;
@@ -705,7 +703,7 @@ export interface paths {
           date: string;
           timeZone: string;
           available: boolean;
-          reason: 'ON_LEAVE' | 'NOT_WORKING' | null;
+          reason: ("ON_LEAVE" | "NOT_WORKING" | null);
           slots: Array<{
             slotStart: string;
             slotEnd: string;
@@ -715,12 +713,12 @@ export interface paths {
       };
     };
   };
-  '/api/v1/beds': {
+  "/api/v1/beds": {
     get: {
       path: never;
       query: {
         wardId?: string;
-        status?: 'available' | 'occupied' | 'maintenance' | 'reserved';
+        status?: "available" | "occupied" | "maintenance" | "reserved";
         cursor?: string;
         limit?: number;
       };
@@ -731,8 +729,8 @@ export interface paths {
           id: string;
           wardId: string;
           bedNumber: string;
-          status: 'available' | 'occupied' | 'maintenance' | 'reserved';
-          admission: {
+          status: "available" | "occupied" | "maintenance" | "reserved";
+          admission: ({
             id: string;
             admittedAt: unknown;
             admissionType: string;
@@ -742,7 +740,7 @@ export interface paths {
               uniquePatientId: string;
               fullName: string;
             };
-          } | null;
+          } | null);
           version: number;
         }>;
         meta?: {
@@ -751,7 +749,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/beds/wards': {
+  "/api/v1/beds/wards": {
     get: {
       path: never;
       query: {
@@ -783,7 +781,7 @@ export interface paths {
       query: never;
       body: {
         name: string;
-        type: 'general' | 'icu' | 'semi_private' | 'private' | 'emergency';
+        type: "general" | "icu" | "semi_private" | "private" | "emergency";
         totalBeds: number;
         bedPrefix?: string;
       };
@@ -804,7 +802,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/beds/{bedId}/admit': {
+  "/api/v1/beds/{bedId}/admit": {
     post: {
       path: {
         bedId: string;
@@ -812,8 +810,8 @@ export interface paths {
       query: never;
       body: {
         patientId: string;
-        admittingDoctorId?: string | null;
-        admissionType?: 'elective' | 'emergency' | 'day_care' | 'transfer';
+        admittingDoctorId?: (string | null);
+        admissionType?: "elective" | "emergency" | "day_care" | "transfer";
         reason: string;
       };
       response: {
@@ -822,8 +820,8 @@ export interface paths {
           id: string;
           wardId: string;
           bedNumber: string;
-          status: 'available' | 'occupied' | 'maintenance' | 'reserved';
-          admission: {
+          status: "available" | "occupied" | "maintenance" | "reserved";
+          admission: ({
             id: string;
             admittedAt: unknown;
             admissionType: string;
@@ -833,13 +831,13 @@ export interface paths {
               uniquePatientId: string;
               fullName: string;
             };
-          } | null;
+          } | null);
           version: number;
         };
       };
     };
   };
-  '/api/v1/beds/{bedId}/discharge': {
+  "/api/v1/beds/{bedId}/discharge": {
     post: {
       path: {
         bedId: string;
@@ -847,8 +845,8 @@ export interface paths {
       query: never;
       body: {
         summary: string;
-        condition: 'stable' | 'improved' | 'referred' | 'deceased';
-        followUpDate?: string | null;
+        condition: "stable" | "improved" | "referred" | "deceased";
+        followUpDate?: (string | null);
       };
       response: {
         success: true;
@@ -856,8 +854,8 @@ export interface paths {
           id: string;
           wardId: string;
           bedNumber: string;
-          status: 'available' | 'occupied' | 'maintenance' | 'reserved';
-          admission: {
+          status: "available" | "occupied" | "maintenance" | "reserved";
+          admission: ({
             id: string;
             admittedAt: unknown;
             admissionType: string;
@@ -867,25 +865,25 @@ export interface paths {
               uniquePatientId: string;
               fullName: string;
             };
-          } | null;
+          } | null);
           version: number;
           discharged: {
             admissionId: string;
             dischargedAt: unknown;
-            admittedAt?: unknown | null;
+            admittedAt?: (unknown | null);
           };
         };
       };
     };
   };
-  '/api/v1/beds/{bedId}/status': {
+  "/api/v1/beds/{bedId}/status": {
     put: {
       path: {
         bedId: string;
       };
       query: never;
       body: {
-        status: 'available' | 'maintenance' | 'reserved';
+        status: "available" | "maintenance" | "reserved";
       };
       response: {
         success: true;
@@ -893,8 +891,8 @@ export interface paths {
           id: string;
           wardId: string;
           bedNumber: string;
-          status: 'available' | 'occupied' | 'maintenance' | 'reserved';
-          admission: {
+          status: "available" | "occupied" | "maintenance" | "reserved";
+          admission: ({
             id: string;
             admittedAt: unknown;
             admissionType: string;
@@ -904,25 +902,25 @@ export interface paths {
               uniquePatientId: string;
               fullName: string;
             };
-          } | null;
+          } | null);
           version: number;
         };
       };
     };
   };
-  '/api/v1/break-glass': {
+  "/api/v1/break-glass": {
     post: {
       path: never;
       query: never;
       body: {
         patientId: string;
-        reasonCode: 'EMERGENCY_TREATMENT' | 'PATIENT_UNCONSCIOUS' | 'IMMINENT_RISK_TO_LIFE' | 'OTHER';
+        reasonCode: "EMERGENCY_TREATMENT" | "PATIENT_UNCONSCIOUS" | "IMMINENT_RISK_TO_LIFE" | "OTHER";
         reasonText: string;
       };
       response: unknown;
     };
   };
-  '/api/v1/break-glass/active': {
+  "/api/v1/break-glass/active": {
     get: {
       path: never;
       query: never;
@@ -930,17 +928,17 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/break-glass/reviews': {
+  "/api/v1/break-glass/reviews": {
     get: {
       path: never;
       query: {
-        all?: 'true' | 'false';
+        all?: "true" | "false";
       };
       body: never;
       response: unknown;
     };
   };
-  '/api/v1/break-glass/{id}/end': {
+  "/api/v1/break-glass/{id}/end": {
     post: {
       path: {
         id: string;
@@ -950,24 +948,24 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/break-glass/{id}/review': {
+  "/api/v1/break-glass/{id}/review": {
     post: {
       path: {
         id: string;
       };
       query: never;
       body: {
-        outcome: 'JUSTIFIED' | 'NOT_JUSTIFIED' | 'ESCALATED';
+        outcome: "JUSTIFIED" | "NOT_JUSTIFIED" | "ESCALATED";
         notes: string;
       };
       response: unknown;
     };
   };
-  '/api/v1/claims': {
+  "/api/v1/claims": {
     get: {
       path: never;
       query: {
-        status?: 'draft' | 'submitted' | 'in_review' | 'approved' | 'partially_approved' | 'rejected' | 'settled';
+        status?: "draft" | "submitted" | "in_review" | "approved" | "partially_approved" | "rejected" | "settled";
         cursor?: string;
         limit?: number;
       };
@@ -978,18 +976,18 @@ export interface paths {
           id: string;
           tpaName: string;
           policyNumber: string;
-          status: 'draft' | 'submitted' | 'in_review' | 'approved' | 'partially_approved' | 'rejected' | 'settled';
+          status: "draft" | "submitted" | "in_review" | "approved" | "partially_approved" | "rejected" | "settled";
           claimAmountPaise: number;
-          approvedAmountPaise: number | null;
-          patient: {
+          approvedAmountPaise: (number | null);
+          patient: ({
             id: string;
             uniquePatientId: string;
             fullName: string;
-          } | null;
+          } | null);
           invoiceId: string | null;
           remarks: string | null;
-          submittedAt?: unknown | null;
-          settledAt?: unknown | null;
+          submittedAt?: (unknown | null);
+          settledAt?: (unknown | null);
           createdAt: unknown;
           version: number;
         }>;
@@ -1015,33 +1013,33 @@ export interface paths {
           id: string;
           tpaName: string;
           policyNumber: string;
-          status: 'draft' | 'submitted' | 'in_review' | 'approved' | 'partially_approved' | 'rejected' | 'settled';
+          status: "draft" | "submitted" | "in_review" | "approved" | "partially_approved" | "rejected" | "settled";
           claimAmountPaise: number;
-          approvedAmountPaise: number | null;
-          patient: {
+          approvedAmountPaise: (number | null);
+          patient: ({
             id: string;
             uniquePatientId: string;
             fullName: string;
-          } | null;
+          } | null);
           invoiceId: string | null;
           remarks: string | null;
-          submittedAt?: unknown | null;
-          settledAt?: unknown | null;
+          submittedAt?: (unknown | null);
+          settledAt?: (unknown | null);
           createdAt: unknown;
           version: number;
         };
       };
     };
   };
-  '/api/v1/claims/{id}/transition': {
+  "/api/v1/claims/{id}/transition": {
     post: {
       path: {
         id: string;
       };
       query: never;
       body: {
-        from: 'draft' | 'submitted' | 'in_review' | 'approved' | 'partially_approved' | 'rejected' | 'settled';
-        to: 'draft' | 'submitted' | 'in_review' | 'approved' | 'partially_approved' | 'rejected' | 'settled';
+        from: "draft" | "submitted" | "in_review" | "approved" | "partially_approved" | "rejected" | "settled";
+        to: "draft" | "submitted" | "in_review" | "approved" | "partially_approved" | "rejected" | "settled";
         reason?: string;
         approvedAmountPaise?: number;
       };
@@ -1051,25 +1049,25 @@ export interface paths {
           id: string;
           tpaName: string;
           policyNumber: string;
-          status: 'draft' | 'submitted' | 'in_review' | 'approved' | 'partially_approved' | 'rejected' | 'settled';
+          status: "draft" | "submitted" | "in_review" | "approved" | "partially_approved" | "rejected" | "settled";
           claimAmountPaise: number;
-          approvedAmountPaise: number | null;
-          patient: {
+          approvedAmountPaise: (number | null);
+          patient: ({
             id: string;
             uniquePatientId: string;
             fullName: string;
-          } | null;
+          } | null);
           invoiceId: string | null;
           remarks: string | null;
-          submittedAt?: unknown | null;
-          settledAt?: unknown | null;
+          submittedAt?: (unknown | null);
+          settledAt?: (unknown | null);
           createdAt: unknown;
           version: number;
         };
       };
     };
   };
-  '/api/v1/clinical-images/appointments/{appointmentId}': {
+  "/api/v1/clinical-images/appointments/{appointmentId}": {
     post: {
       path: {
         appointmentId: string;
@@ -1083,8 +1081,8 @@ export interface paths {
           patientId: string;
           appointmentId: string | null;
           region: string;
-          laterality: 'LEFT' | 'RIGHT' | 'BILATERAL' | 'MIDLINE' | 'NOT_APPLICABLE';
-          imageType: 'OVERVIEW' | 'REGIONAL' | 'CLOSE_UP' | 'DERMOSCOPY';
+          laterality: "LEFT" | "RIGHT" | "BILATERAL" | "MIDLINE" | "NOT_APPLICABLE";
+          imageType: "OVERVIEW" | "REGIONAL" | "CLOSE_UP" | "DERMOSCOPY";
           sequence: number;
           lesionId: string | null;
           capturedAt: unknown;
@@ -1095,7 +1093,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/clinical-images/patient/{patientId}': {
+  "/api/v1/clinical-images/patient/{patientId}": {
     get: {
       path: {
         patientId: string;
@@ -1113,8 +1111,8 @@ export interface paths {
           patientId: string;
           appointmentId: string | null;
           region: string;
-          laterality: 'LEFT' | 'RIGHT' | 'BILATERAL' | 'MIDLINE' | 'NOT_APPLICABLE';
-          imageType: 'OVERVIEW' | 'REGIONAL' | 'CLOSE_UP' | 'DERMOSCOPY';
+          laterality: "LEFT" | "RIGHT" | "BILATERAL" | "MIDLINE" | "NOT_APPLICABLE";
+          imageType: "OVERVIEW" | "REGIONAL" | "CLOSE_UP" | "DERMOSCOPY";
           sequence: number;
           lesionId: string | null;
           capturedAt: unknown;
@@ -1128,19 +1126,19 @@ export interface paths {
       };
     };
   };
-  '/api/v1/clinical-images/{id}/file': {
+  "/api/v1/clinical-images/{id}/file": {
     get: {
       path: {
         id: string;
       };
       query: {
-        variant?: 'original' | 'thumbnail';
+        variant?: "original" | "thumbnail";
       };
       body: never;
       response: unknown;
     };
   };
-  '/api/v1/config/departments': {
+  "/api/v1/config/departments": {
     get: {
       path: never;
       query: {
@@ -1172,7 +1170,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/config/departments/{id}': {
+  "/api/v1/config/departments/{id}": {
     delete: {
       path: {
         id: string;
@@ -1187,7 +1185,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/config/insurance-providers': {
+  "/api/v1/config/insurance-providers": {
     get: {
       path: never;
       query: never;
@@ -1207,7 +1205,7 @@ export interface paths {
       query: never;
       body: {
         name: string;
-        contactEmail?: string | null;
+        contactEmail?: (string | null);
       };
       response: {
         success: true;
@@ -1220,7 +1218,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/config/insurance-providers/{id}': {
+  "/api/v1/config/insurance-providers/{id}": {
     delete: {
       path: {
         id: string;
@@ -1241,7 +1239,7 @@ export interface paths {
       query: never;
       body: {
         name?: string;
-        contactEmail?: string | null;
+        contactEmail?: (string | null);
         isActive?: boolean;
       };
       response: {
@@ -1255,11 +1253,11 @@ export interface paths {
       };
     };
   };
-  '/api/v1/config/lab-tests': {
+  "/api/v1/config/lab-tests": {
     get: {
       path: never;
       query: {
-        includeInactive?: 'true' | 'false';
+        includeInactive?: "true" | "false";
       };
       body: never;
       response: {
@@ -1299,7 +1297,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/config/lab-tests/{id}': {
+  "/api/v1/config/lab-tests/{id}": {
     delete: {
       path: {
         id: string;
@@ -1340,7 +1338,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/config/specializations': {
+  "/api/v1/config/specializations": {
     get: {
       path: never;
       query: never;
@@ -1370,7 +1368,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/config/specializations/{id}': {
+  "/api/v1/config/specializations/{id}": {
     delete: {
       path: {
         id: string;
@@ -1403,7 +1401,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/config/system': {
+  "/api/v1/config/system": {
     get: {
       path: never;
       query: never;
@@ -1416,14 +1414,14 @@ export interface paths {
       };
     };
   };
-  '/api/v1/config/system/{key}': {
+  "/api/v1/config/system/{key}": {
     put: {
       path: {
-        key: 'default_slot_duration' | 'platform_fee_percent';
+        key: "default_slot_duration" | "platform_fee_percent";
       };
       query: never;
       body: {
-        value: number | string;
+        value: (number | string);
       };
       response: {
         success: true;
@@ -1435,7 +1433,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/consents': {
+  "/api/v1/consents": {
     get: {
       path: never;
       query: {
@@ -1447,23 +1445,23 @@ export interface paths {
         success: true;
         data: Array<{
           id: string;
-          status: 'active' | 'expired' | 'revoked';
-          grantedToType: 'doctor' | 'hospital';
-          doctor: {
+          status: "active" | "expired" | "revoked";
+          grantedToType: "doctor" | "hospital";
+          doctor: ({
             id: string;
             fullName: string;
             specialization: string | null;
-          } | null;
-          hospital: {
+          } | null);
+          hospital: ({
             id: string;
             name: string;
-          } | null;
+          } | null);
           categories: Array<string>;
           purpose: string;
           grantedAt: unknown;
           validFrom: unknown;
-          expiresAt?: unknown | null;
-          revokedAt?: unknown | null;
+          expiresAt?: (unknown | null);
+          revokedAt?: (unknown | null);
           revokeReason: string | null;
         }>;
         meta?: {
@@ -1477,53 +1475,37 @@ export interface paths {
       body: {
         doctorId?: string;
         hospitalId?: string;
-        categories?: Array<
-          | 'DEMOGRAPHICS'
-          | 'ENCOUNTERS'
-          | 'DIAGNOSES'
-          | 'PRESCRIPTIONS'
-          | 'LAB'
-          | 'IMAGING'
-          | 'DOCUMENTS'
-          | 'CLINICAL_PHOTOS'
-          | 'NUTRITION'
-          | 'DERMATOLOGY'
-          | 'DENTAL'
-          | 'PHYSIOTHERAPY'
-          | 'PSYCHOLOGY_SUMMARY'
-          | 'PSYCHOTHERAPY_NOTES'
-          | 'BILLING'
-        >;
-        purpose?: 'TREATMENT' | 'CARE_COORDINATION' | 'BILLING' | 'PATIENT_REQUESTED_SHARE';
+        categories?: Array<"DEMOGRAPHICS" | "ENCOUNTERS" | "DIAGNOSES" | "PRESCRIPTIONS" | "LAB" | "IMAGING" | "DOCUMENTS" | "CLINICAL_PHOTOS" | "NUTRITION" | "DERMATOLOGY" | "DENTAL" | "PHYSIOTHERAPY" | "PSYCHOLOGY_SUMMARY" | "PSYCHOTHERAPY_NOTES" | "BILLING">;
+        purpose?: "TREATMENT" | "CARE_COORDINATION" | "BILLING" | "PATIENT_REQUESTED_SHARE";
         expiresAt?: string;
       };
       response: {
         success: true;
         data: {
           id: string;
-          status: 'active' | 'expired' | 'revoked';
-          grantedToType: 'doctor' | 'hospital';
-          doctor: {
+          status: "active" | "expired" | "revoked";
+          grantedToType: "doctor" | "hospital";
+          doctor: ({
             id: string;
             fullName: string;
             specialization: string | null;
-          } | null;
-          hospital: {
+          } | null);
+          hospital: ({
             id: string;
             name: string;
-          } | null;
+          } | null);
           categories: Array<string>;
           purpose: string;
           grantedAt: unknown;
           validFrom: unknown;
-          expiresAt?: unknown | null;
-          revokedAt?: unknown | null;
+          expiresAt?: (unknown | null);
+          revokedAt?: (unknown | null);
           revokeReason: string | null;
         };
       };
     };
   };
-  '/api/v1/consents/check/{patientId}': {
+  "/api/v1/consents/check/{patientId}": {
     get: {
       path: {
         patientId: string;
@@ -1538,7 +1520,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/consents/events': {
+  "/api/v1/consents/events": {
     get: {
       path: never;
       query: {
@@ -1562,7 +1544,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/consents/summary/{patientId}': {
+  "/api/v1/consents/summary/{patientId}": {
     get: {
       path: {
         patientId: string;
@@ -1581,7 +1563,7 @@ export interface paths {
             bloodGroup: string | null;
           };
           flags: Array<{
-            level: 'critical' | 'warning' | 'info';
+            level: "critical" | "warning" | "info";
             label: string;
           }>;
           allergies: Array<string>;
@@ -1626,59 +1608,43 @@ export interface paths {
       };
     };
   };
-  '/api/v1/consents/{id}': {
+  "/api/v1/consents/{id}": {
     put: {
       path: {
         id: string;
       };
       query: never;
       body: {
-        categories?: Array<
-          | 'DEMOGRAPHICS'
-          | 'ENCOUNTERS'
-          | 'DIAGNOSES'
-          | 'PRESCRIPTIONS'
-          | 'LAB'
-          | 'IMAGING'
-          | 'DOCUMENTS'
-          | 'CLINICAL_PHOTOS'
-          | 'NUTRITION'
-          | 'DERMATOLOGY'
-          | 'DENTAL'
-          | 'PHYSIOTHERAPY'
-          | 'PSYCHOLOGY_SUMMARY'
-          | 'PSYCHOTHERAPY_NOTES'
-          | 'BILLING'
-        >;
-        expiresAt?: string | null;
+        categories?: Array<"DEMOGRAPHICS" | "ENCOUNTERS" | "DIAGNOSES" | "PRESCRIPTIONS" | "LAB" | "IMAGING" | "DOCUMENTS" | "CLINICAL_PHOTOS" | "NUTRITION" | "DERMATOLOGY" | "DENTAL" | "PHYSIOTHERAPY" | "PSYCHOLOGY_SUMMARY" | "PSYCHOTHERAPY_NOTES" | "BILLING">;
+        expiresAt?: (string | null);
       };
       response: {
         success: true;
         data: {
           id: string;
-          status: 'active' | 'expired' | 'revoked';
-          grantedToType: 'doctor' | 'hospital';
-          doctor: {
+          status: "active" | "expired" | "revoked";
+          grantedToType: "doctor" | "hospital";
+          doctor: ({
             id: string;
             fullName: string;
             specialization: string | null;
-          } | null;
-          hospital: {
+          } | null);
+          hospital: ({
             id: string;
             name: string;
-          } | null;
+          } | null);
           categories: Array<string>;
           purpose: string;
           grantedAt: unknown;
           validFrom: unknown;
-          expiresAt?: unknown | null;
-          revokedAt?: unknown | null;
+          expiresAt?: (unknown | null);
+          revokedAt?: (unknown | null);
           revokeReason: string | null;
         };
       };
     };
   };
-  '/api/v1/consents/{id}/revoke': {
+  "/api/v1/consents/{id}/revoke": {
     post: {
       path: {
         id: string;
@@ -1691,29 +1657,29 @@ export interface paths {
         success: true;
         data: {
           id: string;
-          status: 'active' | 'expired' | 'revoked';
-          grantedToType: 'doctor' | 'hospital';
-          doctor: {
+          status: "active" | "expired" | "revoked";
+          grantedToType: "doctor" | "hospital";
+          doctor: ({
             id: string;
             fullName: string;
             specialization: string | null;
-          } | null;
-          hospital: {
+          } | null);
+          hospital: ({
             id: string;
             name: string;
-          } | null;
+          } | null);
           categories: Array<string>;
           purpose: string;
           grantedAt: unknown;
           validFrom: unknown;
-          expiresAt?: unknown | null;
-          revokedAt?: unknown | null;
+          expiresAt?: (unknown | null);
+          revokedAt?: (unknown | null);
           revokeReason: string | null;
         };
       };
     };
   };
-  '/api/v1/consultations/{appointmentId}': {
+  "/api/v1/consultations/{appointmentId}": {
     get: {
       path: {
         appointmentId: string;
@@ -1738,7 +1704,7 @@ export interface paths {
             dob: string | null;
             bloodGroup: string | null;
           };
-          note: {
+          note: ({
             id: string;
             chiefComplaint: string | null;
             examinationFindings: string | null;
@@ -1748,7 +1714,7 @@ export interface paths {
             referral: string | null;
             version: number;
             updatedAt: unknown;
-          } | null;
+          } | null);
         };
       };
     };
@@ -1758,12 +1724,12 @@ export interface paths {
       };
       query: never;
       body: {
-        chiefComplaint?: string | null;
-        examinationFindings?: string | null;
-        diagnosis?: string | null;
-        treatmentPlan?: string | null;
-        followUpDate?: string | null;
-        referral?: string | null;
+        chiefComplaint?: (string | null);
+        examinationFindings?: (string | null);
+        diagnosis?: (string | null);
+        treatmentPlan?: (string | null);
+        followUpDate?: (string | null);
+        referral?: (string | null);
         version?: number;
       };
       response: {
@@ -1782,7 +1748,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/consultations/{appointmentId}/quick-note': {
+  "/api/v1/consultations/{appointmentId}/quick-note": {
     post: {
       path: {
         appointmentId: string;
@@ -1807,7 +1773,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/doctors': {
+  "/api/v1/doctors": {
     get: {
       path: never;
       query: {
@@ -1817,7 +1783,7 @@ export interface paths {
         state?: string;
         language?: string;
         minRating?: number;
-        online?: 'true' | 'false';
+        online?: "true" | "false";
         cursor?: string;
         limit?: number;
       };
@@ -1830,7 +1796,7 @@ export interface paths {
           gender: string | null;
           specialization: string | null;
           degree: string | null;
-          experienceYears: number | null;
+          experienceYears: (number | null);
           doctorType: string | null;
           hospitalId: string | null;
           department: string | null;
@@ -1844,15 +1810,15 @@ export interface paths {
           averageRating: number;
           ratingCount: number;
           offersOnlineConsult: boolean;
-          consultationFeePaise: number | null;
+          consultationFeePaise: (number | null);
           availableForHomeVisits: boolean;
           professionType: string | null;
-          hospital: {
+          hospital: ({
             id: string;
             name: string;
             city: string | null;
             state: string | null;
-          } | null;
+          } | null);
         }>;
         meta?: {
           nextCursor?: string | null;
@@ -1860,7 +1826,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/doctors/me': {
+  "/api/v1/doctors/me": {
     get: {
       path: never;
       query: never;
@@ -1873,7 +1839,7 @@ export interface paths {
           gender: string | null;
           specialization: string | null;
           degree: string | null;
-          experienceYears: number | null;
+          experienceYears: (number | null);
           doctorType: string | null;
           hospitalId: string | null;
           department: string | null;
@@ -1887,15 +1853,15 @@ export interface paths {
           averageRating: number;
           ratingCount: number;
           offersOnlineConsult: boolean;
-          consultationFeePaise: number | null;
+          consultationFeePaise: (number | null);
           availableForHomeVisits: boolean;
           professionType: string | null;
-          hospital: {
+          hospital: ({
             id: string;
             name: string;
             city: string | null;
             state: string | null;
-          } | null;
+          } | null);
           userId: string | null;
           phone: string | null;
           email: string | null;
@@ -1918,18 +1884,18 @@ export interface paths {
       body: {
         version: number;
         fullName?: string;
-        bio?: string | null;
+        bio?: (string | null);
         consultationFeePaise?: number;
         experienceYears?: number;
         languagesSpoken?: Array<string>;
         offersOnlineConsult?: boolean;
-        clinicName?: string | null;
-        clinicAddress?: string | null;
-        clinicCity?: string | null;
-        clinicState?: string | null;
-        clinicPincode?: string | null;
-        clinicPhone?: string | null;
-        digitalSignatureUrl?: string | null;
+        clinicName?: (string | null);
+        clinicAddress?: (string | null);
+        clinicCity?: (string | null);
+        clinicState?: (string | null);
+        clinicPincode?: (string | null);
+        clinicPhone?: (string | null);
+        digitalSignatureUrl?: (string | null);
       };
       response: {
         success: true;
@@ -1939,7 +1905,7 @@ export interface paths {
           gender: string | null;
           specialization: string | null;
           degree: string | null;
-          experienceYears: number | null;
+          experienceYears: (number | null);
           doctorType: string | null;
           hospitalId: string | null;
           department: string | null;
@@ -1953,15 +1919,15 @@ export interface paths {
           averageRating: number;
           ratingCount: number;
           offersOnlineConsult: boolean;
-          consultationFeePaise: number | null;
+          consultationFeePaise: (number | null);
           availableForHomeVisits: boolean;
           professionType: string | null;
-          hospital: {
+          hospital: ({
             id: string;
             name: string;
             city: string | null;
             state: string | null;
-          } | null;
+          } | null);
           userId: string | null;
           phone: string | null;
           email: string | null;
@@ -1979,7 +1945,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/doctors/me/first-login-complete': {
+  "/api/v1/doctors/me/first-login-complete": {
     post: {
       path: never;
       query: never;
@@ -1992,7 +1958,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/doctors/register': {
+  "/api/v1/doctors/register": {
     post: {
       path: never;
       query: never;
@@ -2025,7 +1991,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/doctors/{id}': {
+  "/api/v1/doctors/{id}": {
     get: {
       path: {
         id: string;
@@ -2040,7 +2006,7 @@ export interface paths {
           gender: string | null;
           specialization: string | null;
           degree: string | null;
-          experienceYears: number | null;
+          experienceYears: (number | null);
           doctorType: string | null;
           hospitalId: string | null;
           department: string | null;
@@ -2054,20 +2020,20 @@ export interface paths {
           averageRating: number;
           ratingCount: number;
           offersOnlineConsult: boolean;
-          consultationFeePaise: number | null;
+          consultationFeePaise: (number | null);
           availableForHomeVisits: boolean;
           professionType: string | null;
-          hospital: {
+          hospital: ({
             id: string;
             name: string;
             city: string | null;
             state: string | null;
-          } | null;
+          } | null);
         };
       };
     };
   };
-  '/api/v1/doctors/{id}/patients': {
+  "/api/v1/doctors/{id}/patients": {
     get: {
       path: {
         id: string;
@@ -2094,11 +2060,11 @@ export interface paths {
       };
     };
   };
-  '/api/v1/erasure-requests': {
+  "/api/v1/erasure-requests": {
     get: {
       path: never;
       query: {
-        status?: 'SUBMITTED' | 'ACCEPTED' | 'PARTIALLY_ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
+        status?: "SUBMITTED" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "WITHDRAWN";
         cursor?: string;
         limit?: number;
       };
@@ -2114,8 +2080,8 @@ export interface paths {
           };
           scope: string;
           reason: string;
-          status: 'SUBMITTED' | 'ACCEPTED' | 'PARTIALLY_ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
-          decidedAt: unknown | null;
+          status: "SUBMITTED" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "WITHDRAWN";
+          decidedAt: (unknown | null);
           outcome: string | null;
           retentionBasis: string | null;
           createdAt: unknown;
@@ -2145,8 +2111,8 @@ export interface paths {
           };
           scope: string;
           reason: string;
-          status: 'SUBMITTED' | 'ACCEPTED' | 'PARTIALLY_ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
-          decidedAt: unknown | null;
+          status: "SUBMITTED" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "WITHDRAWN";
+          decidedAt: (unknown | null);
           outcome: string | null;
           retentionBasis: string | null;
           createdAt: unknown;
@@ -2155,7 +2121,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/erasure-requests/mine': {
+  "/api/v1/erasure-requests/mine": {
     get: {
       path: never;
       query: {
@@ -2174,8 +2140,8 @@ export interface paths {
           };
           scope: string;
           reason: string;
-          status: 'SUBMITTED' | 'ACCEPTED' | 'PARTIALLY_ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
-          decidedAt: unknown | null;
+          status: "SUBMITTED" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "WITHDRAWN";
+          decidedAt: (unknown | null);
           outcome: string | null;
           retentionBasis: string | null;
           createdAt: unknown;
@@ -2187,14 +2153,14 @@ export interface paths {
       };
     };
   };
-  '/api/v1/erasure-requests/{id}/decision': {
+  "/api/v1/erasure-requests/{id}/decision": {
     post: {
       path: {
         id: string;
       };
       query: never;
       body: {
-        decision: 'ACCEPTED' | 'PARTIALLY_ACCEPTED' | 'REJECTED';
+        decision: "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED";
         outcome: string;
         retentionBasis?: string;
       };
@@ -2209,8 +2175,8 @@ export interface paths {
           };
           scope: string;
           reason: string;
-          status: 'SUBMITTED' | 'ACCEPTED' | 'PARTIALLY_ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
-          decidedAt: unknown | null;
+          status: "SUBMITTED" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "WITHDRAWN";
+          decidedAt: (unknown | null);
           outcome: string | null;
           retentionBasis: string | null;
           createdAt: unknown;
@@ -2219,7 +2185,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/erasure-requests/{id}/withdraw': {
+  "/api/v1/erasure-requests/{id}/withdraw": {
     post: {
       path: {
         id: string;
@@ -2237,8 +2203,8 @@ export interface paths {
           };
           scope: string;
           reason: string;
-          status: 'SUBMITTED' | 'ACCEPTED' | 'PARTIALLY_ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
-          decidedAt: unknown | null;
+          status: "SUBMITTED" | "ACCEPTED" | "PARTIALLY_ACCEPTED" | "REJECTED" | "WITHDRAWN";
+          decidedAt: (unknown | null);
           outcome: string | null;
           retentionBasis: string | null;
           createdAt: unknown;
@@ -2247,7 +2213,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals': {
+  "/api/v1/hospitals": {
     get: {
       path: never;
       query: {
@@ -2275,7 +2241,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/applications': {
+  "/api/v1/hospitals/applications": {
     post: {
       path: never;
       query: never;
@@ -2322,7 +2288,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/applications/{id}': {
+  "/api/v1/hospitals/applications/{id}": {
     get: {
       path: {
         id: string;
@@ -2337,13 +2303,13 @@ export interface paths {
           status: string;
           rejectionReason: string | null;
           suspensionReason: string | null;
-          submittedAt?: unknown | null;
-          verifiedAt?: unknown | null;
+          submittedAt?: (unknown | null);
+          verifiedAt?: (unknown | null);
         };
       };
     };
   };
-  '/api/v1/hospitals/me': {
+  "/api/v1/hospitals/me": {
     get: {
       path: never;
       query: never;
@@ -2367,11 +2333,11 @@ export interface paths {
           registrationNumber: string;
           licenseNumber: string | null;
           gstin: string | null;
-          yearEstablished: number | null;
-          numberOfBeds: number | null;
+          yearEstablished: (number | null);
+          numberOfBeds: (number | null);
           landmark: string | null;
           googleMapsLink: string | null;
-          workingHours: unknown | null;
+          workingHours: (unknown | null);
           emergencyAvailable: boolean;
           specialisations: Array<string>;
           status: string;
@@ -2387,14 +2353,14 @@ export interface paths {
       query: never;
       body: {
         version: number;
-        addressLine2?: string | null;
-        altPhone?: string | null;
-        emergencyPhone?: string | null;
-        website?: string | null;
-        gstin?: string | null;
-        numberOfBeds?: number | null;
-        landmark?: string | null;
-        googleMapsLink?: string | null;
+        addressLine2?: (string | null);
+        altPhone?: (string | null);
+        emergencyPhone?: (string | null);
+        website?: (string | null);
+        gstin?: (string | null);
+        numberOfBeds?: (number | null);
+        landmark?: (string | null);
+        googleMapsLink?: (string | null);
         workingHours?: {
           [key: string]: {
             open: boolean;
@@ -2424,11 +2390,11 @@ export interface paths {
           registrationNumber: string;
           licenseNumber: string | null;
           gstin: string | null;
-          yearEstablished: number | null;
-          numberOfBeds: number | null;
+          yearEstablished: (number | null);
+          numberOfBeds: (number | null);
           landmark: string | null;
           googleMapsLink: string | null;
-          workingHours: unknown | null;
+          workingHours: (unknown | null);
           emergencyAvailable: boolean;
           specialisations: Array<string>;
           status: string;
@@ -2440,12 +2406,12 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/appointments': {
+  "/api/v1/hospitals/me/appointments": {
     get: {
       path: never;
       query: {
         date?: string;
-        status?: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
+        status?: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
         doctorId?: string;
         cursor?: string;
         limit?: number;
@@ -2460,9 +2426,9 @@ export interface paths {
           date: string;
           slotStart: string;
           slotEnd: string;
-          status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
+          status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
           reason: string | null;
-          consultationType: 'in_person' | 'online';
+          consultationType: "in_person" | "online";
           tokenNumber: number;
           cancellationReason: string | null;
           patient: {
@@ -2487,7 +2453,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/appointments/walk-in': {
+  "/api/v1/hospitals/me/appointments/walk-in": {
     post: {
       path: never;
       query: never;
@@ -2507,9 +2473,9 @@ export interface paths {
           date: string;
           slotStart: string;
           slotEnd: string;
-          status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled' | 'no_show' | 'walk_in';
+          status: "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show" | "walk_in";
           reason: string | null;
-          consultationType: 'in_person' | 'online';
+          consultationType: "in_person" | "online";
           tokenNumber: number;
           cancellationReason: string | null;
           patient: {
@@ -2531,7 +2497,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/compliance': {
+  "/api/v1/hospitals/me/compliance": {
     get: {
       path: never;
       query: never;
@@ -2544,7 +2510,7 @@ export interface paths {
           controls: Array<{
             id: string;
             label: string;
-            status: 'active' | 'attention';
+            status: "active" | "attention";
             detail: string;
           }>;
           generatedAt: unknown;
@@ -2553,7 +2519,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/departments': {
+  "/api/v1/hospitals/me/departments": {
     get: {
       path: never;
       query: {
@@ -2570,7 +2536,7 @@ export interface paths {
           headDoctorId: string | null;
           dailyCapacity: number;
           defaultSlotMinutes: number;
-          workingHours: unknown | null;
+          workingHours: (unknown | null);
           doctorCount: number;
           version: number;
         }>;
@@ -2584,8 +2550,8 @@ export interface paths {
       query: never;
       body: {
         name: string;
-        description?: string | null;
-        headDoctorId?: string | null;
+        description?: (string | null);
+        headDoctorId?: (string | null);
         dailyCapacity?: number;
         defaultSlotMinutes?: number;
         workingHours?: {
@@ -2605,14 +2571,14 @@ export interface paths {
           headDoctorId: string | null;
           dailyCapacity: number;
           defaultSlotMinutes: number;
-          workingHours: unknown | null;
+          workingHours: (unknown | null);
           doctorCount: number;
           version: number;
         };
       };
     };
   };
-  '/api/v1/hospitals/me/departments/{deptId}': {
+  "/api/v1/hospitals/me/departments/{deptId}": {
     put: {
       path: {
         deptId: string;
@@ -2620,8 +2586,8 @@ export interface paths {
       query: never;
       body: {
         name?: string;
-        description?: string | null;
-        headDoctorId?: string | null;
+        description?: (string | null);
+        headDoctorId?: (string | null);
         dailyCapacity?: number;
         defaultSlotMinutes?: number;
         workingHours?: {
@@ -2642,14 +2608,14 @@ export interface paths {
           headDoctorId: string | null;
           dailyCapacity: number;
           defaultSlotMinutes: number;
-          workingHours: unknown | null;
+          workingHours: (unknown | null);
           doctorCount: number;
           version: number;
         };
       };
     };
   };
-  '/api/v1/hospitals/me/departments/{deptId}/deactivate': {
+  "/api/v1/hospitals/me/departments/{deptId}/deactivate": {
     post: {
       path: {
         deptId: string;
@@ -2664,7 +2630,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/doctor-invites': {
+  "/api/v1/hospitals/me/doctor-invites": {
     get: {
       path: never;
       query: {
@@ -2681,7 +2647,7 @@ export interface paths {
           phone: string;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
+          consultationFeePaise: (number | null);
           status: string;
           expiresAt: unknown;
           createdAt: unknown;
@@ -2712,7 +2678,7 @@ export interface paths {
           phone: string;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
+          consultationFeePaise: (number | null);
           status: string;
           expiresAt: unknown;
           createdAt: unknown;
@@ -2720,7 +2686,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/doctor-invites/{inviteId}/cancel': {
+  "/api/v1/hospitals/me/doctor-invites/{inviteId}/cancel": {
     post: {
       path: {
         inviteId: string;
@@ -2736,7 +2702,7 @@ export interface paths {
           phone: string;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
+          consultationFeePaise: (number | null);
           status: string;
           expiresAt: unknown;
           createdAt: unknown;
@@ -2744,7 +2710,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/doctor-invites/{inviteId}/resend': {
+  "/api/v1/hospitals/me/doctor-invites/{inviteId}/resend": {
     post: {
       path: {
         inviteId: string;
@@ -2760,7 +2726,7 @@ export interface paths {
           phone: string;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
+          consultationFeePaise: (number | null);
           status: string;
           expiresAt: unknown;
           createdAt: unknown;
@@ -2768,11 +2734,11 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/doctors': {
+  "/api/v1/hospitals/me/doctors": {
     get: {
       path: never;
       query: {
-        status?: 'pending_hospital' | 'pending_admin' | 'approved' | 'rejected' | 'inactive' | 'suspended';
+        status?: "pending_hospital" | "pending_admin" | "approved" | "rejected" | "inactive" | "suspended";
         department?: string;
         search?: string;
         cursor?: string;
@@ -2791,8 +2757,8 @@ export interface paths {
           professionType: string | null;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
-          experienceYears: number | null;
+          consultationFeePaise: (number | null);
+          experienceYears: (number | null);
           status: string;
           rejectionReason: string | null;
           hasAccount: boolean;
@@ -2811,19 +2777,13 @@ export interface paths {
         fullName: string;
         email: string;
         phone: string;
-        gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
+        gender?: "Male" | "Female" | "Other" | "Prefer not to say";
         dateOfBirth?: string;
         joiningDate?: string;
         medicalCouncil: string;
         medicalCouncilRegNo: string;
         degree: string;
-        professionType?:
-          | 'MEDICAL_PRACTITIONER'
-          | 'DENTAL_SURGEON'
-          | 'CLINICAL_PSYCHOLOGIST'
-          | 'COUNSELLOR'
-          | 'DIETITIAN'
-          | 'PHYSIOTHERAPIST';
+        professionType?: "MEDICAL_PRACTITIONER" | "DENTAL_SURGEON" | "CLINICAL_PSYCHOLOGIST" | "COUNSELLOR" | "DIETITIAN" | "PHYSIOTHERAPIST";
         specialization: string;
         experienceYears?: number;
         consultationFeePaise: number;
@@ -2844,8 +2804,8 @@ export interface paths {
           professionType: string | null;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
-          experienceYears: number | null;
+          consultationFeePaise: (number | null);
+          experienceYears: (number | null);
           status: string;
           rejectionReason: string | null;
           hasAccount: boolean;
@@ -2856,7 +2816,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/doctors/{doctorId}': {
+  "/api/v1/hospitals/me/doctors/{doctorId}": {
     get: {
       path: {
         doctorId: string;
@@ -2875,8 +2835,8 @@ export interface paths {
           professionType: string | null;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
-          experienceYears: number | null;
+          consultationFeePaise: (number | null);
+          experienceYears: (number | null);
           status: string;
           rejectionReason: string | null;
           hasAccount: boolean;
@@ -2890,7 +2850,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/doctors/{doctorId}/resend-invite': {
+  "/api/v1/hospitals/me/doctors/{doctorId}/resend-invite": {
     post: {
       path: {
         doctorId: string;
@@ -2905,7 +2865,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/doctors/{doctorId}/settings': {
+  "/api/v1/hospitals/me/doctors/{doctorId}/settings": {
     put: {
       path: {
         doctorId: string;
@@ -2916,13 +2876,7 @@ export interface paths {
         department?: string;
         designation?: string;
         consultationFeePaise?: number;
-        professionType?:
-          | 'MEDICAL_PRACTITIONER'
-          | 'DENTAL_SURGEON'
-          | 'CLINICAL_PSYCHOLOGIST'
-          | 'COUNSELLOR'
-          | 'DIETITIAN'
-          | 'PHYSIOTHERAPIST';
+        professionType?: "MEDICAL_PRACTITIONER" | "DENTAL_SURGEON" | "CLINICAL_PSYCHOLOGIST" | "COUNSELLOR" | "DIETITIAN" | "PHYSIOTHERAPIST";
       };
       response: {
         success: true;
@@ -2936,8 +2890,8 @@ export interface paths {
           professionType: string | null;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
-          experienceYears: number | null;
+          consultationFeePaise: (number | null);
+          experienceYears: (number | null);
           status: string;
           rejectionReason: string | null;
           hasAccount: boolean;
@@ -2947,7 +2901,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/doctors/{doctorId}/status': {
+  "/api/v1/hospitals/me/doctors/{doctorId}/status": {
     post: {
       path: {
         doctorId: string;
@@ -2969,8 +2923,8 @@ export interface paths {
           professionType: string | null;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
-          experienceYears: number | null;
+          consultationFeePaise: (number | null);
+          experienceYears: (number | null);
           status: string;
           rejectionReason: string | null;
           hasAccount: boolean;
@@ -2980,14 +2934,14 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/doctors/{doctorId}/verify': {
+  "/api/v1/hospitals/me/doctors/{doctorId}/verify": {
     post: {
       path: {
         doctorId: string;
       };
       query: never;
       body: {
-        decision: 'approve' | 'reject';
+        decision: "approve" | "reject";
         reason?: string;
       };
       response: {
@@ -3002,8 +2956,8 @@ export interface paths {
           professionType: string | null;
           department: string | null;
           designation: string | null;
-          consultationFeePaise: number | null;
-          experienceYears: number | null;
+          consultationFeePaise: (number | null);
+          experienceYears: (number | null);
           status: string;
           rejectionReason: string | null;
           hasAccount: boolean;
@@ -3013,12 +2967,12 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/notices': {
+  "/api/v1/hospitals/me/notices": {
     post: {
       path: never;
       query: never;
       body: {
-        audience: 'all' | 'doctors' | 'staff';
+        audience: "all" | "doctors" | "staff";
         title: string;
         message: string;
       };
@@ -3030,7 +2984,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/patients': {
+  "/api/v1/hospitals/me/patients": {
     post: {
       path: never;
       query: never;
@@ -3038,7 +2992,7 @@ export interface paths {
         fullName: string;
         phone: string;
         dob?: string;
-        gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
+        gender?: "Male" | "Female" | "Other" | "Prefer not to say";
         confirmedNotDuplicate?: boolean;
       };
       response: {
@@ -3051,7 +3005,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/resubmit': {
+  "/api/v1/hospitals/me/resubmit": {
     post: {
       path: never;
       query: never;
@@ -3093,7 +3047,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/hospitals/me/revenue': {
+  "/api/v1/hospitals/me/revenue": {
     get: {
       path: never;
       query: {
@@ -3123,7 +3077,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/invites': {
+  "/api/v1/invites": {
     get: {
       path: never;
       query: {
@@ -3137,23 +3091,14 @@ export interface paths {
       query: never;
       body: {
         email: string;
-        role:
-          | 'doctor'
-          | 'nurse'
-          | 'receptionist'
-          | 'billing_staff'
-          | 'pharmacist'
-          | 'lab_technician'
-          | 'hospital_admin'
-          | 'platform_admin'
-          | 'super_admin';
-        hospitalId?: string | null;
+        role: "doctor" | "nurse" | "receptionist" | "billing_staff" | "pharmacist" | "lab_technician" | "hospital_admin" | "platform_admin" | "super_admin";
+        hospitalId?: (string | null);
         fullName?: string;
       };
       response: unknown;
     };
   };
-  '/api/v1/invites/accept': {
+  "/api/v1/invites/accept": {
     post: {
       path: never;
       query: never;
@@ -3166,7 +3111,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/invites/accept-existing': {
+  "/api/v1/invites/accept-existing": {
     post: {
       path: never;
       query: never;
@@ -3176,7 +3121,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/invites/lookup': {
+  "/api/v1/invites/lookup": {
     post: {
       path: never;
       query: never;
@@ -3186,7 +3131,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/invites/{id}/revoke': {
+  "/api/v1/invites/{id}/revoke": {
     post: {
       path: {
         id: string;
@@ -3196,11 +3141,11 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/invoices': {
+  "/api/v1/invoices": {
     get: {
       path: never;
       query: {
-        status?: 'draft' | 'sent' | 'paid' | 'cancelled' | 'refunded';
+        status?: "draft" | "sent" | "paid" | "cancelled" | "refunded";
         patientId?: string;
         cursor?: string;
         limit?: number;
@@ -3212,7 +3157,7 @@ export interface paths {
           id: string;
           invoiceNumber: string;
           financialYear: string;
-          status: 'draft' | 'sent' | 'paid' | 'cancelled' | 'refunded';
+          status: "draft" | "sent" | "paid" | "cancelled" | "refunded";
           patient: {
             id: string;
             uniquePatientId: string;
@@ -3232,7 +3177,7 @@ export interface paths {
           totalPaise: number;
           currency: string;
           gstin: string | null;
-          paidAt?: unknown | null;
+          paidAt?: (unknown | null);
           paymentMethod: string | null;
           paymentReference: string | null;
           createdAt: unknown;
@@ -3248,8 +3193,8 @@ export interface paths {
       query: never;
       body: {
         patientId: string;
-        doctorId?: string | null;
-        appointmentId?: string | null;
+        doctorId?: (string | null);
+        appointmentId?: (string | null);
         lineItems: Array<{
           service: string;
           qty?: number;
@@ -3263,7 +3208,7 @@ export interface paths {
           id: string;
           invoiceNumber: string;
           financialYear: string;
-          status: 'draft' | 'sent' | 'paid' | 'cancelled' | 'refunded';
+          status: "draft" | "sent" | "paid" | "cancelled" | "refunded";
           patient: {
             id: string;
             uniquePatientId: string;
@@ -3283,7 +3228,7 @@ export interface paths {
           totalPaise: number;
           currency: string;
           gstin: string | null;
-          paidAt?: unknown | null;
+          paidAt?: (unknown | null);
           paymentMethod: string | null;
           paymentReference: string | null;
           createdAt: unknown;
@@ -3292,7 +3237,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/invoices/mine': {
+  "/api/v1/invoices/mine": {
     get: {
       path: never;
       query: {
@@ -3306,7 +3251,7 @@ export interface paths {
           id: string;
           invoiceNumber: string;
           financialYear: string;
-          status: 'draft' | 'sent' | 'paid' | 'cancelled' | 'refunded';
+          status: "draft" | "sent" | "paid" | "cancelled" | "refunded";
           patient: {
             id: string;
             uniquePatientId: string;
@@ -3326,7 +3271,7 @@ export interface paths {
           totalPaise: number;
           currency: string;
           gstin: string | null;
-          paidAt?: unknown | null;
+          paidAt?: (unknown | null);
           paymentMethod: string | null;
           paymentReference: string | null;
           createdAt: unknown;
@@ -3339,7 +3284,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/invoices/{id}': {
+  "/api/v1/invoices/{id}": {
     get: {
       path: {
         id: string;
@@ -3352,7 +3297,7 @@ export interface paths {
           id: string;
           invoiceNumber: string;
           financialYear: string;
-          status: 'draft' | 'sent' | 'paid' | 'cancelled' | 'refunded';
+          status: "draft" | "sent" | "paid" | "cancelled" | "refunded";
           patient: {
             id: string;
             uniquePatientId: string;
@@ -3372,7 +3317,7 @@ export interface paths {
           totalPaise: number;
           currency: string;
           gstin: string | null;
-          paidAt?: unknown | null;
+          paidAt?: (unknown | null);
           paymentMethod: string | null;
           paymentReference: string | null;
           createdAt: unknown;
@@ -3381,14 +3326,14 @@ export interface paths {
       };
     };
   };
-  '/api/v1/invoices/{id}/payments': {
+  "/api/v1/invoices/{id}/payments": {
     post: {
       path: {
         id: string;
       };
       query: never;
       body: {
-        method: 'cash' | 'upi' | 'card' | 'netbanking' | 'insurance';
+        method: "cash" | "upi" | "card" | "netbanking" | "insurance";
         reference: string;
       };
       response: {
@@ -3397,7 +3342,7 @@ export interface paths {
           id: string;
           invoiceNumber: string;
           financialYear: string;
-          status: 'draft' | 'sent' | 'paid' | 'cancelled' | 'refunded';
+          status: "draft" | "sent" | "paid" | "cancelled" | "refunded";
           patient: {
             id: string;
             uniquePatientId: string;
@@ -3417,7 +3362,7 @@ export interface paths {
           totalPaise: number;
           currency: string;
           gstin: string | null;
-          paidAt?: unknown | null;
+          paidAt?: (unknown | null);
           paymentMethod: string | null;
           paymentReference: string | null;
           createdAt: unknown;
@@ -3426,12 +3371,12 @@ export interface paths {
       };
     };
   };
-  '/api/v1/lab/orders': {
+  "/api/v1/lab/orders": {
     get: {
       path: never;
       query: {
-        status?: 'ordered' | 'sample_collected' | 'processing' | 'completed' | 'report_uploaded';
-        withoutReport?: 'true' | 'false';
+        status?: "ordered" | "sample_collected" | "processing" | "completed" | "report_uploaded";
+        withoutReport?: "true" | "false";
         cursor?: string;
         limit?: number;
       };
@@ -3445,10 +3390,10 @@ export interface paths {
             uniquePatientId: string;
             fullName: string;
           };
-          doctor: {
+          doctor: ({
             id: string;
             fullName: string;
-          } | null;
+          } | null);
           hospitalId: string;
           appointmentId: string | null;
           tests: Array<{
@@ -3456,10 +3401,10 @@ export interface paths {
             code: string | null;
             name: string;
           }>;
-          urgency: 'routine' | 'urgent' | 'stat';
+          urgency: "routine" | "urgent" | "stat";
           clinicalNotes: string | null;
           fastingRequired: boolean;
-          status: 'ordered' | 'sample_collected' | 'processing' | 'completed' | 'report_uploaded';
+          status: "ordered" | "sample_collected" | "processing" | "completed" | "report_uploaded";
           createdAt: unknown;
           version: number;
         }>;
@@ -3474,15 +3419,12 @@ export interface paths {
       body: {
         patientId: string;
         appointmentId?: string;
-        tests: Array<
-          | {
-              labTestId: string;
-            }
-          | {
-              name: string;
-            }
-        >;
-        urgency?: 'routine' | 'urgent' | 'stat';
+        tests: Array<({
+          labTestId: string;
+        } | {
+          name: string;
+        })>;
+        urgency?: "routine" | "urgent" | "stat";
         clinicalNotes?: string;
         fastingRequired?: boolean;
       };
@@ -3495,10 +3437,10 @@ export interface paths {
             uniquePatientId: string;
             fullName: string;
           };
-          doctor: {
+          doctor: ({
             id: string;
             fullName: string;
-          } | null;
+          } | null);
           hospitalId: string;
           appointmentId: string | null;
           tests: Array<{
@@ -3506,17 +3448,17 @@ export interface paths {
             code: string | null;
             name: string;
           }>;
-          urgency: 'routine' | 'urgent' | 'stat';
+          urgency: "routine" | "urgent" | "stat";
           clinicalNotes: string | null;
           fastingRequired: boolean;
-          status: 'ordered' | 'sample_collected' | 'processing' | 'completed' | 'report_uploaded';
+          status: "ordered" | "sample_collected" | "processing" | "completed" | "report_uploaded";
           createdAt: unknown;
           version: number;
         };
       };
     };
   };
-  '/api/v1/lab/orders/patient/{patientId}': {
+  "/api/v1/lab/orders/patient/{patientId}": {
     get: {
       path: {
         patientId: string;
@@ -3535,10 +3477,10 @@ export interface paths {
             uniquePatientId: string;
             fullName: string;
           };
-          doctor: {
+          doctor: ({
             id: string;
             fullName: string;
-          } | null;
+          } | null);
           hospitalId: string;
           appointmentId: string | null;
           tests: Array<{
@@ -3546,10 +3488,10 @@ export interface paths {
             code: string | null;
             name: string;
           }>;
-          urgency: 'routine' | 'urgent' | 'stat';
+          urgency: "routine" | "urgent" | "stat";
           clinicalNotes: string | null;
           fastingRequired: boolean;
-          status: 'ordered' | 'sample_collected' | 'processing' | 'completed' | 'report_uploaded';
+          status: "ordered" | "sample_collected" | "processing" | "completed" | "report_uploaded";
           createdAt: unknown;
           version: number;
         }>;
@@ -3559,14 +3501,14 @@ export interface paths {
       };
     };
   };
-  '/api/v1/lab/orders/{id}/advance': {
+  "/api/v1/lab/orders/{id}/advance": {
     post: {
       path: {
         id: string;
       };
       query: never;
       body: {
-        from: 'ordered' | 'sample_collected' | 'processing';
+        from: "ordered" | "sample_collected" | "processing";
       };
       response: {
         success: true;
@@ -3577,10 +3519,10 @@ export interface paths {
             uniquePatientId: string;
             fullName: string;
           };
-          doctor: {
+          doctor: ({
             id: string;
             fullName: string;
-          } | null;
+          } | null);
           hospitalId: string;
           appointmentId: string | null;
           tests: Array<{
@@ -3588,17 +3530,17 @@ export interface paths {
             code: string | null;
             name: string;
           }>;
-          urgency: 'routine' | 'urgent' | 'stat';
+          urgency: "routine" | "urgent" | "stat";
           clinicalNotes: string | null;
           fastingRequired: boolean;
-          status: 'ordered' | 'sample_collected' | 'processing' | 'completed' | 'report_uploaded';
+          status: "ordered" | "sample_collected" | "processing" | "completed" | "report_uploaded";
           createdAt: unknown;
           version: number;
         };
       };
     };
   };
-  '/api/v1/lab/orders/{id}/report': {
+  "/api/v1/lab/orders/{id}/report": {
     post: {
       path: {
         id: string;
@@ -3621,7 +3563,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/lab/reports/patient/{patientId}': {
+  "/api/v1/lab/reports/patient/{patientId}": {
     get: {
       path: {
         patientId: string;
@@ -3650,7 +3592,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/lab/reports/{id}': {
+  "/api/v1/lab/reports/{id}": {
     get: {
       path: {
         id: string;
@@ -3673,7 +3615,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/lab/reports/{id}/file': {
+  "/api/v1/lab/reports/{id}/file": {
     get: {
       path: {
         id: string;
@@ -3683,7 +3625,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/me/access-log': {
+  "/api/v1/me/access-log": {
     get: {
       path: never;
       query: {
@@ -3693,11 +3635,11 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/notifications': {
+  "/api/v1/notifications": {
     get: {
       path: never;
       query: {
-        unread?: 'true' | 'false';
+        unread?: "true" | "false";
         cursor?: string;
         limit?: number;
       };
@@ -3718,7 +3660,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/notifications/read-all': {
+  "/api/v1/notifications/read-all": {
     post: {
       path: never;
       query: never;
@@ -3731,7 +3673,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/notifications/{id}/read': {
+  "/api/v1/notifications/{id}/read": {
     post: {
       path: {
         id: string;
@@ -3751,7 +3693,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/patients/duplicates': {
+  "/api/v1/patients/duplicates": {
     get: {
       path: never;
       query: {
@@ -3765,15 +3707,15 @@ export interface paths {
         data: Array<{
           uniquePatientId: string;
           fullName: string;
-          matchedOn: 'phone_and_dob' | 'name';
+          matchedOn: "phone_and_dob" | "name";
           nameSimilarity: number;
           phoneLast4: string | null;
-          birthYear: number | null;
+          birthYear: (number | null);
         }>;
       };
     };
   };
-  '/api/v1/patients/me': {
+  "/api/v1/patients/me": {
     get: {
       path: never;
       query: never;
@@ -3794,8 +3736,8 @@ export interface paths {
           city: string | null;
           state: string | null;
           pincode: string | null;
-          emergencyContact: unknown | null;
-          healthInfo: unknown | null;
+          emergencyContact: (unknown | null);
+          healthInfo: (unknown | null);
           abhaId: string | null;
           abhaVerified: boolean;
           version: number;
@@ -3808,21 +3750,21 @@ export interface paths {
       body: {
         version: number;
         fullName?: string;
-        alternatePhone?: string | null;
-        email?: string | null;
-        dob?: string | null;
-        gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say' | null;
-        bloodGroup?: 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-' | 'Unknown' | null;
-        address?: string | null;
-        city?: string | null;
-        state?: string | null;
-        pincode?: string | null;
-        emergencyContact?: {
+        alternatePhone?: (string | null);
+        email?: (string | null);
+        dob?: (string | null);
+        gender?: ("Male" | "Female" | "Other" | "Prefer not to say" | null);
+        bloodGroup?: ("A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-" | "Unknown" | null);
+        address?: (string | null);
+        city?: (string | null);
+        state?: (string | null);
+        pincode?: (string | null);
+        emergencyContact?: ({
           name: string;
           phone: string;
           relation?: string;
           alternatePhone?: string;
-        } | null;
+        } | null);
         healthInfo?: {
           allergies?: Array<string>;
           chronicConditions?: Array<string>;
@@ -3852,8 +3794,8 @@ export interface paths {
           city: string | null;
           state: string | null;
           pincode: string | null;
-          emergencyContact: unknown | null;
-          healthInfo: unknown | null;
+          emergencyContact: (unknown | null);
+          healthInfo: (unknown | null);
           abhaId: string | null;
           abhaVerified: boolean;
           version: number;
@@ -3861,7 +3803,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/patients/me/abha': {
+  "/api/v1/patients/me/abha": {
     post: {
       path: never;
       query: never;
@@ -3877,7 +3819,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/patients/me/abha/verify': {
+  "/api/v1/patients/me/abha/verify": {
     post: {
       path: never;
       query: never;
@@ -3890,7 +3832,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/patients/me/reminders': {
+  "/api/v1/patients/me/reminders": {
     get: {
       path: never;
       query: {
@@ -3923,7 +3865,7 @@ export interface paths {
         medicineName: string;
         frequency?: string;
         reminderTimes: Array<string>;
-        note?: string | null;
+        note?: (string | null);
       };
       response: {
         success: true;
@@ -3940,7 +3882,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/patients/me/reminders/{id}/active': {
+  "/api/v1/patients/me/reminders/{id}/active": {
     post: {
       path: {
         id: string;
@@ -3964,7 +3906,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/patients/register': {
+  "/api/v1/patients/register": {
     post: {
       path: never;
       query: never;
@@ -3973,8 +3915,8 @@ export interface paths {
         phone: string;
         alternatePhone?: string;
         dob?: string;
-        gender?: 'Male' | 'Female' | 'Other' | 'Prefer not to say';
-        bloodGroup?: 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-' | 'Unknown';
+        gender?: "Male" | "Female" | "Other" | "Prefer not to say";
+        bloodGroup?: "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-" | "Unknown";
         email?: string;
         address?: string;
         city?: string;
@@ -3996,7 +3938,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/patients/{patientId}/banner': {
+  "/api/v1/patients/{patientId}/banner": {
     get: {
       path: {
         patientId: string;
@@ -4010,20 +3952,20 @@ export interface paths {
           uniquePatientId: string;
           fullName: string;
           dob: string | null;
-          age: number | null;
+          age: (number | null);
           gender: string | null;
-          allergyStatus: 'NO_KNOWN_ALLERGIES' | 'KNOWN_ALLERGIES' | 'NOT_YET_ASSESSED';
-          allergyStatusRecordedAt: unknown | null;
+          allergyStatus: "NO_KNOWN_ALLERGIES" | "KNOWN_ALLERGIES" | "NOT_YET_ASSESSED";
+          allergyStatusRecordedAt: (unknown | null);
           patientReportedAllergies: Array<string>;
-          hospital: {
+          hospital: ({
             id: string;
             name: string;
-          } | null;
+          } | null);
         };
       };
     };
   };
-  '/api/v1/payments/orders': {
+  "/api/v1/payments/orders": {
     post: {
       path: never;
       query: never;
@@ -4033,20 +3975,20 @@ export interface paths {
       response: {
         success: true;
         data: {
-          mode: 'razorpay' | 'mock';
+          mode: "razorpay" | "mock";
           orderId: string;
           amountPaise: number;
-          currency: 'INR';
+          currency: "INR";
           keyId: string | null;
-          test: {
+          test: ({
             paymentId: string;
             signature: string;
-          } | null;
+          } | null);
         };
       };
     };
   };
-  '/api/v1/payments/verify': {
+  "/api/v1/payments/verify": {
     post: {
       path: never;
       query: never;
@@ -4063,7 +4005,7 @@ export interface paths {
             id: string;
             invoiceNumber: string;
             financialYear: string;
-            status: 'draft' | 'sent' | 'paid' | 'cancelled' | 'refunded';
+            status: "draft" | "sent" | "paid" | "cancelled" | "refunded";
             patient: {
               id: string;
               uniquePatientId: string;
@@ -4083,7 +4025,7 @@ export interface paths {
             totalPaise: number;
             currency: string;
             gstin: string | null;
-            paidAt?: unknown | null;
+            paidAt?: (unknown | null);
             paymentMethod: string | null;
             paymentReference: string | null;
             createdAt: unknown;
@@ -4095,7 +4037,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/payments/webhook/razorpay': {
+  "/api/v1/payments/webhook/razorpay": {
     post: {
       path: never;
       query: never;
@@ -4123,7 +4065,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/pharmacy/items': {
+  "/api/v1/pharmacy/items": {
     get: {
       path: never;
       query: {
@@ -4136,7 +4078,7 @@ export interface paths {
         data: Array<{
           id: string;
           name: string;
-          category: 'medicine' | 'consumable' | 'equipment';
+          category: "medicine" | "consumable" | "equipment";
           controlled: boolean;
           batchNumber: string | null;
           expiryDate: string | null;
@@ -4158,7 +4100,7 @@ export interface paths {
       query: never;
       body: {
         name: string;
-        category?: 'medicine' | 'consumable' | 'equipment';
+        category?: "medicine" | "consumable" | "equipment";
         controlled?: boolean;
         batchNumber?: string;
         expiryDate?: string;
@@ -4171,7 +4113,7 @@ export interface paths {
         data: {
           id: string;
           name: string;
-          category: 'medicine' | 'consumable' | 'equipment';
+          category: "medicine" | "consumable" | "equipment";
           controlled: boolean;
           batchNumber: string | null;
           expiryDate: string | null;
@@ -4186,7 +4128,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/pharmacy/items/{id}': {
+  "/api/v1/pharmacy/items/{id}": {
     put: {
       path: {
         id: string;
@@ -4195,10 +4137,10 @@ export interface paths {
       body: {
         version: number;
         name?: string;
-        category?: 'medicine' | 'consumable' | 'equipment';
+        category?: "medicine" | "consumable" | "equipment";
         controlled?: boolean;
-        batchNumber?: string | null;
-        expiryDate?: string | null;
+        batchNumber?: (string | null);
+        expiryDate?: (string | null);
         reorderLevel?: number;
         unitPricePaise?: number;
       };
@@ -4207,7 +4149,7 @@ export interface paths {
         data: {
           id: string;
           name: string;
-          category: 'medicine' | 'consumable' | 'equipment';
+          category: "medicine" | "consumable" | "equipment";
           controlled: boolean;
           batchNumber: string | null;
           expiryDate: string | null;
@@ -4222,7 +4164,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/pharmacy/items/{id}/movements': {
+  "/api/v1/pharmacy/items/{id}/movements": {
     get: {
       path: {
         id: string;
@@ -4236,7 +4178,7 @@ export interface paths {
         success: true;
         data: Array<{
           id: string;
-          kind: 'receive' | 'dispense' | 'adjust' | 'expire' | 'return';
+          kind: "receive" | "dispense" | "adjust" | "expire" | "return";
           quantityDelta: number;
           balanceAfter: number;
           reason: string | null;
@@ -4258,9 +4200,9 @@ export interface paths {
       };
       query: never;
       body: {
-        kind: 'receive' | 'dispense' | 'adjust' | 'expire' | 'return';
+        kind: "receive" | "dispense" | "adjust" | "expire" | "return";
         quantity: number;
-        direction?: 'in' | 'out';
+        direction?: "in" | "out";
         reason?: string;
         patientId?: string;
         prescriptionId?: string;
@@ -4272,7 +4214,7 @@ export interface paths {
           item: {
             id: string;
             name: string;
-            category: 'medicine' | 'consumable' | 'equipment';
+            category: "medicine" | "consumable" | "equipment";
             controlled: boolean;
             batchNumber: string | null;
             expiryDate: string | null;
@@ -4286,7 +4228,7 @@ export interface paths {
           };
           movement: {
             id: string;
-            kind: 'receive' | 'dispense' | 'adjust' | 'expire' | 'return';
+            kind: "receive" | "dispense" | "adjust" | "expire" | "return";
             quantityDelta: number;
             balanceAfter: number;
             reason: string | null;
@@ -4301,7 +4243,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/pharmacy/items/{id}/remove': {
+  "/api/v1/pharmacy/items/{id}/remove": {
     post: {
       path: {
         id: string;
@@ -4314,12 +4256,12 @@ export interface paths {
         success: true;
         data: {
           ok: true;
-          removedAt?: unknown | null;
+          removedAt?: (unknown | null);
         };
       };
     };
   };
-  '/api/v1/platform/audit': {
+  "/api/v1/platform/audit": {
     get: {
       path: never;
       query: {
@@ -4342,8 +4284,8 @@ export interface paths {
           action: string;
           targetType: string;
           targetId: string | null;
-          before: unknown | null;
-          after: unknown | null;
+          before: (unknown | null);
+          after: (unknown | null);
           reason: string | null;
           sealed: boolean;
         }>;
@@ -4353,12 +4295,12 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/doctors': {
+  "/api/v1/platform/doctors": {
     get: {
       path: never;
       query: {
-        status?: 'pending_hospital' | 'pending_admin' | 'approved' | 'rejected' | 'inactive' | 'suspended';
-        type?: 'hospital' | 'individual';
+        status?: "pending_hospital" | "pending_admin" | "approved" | "rejected" | "inactive" | "suspended";
+        type?: "hospital" | "individual";
         search?: string;
         cursor?: string;
         limit?: number;
@@ -4390,14 +4332,14 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/doctors/{id}/decision': {
+  "/api/v1/platform/doctors/{id}/decision": {
     post: {
       path: {
         id: string;
       };
       query: never;
       body: {
-        decision: 'approve' | 'reject' | 'suspend' | 'reinstate';
+        decision: "approve" | "reject" | "suspend" | "reinstate";
         reason?: string;
       };
       response: {
@@ -4423,11 +4365,11 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/hospitals': {
+  "/api/v1/platform/hospitals": {
     get: {
       path: never;
       query: {
-        status?: 'pending' | 'approved' | 'rejected' | 'suspended' | 'inactive';
+        status?: "pending" | "approved" | "rejected" | "suspended" | "inactive";
         search?: string;
         cursor?: string;
         limit?: number;
@@ -4450,8 +4392,8 @@ export interface paths {
           suspensionReason: string | null;
           adminName: string | null;
           adminEmail: string | null;
-          submittedAt?: unknown | null;
-          verifiedAt?: unknown | null;
+          submittedAt?: (unknown | null);
+          verifiedAt?: (unknown | null);
           createdAt: unknown;
           version: number;
         }>;
@@ -4461,14 +4403,14 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/hospitals/{id}/decision': {
+  "/api/v1/platform/hospitals/{id}/decision": {
     post: {
       path: {
         id: string;
       };
       query: never;
       body: {
-        decision: 'approve' | 'reject' | 'suspend' | 'reinstate';
+        decision: "approve" | "reject" | "suspend" | "reinstate";
         reason?: string;
       };
       response: {
@@ -4488,15 +4430,15 @@ export interface paths {
           suspensionReason: string | null;
           adminName: string | null;
           adminEmail: string | null;
-          submittedAt?: unknown | null;
-          verifiedAt?: unknown | null;
+          submittedAt?: (unknown | null);
+          verifiedAt?: (unknown | null);
           createdAt: unknown;
           version: number;
         };
       };
     };
   };
-  '/api/v1/platform/me': {
+  "/api/v1/platform/me": {
     get: {
       path: never;
       query: never;
@@ -4510,7 +4452,7 @@ export interface paths {
           firstName: string | null;
           lastName: string | null;
           role: string;
-          lastLoginAt?: unknown | null;
+          lastLoginAt?: (unknown | null);
         };
       };
     };
@@ -4530,12 +4472,12 @@ export interface paths {
           firstName: string | null;
           lastName: string | null;
           role: string;
-          lastLoginAt?: unknown | null;
+          lastLoginAt?: (unknown | null);
         };
       };
     };
   };
-  '/api/v1/platform/patients': {
+  "/api/v1/platform/patients": {
     get: {
       path: never;
       query: {
@@ -4562,7 +4504,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/patients/{id}/status': {
+  "/api/v1/platform/patients/{id}/status": {
     post: {
       path: {
         id: string;
@@ -4588,7 +4530,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/public-stats': {
+  "/api/v1/platform/public-stats": {
     get: {
       path: never;
       query: never;
@@ -4604,7 +4546,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/revenue': {
+  "/api/v1/platform/revenue": {
     get: {
       path: never;
       query: {
@@ -4643,7 +4585,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/stats': {
+  "/api/v1/platform/stats": {
     get: {
       path: never;
       query: never;
@@ -4662,7 +4604,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/team': {
+  "/api/v1/platform/team": {
     get: {
       path: never;
       query: never;
@@ -4677,7 +4619,7 @@ export interface paths {
           role: string;
           isActive: boolean;
           createdAt: unknown;
-          lastLoginAt?: unknown | null;
+          lastLoginAt?: (unknown | null);
         }>;
       };
     };
@@ -4686,7 +4628,7 @@ export interface paths {
       query: never;
       body: {
         email: string;
-        role: 'platform_admin' | 'super_admin';
+        role: "platform_admin" | "super_admin";
         fullName?: string;
       };
       response: {
@@ -4699,14 +4641,14 @@ export interface paths {
       };
     };
   };
-  '/api/v1/platform/team/{userId}': {
+  "/api/v1/platform/team/{userId}": {
     put: {
       path: {
         userId: string;
       };
       query: never;
       body: {
-        role?: 'platform_admin' | 'super_admin';
+        role?: "platform_admin" | "super_admin";
         isActive?: boolean;
       };
       response: {
@@ -4719,12 +4661,12 @@ export interface paths {
           role: string;
           isActive: boolean;
           createdAt: unknown;
-          lastLoginAt?: unknown | null;
+          lastLoginAt?: (unknown | null);
         };
       };
     };
   };
-  '/api/v1/prescriptions': {
+  "/api/v1/prescriptions": {
     post: {
       path: never;
       query: never;
@@ -4758,14 +4700,14 @@ export interface paths {
           specialInstructions: string | null;
           followUpDate: string | null;
           handwritten: boolean;
-          safetyOverride: unknown | null;
+          safetyOverride: (unknown | null);
           createdAt: unknown;
-          updatedAt?: unknown | null;
+          updatedAt?: (unknown | null);
         };
       };
     };
   };
-  '/api/v1/prescriptions/doctor/{doctorId}': {
+  "/api/v1/prescriptions/doctor/{doctorId}": {
     get: {
       path: {
         doctorId: string;
@@ -4790,9 +4732,9 @@ export interface paths {
           specialInstructions: string | null;
           followUpDate: string | null;
           handwritten: boolean;
-          safetyOverride: unknown | null;
+          safetyOverride: (unknown | null);
           createdAt: unknown;
-          updatedAt?: unknown | null;
+          updatedAt?: (unknown | null);
         }>;
         meta?: {
           nextCursor?: string | null;
@@ -4800,7 +4742,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/prescriptions/mine': {
+  "/api/v1/prescriptions/mine": {
     get: {
       path: never;
       query: {
@@ -4823,9 +4765,9 @@ export interface paths {
           specialInstructions: string | null;
           followUpDate: string | null;
           handwritten: boolean;
-          safetyOverride: unknown | null;
+          safetyOverride: (unknown | null);
           createdAt: unknown;
-          updatedAt?: unknown | null;
+          updatedAt?: (unknown | null);
         }>;
         meta?: {
           nextCursor?: string | null;
@@ -4833,7 +4775,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/prescriptions/{id}': {
+  "/api/v1/prescriptions/{id}": {
     get: {
       path: {
         id: string;
@@ -4855,14 +4797,14 @@ export interface paths {
           specialInstructions: string | null;
           followUpDate: string | null;
           handwritten: boolean;
-          safetyOverride: unknown | null;
+          safetyOverride: (unknown | null);
           createdAt: unknown;
-          updatedAt?: unknown | null;
+          updatedAt?: (unknown | null);
         };
       };
     };
   };
-  '/api/v1/prescriptions/{id}/pdf': {
+  "/api/v1/prescriptions/{id}/pdf": {
     get: {
       path: {
         id: string;
@@ -4872,7 +4814,7 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/ratings': {
+  "/api/v1/ratings": {
     post: {
       path: never;
       query: never;
@@ -4894,7 +4836,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/ratings/doctor/{doctorId}': {
+  "/api/v1/ratings/doctor/{doctorId}": {
     get: {
       path: {
         doctorId: string;
@@ -4917,7 +4859,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/ratings/pending': {
+  "/api/v1/ratings/pending": {
     get: {
       path: never;
       query: never;
@@ -4936,7 +4878,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/records': {
+  "/api/v1/records": {
     get: {
       path: never;
       query: {
@@ -4949,8 +4891,8 @@ export interface paths {
         data: Array<{
           id: string;
           title: string;
-          category: 'report' | 'prescription' | 'scan' | 'insurance' | 'other';
-          source: 'PATIENT_UPLOAD' | 'CLINICIAN_UPLOAD' | 'LAB_REPORT' | 'GENERATED';
+          category: "report" | "prescription" | "scan" | "insurance" | "other";
+          source: "PATIENT_UPLOAD" | "CLINICIAN_UPLOAD" | "LAB_REPORT" | "GENERATED";
           mimeType: string;
           sizeBytes: number;
           documentDate: string | null;
@@ -4970,8 +4912,8 @@ export interface paths {
         data: {
           id: string;
           title: string;
-          category: 'report' | 'prescription' | 'scan' | 'insurance' | 'other';
-          source: 'PATIENT_UPLOAD' | 'CLINICIAN_UPLOAD' | 'LAB_REPORT' | 'GENERATED';
+          category: "report" | "prescription" | "scan" | "insurance" | "other";
+          source: "PATIENT_UPLOAD" | "CLINICIAN_UPLOAD" | "LAB_REPORT" | "GENERATED";
           mimeType: string;
           sizeBytes: number;
           documentDate: string | null;
@@ -4980,7 +4922,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/records/legacy': {
+  "/api/v1/records/legacy": {
     get: {
       path: never;
       query: never;
@@ -4990,14 +4932,14 @@ export interface paths {
         data: Array<{
           id: string;
           title: string;
-          category: 'report' | 'prescription' | 'scan' | 'insurance' | 'other';
+          category: "report" | "prescription" | "scan" | "insurance" | "other";
           createdAt: unknown;
           legacyDocumentUnavailable: true;
         }>;
       };
     };
   };
-  '/api/v1/records/patient/{patientId}': {
+  "/api/v1/records/patient/{patientId}": {
     get: {
       path: {
         patientId: string;
@@ -5012,8 +4954,8 @@ export interface paths {
         data: Array<{
           id: string;
           title: string;
-          category: 'report' | 'prescription' | 'scan' | 'insurance' | 'other';
-          source: 'PATIENT_UPLOAD' | 'CLINICIAN_UPLOAD' | 'LAB_REPORT' | 'GENERATED';
+          category: "report" | "prescription" | "scan" | "insurance" | "other";
+          source: "PATIENT_UPLOAD" | "CLINICIAN_UPLOAD" | "LAB_REPORT" | "GENERATED";
           mimeType: string;
           sizeBytes: number;
           documentDate: string | null;
@@ -5025,7 +4967,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/records/{id}/file': {
+  "/api/v1/records/{id}/file": {
     get: {
       path: {
         id: string;
@@ -5035,12 +4977,12 @@ export interface paths {
       response: unknown;
     };
   };
-  '/api/v1/staff': {
+  "/api/v1/staff": {
     get: {
       path: never;
       query: {
-        role?: 'receptionist' | 'nurse' | 'lab_technician' | 'billing_staff' | 'pharmacist';
-        active?: 'true' | 'false';
+        role?: "receptionist" | "nurse" | "lab_technician" | "billing_staff" | "pharmacist";
+        active?: "true" | "false";
         cursor?: string;
         limit?: number;
       };
@@ -5050,7 +4992,7 @@ export interface paths {
         data: Array<{
           id: string;
           fullName: string;
-          role: 'receptionist' | 'nurse' | 'lab_technician' | 'billing_staff' | 'pharmacist';
+          role: "receptionist" | "nurse" | "lab_technician" | "billing_staff" | "pharmacist";
           phone: string;
           email: string | null;
           department: string | null;
@@ -5072,20 +5014,20 @@ export interface paths {
       query: never;
       body: {
         fullName: string;
-        role: 'receptionist' | 'nurse' | 'lab_technician' | 'billing_staff' | 'pharmacist';
+        role: "receptionist" | "nurse" | "lab_technician" | "billing_staff" | "pharmacist";
         phone: string;
         email: string;
         department?: string;
         shiftStart?: string;
         shiftEnd?: string;
-        workingDays?: Array<'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun'>;
+        workingDays?: Array<"Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun">;
       };
       response: {
         success: true;
         data: {
           id: string;
           fullName: string;
-          role: 'receptionist' | 'nurse' | 'lab_technician' | 'billing_staff' | 'pharmacist';
+          role: "receptionist" | "nurse" | "lab_technician" | "billing_staff" | "pharmacist";
           phone: string;
           email: string | null;
           department: string | null;
@@ -5101,7 +5043,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/staff/{staffId}': {
+  "/api/v1/staff/{staffId}": {
     put: {
       path: {
         staffId: string;
@@ -5110,18 +5052,18 @@ export interface paths {
       body: {
         version: number;
         fullName?: string;
-        role?: 'receptionist' | 'nurse' | 'lab_technician' | 'billing_staff' | 'pharmacist';
-        department?: string | null;
-        shiftStart?: string | null;
-        shiftEnd?: string | null;
-        workingDays?: Array<'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun'>;
+        role?: "receptionist" | "nurse" | "lab_technician" | "billing_staff" | "pharmacist";
+        department?: (string | null);
+        shiftStart?: (string | null);
+        shiftEnd?: (string | null);
+        workingDays?: Array<"Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun">;
       };
       response: {
         success: true;
         data: {
           id: string;
           fullName: string;
-          role: 'receptionist' | 'nurse' | 'lab_technician' | 'billing_staff' | 'pharmacist';
+          role: "receptionist" | "nurse" | "lab_technician" | "billing_staff" | "pharmacist";
           phone: string;
           email: string | null;
           department: string | null;
@@ -5136,7 +5078,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/staff/{staffId}/deactivate': {
+  "/api/v1/staff/{staffId}/deactivate": {
     post: {
       path: {
         staffId: string;
@@ -5148,7 +5090,7 @@ export interface paths {
         data: {
           id: string;
           fullName: string;
-          role: 'receptionist' | 'nurse' | 'lab_technician' | 'billing_staff' | 'pharmacist';
+          role: "receptionist" | "nurse" | "lab_technician" | "billing_staff" | "pharmacist";
           phone: string;
           email: string | null;
           department: string | null;
@@ -5163,7 +5105,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/staff/{staffId}/reactivate': {
+  "/api/v1/staff/{staffId}/reactivate": {
     post: {
       path: {
         staffId: string;
@@ -5175,7 +5117,7 @@ export interface paths {
         data: {
           id: string;
           fullName: string;
-          role: 'receptionist' | 'nurse' | 'lab_technician' | 'billing_staff' | 'pharmacist';
+          role: "receptionist" | "nurse" | "lab_technician" | "billing_staff" | "pharmacist";
           phone: string;
           email: string | null;
           department: string | null;
@@ -5190,7 +5132,7 @@ export interface paths {
       };
     };
   };
-  '/api/v1/telemed/ice-servers': {
+  "/api/v1/telemed/ice-servers": {
     get: {
       path: never;
       query: never;

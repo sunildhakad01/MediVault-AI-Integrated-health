@@ -508,6 +508,7 @@ function InvoiceListTab() {
           <div className="flex items-center gap-1">
             <FiFilter className="h-4 w-4 text-gray-400" />
             <select
+              aria-label="Filter invoices by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white"
@@ -521,10 +522,10 @@ function InvoiceListTab() {
           {/* Date range */}
           <div className="flex items-center gap-1.5 text-sm text-gray-600">
             <FiCalendar className="h-4 w-4 text-gray-400" />
-            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
+            <input type="date" aria-label="Invoices from date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
               className="px-2 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
             <span>–</span>
-            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
+            <input type="date" aria-label="Invoices to date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
               className="px-2 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
           <Button onClick={() => setShowCreate(true)}>

@@ -1,5 +1,8 @@
 import * as React from 'react';
-import { Button, ConfirmDialog } from '../ui';
+import { Button } from '../ui/button';
+import dynamic from 'next/dynamic';
+
+const ConfirmDialog = dynamic(() => import('../ui/overlay').then((m) => m.ConfirmDialog), { ssr: false });
 import type { ServerState } from '../../lib/offline/useAutosave';
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
@@ -87,6 +90,7 @@ export function LeaveUnsavedDialog({
   onStay: () => void;
   onLeave: () => void;
 }) {
+  if (!open) return null;
   return (
     <ConfirmDialog
       open={open}

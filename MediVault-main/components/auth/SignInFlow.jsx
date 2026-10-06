@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import QRCode from 'qrcode';
 import { useAuth } from '../../context/AuthContext';
 
 // Every sign-in stage the API can ask for (brief §3.3):
@@ -68,6 +67,8 @@ export default function SignInFlow({ mode = 'patient', initialIdentifier = '', l
     auth
       .enrollTotp()
       .then(async (data) => {
+        // Only TOTP enrolment needs the QR encoder: loaded then (Phase 8.10).
+        const { default: QRCode } = await import('qrcode');
         const qr = await QRCode.toDataURL(data.otpauthUri, { margin: 1, width: 200 });
         if (!cancelled) setEnrolment({ secret: data.secret, qr });
       })

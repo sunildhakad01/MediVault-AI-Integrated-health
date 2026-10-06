@@ -9,7 +9,7 @@ import dotenv from 'dotenv';
 import { ENV } from '../../backend/src/platform/config/spec.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const dir = join(root, 'MediVault-main', '.next', 'static');
+const dir = join(root, 'MediVault-main', process.env.NEXT_DIST_DIR || '.next', 'static');
 if (!existsSync(dir)) {
   console.error('bundle-secrets: no client build at MediVault-main/.next/static — run the web build first');
   process.exit(1);

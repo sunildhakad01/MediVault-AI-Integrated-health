@@ -1,4 +1,4 @@
-# Progress — current: Phase 8, Task 8.2 ▶
+# Progress — current: Phase 9, Task 9.1 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -10,7 +10,7 @@
 | 5 API correctness | ✅ 2026-10-04 | [phase5-gate.md](../validation/reports/phase5-gate.md) |
 | 6 Storage (remove IPFS/Fabric) | ✅ 2026-10-04 | [phase6-gate.md](../validation/reports/phase6-gate.md) |
 | 7 Runtime / scaling | ✅ 2026-10-04 | [phase7-gate.md](../validation/reports/phase7-gate.md) |
-| 8 Frontend foundation | 🔄 | — |
+| 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
 | 9 Clinical core | ⏳ | — |
 | 10 Specialty workspaces (a–f) | ⏳ | — |
 | 11 AI-Vaidya hardening | ⏳ | — |
@@ -87,19 +87,25 @@
 - [x] 8.8 Error boundary (app + route, Sentry optional) · 8.12 CSP nonce middleware + headers + `npm run bundle:secrets`
 - [x] 8.4 Patient identity banner (`components/clinical/PatientBanner.tsx`, allergy tri-state column) · 8.5 Rx drawer in-page; `/doctor/prescribe` removed
 - [x] 8.6 autosave & drafts · 8.7 offline queue (`lib/offline/`; per-session draft key sealed in `auth_sessions`)
-- [ ] 8.2 Accessibility baseline (axe crawl) ▶ · 8.9 confirmations (lint `no-alert` in place) · 8.10 performance budget · 8.11 i18n
+- [x] 8.2 Accessibility (axe crawl 66 screens → 0 serious/critical; AA colour tokens; labelled controls) · 8.9 in-app confirmations naming the subject
+- [x] 8.10 per-route first-load JS ≤ 250 KB gz (`npm run bundle:budget`, CI) · 8.11 next-intl en/hi (patient shell, consents, access log, erasure; rest → Phase 10)
+- [x] Erasure request screens (patient + hospital admin)
+
+## Phase 9 tasks (brief §6 Phase 9 — clinical platform core)
+- [ ] 9.1 `packages/clinical-core`: field registry types, obligation evaluator, units, calculators with golden tests, dental notation ▶
 
 ## Carried into Phase 8+
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering with the clinical platform core (Phase 9)
 - AI-Vaidya context builder still calls legacy `/patient/*` paths (N-31, Phase 11)
 - Teleconsult media E2E with two browsers (RT-2) — Phase 13; login_history archival (DB-3) — Phase 12
-- Screens for erasure requests and clinical photographs (API done in Phase 6) — Phase 8; photographs move from appointments to encounters in Phase 9
+- Clinical photograph screens — with encounters in Phase 9 (the API moves from appointments to encounters)
+- Accessibility lint backlog (95) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 8. `npm run verify:quick` (63 unit tests),
-`npm run test:integration -w backend` (112), `npm run routes:diff` (0), `npm run removed-tech` (0),
-`node backend/scripts/e2e-seed.js && npm run test:e2e` (4, dev stack up). Two-replica stack: compose.test.yml + `node backend/scripts/gate7.mts`.
-Schema changes: `npm run prisma:migrate -w backend`, then rebuild/regenerate the api + worker containers. Start 8.1.
+Read AGENTS.md, this file, brief §6 Phase 9 + §7.0, §8.2. `npm run verify:quick` (63 API + 47 web unit tests),
+`npm run test:integration -w backend` (114), `node backend/scripts/e2e-seed.js && npm run test:e2e` (12 incl. axe crawl, ~18 min, dev stack up).
+Web budget: `NEXT_DIST_DIR=.next-build npm run build -w MediVault-main && npm run bundle:budget` (never build into the dev container's `.next`).
+New web deps → `docker compose -f compose.yml -f compose.dev.yml up -d --build -V web`. Start 9.1.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1

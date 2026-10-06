@@ -387,10 +387,10 @@ const DoctorLabOrders = () => {
             {/* Patient ID & Appointment ID */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                <label htmlFor="doctorlaborders-patient-id" className="block text-sm font-semibold text-gray-700 mb-1.5">
                   Patient ID <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input id="doctorlaborders-patient-id"
                   type="text"
                   className={inputCls}
                   placeholder="e.g. PAT-00123"
@@ -401,11 +401,11 @@ const DoctorLabOrders = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                <label htmlFor="doctorlaborders-appointment-id-optional" className="block text-sm font-semibold text-gray-700 mb-1.5">
                   Appointment ID{" "}
                   <span className="text-gray-400 font-normal">(optional)</span>
                 </label>
-                <input
+                <input id="doctorlaborders-appointment-id-optional"
                   type="text"
                   className={inputCls}
                   placeholder="e.g. APT-00456"
@@ -531,11 +531,11 @@ const DoctorLabOrders = () => {
 
             {/* Clinical Notes */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+              <label htmlFor="doctorlaborders-clinical-notes-optional" className="block text-sm font-semibold text-gray-700 mb-1.5">
                 Clinical Notes{" "}
                 <span className="text-gray-400 font-normal">(optional)</span>
               </label>
-              <textarea
+              <textarea id="doctorlaborders-clinical-notes-optional"
                 className={`${inputCls} resize-none`}
                 rows={3}
                 placeholder="Relevant clinical history, symptoms, suspected diagnosis…"

@@ -128,7 +128,7 @@
   },
   "MediVault-main/components/admin/AdminAnnouncements.jsx": {
     "jsx-a11y/label-has-associated-control": {
-      "count": 3
+      "count": 2
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -203,7 +203,7 @@
       "count": 3
     },
     "jsx-a11y/label-has-associated-control": {
-      "count": 3
+      "count": 2
     },
     "jsx-a11y/no-static-element-interactions": {
       "count": 3
@@ -215,15 +215,9 @@
   "MediVault-main/components/admin/AdminProfile.jsx": {
     "@next/next/no-img-element": {
       "count": 1
-    },
-    "jsx-a11y/label-has-associated-control": {
-      "count": 4
     }
   },
   "MediVault-main/components/admin/AdminRevenue.jsx": {
-    "jsx-a11y/label-has-associated-control": {
-      "count": 2
-    },
     "react-hooks/set-state-in-effect": {
       "count": 2
     }
@@ -233,7 +227,7 @@
       "count": 1
     },
     "jsx-a11y/label-has-associated-control": {
-      "count": 6
+      "count": 2
     },
     "jsx-a11y/no-autofocus": {
       "count": 1
@@ -278,7 +272,7 @@
   },
   "MediVault-main/components/doctor/DoctorAvailability.jsx": {
     "jsx-a11y/label-has-associated-control": {
-      "count": 8
+      "count": 4
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -294,13 +288,10 @@
   },
   "MediVault-main/components/doctor/DoctorLabOrders.jsx": {
     "jsx-a11y/label-has-associated-control": {
-      "count": 3
+      "count": 2
     }
   },
   "MediVault-main/components/doctor/DoctorMedicalRecords.jsx": {
-    "jsx-a11y/label-has-associated-control": {
-      "count": 8
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     },
@@ -316,9 +307,6 @@
   "MediVault-main/components/doctor/DoctorPrescribeMedicine.jsx": {
     "@next/next/no-img-element": {
       "count": 2
-    },
-    "jsx-a11y/label-has-associated-control": {
-      "count": 10
     },
     "jsx-a11y/no-noninteractive-element-interactions": {
       "count": 1
@@ -358,9 +346,6 @@
     }
   },
   "MediVault-main/components/hospital/HospitalBeds.jsx": {
-    "jsx-a11y/label-has-associated-control": {
-      "count": 10
-    },
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
@@ -387,7 +372,7 @@
       "count": 5
     },
     "jsx-a11y/label-has-associated-control": {
-      "count": 34
+      "count": 5
     },
     "jsx-a11y/no-static-element-interactions": {
       "count": 5
@@ -402,9 +387,6 @@
   "MediVault-main/components/hospital/HospitalDoctorDetail.jsx": {
     "@next/next/no-img-element": {
       "count": 1
-    },
-    "jsx-a11y/label-has-associated-control": {
-      "count": 3
     },
     "react-hooks/set-state-in-effect": {
       "count": 2
@@ -442,7 +424,7 @@
       "count": 1
     },
     "jsx-a11y/label-has-associated-control": {
-      "count": 7
+      "count": 2
     },
     "no-unused-vars": {
       "count": 1
@@ -470,7 +452,7 @@
   },
   "MediVault-main/components/patient/PatientMedicationReminders.jsx": {
     "jsx-a11y/label-has-associated-control": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -492,9 +474,6 @@
     }
   },
   "MediVault-main/components/patient/PatientRegistration.jsx": {
-    "jsx-a11y/label-has-associated-control": {
-      "count": 13
-    },
     "jsx-a11y/no-autofocus": {
       "count": 1
     }
@@ -540,7 +519,7 @@
   },
   "MediVault-main/pages/doctor/first-login.js": {
     "jsx-a11y/label-has-associated-control": {
-      "count": 6
+      "count": 3
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -562,16 +541,6 @@
   "MediVault-main/pages/hospital/pharmacy.js": {
     "react-hooks/set-state-in-effect": {
       "count": 1
-    }
-  },
-  "MediVault-main/pages/hospital/register.js": {
-    "jsx-a11y/label-has-associated-control": {
-      "count": 23
-    }
-  },
-  "MediVault-main/pages/hospital/resubmit/[id].js": {
-    "jsx-a11y/label-has-associated-control": {
-      "count": 18
     }
   },
   "MediVault-main/pages/index.js": {

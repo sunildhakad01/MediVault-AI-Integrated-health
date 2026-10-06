@@ -2,7 +2,10 @@ import * as React from 'react';
 import { useOnline } from '../../lib/offline/connectivity';
 import type { QueueState } from '../../lib/offline/queue';
 import { useAuth } from '../../context/AuthContext';
-import { ConfirmDialog } from '../ui';
+import dynamic from 'next/dynamic';
+
+// Rarely shown: loaded on demand, keeping Radix out of every page's first load (Phase 8.10).
+const LogoutBlockedDialog = dynamic(() => import('./LogoutBlockedDialog'), { ssr: false });
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -38,21 +41,16 @@ export function OnlineBanner() {
     return () => window.removeEventListener('mv:logout-blocked', onBlocked);
   }, []);
 
-  const dialog = (
-    <ConfirmDialog
-      open={blockedLogout !== null}
-      onOpenChange={(o) => !o && setBlockedLogout(null)}
-      title="Sign out with unsynced changes?"
-      description={`${plural(blockedLogout ?? 0, 'change has', 'changes have')} not reached the server yet. Signing out removes ${
-        blockedLogout === 1 ? 'it' : 'them'
-      } from this device for good. Reconnect and wait for "synced" to keep ${blockedLogout === 1 ? 'it' : 'them'}.`}
-      confirmLabel={`Sign out and discard ${plural(blockedLogout ?? 0, 'change', 'changes')}`}
-      cancelLabel="Stay signed in"
-      onConfirm={async () => {
-        await logout({ force: true });
-      }}
-    />
-  );
+  const dialog =
+    blockedLogout !== null ? (
+      <LogoutBlockedDialog
+        pending={blockedLogout}
+        onCancel={() => setBlockedLogout(null)}
+        onConfirm={async () => {
+          await logout({ force: true });
+        }}
+      />
+    ) : null;
 
   const problems = q.conflicts.length + q.failed.length;
   if (online && q.pending === 0 && problems === 0) return dialog;

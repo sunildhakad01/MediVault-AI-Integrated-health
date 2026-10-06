@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { authEvents } from '../../utils/authEvents';
 import { useAuth } from '../../context/AuthContext';
-import SignInFlow from './SignInFlow';
+import dynamic from 'next/dynamic';
+
+// Shown only when a session must be renewed: loaded then (Phase 8.10).
+const SignInFlow = dynamic(() => import('./SignInFlow'), { ssr: false });
 
 // Session prompts that keep the current page mounted (brief §3.3, F-FE-6):
 //  • idle lock  — staff workstations lock after 5 min without activity; the page

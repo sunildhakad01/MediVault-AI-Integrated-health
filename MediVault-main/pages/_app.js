@@ -14,6 +14,8 @@ import { makeQueryClient } from "../lib/api/query";
 import { startMonitoring } from "../lib/monitoring";
 // Connection + sync state (its IndexedDB queue is loaded lazily, outside the shared bundle).
 import { OnlineBanner } from "../components/offline/OnlineBanner";
+import { NextIntlClientProvider } from "next-intl";
+import { LocaleSetter, MESSAGES, localeFromCookie, rememberLocale } from "../lib/i18n";
 
 // Pages that render without the main Layout (Header / Sidebar)
 const NO_LAYOUT_PAGES = [
@@ -108,10 +110,17 @@ function AppShell({ Component, pageProps, router }) {
 }
 
 // ── Root app ──────────────────────────────────────────────────────────────────
-function MyApp({ Component, pageProps, router }) {
+function MyApp({ Component, pageProps, router, locale: initialLocale = "en" }) {
   // One client per browser session (not module scope, so server renders never share one).
   const [queryClient] = useState(makeQueryClient);
   useEffect(() => startMonitoring(), []);
+  // Patient portal language (Phase 8.11); switching re-renders in place, no reload.
+  const [locale, setLocale] = useState(initialLocale);
+  const changeLocale = (next) => {
+    rememberLocale(next);
+    setLocale(next);
+    document.documentElement.lang = next;
+  };
 
   return (
     <ErrorBoundary boundary="app" route={router.pathname}>
@@ -121,6 +130,8 @@ function MyApp({ Component, pageProps, router }) {
         <link rel="icon" href="/logo.png" />
       </Head>
 
+      <NextIntlClientProvider locale={locale} messages={MESSAGES[locale]} timeZone="Asia/Kolkata">
+      <LocaleSetter.Provider value={changeLocale}>
       <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <AppShell
@@ -150,12 +161,19 @@ function MyApp({ Component, pageProps, router }) {
         />
       </AuthProvider>
       </QueryClientProvider>
+      </LocaleSetter.Provider>
+      </NextIntlClientProvider>
     </ErrorBoundary>
   );
 }
 
 // Every page is rendered per request so it carries that request's CSP nonce (a page
 // prerendered at build time would have none and its scripts would be blocked).
-MyApp.getInitialProps = async (appContext) => App.getInitialProps(appContext);
+// The language preference is read here too, so the server renders the chosen language.
+MyApp.getInitialProps = async (appContext) => {
+  const props = await App.getInitialProps(appContext);
+  const cookie = appContext.ctx.req ? appContext.ctx.req.headers.cookie : typeof document !== "undefined" ? document.cookie : "";
+  return { ...props, locale: localeFromCookie(cookie) };
+};
 
 export default MyApp;

@@ -18,6 +18,7 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 | API correctness (strict validation on every route, one transaction per request, outbox, idempotency, contention-safe) | ✅ | Phase 5 — [gate](validation/reports/phase5-gate.md) |
 | File storage: encrypted PostgreSQL store (per-file keys, virus scan, metadata stripped), clinical documents and photographs, erasure requests; legacy gateway and ledger retired | ✅ | Phase 6 — [gate](validation/reports/phase6-gate.md) |
 | Runtime: BullMQ worker, 2+ API replicas, teleconsult across replicas, health/readiness, graceful shutdown, hardened images | ✅ | Phase 7 — [gate](validation/reports/phase7-gate.md) |
+| Web foundation: design system, typed query layer, identity banner, in-page Rx drawer, encrypted autosave + offline queue, confirmations, CSP nonce, en/hi patient text (partial), per-route JS budget | ✅ (see open items 3–4) | Phase 8 — [gate](validation/reports/phase8-gate.md) |
 | Specialty workspaces | ❌ not started | Phases 9–10 |
 | AI-Vaidya hardening | ❌ | Phase 11 |
 
@@ -29,7 +30,9 @@ V9 (restore) measured early: [restore drill](validation/reports/restore-drill-20
 
 1. AI-Vaidya builds patient context from removed API paths, so answers carry no patient details (N-31) — Phase 11.
 2. Operational boards (reception, wards, pharmacy) are tenant-scoped, not filtered by each patient's consent — Phase 7 review.
-3. 396 legacy lint violations in the suppression ratchet (mostly accessibility) — Phase 8.
+3. 250 legacy lint violations remain in the suppression ratchet (was 396), 95 of them accessibility: 50 labels not tied to their control (mostly in mapped fields of doctor profile/registration screens and admin dialogs), 40 click handlers on non-interactive elements. axe finds 0 serious/critical issues on the 66 rendered screens; these sit in states the crawl does not open (modals, edit modes) — Phase 9 UI rework.
+4. Patient-portal translation (Hindi) covers navigation, consent control, access log, erasure requests and the language switch; the remaining patient screens are still English-only, and the Hindi text is a draft pending a human translator (§4.8) — Phase 10 (each workspace's patient output).
+5. Doctor/hospital application document upload before approval (N-32): copy corrected, documents collected offline; an upload flow lands with clinician onboarding — Phase 10f.
 
 ## Deferred (brief §3.8)
 

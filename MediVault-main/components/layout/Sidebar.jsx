@@ -1,4 +1,6 @@
 import { useRouter } from "next/router";
+import { useTranslations } from "next-intl";
+import { LanguageSwitcher } from "../LanguageSwitcher";
 import {
   FiHome,
   FiUsers,
@@ -42,6 +44,7 @@ import {
 
 const Sidebar = ({ isOpen, onClose, userType }) => {
   const router = useRouter();
+  const tNav = useTranslations("nav.patient");
 
   const getUserRole = () => {
     if (!userType) return "guest";
@@ -190,6 +193,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "gray",
       },
       {
+        name: "Erasure Requests",
+        href: "/hospital/erasure",
+        icon: FiShield,
+        color: "green",
+      },
+      {
         name: "Emergency Access",
         href: "/hospital/break-glass",
         icon: FiShield,
@@ -285,78 +294,98 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
     patient: [
       {
         name: "Dashboard",
+        key: "dashboard",
         href: "/patient/dashboard",
         icon: MdMonitorHeart,
         color: "emerald",
       },
       {
         name: "AI-Vaidya",
+        key: "aiVaidya",
         href: "/ai-vaidya",
         icon: FiCpu,
         color: "teal",
       },
       {
         name: "Book Appointment",
+        key: "book",
         href: "/patient/appointment",
         icon: FaStethoscope,
         color: "teal",
       },
       {
         name: "Medical History",
+        key: "history",
         href: "/patient/history",
         icon: FaNotesMedical,
         color: "blue",
       },
       {
         name: "Records Vault",
+        key: "records",
         href: "/patient/records",
         icon: FaNotesMedical,
         color: "emerald",
       },
       {
         name: "My Prescriptions",
+        key: "prescriptions",
         href: "/patient/prescriptions",
         icon: FaSyringe,
         color: "indigo",
       },
       {
         name: "Invoices & Bills",
+        key: "invoices",
         href: "/patient/invoices",
         icon: FiActivity,
         color: "orange",
       },
       {
         name: "Med Reminders",
+        key: "reminders",
         href: "/patient/medication-reminders",
         icon: FiClock,
         color: "teal",
       },
       {
         name: "Notifications",
+        key: "notifications",
         href: "/patient/notifications",
         icon: FiBell,
         color: "purple",
       },
       {
         name: "Consent Control",
+        key: "consents",
         href: "/patient/consents",
         icon: FiShield,
         color: "green",
       },
       {
         name: "Who Accessed My Record",
+        key: "accessLog",
         href: "/patient/access-log",
         icon: FiShield,
         color: "teal",
       },
       {
+        name: "Data Erasure Requests",
+        key: "erasure",
+        href: "/patient/erasure",
+        icon: FiShield,
+        color: "gray",
+      },
+      {
         name: "IoT Devices (Soon)",
+        key: "devices",
         href: "/patient/devices",
         icon: FiActivity,
         color: "gray",
       },
       {
         name: "Profile",
+        key: "profile",
         href: "/patient/profile",
         icon: FiSettings,
         color: "gray",
@@ -554,7 +583,7 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
                   )}`}
                 />
               </div>
-              <span className="flex-1 text-left">{item.name}</span>
+              <span className="flex-1 text-left">{item.key ? tNav(item.key) : item.name}</span>
               {isActivePath(item.href) && (
                 <div className="w-2 h-2 bg-current rounded-full animate-pulse"></div>
               )}
@@ -608,32 +637,13 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
                 Hospital
               </button>
 
-              {/* Coming Soon — muted, non-clickable */}
-              {[
-                { name: "Researcher",       icon: FaMicroscope },
-                { name: "Insurance Company",icon: FiShield },
-                { name: "Government Agency",icon: MdVerifiedUser },
-                { name: "Pharmacy",         icon: MdLocalPharmacy },
-              ].map(({ name, icon: Icon }) => (
-                <div
-                  key={name}
-                  className="flex items-center px-4 py-2.5 text-sm rounded-xl cursor-not-allowed opacity-40"
-                >
-                  <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-gray-100 mr-3 flex-shrink-0">
-                    <Icon className="h-4 w-4 text-gray-400" />
-                  </div>
-                  <span className="flex-1 text-gray-400">{name}</span>
-                  <span className="text-xs bg-gray-200 text-gray-400 px-1.5 py-0.5 rounded-full font-medium flex-shrink-0">
-                    Soon
-                  </span>
-                </div>
-              ))}
             </div>
           )}
         </nav>
 
         {/* Quick actions footer — only for logged-in roles */}
         <div className="px-4 py-4 border-t border-emerald-100 bg-gradient-to-r from-emerald-25 to-teal-25 flex-shrink-0">
+          {currentRole === "patient" && <LanguageSwitcher className="mb-3" />}
           {currentRole === "doctor" && (
             <button
               onClick={() => handleNavigation("/doctor/patients")}

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 
 // ─── LoadingSpinner ────────────────────────────────────────────────────────────
 const LoadingSpinner = ({ size = "medium", color = "emerald" }) => {
@@ -165,24 +165,33 @@ export const Input = ({
   error,
   required = false,
   className = "",
+  id,
   ...props
 }) => {
+  // The label is tied to the control and the error is attached and announced (Phase 8.2).
+  const auto = useId();
+  const inputId = id ?? `in${auto.replace(/:/g, "")}`;
+  const errorId = error ? `${inputId}-error` : undefined;
   return (
     <div className="space-y-1.5">
       {label && (
-        <label className="block text-sm font-medium text-gray-700">
+        <label htmlFor={inputId} className="block text-sm font-medium text-gray-700">
           {label}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && <span className="text-red-500 ml-1" aria-hidden="true">*</span>}
         </label>
       )}
       <input
-        className={`w-full px-4 py-2.5 border border-gray-300 rounded-xl shadow-sm placeholder-gray-400 text-gray-900
+        id={inputId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={errorId}
+        aria-required={required || undefined}
+        className={`w-full px-4 py-2.5 border border-gray-300 rounded-xl shadow-sm placeholder-gray-500 text-gray-900
           focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors
           ${error ? "border-red-300 focus:border-red-500 focus:ring-red-500" : ""}
           ${className}`}
         {...props}
       />
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p id={errorId} role="alert" className="text-sm text-red-700">{error}</p>}
     </div>
   );
 };
@@ -194,17 +203,25 @@ export const Select = ({
   required = false,
   children,
   className = "",
+  id,
   ...props
 }) => {
+  const auto = useId();
+  const selectId = id ?? `sel${auto.replace(/:/g, "")}`;
+  const errorId = error ? `${selectId}-error` : undefined;
   return (
     <div className="space-y-1.5">
       {label && (
-        <label className="block text-sm font-medium text-gray-700">
+        <label htmlFor={selectId} className="block text-sm font-medium text-gray-700">
           {label}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && <span className="text-red-500 ml-1" aria-hidden="true">*</span>}
         </label>
       )}
       <select
+        id={selectId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={errorId}
+        aria-required={required || undefined}
         className={`w-full px-4 py-2.5 border border-gray-300 rounded-xl shadow-sm text-gray-900
           focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors bg-white
           ${error ? "border-red-300 focus:border-red-500 focus:ring-red-500" : ""}
@@ -213,7 +230,7 @@ export const Select = ({
       >
         {children}
       </select>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p id={errorId} role="alert" className="text-sm text-red-700">{error}</p>}
     </div>
   );
 };

@@ -225,6 +225,7 @@ export default function AdminAuditLogs() {
         <form onSubmit={handleApplyFilters} className="p-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <Select
+              aria-label="Filter by action"
               value={filters.action}
               onChange={(e) => setFilters((f) => ({ ...f, action: e.target.value }))}
               className="text-sm"
@@ -235,6 +236,7 @@ export default function AdminAuditLogs() {
             </Select>
 
             <Select
+              aria-label="Filter by record type"
               value={filters.targetType}
               onChange={(e) => setFilters((f) => ({ ...f, targetType: e.target.value }))}
               className="text-sm"
@@ -254,6 +256,7 @@ export default function AdminAuditLogs() {
 
             <input
               type="date"
+              aria-label="From date"
               value={filters.from}
               onChange={(e) => setFilters((f) => ({ ...f, from: e.target.value }))}
               className="border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
@@ -261,6 +264,7 @@ export default function AdminAuditLogs() {
 
             <input
               type="date"
+              aria-label="To date"
               value={filters.to}
               onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value }))}
               className="border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"

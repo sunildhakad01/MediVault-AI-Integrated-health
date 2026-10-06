@@ -618,10 +618,10 @@ export default function PatientBookAppointment() {
 
           {/* Date picker */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label htmlFor="patientbookappointment-select-date" className="block text-sm font-medium text-gray-700 mb-1.5">
               Select Date <span className="text-red-500">*</span>
             </label>
-            <input
+            <input id="patientbookappointment-select-date"
               type="date"
               min={todayISO()}
               value={appointmentDate}
@@ -672,10 +672,10 @@ export default function PatientBookAppointment() {
 
           {/* Reason */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label htmlFor="patientbookappointment-reason-for-visit" className="block text-sm font-medium text-gray-700 mb-1.5">
               Reason for Visit <span className="text-red-500">*</span>
             </label>
-            <textarea
+            <textarea id="patientbookappointment-reason-for-visit"
               value={reason}
               onChange={(e) => setReason(e.target.value.slice(0, 200))}
               rows={3}
@@ -747,10 +747,10 @@ export default function PatientBookAppointment() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="patientbookappointment-specialization" className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
               Specialization
             </label>
-            <input
+            <input id="patientbookappointment-specialization"
               type="text"
               name="specialization"
               value={filters.specialization}
@@ -760,10 +760,10 @@ export default function PatientBookAppointment() {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="patientbookappointment-doctor-name" className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
               Doctor Name
             </label>
-            <input
+            <input id="patientbookappointment-doctor-name"
               type="text"
               name="name"
               value={filters.name}
@@ -773,10 +773,10 @@ export default function PatientBookAppointment() {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="patientbookappointment-city" className="block text-xs font-medium text-gray-500 mb-1.5 uppercase tracking-wide">
               City
             </label>
-            <input
+            <input id="patientbookappointment-city"
               type="text"
               name="city"
               value={filters.city}

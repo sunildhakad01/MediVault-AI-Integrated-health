@@ -22,7 +22,7 @@ const NO_SWALLOW = [
 export default tseslint.config(
   {
     ignores: [
-      '**/node_modules/**', '**/.next/**', '**/coverage/**', 'archive/**', 'docs/**',
+      '**/node_modules/**', '**/.next/**', '**/.next-build/**', '**/coverage/**', 'archive/**', 'docs/**',
       'MediVault-main/public/**', 'MediVault-main/ai_vaidya/vector_store/**',
       'MediVault-main/ai_vaidya/rag/knowledge_base/**/*.json', 'MediVault-main/ai_vaidya/services/**',
       'backend/prisma/migrations/**', '**/*.min.js', '**/next-env.d.ts',

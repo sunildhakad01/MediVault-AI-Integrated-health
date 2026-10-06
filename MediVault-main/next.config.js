@@ -10,6 +10,11 @@ const nextConfig = {
   // Remove static export so server-side features (dynamic routes) work in Docker
   // output: "export",
   trailingSlash: true,
+  // A local production build next to the dev container (which bind-mounts this folder and
+  // uses .next) goes elsewhere: NEXT_DIST_DIR=.next-build. CI and images use the default.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Bundle analysis only (NEXT_SOURCEMAPS=1); never in deployed builds.
+  productionBrowserSourceMaps: process.env.NEXT_SOURCEMAPS === '1',
   poweredByHeader: false,
 
   // Static security headers (brief §6 Phase 8.12). The CSP is per request (middleware.ts).

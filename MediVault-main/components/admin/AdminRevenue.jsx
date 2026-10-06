@@ -486,9 +486,10 @@ export default function AdminRevenue() {
             {/* Date pickers */}
             <div className="flex items-center gap-3 flex-wrap">
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-gray-600">From (DD/MM/YYYY)</label>
+                <label htmlFor="revenue-from" className="text-xs font-semibold text-gray-600">From (DD/MM/YYYY)</label>
                 <div className="relative">
                   <input
+                    id="revenue-from"
                     type="date"
                     value={dateFrom}
                     onChange={(e) => {
@@ -509,9 +510,10 @@ export default function AdminRevenue() {
               <FiArrowRight className="h-4 w-4 text-gray-400 mt-4 flex-shrink-0" />
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-gray-600">To (DD/MM/YYYY)</label>
+                <label htmlFor="revenue-to" className="text-xs font-semibold text-gray-600">To (DD/MM/YYYY)</label>
                 <div>
                   <input
+                    id="revenue-to"
                     type="date"
                     value={dateTo}
                     onChange={(e) => {

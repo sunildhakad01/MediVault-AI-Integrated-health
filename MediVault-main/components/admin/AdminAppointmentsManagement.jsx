@@ -996,6 +996,7 @@ const AdminAppointmentsManagement = () => {
                   {filter.label}
                 </label>
                 <Select
+                  aria-label={filter.label}
                   value={filter.value}
                   onChange={(e) => filter.setter(e.target.value)}
                   className="border-2 border-indigo-200 focus:border-indigo-500"

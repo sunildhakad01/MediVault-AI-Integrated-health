@@ -149,8 +149,8 @@ export default function AdminProfile() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">First Name</label>
-              <input
+              <label htmlFor="adminprofile-first-name" className="block text-sm font-medium text-gray-700 mb-1.5">First Name</label>
+              <input id="adminprofile-first-name"
                 type="text"
                 value={form.firstName}
                 onChange={(e) => setForm((f) => ({ ...f, firstName: e.target.value }))}
@@ -159,8 +159,8 @@ export default function AdminProfile() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Last Name</label>
-              <input
+              <label htmlFor="adminprofile-last-name" className="block text-sm font-medium text-gray-700 mb-1.5">Last Name</label>
+              <input id="adminprofile-last-name"
                 type="text"
                 value={form.lastName}
                 onChange={(e) => setForm((f) => ({ ...f, lastName: e.target.value }))}
@@ -171,13 +171,14 @@ export default function AdminProfile() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label htmlFor="adminprofile-email-address" className="block text-sm font-medium text-gray-700 mb-1.5">
               Email Address
             </label>
             <div className="relative">
               <FiMail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-              <input
+              <input id="adminprofile-email-address"
                 type="email"
+                aria-label="Email address"
                 value={profile?.email || ""}
                 disabled
                 className="w-full border border-gray-200 rounded-xl pl-10 pr-4 py-3 text-gray-500 bg-gray-50 cursor-not-allowed"
@@ -187,14 +188,14 @@ export default function AdminProfile() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label htmlFor="adminprofile-mobile-number-91" className="block text-sm font-medium text-gray-700 mb-1.5">
               Mobile Number (+91)
             </label>
             <div className="flex">
               <span className="flex items-center px-3 border border-r-0 border-gray-300 rounded-l-xl bg-gray-50 text-gray-500 text-sm font-medium">
                 +91
               </span>
-              <input
+              <input id="adminprofile-mobile-number-91"
                 type="tel"
                 value={form.mobile}
                 disabled

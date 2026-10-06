@@ -419,13 +419,13 @@ const DoctorMedicalRecords = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Patient ID / Phone search */}
           <div className="space-y-3">
-            <label className="block text-sm font-semibold text-gray-700">
+            <label htmlFor="doctormedicalrecords-patient-id-or-phone-number" className="block text-sm font-semibold text-gray-700">
               Patient ID or Phone Number
             </label>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <FiUser className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <input
+                <input id="doctormedicalrecords-patient-id-or-phone-number"
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
@@ -451,13 +451,13 @@ const DoctorMedicalRecords = () => {
 
           {/* Direct appointment ID */}
           <div className="space-y-3">
-            <label className="block text-sm font-semibold text-gray-700">
+            <label htmlFor="doctormedicalrecords-or-enter-appointment-id-directly" className="block text-sm font-semibold text-gray-700">
               Or enter Appointment ID directly
             </label>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <FiCalendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <input
+                <input id="doctormedicalrecords-or-enter-appointment-id-directly"
                   type="text"
                   value={appointmentIdInput}
                   onChange={(e) => setAppointmentIdInput(e.target.value)}
@@ -550,10 +550,10 @@ const DoctorMedicalRecords = () => {
 
               {/* Chief complaint */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                <label htmlFor="doctormedicalrecords-chief-complaint" className="block text-sm font-semibold text-gray-700 mb-1.5">
                   Chief Complaint
                 </label>
-                <input
+                <input id="doctormedicalrecords-chief-complaint"
                   type="text"
                   value={consultationForm.chiefComplaint}
                   onChange={(e) =>
@@ -569,10 +569,10 @@ const DoctorMedicalRecords = () => {
 
               {/* Examination findings */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                <label htmlFor="doctormedicalrecords-examination-findings" className="block text-sm font-semibold text-gray-700 mb-1.5">
                   Examination Findings
                 </label>
-                <textarea
+                <textarea id="doctormedicalrecords-examination-findings"
                   rows={3}
                   value={consultationForm.examinationFindings}
                   onChange={(e) =>
@@ -588,13 +588,13 @@ const DoctorMedicalRecords = () => {
 
               {/* Diagnosis */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                <label htmlFor="doctormedicalrecords-diagnosis-include-icd-note-if-ap" className="block text-sm font-semibold text-gray-700 mb-1.5">
                   Diagnosis
                   <span className="ml-2 text-xs text-gray-400 font-normal">
                     (include ICD note if applicable, e.g. Hypertension — I10)
                   </span>
                 </label>
-                <input
+                <input id="doctormedicalrecords-diagnosis-include-icd-note-if-ap"
                   type="text"
                   value={consultationForm.diagnosis}
                   onChange={(e) =>
@@ -610,10 +610,10 @@ const DoctorMedicalRecords = () => {
 
               {/* Treatment plan */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                <label htmlFor="doctormedicalrecords-treatment-plan" className="block text-sm font-semibold text-gray-700 mb-1.5">
                   Treatment Plan
                 </label>
-                <textarea
+                <textarea id="doctormedicalrecords-treatment-plan"
                   rows={3}
                   value={consultationForm.treatmentPlan}
                   onChange={(e) =>
@@ -630,11 +630,11 @@ const DoctorMedicalRecords = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {/* Follow-up date */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5 flex items-center gap-1.5">
+                  <label htmlFor="doctormedicalrecords-follow-up-date" className="block text-sm font-semibold text-gray-700 mb-1.5 flex items-center gap-1.5">
                     <FiCalendar className="w-4 h-4 text-teal-500" />
                     Follow-up Date
                   </label>
-                  <input
+                  <input id="doctormedicalrecords-follow-up-date"
                     type="date"
                     value={consultationForm.followUpDate}
                     onChange={(e) =>
@@ -654,10 +654,10 @@ const DoctorMedicalRecords = () => {
 
                 {/* Referral */}
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  <label htmlFor="doctormedicalrecords-referral-optional" className="block text-sm font-semibold text-gray-700 mb-1.5">
                     Referral (optional)
                   </label>
-                  <input
+                  <input id="doctormedicalrecords-referral-optional"
                     type="text"
                     value={consultationForm.referral}
                     onChange={(e) =>

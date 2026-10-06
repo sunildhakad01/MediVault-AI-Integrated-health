@@ -357,12 +357,12 @@ export default function HospitalRegisterPage() {
                 <div className="space-y-4">
                   {/* Hospital Name */}
                   <div id="name">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label htmlFor="register-hospital-name" className="block text-sm font-medium text-gray-700 mb-1.5">
                       Hospital Name <span className="text-red-400">*</span>
                     </label>
                     <div className="relative">
                       <FaHospital className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                      <input
+                      <input id="register-hospital-name"
                         type="text"
                         value={form.name}
                         onChange={update('name')}
@@ -375,10 +375,12 @@ export default function HospitalRegisterPage() {
 
                   {/* Hospital Type */}
                   <div id="hospitalType">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                      Hospital Type <span className="text-red-400">*</span>
+                    <label htmlFor="hospitalType-select" className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Hospital Type <span className="text-red-400" aria-hidden="true">*</span>
                     </label>
                     <select
+                      id="hospitalType-select"
+                      aria-required="true"
                       value={form.hospitalType}
                       onChange={update('hospitalType')}
                       className={`${inputCls} ${errors.hospitalType ? 'border-red-400 ring-1 ring-red-300' : ''}`}
@@ -394,12 +396,12 @@ export default function HospitalRegisterPage() {
                   {/* Reg Number + License */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div id="registrationNumber">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-registration-number" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Registration Number <span className="text-red-400">*</span>
                       </label>
                       <div className="relative">
                         <FiHash className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                        <input
+                        <input id="register-registration-number"
                           type="text"
                           value={form.registrationNumber}
                           onChange={update('registrationNumber')}
@@ -410,8 +412,8 @@ export default function HospitalRegisterPage() {
                       {errors.registrationNumber && <p className="text-red-500 text-xs mt-1">{errors.registrationNumber}</p>}
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">License Number</label>
-                      <input
+                      <label htmlFor="register-license-number" className="block text-sm font-medium text-gray-700 mb-1.5">License Number</label>
+                      <input id="register-license-number"
                         type="text"
                         value={form.licenseNumber}
                         onChange={update('licenseNumber')}
@@ -424,10 +426,10 @@ export default function HospitalRegisterPage() {
                   {/* GSTIN + Year Established */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div id="gstin">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-gstin-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                         GSTIN <span className="text-gray-400 font-normal">(optional)</span>
                       </label>
-                      <input
+                      <input id="register-gstin-optional"
                         type="text"
                         value={form.gstin}
                         onChange={update('gstin')}
@@ -438,10 +440,10 @@ export default function HospitalRegisterPage() {
                       {errors.gstin && <p className="text-red-500 text-xs mt-1">{errors.gstin}</p>}
                     </div>
                     <div id="yearEstablished">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-year-established-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Year Established <span className="text-gray-400 font-normal">(optional)</span>
                       </label>
-                      <input
+                      <input id="register-year-established-optional"
                         type="number"
                         value={form.yearEstablished}
                         onChange={update('yearEstablished')}
@@ -457,12 +459,12 @@ export default function HospitalRegisterPage() {
                   {/* Website + Number of Beds */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-website-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Website <span className="text-gray-400 font-normal">(optional)</span>
                       </label>
                       <div className="relative">
                         <FiGlobe className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                        <input
+                        <input id="register-website-optional"
                           type="url"
                           value={form.website}
                           onChange={update('website')}
@@ -472,10 +474,10 @@ export default function HospitalRegisterPage() {
                       </div>
                     </div>
                     <div id="numberOfBeds">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-number-of-beds-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Number of Beds <span className="text-gray-400 font-normal">(optional)</span>
                       </label>
-                      <input
+                      <input id="register-number-of-beds-optional"
                         type="number"
                         value={form.numberOfBeds}
                         onChange={update('numberOfBeds')}
@@ -489,10 +491,10 @@ export default function HospitalRegisterPage() {
 
                   {/* Specialisations */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label htmlFor="register-specialisations-comma-separated-" className="block text-sm font-medium text-gray-700 mb-1.5">
                       Specialisations <span className="text-gray-400 font-normal">(comma-separated, optional)</span>
                     </label>
-                    <input
+                    <input id="register-specialisations-comma-separated-"
                       type="text"
                       value={form.specialisations}
                       onChange={update('specialisations')}
@@ -511,12 +513,12 @@ export default function HospitalRegisterPage() {
                 <div className="space-y-4">
                   {/* Official Email */}
                   <div id="email">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label htmlFor="register-official-email" className="block text-sm font-medium text-gray-700 mb-1.5">
                       Official Email <span className="text-red-400">*</span>
                     </label>
                     <div className="relative">
                       <FiMail className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                      <input
+                      <input id="register-official-email"
                         type="email"
                         value={form.email}
                         onChange={update('email')}
@@ -530,12 +532,12 @@ export default function HospitalRegisterPage() {
                   {/* Official Phone + Alternate Phone */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div id="phone">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-official-phone" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Official Phone <span className="text-red-400">*</span>
                       </label>
                       <div className="relative">
                         <FiPhone className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                        <input
+                        <input id="register-official-phone"
                           type="tel"
                           value={form.phone}
                           onChange={update('phone')}
@@ -546,12 +548,12 @@ export default function HospitalRegisterPage() {
                       {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
                     </div>
                     <div id="altPhone">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-alternate-phone-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Alternate Phone <span className="text-gray-400 font-normal">(optional)</span>
                       </label>
                       <div className="relative">
                         <FiPhone className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                        <input
+                        <input id="register-alternate-phone-optional"
                           type="tel"
                           value={form.altPhone}
                           onChange={update('altPhone')}
@@ -565,12 +567,12 @@ export default function HospitalRegisterPage() {
 
                   {/* Emergency Phone */}
                   <div id="emergencyPhone">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label htmlFor="register-emergency-phone-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                       Emergency Phone <span className="text-gray-400 font-normal">(optional)</span>
                     </label>
                     <div className="relative">
                       <FiPhone className="absolute left-3.5 top-3.5 h-4 w-4 text-red-400" />
-                      <input
+                      <input id="register-emergency-phone-optional"
                         type="tel"
                         value={form.emergencyPhone}
                         onChange={update('emergencyPhone')}
@@ -591,12 +593,12 @@ export default function HospitalRegisterPage() {
                 <div className="space-y-4">
                   {/* Address Line 1 */}
                   <div id="addressLine1">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label htmlFor="register-street-address-line-1" className="block text-sm font-medium text-gray-700 mb-1.5">
                       Street Address Line 1 <span className="text-red-400">*</span>
                     </label>
                     <div className="relative">
                       <FiMapPin className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                      <input
+                      <input id="register-street-address-line-1"
                         type="text"
                         value={form.addressLine1}
                         onChange={update('addressLine1')}
@@ -609,10 +611,10 @@ export default function HospitalRegisterPage() {
 
                   {/* Address Line 2 */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label htmlFor="register-street-address-line-2-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                       Street Address Line 2 <span className="text-gray-400 font-normal">(optional)</span>
                     </label>
-                    <input
+                    <input id="register-street-address-line-2-optional"
                       type="text"
                       value={form.addressLine2}
                       onChange={update('addressLine2')}
@@ -624,10 +626,10 @@ export default function HospitalRegisterPage() {
                   {/* City / State / Pincode */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div id="city">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-city" className="block text-sm font-medium text-gray-700 mb-1.5">
                         City <span className="text-red-400">*</span>
                       </label>
-                      <input
+                      <input id="register-city"
                         type="text"
                         value={form.city}
                         onChange={update('city')}
@@ -637,10 +639,12 @@ export default function HospitalRegisterPage() {
                       {errors.city && <p className="text-red-500 text-xs mt-1">{errors.city}</p>}
                     </div>
                     <div id="state">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                        State <span className="text-red-400">*</span>
+                      <label htmlFor="state-select" className="block text-sm font-medium text-gray-700 mb-1.5">
+                        State <span className="text-red-400" aria-hidden="true">*</span>
                       </label>
                       <select
+                        id="state-select"
+                        aria-required="true"
                         value={form.state}
                         onChange={update('state')}
                         className={`${inputCls} ${errors.state ? 'border-red-400 ring-1 ring-red-300' : ''}`}
@@ -651,10 +655,10 @@ export default function HospitalRegisterPage() {
                       {errors.state && <p className="text-red-500 text-xs mt-1">{errors.state}</p>}
                     </div>
                     <div id="pincode">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-pincode" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Pincode <span className="text-red-400">*</span>
                       </label>
-                      <input
+                      <input id="register-pincode"
                         type="text"
                         value={form.pincode}
                         onChange={update('pincode')}
@@ -669,10 +673,10 @@ export default function HospitalRegisterPage() {
                   {/* Landmark + Google Maps */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-landmark-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Landmark <span className="text-gray-400 font-normal">(optional)</span>
                       </label>
-                      <input
+                      <input id="register-landmark-optional"
                         type="text"
                         value={form.landmark}
                         onChange={update('landmark')}
@@ -681,10 +685,10 @@ export default function HospitalRegisterPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-google-maps-link-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Google Maps Link <span className="text-gray-400 font-normal">(optional)</span>
                       </label>
-                      <input
+                      <input id="register-google-maps-link-optional"
                         type="url"
                         value={form.googleMapsLink}
                         onChange={update('googleMapsLink')}
@@ -713,6 +717,8 @@ export default function HospitalRegisterPage() {
                       <button
                         type="button"
                         onClick={() => toggleDay(day)}
+                        aria-pressed={workingHours[day].open}
+                        aria-label={`${day}: ${workingHours[day].open ? 'open' : 'closed'}`}
                         className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all flex-shrink-0 ${
                           workingHours[day].open
                             ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
@@ -729,6 +735,7 @@ export default function HospitalRegisterPage() {
                           <input
                             type="time"
                             value={workingHours[day].start}
+                            aria-label={`${day} opening time`}
                             onChange={e => updateHours(day, 'start', e.target.value)}
                             className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-gray-700 focus:ring-1 focus:ring-cyan-500 focus:outline-none"
                           />
@@ -736,6 +743,7 @@ export default function HospitalRegisterPage() {
                           <input
                             type="time"
                             value={workingHours[day].end}
+                            aria-label={`${day} closing time`}
                             onChange={e => updateHours(day, 'end', e.target.value)}
                             className="border border-gray-200 rounded-lg px-2 py-1.5 text-sm text-gray-700 focus:ring-1 focus:ring-cyan-500 focus:outline-none"
                           />
@@ -775,12 +783,12 @@ export default function HospitalRegisterPage() {
                 <div className="space-y-4">
                   {/* Admin Name */}
                   <div id="adminName">
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label htmlFor="register-admin-full-name" className="block text-sm font-medium text-gray-700 mb-1.5">
                       Admin Full Name <span className="text-red-400">*</span>
                     </label>
                     <div className="relative">
                       <FiUser className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                      <input
+                      <input id="register-admin-full-name"
                         type="text"
                         value={form.adminName}
                         onChange={update('adminName')}
@@ -794,12 +802,12 @@ export default function HospitalRegisterPage() {
                   {/* Admin Email + Admin Phone */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div id="adminEmail">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-admin-email" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Admin Email <span className="text-red-400">*</span>
                       </label>
                       <div className="relative">
                         <FiMail className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                        <input
+                        <input id="register-admin-email"
                           type="email"
                           value={form.adminEmail}
                           onChange={update('adminEmail')}
@@ -810,12 +818,12 @@ export default function HospitalRegisterPage() {
                       {errors.adminEmail && <p className="text-red-500 text-xs mt-1">{errors.adminEmail}</p>}
                     </div>
                     <div id="adminPhone">
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      <label htmlFor="register-admin-phone" className="block text-sm font-medium text-gray-700 mb-1.5">
                         Admin Phone <span className="text-red-400">*</span>
                       </label>
                       <div className="relative">
                         <FiPhone className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                        <input
+                        <input id="register-admin-phone"
                           type="tel"
                           value={form.adminPhone}
                           onChange={update('adminPhone')}

@@ -57,6 +57,9 @@ jobs:
       - name: Client bundle carries no secrets (V12)
         run: npm run bundle:secrets
 
+      - name: First-load JS budget per route (Gate 8)
+        run: npm run bundle:budget
+
       - name: Docs check
         run: npm run docs:check
 

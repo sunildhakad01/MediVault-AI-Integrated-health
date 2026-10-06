@@ -2,24 +2,27 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/router";
 import Head from "next/head";
 import toast from "react-hot-toast";
-import { io } from "socket.io-client";
 import apiClient, { errorMessage } from "../../utils/api";
 import dynamic from "next/dynamic";
 import { useAuth } from "../../context/AuthContext";
 import { PatientBannerView, usePatientBanner } from "../../components/clinical/PatientBanner";
-import { Drawer, Skeleton } from "../../components/ui";
+import { Skeleton } from "../../components/ui/states";
 import { useAutosave } from "../../lib/offline/useAutosave";
+import { API_ORIGIN } from "../../lib/apiOrigin";
 
+import {
+  FiMic, FiMicOff, FiVideo, FiVideoOff, FiPhoneOff, FiSend, FiUserCheck, FiRefreshCw,
+} from "react-icons/fi";
+
+// The Rx drawer (Radix) loads when first opened (Phase 8.10).
+const Drawer = dynamic(() => import("../../components/ui/overlay").then((m) => m.Drawer), { ssr: false });
 // Loaded only when the doctor opens the Rx drawer (keeps the call screen light).
 const DoctorPrescribeMedicine = dynamic(() => import("../../components/doctor/DoctorPrescribeMedicine"), {
   ssr: false,
   loading: () => <Skeleton lines={6} />,
 });
-import {
-  FiMic, FiMicOff, FiVideo, FiVideoOff, FiPhoneOff, FiSend, FiUserCheck, FiRefreshCw,
-} from "react-icons/fi";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3002";
+const API_URL = API_ORIGIN;
 const SIGNALING_EVENTS = ["webrtc-offer", "webrtc-answer", "webrtc-ice", "renegotiate"];
 
 export default function ConsultRoomPage() {
@@ -163,7 +166,10 @@ export default function ConsultRoomPage() {
       }
       if (cancelled) return;
 
-      // The session cookie authenticates the socket (checked again on every join).
+      // The session cookie authenticates the socket (checked again on every join). The client
+      // library is fetched here, in parallel with the ICE lookup's tail, not with the page.
+      const { io } = await import("socket.io-client");
+      if (cancelled) return;
       const socket = io(API_URL, { path: "/telemed", withCredentials: true });
       socketRef.current = socket;
 
@@ -326,7 +332,7 @@ export default function ConsultRoomPage() {
           <p className="text-xs text-gray-400">Appointment: {appointmentId}</p>
         </div>
         {pinned && <PatientBannerView patient={pinned} className="sticky top-0 z-20" />}
-        {pinned && (
+        {pinned && rxOpen && (
           <Drawer
             open={rxOpen}
             onOpenChange={setRxOpen}

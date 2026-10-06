@@ -227,6 +227,7 @@ export default function DoctorAvailability() {
                         <input
                           type="checkbox"
                           className="sr-only"
+                          aria-label={`${DAY_NAMES[row.dayOfWeek]} accepting appointments`}
                           checked={row.isActive}
                           onChange={(e) => updateDay(row.dayOfWeek, 'isActive', e.target.checked)}
                         />
@@ -258,6 +259,7 @@ export default function DoctorAvailability() {
                           <input
                             type="checkbox"
                             className="sr-only"
+                            aria-label={`${DAY_NAMES[row.dayOfWeek]} accepting appointments`}
                             checked={row.isActive}
                             onChange={(e) => updateDay(row.dayOfWeek, 'isActive', e.target.checked)}
                           />
@@ -278,6 +280,7 @@ export default function DoctorAvailability() {
                     {/* Start Time */}
                     <input
                       type="time"
+                      aria-label={`${DAY_NAMES[row.dayOfWeek]} start time`}
                       value={row.startTime}
                       disabled={inactive}
                       onChange={(e) => updateDay(row.dayOfWeek, 'startTime', e.target.value)}
@@ -291,6 +294,7 @@ export default function DoctorAvailability() {
                     {/* End Time */}
                     <input
                       type="time"
+                      aria-label={`${DAY_NAMES[row.dayOfWeek]} end time`}
                       value={row.endTime}
                       disabled={inactive}
                       onChange={(e) => updateDay(row.dayOfWeek, 'endTime', e.target.value)}
@@ -303,6 +307,7 @@ export default function DoctorAvailability() {
 
                     {/* Slot Duration */}
                     <select
+                      aria-label={`${DAY_NAMES[row.dayOfWeek]} slot length`}
                       value={row.slotDurationMinutes}
                       disabled={inactive}
                       onChange={(e) => updateDay(row.dayOfWeek, 'slotDurationMinutes', Number(e.target.value))}
@@ -322,6 +327,7 @@ export default function DoctorAvailability() {
                       type="number"
                       min={1}
                       max={100}
+                      aria-label={`${DAY_NAMES[row.dayOfWeek]} maximum patients`}
                       value={row.maxPatients}
                       disabled={inactive}
                       onChange={(e) => updateDay(row.dayOfWeek, 'maxPatients', Number(e.target.value))}
@@ -340,6 +346,7 @@ export default function DoctorAvailability() {
                         <label className="block text-xs text-gray-500 mb-1">Start Time</label>
                         <input
                           type="time"
+                          aria-label={`${DAY_NAMES[row.dayOfWeek]} start time`}
                           value={row.startTime}
                           onChange={(e) => updateDay(row.dayOfWeek, 'startTime', e.target.value)}
                           className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
@@ -349,6 +356,7 @@ export default function DoctorAvailability() {
                         <label className="block text-xs text-gray-500 mb-1">End Time</label>
                         <input
                           type="time"
+                          aria-label={`${DAY_NAMES[row.dayOfWeek]} end time`}
                           value={row.endTime}
                           onChange={(e) => updateDay(row.dayOfWeek, 'endTime', e.target.value)}
                           className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
@@ -357,6 +365,7 @@ export default function DoctorAvailability() {
                       <div>
                         <label className="block text-xs text-gray-500 mb-1">Slot Duration</label>
                         <select
+                          aria-label={`${DAY_NAMES[row.dayOfWeek]} slot length`}
                           value={row.slotDurationMinutes}
                           onChange={(e) => updateDay(row.dayOfWeek, 'slotDurationMinutes', Number(e.target.value))}
                           className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
@@ -372,6 +381,7 @@ export default function DoctorAvailability() {
                           type="number"
                           min={1}
                           max={100}
+                          aria-label={`${DAY_NAMES[row.dayOfWeek]} maximum patients`}
                           value={row.maxPatients}
                           onChange={(e) => updateDay(row.dayOfWeek, 'maxPatients', Number(e.target.value))}
                           className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
@@ -409,8 +419,9 @@ export default function DoctorAvailability() {
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="flex-1">
-                <label className="block text-xs font-medium text-gray-500 mb-1">Date</label>
+                <label htmlFor="leave-date" className="block text-xs font-medium text-gray-500 mb-1">Date</label>
                 <input
+                  id="leave-date"
                   type="date"
                   value={leaveDate}
                   onChange={(e) => setLeaveDate(e.target.value)}
@@ -419,8 +430,8 @@ export default function DoctorAvailability() {
                 />
               </div>
               <div className="flex-[2]">
-                <label className="block text-xs font-medium text-gray-500 mb-1">Reason (optional)</label>
-                <input
+                <label htmlFor="doctoravailability-reason-optional" className="block text-xs font-medium text-gray-500 mb-1">Reason (optional)</label>
+                <input id="doctoravailability-reason-optional"
                   type="text"
                   value={leaveReason}
                   onChange={(e) => setLeaveReason(e.target.value)}

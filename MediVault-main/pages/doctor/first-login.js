@@ -168,8 +168,8 @@ export default function DoctorFirstLogin() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Short Bio (optional)</label>
-                  <textarea
+                  <label htmlFor="first-login-short-bio-optional" className="block text-xs font-semibold text-gray-600 mb-1">Short Bio (optional)</label>
+                  <textarea id="first-login-short-bio-optional"
                     value={bio}
                     onChange={e => setBio(e.target.value)}
                     placeholder="Brief professional summary visible to patients…"
@@ -226,12 +226,12 @@ export default function DoctorFirstLogin() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-600 mb-1">Start Time</label>
-                    <input type="time" value={startTime} onChange={e => setStartTime(e.target.value)} className={inputCls} />
+                    <label htmlFor="first-login-start-time" className="block text-xs font-semibold text-gray-600 mb-1">Start Time</label>
+                    <input id="first-login-start-time" type="time" value={startTime} onChange={e => setStartTime(e.target.value)} className={inputCls} />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-600 mb-1">End Time</label>
-                    <input type="time" value={endTime} onChange={e => setEndTime(e.target.value)} className={inputCls} />
+                    <label htmlFor="first-login-end-time" className="block text-xs font-semibold text-gray-600 mb-1">End Time</label>
+                    <input id="first-login-end-time" type="time" value={endTime} onChange={e => setEndTime(e.target.value)} className={inputCls} />
                   </div>
                 </div>
                 <div>

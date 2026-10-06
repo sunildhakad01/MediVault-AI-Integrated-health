@@ -308,14 +308,14 @@ export default function HospitalResubmitPage() {
                 <SectionHeader num="1" label="Basic Information" />
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Hospital Name <span className="text-red-400">*</span></label>
-                    <input type="text" value={form.name} onChange={update('name')} className={`${inputCls} ${errors.name ? 'border-red-400' : ''}`} />
+                    <label htmlFor="id-hospital-name" className="block text-sm font-medium text-gray-700 mb-1.5">Hospital Name <span className="text-red-400">*</span></label>
+                    <input id="id-hospital-name" type="text" value={form.name} onChange={update('name')} className={`${inputCls} ${errors.name ? 'border-red-400' : ''}`} />
                     {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Hospital Type <span className="text-red-400">*</span></label>
-                    <select value={form.hospitalType} onChange={update('hospitalType')} className={`${inputCls} ${errors.hospitalType ? 'border-red-400' : ''}`}>
+                    <label htmlFor="id-hospital-type" className="block text-sm font-medium text-gray-700 mb-1.5">Hospital Type <span className="text-red-400">*</span></label>
+                    <select id="id-hospital-type" value={form.hospitalType} onChange={update('hospitalType')} className={`${inputCls} ${errors.hospitalType ? 'border-red-400' : ''}`}>
                       <option value="">Select type…</option>
                       {HOSPITAL_TYPES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                     </select>
@@ -324,40 +324,40 @@ export default function HospitalResubmitPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">License Number</label>
-                      <input type="text" value={form.licenseNumber} onChange={update('licenseNumber')} className={inputCls} />
+                      <label htmlFor="id-license-number" className="block text-sm font-medium text-gray-700 mb-1.5">License Number</label>
+                      <input id="id-license-number" type="text" value={form.licenseNumber} onChange={update('licenseNumber')} className={inputCls} />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">GSTIN <span className="text-gray-400 font-normal">(optional)</span></label>
-                      <input type="text" value={form.gstin} onChange={update('gstin')} maxLength={15} className={`${inputCls} ${errors.gstin ? 'border-red-400' : ''}`} />
+                      <label htmlFor="id-gstin-optional" className="block text-sm font-medium text-gray-700 mb-1.5">GSTIN <span className="text-gray-400 font-normal">(optional)</span></label>
+                      <input id="id-gstin-optional" type="text" value={form.gstin} onChange={update('gstin')} maxLength={15} className={`${inputCls} ${errors.gstin ? 'border-red-400' : ''}`} />
                       {errors.gstin && <p className="text-red-500 text-xs mt-1">{errors.gstin}</p>}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Year Established</label>
-                      <input type="number" value={form.yearEstablished} onChange={update('yearEstablished')} placeholder="e.g. 1998" className={inputCls} />
+                      <label htmlFor="id-year-established" className="block text-sm font-medium text-gray-700 mb-1.5">Year Established</label>
+                      <input id="id-year-established" type="number" value={form.yearEstablished} onChange={update('yearEstablished')} placeholder="e.g. 1998" className={inputCls} />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Number of Beds</label>
-                      <input type="number" value={form.numberOfBeds} onChange={update('numberOfBeds')} placeholder="e.g. 200" className={inputCls} />
+                      <label htmlFor="id-number-of-beds" className="block text-sm font-medium text-gray-700 mb-1.5">Number of Beds</label>
+                      <input id="id-number-of-beds" type="number" value={form.numberOfBeds} onChange={update('numberOfBeds')} placeholder="e.g. 200" className={inputCls} />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    <label htmlFor="id-website-optional" className="block text-sm font-medium text-gray-700 mb-1.5">
                       Website <span className="text-gray-400 font-normal">(optional)</span>
                     </label>
                     <div className="relative">
                       <FiGlobe className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                      <input type="url" value={form.website} onChange={update('website')} placeholder="https://yourhospital.com" className={`${inputCls} pl-10`} />
+                      <input id="id-website-optional" type="url" value={form.website} onChange={update('website')} placeholder="https://yourhospital.com" className={`${inputCls} pl-10`} />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Specialisations <span className="text-gray-400 font-normal">(comma-separated)</span></label>
-                    <input type="text" value={form.specialisations} onChange={update('specialisations')} placeholder="Cardiology, Neurology, Orthopaedics" className={inputCls} />
+                    <label htmlFor="id-specialisations-comma-separated" className="block text-sm font-medium text-gray-700 mb-1.5">Specialisations <span className="text-gray-400 font-normal">(comma-separated)</span></label>
+                    <input id="id-specialisations-comma-separated" type="text" value={form.specialisations} onChange={update('specialisations')} placeholder="Cardiology, Neurology, Orthopaedics" className={inputCls} />
                   </div>
                 </div>
               </div>
@@ -369,38 +369,38 @@ export default function HospitalResubmitPage() {
                 <SectionHeader num="2" label="Contact Details" />
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Official Email <span className="text-red-400">*</span></label>
+                    <label htmlFor="id-official-email" className="block text-sm font-medium text-gray-700 mb-1.5">Official Email <span className="text-red-400">*</span></label>
                     <div className="relative">
                       <FiMail className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                      <input type="email" value={form.email} onChange={update('email')} className={`${inputCls} pl-10 ${errors.email ? 'border-red-400' : ''}`} />
+                      <input id="id-official-email" type="email" value={form.email} onChange={update('email')} className={`${inputCls} pl-10 ${errors.email ? 'border-red-400' : ''}`} />
                     </div>
                     {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Official Phone <span className="text-red-400">*</span></label>
+                      <label htmlFor="id-official-phone" className="block text-sm font-medium text-gray-700 mb-1.5">Official Phone <span className="text-red-400">*</span></label>
                       <div className="relative">
                         <FiPhone className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                        <input type="tel" value={form.phone} onChange={update('phone')} className={`${inputCls} pl-10 ${errors.phone ? 'border-red-400' : ''}`} />
+                        <input id="id-official-phone" type="tel" value={form.phone} onChange={update('phone')} className={`${inputCls} pl-10 ${errors.phone ? 'border-red-400' : ''}`} />
                       </div>
                       {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Alternate Phone <span className="text-gray-400 font-normal">(optional)</span></label>
+                      <label htmlFor="id-alternate-phone-optional" className="block text-sm font-medium text-gray-700 mb-1.5">Alternate Phone <span className="text-gray-400 font-normal">(optional)</span></label>
                       <div className="relative">
                         <FiPhone className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                        <input type="tel" value={form.altPhone} onChange={update('altPhone')} className={`${inputCls} pl-10 ${errors.altPhone ? 'border-red-400' : ''}`} />
+                        <input id="id-alternate-phone-optional" type="tel" value={form.altPhone} onChange={update('altPhone')} className={`${inputCls} pl-10 ${errors.altPhone ? 'border-red-400' : ''}`} />
                       </div>
                       {errors.altPhone && <p className="text-red-500 text-xs mt-1">{errors.altPhone}</p>}
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Emergency Phone <span className="text-gray-400 font-normal">(optional)</span></label>
+                    <label htmlFor="id-emergency-phone-optional" className="block text-sm font-medium text-gray-700 mb-1.5">Emergency Phone <span className="text-gray-400 font-normal">(optional)</span></label>
                     <div className="relative">
                       <FiPhone className="absolute left-3.5 top-3.5 h-4 w-4 text-red-400" />
-                      <input type="tel" value={form.emergencyPhone} onChange={update('emergencyPhone')} className={`${inputCls} pl-10 ${errors.emergencyPhone ? 'border-red-400' : ''}`} />
+                      <input id="id-emergency-phone-optional" type="tel" value={form.emergencyPhone} onChange={update('emergencyPhone')} className={`${inputCls} pl-10 ${errors.emergencyPhone ? 'border-red-400' : ''}`} />
                     </div>
                     {errors.emergencyPhone && <p className="text-red-500 text-xs mt-1">{errors.emergencyPhone}</p>}
                   </div>
@@ -414,10 +414,10 @@ export default function HospitalResubmitPage() {
                 <SectionHeader num="3" label="Address" />
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">Street Address <span className="text-red-400">*</span></label>
+                    <label htmlFor="id-street-address" className="block text-sm font-medium text-gray-700 mb-1.5">Street Address <span className="text-red-400">*</span></label>
                     <div className="relative">
                       <FiMapPin className="absolute left-3.5 top-3.5 h-4 w-4 text-gray-400" />
-                      <input type="text" value={form.addressLine1} onChange={update('addressLine1')} className={`${inputCls} pl-10 ${errors.addressLine1 ? 'border-red-400' : ''}`} />
+                      <input id="id-street-address" type="text" value={form.addressLine1} onChange={update('addressLine1')} className={`${inputCls} pl-10 ${errors.addressLine1 ? 'border-red-400' : ''}`} />
                     </div>
                     {errors.addressLine1 && <p className="text-red-500 text-xs mt-1">{errors.addressLine1}</p>}
                   </div>
@@ -426,33 +426,33 @@ export default function HospitalResubmitPage() {
 
                   <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">City <span className="text-red-400">*</span></label>
-                      <input type="text" value={form.city} onChange={update('city')} className={`${inputCls} ${errors.city ? 'border-red-400' : ''}`} />
+                      <label htmlFor="id-city" className="block text-sm font-medium text-gray-700 mb-1.5">City <span className="text-red-400">*</span></label>
+                      <input id="id-city" type="text" value={form.city} onChange={update('city')} className={`${inputCls} ${errors.city ? 'border-red-400' : ''}`} />
                       {errors.city && <p className="text-red-500 text-xs mt-1">{errors.city}</p>}
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">State <span className="text-red-400">*</span></label>
-                      <select value={form.state} onChange={update('state')} className={`${inputCls} ${errors.state ? 'border-red-400' : ''}`}>
+                      <label htmlFor="id-state" className="block text-sm font-medium text-gray-700 mb-1.5">State <span className="text-red-400">*</span></label>
+                      <select id="id-state" value={form.state} onChange={update('state')} className={`${inputCls} ${errors.state ? 'border-red-400' : ''}`}>
                         <option value="">Select…</option>
                         {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
                       {errors.state && <p className="text-red-500 text-xs mt-1">{errors.state}</p>}
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Pincode <span className="text-red-400">*</span></label>
-                      <input type="text" value={form.pincode} onChange={update('pincode')} maxLength={6} className={`${inputCls} ${errors.pincode ? 'border-red-400' : ''}`} />
+                      <label htmlFor="id-pincode" className="block text-sm font-medium text-gray-700 mb-1.5">Pincode <span className="text-red-400">*</span></label>
+                      <input id="id-pincode" type="text" value={form.pincode} onChange={update('pincode')} maxLength={6} className={`${inputCls} ${errors.pincode ? 'border-red-400' : ''}`} />
                       {errors.pincode && <p className="text-red-500 text-xs mt-1">{errors.pincode}</p>}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Landmark <span className="text-gray-400 font-normal">(optional)</span></label>
-                      <input type="text" value={form.landmark} onChange={update('landmark')} className={inputCls} />
+                      <label htmlFor="id-landmark-optional" className="block text-sm font-medium text-gray-700 mb-1.5">Landmark <span className="text-gray-400 font-normal">(optional)</span></label>
+                      <input id="id-landmark-optional" type="text" value={form.landmark} onChange={update('landmark')} className={inputCls} />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Google Maps Link <span className="text-gray-400 font-normal">(optional)</span></label>
-                      <input type="url" value={form.googleMapsLink} onChange={update('googleMapsLink')} className={inputCls} />
+                      <label htmlFor="id-google-maps-link-optional" className="block text-sm font-medium text-gray-700 mb-1.5">Google Maps Link <span className="text-gray-400 font-normal">(optional)</span></label>
+                      <input id="id-google-maps-link-optional" type="url" value={form.googleMapsLink} onChange={update('googleMapsLink')} className={inputCls} />
                     </div>
                   </div>
                 </div>

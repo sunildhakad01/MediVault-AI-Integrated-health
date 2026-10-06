@@ -10,7 +10,6 @@ import {
   FiSearch,
   FiAlertCircle,
   FiCheckCircle,
-  FiMoreVertical,
   FiPhone,
   FiArrowLeft,
   FiShield,
@@ -185,9 +184,6 @@ const AppointmentCard = ({
           </div>
           <div className="flex items-center space-x-3">
             {getStatusBadge(status)}
-            <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-white rounded-lg transition-colors">
-              <FiMoreVertical className="h-4 w-4" />
-            </button>
           </div>
         </div>
 
@@ -898,6 +894,7 @@ const DoctorAppointments = () => {
                 Status Filter
               </label>
               <Select
+                aria-label="Filter appointments by status"
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="focus:ring-blue-500 focus:border-blue-500 border-2 border-blue-200"
@@ -917,6 +914,7 @@ const DoctorAppointments = () => {
                 Date Filter
               </label>
               <Select
+                aria-label="Filter appointments by date"
                 value={filterDate}
                 onChange={(e) => setFilterDate(e.target.value)}
                 className="focus:ring-blue-500 focus:border-blue-500 border-2 border-blue-200"

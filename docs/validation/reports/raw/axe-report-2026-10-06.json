@@ -1,0 +1,332 @@
+[
+  {
+    "route": "/",
+    "url": "http://localhost:3100/",
+    "violations": []
+  },
+  {
+    "route": "/login/",
+    "url": "http://localhost:3100/login/",
+    "violations": []
+  },
+  {
+    "route": "/login/?as=staff",
+    "url": "http://localhost:3100/login/?as=staff",
+    "violations": []
+  },
+  {
+    "route": "/register/",
+    "url": "http://localhost:3100/register/",
+    "violations": []
+  },
+  {
+    "route": "/register/role-select/",
+    "url": "http://localhost:3100/register/role-select/",
+    "violations": []
+  },
+  {
+    "route": "/forgot-password/",
+    "url": "http://localhost:3100/forgot-password/",
+    "violations": []
+  },
+  {
+    "route": "/forgot-pin/",
+    "url": "http://localhost:3100/forgot-pin/",
+    "violations": []
+  },
+  {
+    "route": "/admin/login/",
+    "url": "http://localhost:3100/admin/login/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/login/",
+    "url": "http://localhost:3100/hospital/login/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/register/",
+    "url": "http://localhost:3100/hospital/register/",
+    "violations": []
+  },
+  {
+    "route": "/invite/accept/?token=invalid-token-for-a11y",
+    "url": "http://localhost:3100/invite/accept/",
+    "violations": []
+  },
+  {
+    "route": "/patient/dashboard/",
+    "url": "http://localhost:3100/patient/dashboard/",
+    "violations": []
+  },
+  {
+    "route": "/patient/appointment/",
+    "url": "http://localhost:3100/patient/appointment/",
+    "violations": []
+  },
+  {
+    "route": "/patient/appointments/",
+    "url": "http://localhost:3100/patient/appointments/",
+    "violations": []
+  },
+  {
+    "route": "/patient/consents/",
+    "url": "http://localhost:3100/patient/consents/",
+    "violations": []
+  },
+  {
+    "route": "/patient/access-log/",
+    "url": "http://localhost:3100/patient/access-log/",
+    "violations": []
+  },
+  {
+    "route": "/patient/devices/",
+    "url": "http://localhost:3100/patient/devices/",
+    "violations": []
+  },
+  {
+    "route": "/patient/history/",
+    "url": "http://localhost:3100/patient/history/",
+    "violations": []
+  },
+  {
+    "route": "/patient/invoices/",
+    "url": "http://localhost:3100/patient/invoices/",
+    "violations": []
+  },
+  {
+    "route": "/patient/lab-reports/",
+    "url": "http://localhost:3100/patient/lab-reports/",
+    "violations": []
+  },
+  {
+    "route": "/patient/medication-reminders/",
+    "url": "http://localhost:3100/patient/medication-reminders/",
+    "violations": []
+  },
+  {
+    "route": "/patient/notifications/",
+    "url": "http://localhost:3100/patient/notifications/",
+    "violations": []
+  },
+  {
+    "route": "/patient/prescriptions/",
+    "url": "http://localhost:3100/patient/prescriptions/",
+    "violations": []
+  },
+  {
+    "route": "/patient/profile/",
+    "url": "http://localhost:3100/patient/profile/",
+    "violations": []
+  },
+  {
+    "route": "/patient/records/",
+    "url": "http://localhost:3100/patient/records/",
+    "violations": []
+  },
+  {
+    "route": "/patient/erasure/",
+    "url": "http://localhost:3100/patient/erasure/",
+    "violations": []
+  },
+  {
+    "route": "/ai-vaidya/",
+    "url": "http://localhost:3100/ai-vaidya/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/dashboard/",
+    "url": "http://localhost:3100/doctor/dashboard/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/appointments/",
+    "url": "http://localhost:3100/doctor/appointments/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/availability/",
+    "url": "http://localhost:3100/doctor/availability/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/imaging/",
+    "url": "http://localhost:3100/doctor/imaging/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/lab-orders/",
+    "url": "http://localhost:3100/doctor/lab-orders/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/patients/",
+    "url": "http://localhost:3100/doctor/patients/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/profile/",
+    "url": "http://localhost:3100/doctor/profile/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/records/",
+    "url": "http://localhost:3100/doctor/records/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/break-glass/",
+    "url": "http://localhost:3100/hospital/break-glass/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/patients/cmrp6pnve0004cbksgrw7w70w/",
+    "url": "http://localhost:3100/doctor/patients/cmrp6pnve0004cbksgrw7w70w/",
+    "violations": []
+  },
+  {
+    "route": "/doctor/consultation/?appointmentId=cmur15pmq0005txic0w00dfr6",
+    "url": "http://localhost:3100/doctor/consultation/?appointmentId=cmur15pmq0005txic0w00dfr6",
+    "violations": []
+  },
+  {
+    "route": "/consult/cmur15pmq0005txic0w00dfr6/",
+    "url": "http://localhost:3100/login/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/dashboard/",
+    "url": "http://localhost:3100/hospital/dashboard/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/beds/",
+    "url": "http://localhost:3100/hospital/beds/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/billing/",
+    "url": "http://localhost:3100/hospital/billing/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/claims/",
+    "url": "http://localhost:3100/hospital/claims/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/compliance/",
+    "url": "http://localhost:3100/hospital/compliance/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/departments/",
+    "url": "http://localhost:3100/hospital/departments/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/doctors/",
+    "url": "http://localhost:3100/hospital/doctors/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/lab/",
+    "url": "http://localhost:3100/hospital/lab/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/notifications/",
+    "url": "http://localhost:3100/hospital/notifications/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/pharmacy/",
+    "url": "http://localhost:3100/hospital/pharmacy/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/profile/",
+    "url": "http://localhost:3100/hospital/profile/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/staff/",
+    "url": "http://localhost:3100/hospital/staff/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/status/",
+    "url": "http://localhost:3100/hospital/dashboard/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/erasure/",
+    "url": "http://localhost:3100/hospital/erasure/",
+    "violations": []
+  },
+  {
+    "route": "/hospital/doctors/cmrp6pnvq0006cbksoi3blydb/",
+    "url": "http://localhost:3100/hospital/doctors/cmrp6pnvq0006cbksoi3blydb/",
+    "violations": []
+  },
+  {
+    "route": "/admin/dashboard/",
+    "url": "http://localhost:3100/admin/dashboard/",
+    "violations": []
+  },
+  {
+    "route": "/admin/analytics/",
+    "url": "http://localhost:3100/admin/analytics/",
+    "violations": []
+  },
+  {
+    "route": "/admin/announcements/",
+    "url": "http://localhost:3100/admin/announcements/",
+    "violations": []
+  },
+  {
+    "route": "/admin/appointments/",
+    "url": "http://localhost:3100/admin/appointments/",
+    "violations": []
+  },
+  {
+    "route": "/admin/audit-logs/",
+    "url": "http://localhost:3100/admin/audit-logs/",
+    "violations": []
+  },
+  {
+    "route": "/admin/config/",
+    "url": "http://localhost:3100/admin/config/",
+    "violations": []
+  },
+  {
+    "route": "/admin/doctors/",
+    "url": "http://localhost:3100/admin/doctors/",
+    "violations": []
+  },
+  {
+    "route": "/admin/hospitals/",
+    "url": "http://localhost:3100/admin/hospitals/",
+    "violations": []
+  },
+  {
+    "route": "/admin/patients/",
+    "url": "http://localhost:3100/admin/patients/",
+    "violations": []
+  },
+  {
+    "route": "/admin/profile/",
+    "url": "http://localhost:3100/admin/profile/",
+    "violations": []
+  },
+  {
+    "route": "/admin/revenue/",
+    "url": "http://localhost:3100/admin/revenue/",
+    "violations": []
+  },
+  {
+    "route": "/admin/team/",
+    "url": "http://localhost:3100/admin/team/",
+    "violations": []
+  }
+]

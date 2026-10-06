@@ -78,8 +78,8 @@ const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">First Name *</label>
-              <input
+              <label htmlFor="adminteam-first-name" className="block text-sm font-medium text-gray-700 mb-1.5">First Name *</label>
+              <input id="adminteam-first-name"
                 type="text"
                 value={form.firstName}
                 onChange={(e) => setForm((f) => ({ ...f, firstName: e.target.value }))}
@@ -89,8 +89,8 @@ const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Last Name</label>
-              <input
+              <label htmlFor="adminteam-last-name" className="block text-sm font-medium text-gray-700 mb-1.5">Last Name</label>
+              <input id="adminteam-last-name"
                 type="text"
                 value={form.lastName}
                 onChange={(e) => setForm((f) => ({ ...f, lastName: e.target.value }))}
@@ -102,10 +102,10 @@ const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
 
           {!editAdmin && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              <label htmlFor="adminteam-email" className="block text-sm font-medium text-gray-700 mb-1.5">
                 <FiMail className="inline h-4 w-4 mr-1" />Email *
               </label>
-              <input
+              <input id="adminteam-email"
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
@@ -116,12 +116,12 @@ const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <label htmlFor="adminteam-mobile-91" className="block text-sm font-medium text-gray-700 mb-1.5">
               <FiPhone className="inline h-4 w-4 mr-1" />Mobile (+91)
             </label>
             <div className="flex">
               <span className="flex items-center px-3 border border-r-0 border-gray-300 rounded-l-xl bg-gray-50 text-gray-500 text-sm">+91</span>
-              <input
+              <input id="adminteam-mobile-91"
                 type="tel"
                 value={form.mobile}
                 onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) }))}

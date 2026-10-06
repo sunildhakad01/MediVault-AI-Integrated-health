@@ -26,11 +26,13 @@ import apiClient, { errorMessage } from "../../utils/api";
 import toast from "react-hot-toast";
 import dynamic from "next/dynamic";
 import { PatientBannerView, usePatientBanner } from "../clinical/PatientBanner";
-import { Drawer, Skeleton } from "../ui";
+import { Skeleton } from "../ui/states";
 import { useAutosave } from "../../lib/offline/useAutosave";
 import { useUnsavedGuard } from "../../lib/offline/useUnsavedGuard";
 import { LeaveUnsavedDialog, RestoredDraftNotice, SaveIndicator } from "../offline/SaveStatus";
-import { ConsultationConflict } from "./ConsultationConflict";
+// Loaded when first needed, not with the page (Phase 8.10).
+const Drawer = dynamic(() => import("../ui/overlay").then((m) => m.Drawer), { ssr: false });
+const ConsultationConflict = dynamic(() => import("./ConsultationConflict").then((m) => m.ConsultationConflict), { ssr: false });
 
 const DoctorPrescribeMedicine = dynamic(() => import("./DoctorPrescribeMedicine"), {
   ssr: false,
@@ -414,7 +416,7 @@ export default function DoctorConsultation({ appointmentId }) {
   return (
     <div className="space-y-6">
       {pinned && <PatientBannerView patient={pinned} className="sticky top-0 z-20 rounded-xl shadow-sm" />}
-      {pinned && (
+      {pinned && rxOpen && (
         <Drawer
           open={rxOpen}
           onOpenChange={setRxOpen}
@@ -425,6 +427,7 @@ export default function DoctorConsultation({ appointmentId }) {
         </Drawer>
       )}
 
+      {conflictOpen && (
       <ConsultationConflict
         open={conflictOpen}
         appointmentId={appointmentId}
@@ -435,6 +438,7 @@ export default function DoctorConsultation({ appointmentId }) {
         onUseServer={adoptServer}
         onClose={() => setConflictOpen(false)}
       />
+      )}
       <LeaveUnsavedDialog open={guard.pending !== null} onStay={guard.stay} onLeave={guard.leave} />
 
       {/* ── Page Header ── */}

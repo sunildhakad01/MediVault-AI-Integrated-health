@@ -559,22 +559,22 @@ const DoctorCard = ({
             <div className="flex items-center justify-between pt-2">
               <div className="flex items-center space-x-3">
                 {doctorData?.email && (
-                  <Button
-                    variant="outline"
-                    size="small"
-                    className="border-2 border-blue-300 hover:bg-blue-50 shadow-sm"
+                  <a
+                    href={`mailto:${doctorData.email}`}
+                    aria-label={`E-mail ${doctorName || 'this doctor'}`}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-blue-300 text-blue-800 shadow-sm hover:bg-blue-50"
                   >
-                    <FiMail className="h-3 w-3" />
-                  </Button>
+                    <FiMail className="h-4 w-4" aria-hidden="true" />
+                  </a>
                 )}
                 {doctorData?.phone && (
-                  <Button
-                    variant="outline"
-                    size="small"
-                    className="border-2 border-emerald-300 hover:bg-emerald-50 shadow-sm"
+                  <a
+                    href={`tel:${doctorData.phone}`}
+                    aria-label={`Call ${doctorName || 'this doctor'}`}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border-2 border-emerald-300 text-emerald-800 shadow-sm hover:bg-emerald-50"
                   >
-                    <FiPhone className="h-3 w-3" />
-                  </Button>
+                    <FiPhone className="h-4 w-4" aria-hidden="true" />
+                  </a>
                 )}
               </div>
               <div className="flex items-center space-x-3">
@@ -1050,6 +1050,7 @@ const AdminDoctorsManagement = () => {
                 Filter by Status
               </label>
               <Select
+                aria-label="Filter doctors by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="border-2 border-blue-200 focus:border-blue-400 rounded-xl shadow-md"
@@ -1065,6 +1066,7 @@ const AdminDoctorsManagement = () => {
                 Sort by
               </label>
               <Select
+                aria-label="Sort doctors by"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 className="border-2 border-blue-200 focus:border-blue-400 rounded-xl shadow-md"

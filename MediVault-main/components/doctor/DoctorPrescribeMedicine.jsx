@@ -86,10 +86,10 @@ function MedicineRow({ row, index, onChange, onRemove, showRemove }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {/* Medicine Name with autocomplete */}
         <div className="relative sm:col-span-2 lg:col-span-1" ref={wrapRef}>
-          <label className="block text-xs font-medium text-gray-600 mb-1">
+          <label htmlFor="doctorprescribemedicine-medicine-name" className="block text-xs font-medium text-gray-600 mb-1">
             Medicine Name <span className="text-red-500">*</span>
           </label>
-          <input
+          <input id="doctorprescribemedicine-medicine-name"
             type="text"
             className={inputCls}
             placeholder="e.g. Paracetamol"
@@ -114,28 +114,28 @@ function MedicineRow({ row, index, onChange, onRemove, showRemove }) {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">Dose</label>
-          <input type="text" className={inputCls} placeholder="e.g. 500mg" value={row.dose}
+          <label htmlFor="doctorprescribemedicine-dose" className="block text-xs font-medium text-gray-600 mb-1">Dose</label>
+          <input id="doctorprescribemedicine-dose" type="text" className={inputCls} placeholder="e.g. 500mg" value={row.dose}
             onChange={(e) => onChange(index, "dose", e.target.value)} />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">Frequency</label>
-          <select className={inputCls} value={row.frequency}
+          <label htmlFor="doctorprescribemedicine-frequency" className="block text-xs font-medium text-gray-600 mb-1">Frequency</label>
+          <select id="doctorprescribemedicine-frequency" className={inputCls} value={row.frequency}
             onChange={(e) => onChange(index, "frequency", e.target.value)}>
             {FREQUENCY_OPTIONS.map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">Duration</label>
-          <input type="text" className={inputCls} placeholder="e.g. 5 days" value={row.duration}
+          <label htmlFor="doctorprescribemedicine-duration" className="block text-xs font-medium text-gray-600 mb-1">Duration</label>
+          <input id="doctorprescribemedicine-duration" type="text" className={inputCls} placeholder="e.g. 5 days" value={row.duration}
             onChange={(e) => onChange(index, "duration", e.target.value)} />
         </div>
 
         <div className="sm:col-span-2 lg:col-span-2">
-          <label className="block text-xs font-medium text-gray-600 mb-1">Instructions</label>
-          <input type="text" className={inputCls} placeholder="e.g. after food" value={row.instructions}
+          <label htmlFor="doctorprescribemedicine-instructions" className="block text-xs font-medium text-gray-600 mb-1">Instructions</label>
+          <input id="doctorprescribemedicine-instructions" type="text" className={inputCls} placeholder="e.g. after food" value={row.instructions}
             onChange={(e) => onChange(index, "instructions", e.target.value)} />
         </div>
       </div>
@@ -460,18 +460,18 @@ export default function DoctorPrescribeMedicine({ pinnedPatient, appointmentId =
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Doctor Name</label>
-                <input type="text" className={`${inputCls} bg-gray-50 cursor-not-allowed`}
+                <label htmlFor="doctorprescribemedicine-doctor-name" className="block text-xs font-medium text-gray-500 mb-1">Doctor Name</label>
+                <input id="doctorprescribemedicine-doctor-name" type="text" className={`${inputCls} bg-gray-50 cursor-not-allowed`}
                   value={doctor.name || "Dr. —"} readOnly />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Registration No.</label>
-                <input type="text" className={`${inputCls} bg-gray-50 cursor-not-allowed`}
+                <label htmlFor="doctorprescribemedicine-registration-no" className="block text-xs font-medium text-gray-500 mb-1">Registration No.</label>
+                <input id="doctorprescribemedicine-registration-no" type="text" className={`${inputCls} bg-gray-50 cursor-not-allowed`}
                   value={doctor.registrationNo || "—"} readOnly />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">Date</label>
-                <input type="text" className={`${inputCls} bg-gray-50 cursor-not-allowed`}
+                <label htmlFor="doctorprescribemedicine-date" className="block text-xs font-medium text-gray-500 mb-1">Date</label>
+                <input id="doctorprescribemedicine-date" type="text" className={`${inputCls} bg-gray-50 cursor-not-allowed`}
                   value={todayFormatted()} readOnly />
               </div>
             </div>
@@ -616,20 +616,20 @@ export default function DoctorPrescribeMedicine({ pinnedPatient, appointmentId =
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label htmlFor="doctorprescribemedicine-special-instructions-optional" className="block text-xs font-medium text-gray-700 mb-1">
                   Special Instructions <span className="text-gray-400 font-normal">(optional)</span>
                 </label>
-                <textarea className={`${inputCls} resize-none h-24`}
+                <textarea id="doctorprescribemedicine-special-instructions-optional" className={`${inputCls} resize-none h-24`}
                   placeholder="e.g. Avoid spicy food, drink plenty of water…"
                   maxLength={300} value={specialInstructions}
                   onChange={(e) => setSpecialInstructions(e.target.value)} />
                 <p className="text-xs text-gray-400 mt-1 text-right">{specialInstructions.length} / 300</p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">
+                <label htmlFor="doctorprescribemedicine-follow-up-date-optional" className="block text-xs font-medium text-gray-700 mb-1">
                   Follow-up Date <span className="text-gray-400 font-normal">(optional)</span>
                 </label>
-                <input type="date" className={inputCls} value={followUpDate}
+                <input id="doctorprescribemedicine-follow-up-date-optional" type="date" className={inputCls} value={followUpDate}
                   onChange={(e) => setFollowUpDate(e.target.value)}
                   min={new Date().toISOString().split("T")[0]} />
                 {followUpDate && (

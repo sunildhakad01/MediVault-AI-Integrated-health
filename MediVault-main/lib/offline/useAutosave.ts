@@ -1,6 +1,9 @@
 import * as React from 'react';
-import { clearLocalDraft, loadLocalDraft, saveLocalDraft } from './drafts';
-import { onReplayed, sendOrQueue, subscribeQueue, type WriteRequest } from './queue';
+import type { WriteRequest } from './queue';
+
+// IndexedDB (Dexie) is loaded on first use, not with the page (Phase 8.10 budget).
+const drafts = () => import('./drafts');
+const queue = () => import('./queue');
 
 // Autosave for encounter forms (brief §6 Phase 8.6, F-FE-5, B-43):
 // - every change → encrypted device copy after 1 s;
@@ -56,7 +59,8 @@ export function useAutosave<T>({
   React.useEffect(() => {
     if (!loaded) return;
     let cancelled = false;
-    loadLocalDraft<T>(formKey)
+    drafts()
+      .then((m) => m.loadLocalDraft<T>(formKey))
       .then((d) => {
         if (!cancelled && d && JSON.stringify(d.value) !== latest.current.serialized) setRestored(d);
       })
@@ -70,9 +74,9 @@ export function useAutosave<T>({
   React.useEffect(() => {
     if (!dirty) return;
     const t = setTimeout(() => {
-      saveLocalDraft(formKey, latest.current.value).catch((err: unknown) =>
-        setError(`Could not keep a copy on this device: ${(err as Error).message}`),
-      );
+      drafts()
+        .then((m) => m.saveLocalDraft(formKey, latest.current.value))
+        .catch((err: unknown) => setError(`Could not keep a copy on this device: ${(err as Error).message}`));
     }, localDelayMs);
     return () => clearTimeout(t);
   }, [dirty, serialized, formKey, localDelayMs]);
@@ -83,7 +87,7 @@ export function useAutosave<T>({
     setServerState('saving');
     setError(null);
     try {
-      const r = await sendOrQueue(build(snapshot));
+      const r = await (await queue()).sendOrQueue(build(snapshot));
       if (r.status === 'queued') {
         setServerState('queued');
         return 'queued';
@@ -93,7 +97,7 @@ export function useAutosave<T>({
       setServerSavedAt(Date.now());
       setServerState('saved');
       // The device copy is only dropped if nothing was typed while the save was in flight.
-      if (latest.current.serialized === snap) await clearLocalDraft(formKey);
+      if (latest.current.serialized === snap) await (await drafts()).clearLocalDraft(formKey);
       return 'saved';
     } catch (err) {
       const e = err as { response?: { status?: number; data?: { error?: { message?: string } } } };
@@ -114,18 +118,27 @@ export function useAutosave<T>({
 
   // Queued drafts accepted on replay count as server saves; conflicts surface here.
   React.useEffect(() => {
-    const offReplay = onReplayed(({ coalesceKey, data }) => {
-      if (coalesceKey !== formKey) return;
-      latest.current.onServerSaved?.(data);
-      setServerSavedAt(Date.now());
-      setServerState('saved');
-    });
-    const offQueue = subscribeQueue((s) => {
-      if (s.conflicts.some((c) => c.coalesceKey === formKey)) setServerState('conflict');
-    });
+    let off: Array<() => void> = [];
+    let cancelled = false;
+    queue()
+      .then((q) => {
+        if (cancelled) return;
+        off = [
+          q.onReplayed(({ coalesceKey, data }) => {
+            if (coalesceKey !== formKey) return;
+            latest.current.onServerSaved?.(data);
+            setServerSavedAt(Date.now());
+            setServerState('saved');
+          }),
+          q.subscribeQueue((s) => {
+            if (s.conflicts.some((c) => c.coalesceKey === formKey)) setServerState('conflict');
+          }),
+        ];
+      })
+      .catch((err: unknown) => setError(`Offline sync unavailable: ${(err as Error).message}`));
     return () => {
-      offReplay();
-      offQueue();
+      cancelled = true;
+      for (const f of off) f();
     };
   }, [formKey]);
 
@@ -135,7 +148,7 @@ export function useAutosave<T>({
       setBaseline(JSON.stringify(savedValue));
       setServerSavedAt(Date.now());
       setServerState('saved');
-      await clearLocalDraft(formKey);
+      await (await drafts()).clearLocalDraft(formKey);
     },
     [formKey],
   );
@@ -145,7 +158,7 @@ export function useAutosave<T>({
     dismissRestored: () => setRestored(null),
     discardRestored: async () => {
       setRestored(null);
-      await clearLocalDraft(formKey);
+      await (await drafts()).clearLocalDraft(formKey);
     },
     dirty,
     serverState,

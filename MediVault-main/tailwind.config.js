@@ -5,11 +5,24 @@ module.exports = {
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./lib/**/*.{js,ts,jsx,tsx}",
+    "./context/**/*.{js,ts,jsx,tsx}",
+    "./ai_vaidya/ui/**/*.{js,ts,jsx,tsx}",
   ],
   // darkMode: "class", // Enable dark mode with class strategy
   theme: {
     extend: {
       colors: {
+        // WCAG AA (brief §6 Phase 8.1–8.2): shades the app uses for text are darkened so text
+        // reaches ≥ 4.5:1 on every background it appears on (white, gray-50/100, the 50-tints),
+        // fixing every screen at once (axe crawl, Gate 8; ratios in the phase 8 gate report).
+        gray: { 400: "#5b6472", 500: "#5b6472" },
+        red: { 400: "#b91c1c", 500: "#b91c1c", 600: "#b91c1c" },
+        amber: { 500: "#b45309", 600: "#b45309" },
+        cyan: { 600: "#0e7490" },
+        emerald: { 600: "#047857" },
+        teal: { 500: "#0f766e", 600: "#0f766e" },
+        indigo: { 500: "#4f46e5" },
         // MediVault brand palette — emerald/teal primary
         brand: {
           50:  "#ecfdf5",
