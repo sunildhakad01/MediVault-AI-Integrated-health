@@ -1085,8 +1085,10 @@ export interface paths {
           imageType: "OVERVIEW" | "REGIONAL" | "CLOSE_UP" | "DERMOSCOPY";
           sequence: number;
           lesionId: string | null;
+          encounterId: string | null;
           capturedAt: unknown;
           showToPatient: boolean;
+          mediaConsentAt?: (unknown | null);
           notes: string | null;
           createdAt: unknown;
         };
@@ -1115,8 +1117,10 @@ export interface paths {
           imageType: "OVERVIEW" | "REGIONAL" | "CLOSE_UP" | "DERMOSCOPY";
           sequence: number;
           lesionId: string | null;
+          encounterId: string | null;
           capturedAt: unknown;
           showToPatient: boolean;
+          mediaConsentAt?: (unknown | null);
           notes: string | null;
           createdAt: unknown;
         }>;
@@ -1769,6 +1773,609 @@ export interface paths {
           referral: string | null;
           version: number;
           updatedAt: unknown;
+        };
+      };
+    };
+  };
+  "/api/v1/derm/encounters/{encounterId}/lesions": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          lesions: Array<{
+            id: string;
+            label: string;
+            region: string;
+            side: string | null;
+            site: string;
+            status: "ACTIVE" | "RESOLVED";
+            firstSeenAt: unknown;
+            resolvedAt?: (unknown | null);
+            version: number;
+            photos: number;
+            history: Array<{
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            }>;
+            current: ({
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            } | null);
+          }>;
+        };
+      };
+    };
+    post: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        view: string;
+        region: string;
+        side?: "LEFT" | "RIGHT" | "BILATERAL";
+        x: number;
+        y: number;
+        morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+        secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+        configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+        distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+        lengthMm?: number;
+        widthMm?: number;
+        count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+        colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+        border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+        surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+        induration?: boolean;
+        warm?: boolean;
+        tender?: boolean;
+        notes?: string;
+      };
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          lesions: Array<{
+            id: string;
+            label: string;
+            region: string;
+            side: string | null;
+            site: string;
+            status: "ACTIVE" | "RESOLVED";
+            firstSeenAt: unknown;
+            resolvedAt?: (unknown | null);
+            version: number;
+            photos: number;
+            history: Array<{
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            }>;
+            current: ({
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            } | null);
+          }>;
+        };
+      };
+    };
+  };
+  "/api/v1/derm/encounters/{encounterId}/lesions/{lesionId}": {
+    put: {
+      path: {
+        encounterId: string;
+        lesionId: string;
+      };
+      query: never;
+      body: {
+        view: string;
+        region: string;
+        side?: "LEFT" | "RIGHT" | "BILATERAL";
+        x: number;
+        y: number;
+        morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+        secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+        configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+        distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+        lengthMm?: number;
+        widthMm?: number;
+        count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+        colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+        border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+        surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+        induration?: boolean;
+        warm?: boolean;
+        tender?: boolean;
+        notes?: string;
+        version?: number;
+      };
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          lesions: Array<{
+            id: string;
+            label: string;
+            region: string;
+            side: string | null;
+            site: string;
+            status: "ACTIVE" | "RESOLVED";
+            firstSeenAt: unknown;
+            resolvedAt?: (unknown | null);
+            version: number;
+            photos: number;
+            history: Array<{
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            }>;
+            current: ({
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            } | null);
+          }>;
+        };
+      };
+    };
+  };
+  "/api/v1/derm/encounters/{encounterId}/lesions/{lesionId}/resolve": {
+    post: {
+      path: {
+        encounterId: string;
+        lesionId: string;
+      };
+      query: never;
+      body: {
+        version: number;
+      };
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          lesions: Array<{
+            id: string;
+            label: string;
+            region: string;
+            side: string | null;
+            site: string;
+            status: "ACTIVE" | "RESOLVED";
+            firstSeenAt: unknown;
+            resolvedAt?: (unknown | null);
+            version: number;
+            photos: number;
+            history: Array<{
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            }>;
+            current: ({
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            } | null);
+          }>;
+        };
+      };
+    };
+  };
+  "/api/v1/derm/me": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          treatment: ({
+            prescriptionId: string;
+            issuedAt?: (unknown | null);
+            items: Array<{
+              medicine: string;
+              category: ("TOPICAL" | "SYSTEMIC" | null);
+              sites: Array<{
+                region: string;
+                side: string | null;
+                label: string;
+              }>;
+              how: string;
+              duration: string | null;
+              instructions: string | null;
+              taper: string | null;
+            }>;
+            advice: Array<{
+              heading: string;
+              text: string;
+            }>;
+          } | null);
+          applicationMap: Array<{
+            region: string;
+            side: string | null;
+          }>;
+          photos: Array<{
+            id: string;
+            capturedAt: unknown;
+            lesionId: string | null;
+            lesionLabel: string | null;
+            imageType: string;
+          }>;
+          scores: Array<{
+            code: string;
+            label: string;
+            points: Array<{
+              at: unknown;
+              value: number;
+            }>;
+          }>;
+          diary: {
+            entries: Array<{
+              date: string;
+              wheals: number;
+              itch: number;
+            }>;
+            uas7: {
+              value: number | null;
+              from: string | null;
+              to: string | null;
+              daysLogged: number;
+              calc: string;
+            };
+            loggedToday: boolean;
+          };
+          nextFollowUp: string | null;
+        };
+      };
+    };
+  };
+  "/api/v1/derm/me/diary": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        date?: string;
+        wheals: number;
+        itch: number;
+      };
+      response: {
+        success: true;
+        data: {
+          value: number | null;
+          from: string | null;
+          to: string | null;
+          daysLogged: number;
+          calc: string;
+        };
+      };
+    };
+  };
+  "/api/v1/derm/patients/{patientId}/lesions/{lesionId}/photos": {
+    get: {
+      path: {
+        patientId: string;
+        lesionId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          lesion: {
+            id: string;
+            label: string;
+            site: string;
+            status: string;
+          };
+          photos: Array<{
+            id: string;
+            capturedAt: unknown;
+            imageType: string;
+            region: string;
+            laterality: string;
+            sequence: number;
+            encounterId: string | null;
+          }>;
+          compare: ({
+            before: {
+              id: string;
+              capturedAt: unknown;
+              imageType: string;
+              region: string;
+              laterality: string;
+              sequence: number;
+              encounterId: string | null;
+            };
+            after: {
+              id: string;
+              capturedAt: unknown;
+              imageType: string;
+              region: string;
+              laterality: string;
+              sequence: number;
+              encounterId: string | null;
+            };
+          } | null);
+        };
+      };
+    };
+  };
+  "/api/v1/derm/patients/{patientId}/summary": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          lesions: Array<{
+            id: string;
+            label: string;
+            region: string;
+            side: string | null;
+            site: string;
+            status: "ACTIVE" | "RESOLVED";
+            firstSeenAt: unknown;
+            resolvedAt?: (unknown | null);
+            version: number;
+            photos: number;
+            history: Array<{
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            }>;
+            current: ({
+              view: string;
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+              x: number;
+              y: number;
+              morphology: "MACULE" | "PATCH" | "PAPULE" | "PLAQUE" | "NODULE" | "VESICLE" | "BULLA" | "PUSTULE" | "WHEAL" | "CYST" | "COMEDONE" | "BURROW" | "TELANGIECTASIA";
+              secondary?: Array<"SCALE" | "CRUST" | "EROSION" | "ULCER" | "LICHENIFICATION" | "EXCORIATION" | "ATROPHY" | "SCAR" | "FISSURE">;
+              configuration?: "SINGLE" | "GROUPED" | "LINEAR" | "ANNULAR" | "ARCUATE" | "TARGET" | "RETICULAR" | "SERPIGINOUS" | "DISCOID";
+              distribution?: "LOCALISED" | "GENERALISED" | "SYMMETRICAL" | "ASYMMETRICAL" | "FLEXURAL" | "EXTENSOR" | "PHOTO_EXPOSED" | "DERMATOMAL" | "ACRAL" | "FOLLICULAR";
+              lengthMm?: number;
+              widthMm?: number;
+              count?: "1" | "2-5" | "6-20" | "21-100" | "OVER_100";
+              colour?: "ERYTHEMATOUS" | "SKIN_COLOURED" | "HYPERPIGMENTED" | "HYPOPIGMENTED" | "DEPIGMENTED" | "VIOLACEOUS" | "YELLOW" | "BROWN" | "BLACK";
+              border?: "WELL_DEFINED" | "ILL_DEFINED" | "REGULAR" | "IRREGULAR";
+              surface?: "SMOOTH" | "SCALY" | "VERRUCOUS" | "CRUSTED" | "UMBILICATED" | "ULCERATED";
+              induration?: boolean;
+              warm?: boolean;
+              tender?: boolean;
+              notes?: string;
+              id: string;
+              encounterId: string;
+              at: unknown;
+              version: number;
+              editable: boolean;
+            } | null);
+          }>;
+          scores: Array<{
+            code: string;
+            label: string;
+            points: Array<{
+              at: unknown;
+              value: number;
+            }>;
+          }>;
+          uas7: {
+            value: number | null;
+            from: string | null;
+            to: string | null;
+            daysLogged: number;
+            calc: string;
+          };
+          isotretinoin: ({
+            totalMg: number;
+            mgPerKg: number | null;
+            weightKg: number | null;
+            calc: string;
+          } | null);
+          phototherapyJcm2: ({
+            value: number;
+            calc: string;
+          } | null);
+          nextFollowUp: string | null;
+          visits: number;
         };
       };
     };
@@ -6966,6 +7573,12 @@ export interface paths {
           prn?: boolean;
           instructions?: string;
           indication?: string;
+          category?: "TOPICAL" | "SYSTEMIC";
+          applicationSites?: Array<{
+            region: string;
+            side?: "LEFT" | "RIGHT" | "BILATERAL";
+          }>;
+          taper?: string;
         }>;
         specialInstructions?: string;
       };
@@ -6977,6 +7590,10 @@ export interface paths {
             encounterId: string | null;
             patientId: string;
             status: "DRAFT" | "ISSUED" | "CANCELLED";
+            template: "GENERAL" | "DERMATOLOGY";
+            templateData: ({
+              [key: string]: unknown;
+            } | null);
             items: Array<{
               drugText: string;
               strength?: string;
@@ -6992,6 +7609,12 @@ export interface paths {
               prn: boolean;
               instructions?: string;
               indication?: string;
+              category?: "TOPICAL" | "SYSTEMIC";
+              applicationSites?: Array<{
+                region: string;
+                side?: "LEFT" | "RIGHT" | "BILATERAL";
+              }>;
+              taper?: string;
             }>;
             specialInstructions: string | null;
             issuedAt?: (unknown | null);
@@ -7034,6 +7657,10 @@ export interface paths {
           encounterId: string | null;
           patientId: string;
           status: "DRAFT" | "ISSUED" | "CANCELLED";
+          template: "GENERAL" | "DERMATOLOGY";
+          templateData: ({
+            [key: string]: unknown;
+          } | null);
           items: Array<{
             drugText: string;
             strength?: string;
@@ -7049,6 +7676,12 @@ export interface paths {
             prn: boolean;
             instructions?: string;
             indication?: string;
+            category?: "TOPICAL" | "SYSTEMIC";
+            applicationSites?: Array<{
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+            }>;
+            taper?: string;
           }>;
           specialInstructions: string | null;
           issuedAt?: (unknown | null);
@@ -7149,6 +7782,10 @@ export interface paths {
           encounterId: string | null;
           patientId: string;
           status: "DRAFT" | "ISSUED" | "CANCELLED";
+          template: "GENERAL" | "DERMATOLOGY";
+          templateData: ({
+            [key: string]: unknown;
+          } | null);
           items: Array<{
             drugText: string;
             strength?: string;
@@ -7164,6 +7801,12 @@ export interface paths {
             prn: boolean;
             instructions?: string;
             indication?: string;
+            category?: "TOPICAL" | "SYSTEMIC";
+            applicationSites?: Array<{
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+            }>;
+            taper?: string;
           }>;
           specialInstructions: string | null;
           issuedAt?: (unknown | null);
@@ -7226,6 +7869,12 @@ export interface paths {
           prn?: boolean;
           instructions?: string;
           indication?: string;
+          category?: "TOPICAL" | "SYSTEMIC";
+          applicationSites?: Array<{
+            region: string;
+            side?: "LEFT" | "RIGHT" | "BILATERAL";
+          }>;
+          taper?: string;
         }>;
         specialInstructions?: (string | null);
       };
@@ -7237,6 +7886,10 @@ export interface paths {
             encounterId: string | null;
             patientId: string;
             status: "DRAFT" | "ISSUED" | "CANCELLED";
+            template: "GENERAL" | "DERMATOLOGY";
+            templateData: ({
+              [key: string]: unknown;
+            } | null);
             items: Array<{
               drugText: string;
               strength?: string;
@@ -7252,6 +7905,12 @@ export interface paths {
               prn: boolean;
               instructions?: string;
               indication?: string;
+              category?: "TOPICAL" | "SYSTEMIC";
+              applicationSites?: Array<{
+                region: string;
+                side?: "LEFT" | "RIGHT" | "BILATERAL";
+              }>;
+              taper?: string;
             }>;
             specialInstructions: string | null;
             issuedAt?: (unknown | null);
@@ -7299,6 +7958,10 @@ export interface paths {
           encounterId: string | null;
           patientId: string;
           status: "DRAFT" | "ISSUED" | "CANCELLED";
+          template: "GENERAL" | "DERMATOLOGY";
+          templateData: ({
+            [key: string]: unknown;
+          } | null);
           items: Array<{
             drugText: string;
             strength?: string;
@@ -7314,6 +7977,12 @@ export interface paths {
             prn: boolean;
             instructions?: string;
             indication?: string;
+            category?: "TOPICAL" | "SYSTEMIC";
+            applicationSites?: Array<{
+              region: string;
+              side?: "LEFT" | "RIGHT" | "BILATERAL";
+            }>;
+            taper?: string;
           }>;
           specialInstructions: string | null;
           issuedAt?: (unknown | null);

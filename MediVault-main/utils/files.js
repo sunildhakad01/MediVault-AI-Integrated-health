@@ -1,4 +1,4 @@
-import apiClient from "./api";
+import apiClient from './api';
 
 /**
  * Fetches a file through the API (session cookie; the server checks consent and records
@@ -8,7 +8,7 @@ import apiClient from "./api";
 /** A blob request's error body is a Blob too: turn it back into the JSON envelope. */
 async function getBlob(path) {
   try {
-    return await apiClient.get(path, { responseType: "blob" });
+    return await apiClient.get(path, { responseType: 'blob' });
   } catch (err) {
     const body = err?.response?.data;
     if (body instanceof Blob) {
@@ -23,13 +23,13 @@ async function getBlob(path) {
   }
 }
 
-export async function downloadFile(path, fallbackName = "document") {
+export async function downloadFile(path, fallbackName = 'document') {
   const res = await getBlob(path);
-  const disposition = res.headers?.["content-disposition"] || "";
+  const disposition = res.headers?.['content-disposition'] || '';
   const name = /filename="([^"]+)"/.exec(disposition)?.[1] || fallbackName;
   const url = URL.createObjectURL(res.data);
   try {
-    const a = document.createElement("a");
+    const a = document.createElement('a');
     a.href = url;
     a.download = name;
     document.body.appendChild(a);
@@ -44,4 +44,10 @@ export async function downloadFile(path, fallbackName = "document") {
 export async function imageUrl(path) {
   const res = await getBlob(path);
   return URL.createObjectURL(res.data);
+}
+
+/** The image itself, for a component that makes and revokes its own object URL. */
+export async function imageBlob(path) {
+  const res = await getBlob(path);
+  return res.data;
 }

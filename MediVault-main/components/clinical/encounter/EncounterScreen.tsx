@@ -9,6 +9,7 @@ import {
   type FieldDefinition,
   type FormDefinition,
 } from '@medivault/clinical-core/fields';
+import { dermContexts } from '@medivault/clinical-core/derm';
 import { useFormDefinition } from '../../../lib/forms';
 import { Button } from '../../ui/button';
 import { ErrorState, Skeleton } from '../../ui/states';
@@ -61,6 +62,15 @@ const RehabPlanBuilder = dynamic(() => import('./RehabPlanBuilder').then((m) => 
   ssr: false,
   loading: () => <Skeleton lines={8} />,
 });
+const LesionsPanel = dynamic(() => import('./DermPanels').then((m) => m.LesionsPanel), {
+  ssr: false,
+  loading: () => <Skeleton lines={6} />,
+});
+const PhotoPanel = dynamic(() => import('./DermPanels').then((m) => m.PhotoPanel), {
+  ssr: false,
+  loading: () => <Skeleton lines={6} />,
+});
+const DermSummaryCard = dynamic(() => import('./DermPanels').then((m) => m.DermSummaryCard), { ssr: false });
 
 // The encounter screen (brief §7.0.16): Review → Record → Decide → Sign, not type → submit.
 // Left: the patient summary (carried facts with dates). Centre: the current step. The same
@@ -82,6 +92,8 @@ interface StepDef {
     | 'safety-plan'
     | 'process-notes'
     | 'treatment-plan'
+    | 'lesions'
+    | 'photos'
     | 'sign';
 }
 
@@ -126,6 +138,19 @@ const STEPS: Record<string, readonly StepDef[]> = {
     { id: 'formulation', label: 'Formulation', sections: ['formulation'] },
     { id: 'session', label: 'Session', sections: ['session'], extra: 'process-notes' },
     { id: 'plan', label: 'Therapy plan', sections: ['plan'], extra: 'treatment-plan' },
+    { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
+  ],
+  // §7.2: intake → examination (body map + lesions) → photography → scores (offered by the
+  // diagnosis) → diagnosis and procedure → Dermatology Rx → follow-up → sign.
+  DERMATOLOGY: [
+    { id: 'review', label: 'Review', sections: [], extra: 'carry-forward' },
+    { id: 'intake', label: 'Intake', sections: ['intake'] },
+    { id: 'examination', label: 'Examination & lesions', sections: ['examination'], extra: 'lesions' },
+    { id: 'photos', label: 'Photography', sections: [], extra: 'photos' },
+    { id: 'diagnosis', label: 'Diagnosis & procedure', sections: ['assessment', 'procedure'] },
+    { id: 'scores', label: 'Scores', sections: ['scores'] },
+    { id: 'rx', label: 'Dermatology Rx', sections: ['systemic', 'advice'], extra: 'prescription' },
+    { id: 'follow-up', label: 'Follow-up', sections: ['plan'] },
     { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
   ],
 };
@@ -222,8 +247,10 @@ function Editor({
     ageYears: ctx.patient.ageYears,
   };
   // Server facts (e.g. a per-kg dose in the prescription) can add required fields.
+  // Dermatology scores are offered by the visit's diagnoses (the API adds the same fact).
+  const derm = encounter.workspace === 'DERMATOLOGY' ? { 'derm.contexts': dermContexts(values['core.diagnoses']) } : {};
   const local = evaluateObligations(form, {
-    fields: { ...values, 'encounter.type': encounter.type },
+    fields: { ...values, 'encounter.type': encounter.type, ...derm },
     actor: {},
     patient: facts,
   });
@@ -318,7 +345,7 @@ function Editor({
     setNavError(null);
     if (
       target &&
-      ['diet-plan', 'rehab-plan', 'treatment-plan', 'safety-plan', 'instruments', 'sign'].includes(
+      ['diet-plan', 'rehab-plan', 'treatment-plan', 'safety-plan', 'instruments', 'prescription', 'sign'].includes(
         target.extra ?? '',
       ) &&
       autosave.dirty
@@ -353,6 +380,7 @@ function Editor({
         {encounter.workspace === 'NUTRITION' && <NutritionSummaryCard patientId={encounter.patientId} />}
         {encounter.workspace === 'PHYSIOTHERAPY' && <PhysioProgressCard patientId={encounter.patientId} />}
         {encounter.workspace === 'PSYCHOLOGY' && <PsychSummaryCard patientId={encounter.patientId} />}
+        {encounter.workspace === 'DERMATOLOGY' && <DermSummaryCard patientId={encounter.patientId} />}
       </div>
       <div className="space-y-4">
         {encounter.workspace === 'PHYSIOTHERAPY' && <PhysioBanners patientId={encounter.patientId} values={values} />}
@@ -431,7 +459,22 @@ function Editor({
           </div>
         )}
         {current.extra === 'prescription' && (
-          <PrescriptionBuilder encounterId={encounter.id} patientName={ctx.patient.fullName} />
+          <PrescriptionBuilder
+            encounterId={encounter.id}
+            patientName={ctx.patient.fullName}
+            dermatology={encounter.workspace === 'DERMATOLOGY'}
+          />
+        )}
+        {current.extra === 'lesions' && (
+          <LesionsPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />
+        )}
+        {current.extra === 'photos' && (
+          <PhotoPanel
+            encounterId={encounter.id}
+            appointmentId={encounter.appointmentId}
+            patientId={encounter.patientId}
+            signed={encounter.status === 'SIGNED'}
+          />
         )}
         {current.extra === 'diet-plan' && (
           <DietPlanBuilder encounterId={encounter.id} patientName={ctx.patient.fullName} />

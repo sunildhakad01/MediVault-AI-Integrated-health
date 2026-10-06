@@ -41,6 +41,7 @@ import {
   FaSyringe,
   FaAppleAlt,
   FaMicroscope,
+  FaHandHoldingMedical,
 } from "react-icons/fa";
 
 const Sidebar = ({ isOpen, onClose, userType }) => {
@@ -355,6 +356,13 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         href: "/patient/therapy",
         icon: MdHealthAndSafety,
         color: "indigo",
+      },
+      {
+        name: "My Skin Care",
+        key: "skin",
+        href: "/patient/skin",
+        icon: FaHandHoldingMedical,
+        color: "teal",
       },
       {
         name: "Invoices & Bills",

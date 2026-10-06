@@ -1,5 +1,11 @@
 import * as React from 'react';
-import { diagramById, siteLabel, type Annotation, type AnnotationKind } from '@medivault/clinical-core/diagrams';
+import {
+  diagramById,
+  siteLabel,
+  HIDDEN_BY_DEFAULT,
+  type Annotation,
+  type AnnotationKind,
+} from '@medivault/clinical-core/diagrams';
 import { Button } from '../ui/button';
 import { Input, Select } from '../ui/field';
 import { human } from '../clinical/RecallEditor';
@@ -8,7 +14,8 @@ import { ARTWORK, centre, type HitRegion, type Shape } from './artwork';
 // Diagram engine (brief §7.0.7): layered SVG artwork with named hit regions; findings are
 // structured annotations with coordinates (stored as rows, never as an image). Clicking the
 // drawing is a shortcut; the "Add a finding" form is the keyboard and screen-reader path, and
-// every finding is listed with its site in words. Paired regions carry their side.
+// every finding is listed with its site in words. Paired regions carry their side. Views hidden
+// by default (the genital inset) are opened deliberately, or shown when a finding is on them.
 
 const KIND_LABEL: Record<AnnotationKind, string> = { area: 'Area', pin: 'Point', arrow: 'Radiating (arrow)' };
 let seq = 0;
@@ -43,11 +50,16 @@ export function DiagramEditor({
   const [finding, setFinding] = React.useState(config?.findings[0] ?? 'PAIN');
   const [arrowFrom, setArrowFrom] = React.useState<{ hit: HitRegion; x: number; y: number } | null>(null);
   const [site, setSite] = React.useState('');
+  const [revealed, setRevealed] = React.useState(false);
   const uid = React.useId().replace(/:/g, '');
   if (!config || !art) return <p className="text-sm text-red-700">Unknown diagram {diagram}.</p>;
   const { w, h } = art.viewBox;
   const hits = art.views[view] ?? [];
   const emit = (next: Annotation[]) => onChange?.(next.length ? next : null);
+  const hiddenViews = config.views.filter(
+    (v) => HIDDEN_BY_DEFAULT.includes(v.id) && !revealed && !list.some((a) => a.view === v.id),
+  );
+  const views = config.views.filter((v) => !hiddenViews.includes(v));
 
   const add = (hit: HitRegion, x: number, y: number, end?: { x: number; y: number }) =>
     emit([
@@ -105,7 +117,7 @@ export function DiagramEditor({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`${label}: view`}>
-        {config.views.map((v) => (
+        {views.map((v) => (
           <Button
             key={v.id}
             size="sm"
@@ -117,6 +129,20 @@ export function DiagramEditor({
             }}
           >
             {v.label}
+          </Button>
+        ))}
+        {hiddenViews.map((v) => (
+          <Button
+            key={v.id}
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setRevealed(true);
+              setView(v.id);
+              setArrowFrom(null);
+            }}
+          >
+            Open the {v.label.replace(/ \(.*\)$/, '').toLowerCase()} view
           </Button>
         ))}
         {!readOnly && (

@@ -1,7 +1,9 @@
 import * as React from 'react';
 import { Button } from '../../ui/button';
-import { Field, Input, Textarea } from '../../ui/field';
-import { ToggleChip } from '../../ui/choice';
+import { Field, Input, Select, Textarea } from '../../ui/field';
+import { SegmentedControl, ToggleChip } from '../../ui/choice';
+import { applicationSiteLabel, siteProblem, type ApplicationSite } from '@medivault/clinical-core/derm';
+import { DERM_MAP } from '@medivault/clinical-core/diagrams';
 import { useApiQuery } from '../../../lib/api/query';
 import { apiSend } from '../../../lib/api/typed';
 import { errorCode, errorMessage, idempotencyKey } from '../../../utils/api';
@@ -9,7 +11,9 @@ import type { RxCheck, RxDraft, RxFinding } from './types';
 
 // Structured prescription for an encounter (brief §7.0.9): items → safety check (five gates)
 // → a stated reason for each hard stop / major finding (≥ 15 characters; allergy overrides
-// also re-authenticate) → issue. Blocked findings cannot be overridden.
+// also re-authenticate) → issue. Blocked findings cannot be overridden. In a dermatology
+// encounter (§7.2) each item is topical or systemic; a topical names where it is applied
+// (body-map regions with their side) and may carry a taper.
 
 interface Row {
   drugText: string;
@@ -22,6 +26,11 @@ interface Row {
   timing: string;
   instructions: string;
   prn: boolean;
+  category: '' | 'TOPICAL' | 'SYSTEMIC';
+  route: string;
+  sites: ApplicationSite[];
+  taper: string;
+  indication: string;
 }
 const EMPTY: Row = {
   drugText: '',
@@ -34,6 +43,11 @@ const EMPTY: Row = {
   timing: '',
   instructions: '',
   prn: false,
+  category: '',
+  route: '',
+  sites: [],
+  taper: '',
+  indication: '',
 };
 
 const toRow = (it: RxDraft['items'][number]): Row => ({
@@ -47,6 +61,11 @@ const toRow = (it: RxDraft['items'][number]): Row => ({
   timing: it.timing ?? '',
   instructions: it.instructions ?? '',
   prn: it.prn,
+  category: it.category ?? '',
+  route: it.route ?? '',
+  sites: (it.applicationSites ?? []) as ApplicationSite[],
+  taper: it.taper ?? '',
+  indication: it.indication ?? '',
 });
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
 const toItem = (r: Row) =>
@@ -62,8 +81,91 @@ const toItem = (r: Row) =>
       timing: r.timing.trim() || undefined,
       instructions: r.instructions.trim() || undefined,
       prn: r.prn,
+      category: r.category || undefined,
+      route: r.route.trim() || undefined,
+      applicationSites: r.category === 'TOPICAL' && r.sites.length ? r.sites : undefined,
+      taper: r.taper.trim() || undefined,
+      indication: r.indication.trim() || undefined,
     }).filter(([, v]) => v !== undefined),
   );
+
+/** Where a topical is applied: body-map regions, each with its side when the region is paired. */
+function SitePicker({
+  index,
+  sites,
+  onChange,
+}: {
+  index: number;
+  sites: ApplicationSite[];
+  onChange: (s: ApplicationSite[]) => void;
+}) {
+  const [region, setRegion] = React.useState('');
+  const [side, setSide] = React.useState('');
+  const paired = DERM_MAP.regions.find((r) => r.id === region)?.paired ?? false;
+  const candidate: ApplicationSite = { region, ...(paired && side && { side: side as ApplicationSite['side'] }) };
+  const problem = region ? siteProblem(candidate) : null;
+  return (
+    <fieldset className="space-y-2 sm:col-span-4">
+      <legend className="text-sm font-medium text-gray-900">
+        Where to apply (body-map regions)
+        <span className="text-red-700" aria-hidden="true">
+          {' '}
+          *
+        </span>
+      </legend>
+      {sites.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label={`Application sites, medicine ${index + 1}`}>
+          {sites.map((s, j) => (
+            <li key={`${s.region}-${s.side ?? ''}`}>
+              <Button variant="secondary" size="sm" onClick={() => onChange(sites.filter((_, k) => k !== j))}>
+                {applicationSiteLabel(s)} — remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Region">
+          {(p) => (
+            <Select {...p} value={region} onChange={(e) => setRegion(e.target.value)}>
+              <option value="">Choose…</option>
+              {DERM_MAP.regions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        {paired && (
+          <Field label="Side" required>
+            {(p) => (
+              <Select {...p} value={side} onChange={(e) => setSide(e.target.value)}>
+                <option value="">Choose…</option>
+                <option value="LEFT">Left</option>
+                <option value="RIGHT">Right</option>
+                <option value="BILATERAL">Both</option>
+              </Select>
+            )}
+          </Field>
+        )}
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!region || !!problem}
+          onClick={() => {
+            if (!sites.some((s) => s.region === candidate.region && s.side === candidate.side))
+              onChange([...sites, candidate]);
+            setRegion('');
+            setSide('');
+          }}
+        >
+          Add site
+        </Button>
+      </div>
+    </fieldset>
+  );
+}
 
 const TONE: Record<RxFinding['severity'], string> = {
   blocked: 'border-red-700 bg-red-50 text-red-900',
@@ -80,7 +182,15 @@ const LABEL: Record<RxFinding['severity'], string> = {
   minor: 'Information',
 };
 
-export function PrescriptionBuilder({ encounterId, patientName }: { encounterId: string; patientName: string }) {
+export function PrescriptionBuilder({
+  encounterId,
+  patientName,
+  dermatology = false,
+}: {
+  encounterId: string;
+  patientName: string;
+  dermatology?: boolean;
+}) {
   const list = useApiQuery('/v1/prescriptions/encounter/{encounterId}', { path: { encounterId } });
   const [rows, setRows] = React.useState<Row[]>([{ ...EMPTY }]);
   const [draft, setDraft] = React.useState<RxDraft | null>(null);
@@ -108,6 +218,16 @@ export function PrescriptionBuilder({ encounterId, patientName }: { encounterId:
 
   async function runCheck() {
     if (!items.length) return setError('Add at least one medicine');
+    if (dermatology) {
+      const named = rows.filter((r) => r.drugText.trim());
+      const i = named.findIndex((r) => !r.category || (r.category === 'TOPICAL' && !r.sites.length));
+      if (i >= 0)
+        return setError(
+          named[i]?.category
+            ? `Medicine ${i + 1}: add where it is applied`
+            : `Medicine ${i + 1}: choose topical or systemic`,
+        );
+    }
     setBusy(true);
     setError(null);
     try {
@@ -186,7 +306,7 @@ export function PrescriptionBuilder({ encounterId, patientName }: { encounterId:
   return (
     <section aria-labelledby="rx-title" className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4">
       <h3 id="rx-title" className="text-base font-semibold text-gray-900">
-        Prescription for {patientName}
+        {dermatology ? 'Dermatology prescription' : 'Prescription'} for {patientName}
       </h3>
       {issued.length > 0 && (
         <ul className="space-y-1 text-sm text-gray-900">
@@ -202,6 +322,18 @@ export function PrescriptionBuilder({ encounterId, patientName }: { encounterId:
       {rows.map((r, i) => (
         <fieldset key={i} className="grid gap-2 rounded-xl border border-gray-300 p-3 sm:grid-cols-4">
           <legend className="px-1 text-sm font-medium text-gray-900">Medicine {i + 1}</legend>
+          {dermatology && (
+            <SegmentedControl
+              className="sm:col-span-4"
+              label={`Medicine ${i + 1}: topical or systemic`}
+              options={[
+                { value: 'TOPICAL', label: 'Topical' },
+                { value: 'SYSTEMIC', label: 'Systemic' },
+              ]}
+              value={r.category || null}
+              onChange={(category) => setRow(i, { category })}
+            />
+          )}
           <Field label="Medicine (generic name)" required className="sm:col-span-2">
             {(p) => (
               <Input
@@ -277,6 +409,35 @@ export function PrescriptionBuilder({ encounterId, patientName }: { encounterId:
               />
             )}
           </Field>
+          {dermatology && r.category === 'TOPICAL' && (
+            <SitePicker index={i} sites={r.sites} onChange={(sites) => setRow(i, { sites })} />
+          )}
+          {dermatology && r.category === 'SYSTEMIC' && (
+            <>
+              <Field label="Route">
+                {(p) => (
+                  <Input {...p} value={r.route} maxLength={40} onChange={(e) => setRow(i, { route: e.target.value })} />
+                )}
+              </Field>
+              <Field label="Indication" className="sm:col-span-2">
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={r.indication}
+                    maxLength={200}
+                    onChange={(e) => setRow(i, { indication: e.target.value })}
+                  />
+                )}
+              </Field>
+            </>
+          )}
+          {dermatology && r.category && (
+            <Field label="Taper" help="e.g. once daily in the second week" className="sm:col-span-2">
+              {(p) => (
+                <Input {...p} value={r.taper} maxLength={300} onChange={(e) => setRow(i, { taper: e.target.value })} />
+              )}
+            </Field>
+          )}
           <div className="flex items-end gap-2">
             <ToggleChip pressed={r.prn} onPressedChange={(prn) => setRow(i, { prn })}>
               When needed

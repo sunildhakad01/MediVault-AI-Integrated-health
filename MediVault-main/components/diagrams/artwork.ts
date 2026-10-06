@@ -67,7 +67,78 @@ export const BODY_CHART_ART: Artwork = {
   },
 };
 
-export const ARTWORK: Readonly<Record<string, Artwork>> = { 'physio.bodychart': BODY_CHART_ART };
+/** Paired shapes: `near` is the side drawn on the viewer's left. */
+const both = (region: string, near: 'LEFT' | 'RIGHT', a: Shape, b: Shape): HitRegion[] => [
+  { region, side: near, shape: a },
+  { region, side: near === 'LEFT' ? 'RIGHT' : 'LEFT', shape: b },
+];
+
+/**
+ * Dermatology body map (§7.2): front and back with scalp, face, hands, feet, nails, mouth and
+ * genital insets (the genital view is opened deliberately). Front views show the patient's
+ * right on the viewer's left; back views their left.
+ */
+export const DERM_MAP_ART: Artwork = {
+  viewBox: { w: 200, h: 380 },
+  views: {
+    anterior: [
+      { region: 'scalp', shape: e(100, 14, 16, 8) },
+      { region: 'face', shape: e(100, 37, 17, 17) },
+      { region: 'neck', shape: r(91, 55, 18, 11, 4) },
+      { region: 'chest', shape: r(78, 66, 44, 40, 8) },
+      { region: 'abdomen', shape: r(80, 106, 40, 50, 8) },
+      ...both('axilla', 'RIGHT', e(71, 86, 5, 8), e(129, 86, 5, 8)),
+      ...both('groin', 'RIGHT', r(81, 156, 17, 16, 5), r(102, 156, 17, 16, 5)),
+      ...both('upper_arm', 'RIGHT', r(50, 74, 15, 50), r(135, 74, 15, 50)),
+      ...both('forearm', 'RIGHT', r(45, 128, 15, 52), r(140, 128, 15, 52)),
+      ...both('palm', 'RIGHT', e(51, 196, 10, 13), e(149, 196, 10, 13)),
+      ...both('thigh', 'RIGHT', r(79, 174, 20, 72, 8), r(101, 174, 20, 72, 8)),
+      ...both('lower_leg', 'RIGHT', r(80, 250, 18, 80, 7), r(102, 250, 18, 80, 7)),
+      ...both('foot_dorsum', 'RIGHT', e(88, 344, 12, 9), e(112, 344, 12, 9)),
+    ],
+    posterior: [
+      { region: 'scalp', shape: e(100, 32, 19, 23) },
+      { region: 'neck', shape: r(91, 55, 18, 11, 4) },
+      { region: 'upper_back', shape: r(78, 66, 44, 48, 8) },
+      { region: 'lower_back', shape: r(80, 114, 40, 38, 8) },
+      ...both('buttock', 'LEFT', r(79, 152, 20, 24, 8), r(101, 152, 20, 24, 8)),
+      ...both('upper_arm', 'LEFT', r(50, 74, 15, 50), r(135, 74, 15, 50)),
+      ...both('forearm', 'LEFT', r(45, 128, 15, 52), r(140, 128, 15, 52)),
+      ...both('hand_dorsum', 'LEFT', e(51, 196, 10, 13), e(149, 196, 10, 13)),
+      ...both('thigh', 'LEFT', r(79, 178, 20, 68, 8), r(101, 178, 20, 68, 8)),
+      ...both('lower_leg', 'LEFT', r(80, 250, 18, 80, 7), r(102, 250, 18, 80, 7)),
+      ...both('sole', 'LEFT', e(88, 344, 12, 9), e(112, 344, 12, 9)),
+    ],
+    scalp: [{ region: 'scalp', shape: e(100, 150, 70, 80) }],
+    face: [
+      { region: 'face', shape: e(100, 170, 60, 80) },
+      ...both('ear', 'RIGHT', e(32, 170, 10, 22), e(168, 170, 10, 22)),
+      { region: 'lips', shape: r(80, 212, 40, 14, 7) },
+    ],
+    hands: [
+      ...both('palm', 'RIGHT', r(20, 50, 70, 120, 20), r(110, 50, 70, 120, 20)),
+      ...both('hand_dorsum', 'RIGHT', r(20, 210, 70, 120, 20), r(110, 210, 70, 120, 20)),
+    ],
+    feet: [
+      ...both('foot_dorsum', 'RIGHT', r(25, 50, 60, 130, 25), r(115, 50, 60, 130, 25)),
+      ...both('sole', 'RIGHT', r(25, 210, 60, 130, 25), r(115, 210, 60, 130, 25)),
+    ],
+    nails: [
+      ...both('fingernail', 'RIGHT', r(20, 70, 70, 90, 12), r(110, 70, 70, 90, 12)),
+      ...both('toenail', 'RIGHT', r(20, 220, 70, 90, 12), r(110, 220, 70, 90, 12)),
+    ],
+    oral: [
+      { region: 'lips', shape: r(40, 100, 120, 50, 25) },
+      { region: 'oral_mucosa', shape: r(50, 170, 100, 120, 20) },
+    ],
+    genital: [{ region: 'genital', shape: e(100, 190, 50, 60) }],
+  },
+};
+
+export const ARTWORK: Readonly<Record<string, Artwork>> = {
+  'physio.bodychart': BODY_CHART_ART,
+  'derm.bodymap': DERM_MAP_ART,
+};
 
 /** The centre of a shape (where a finding added from the list is placed). */
 export function centre(s: Shape): { x: number; y: number } {

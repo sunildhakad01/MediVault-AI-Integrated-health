@@ -9,6 +9,7 @@ const LOADERS: Readonly<Record<string, () => Promise<FormDefinition>>> = {
   'nutrition.encounter': () => import('@medivault/clinical-core/forms/nutrition').then((m) => m.NUTRITION_ENCOUNTER),
   'physio.encounter': () => import('@medivault/clinical-core/forms/physiotherapy').then((m) => m.PHYSIO_ENCOUNTER),
   'psych.encounter': () => import('@medivault/clinical-core/forms/psychology').then((m) => m.PSYCH_ENCOUNTER),
+  'derm.encounter': () => import('@medivault/clinical-core/forms/dermatology').then((m) => m.DERM_ENCOUNTER),
 };
 
 /** The form definition `id@version`: undefined while loading, null when this app does not know it. */
