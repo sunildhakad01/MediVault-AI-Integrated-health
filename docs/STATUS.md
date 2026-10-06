@@ -23,7 +23,8 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 | Nutrition & Dietetics workspace: intake with 24-h recall and Indian dietary pattern, computed analysis, versioned diet plans with safety guards and eating-concern lockout, Hindi plan PDF, patient plan view and weight log | ✅ (see 10a deviations) | Phase 10a — [gate](validation/reports/phase10a-gate.md) |
 | Independent (solo) practice registration: public application, platform approval that also verifies the doctor, practice-owner administration (profile, non-clinician staff; never clinicians) | ✅ | Phase 10 task 10.P — [gate](validation/reports/phase10p-gate.md) |
 | Physiotherapy & Rehabilitation workspace: body chart (diagram engine), ROM/MMT tables, precautions carried to every session, red-flag publish block, precaution-vs-exercise checks, versioned exercise plans + PDF, progress trends, patient home programme with adherence | ✅ (see 10b deviations) | Phase 10b — [gate](validation/reports/phase10b-gate.md) |
-| Other specialty workspaces (psychology, dermatology, dentistry), workspace onboarding | ❌ not started | Phases 10c–10f |
+| Clinical Psychology / Counselling workspace: licence-gated instrument registry, server-scored measures, deterministic risk workflow (safety plan before sign-off), encrypted author-only process notes, versioned therapy and safety plans, outcomes with reliable change, client page with Tele-MANAS | ✅ (see 10c deviations) | Phase 10c — [gate](validation/reports/phase10c-gate.md) |
+| Other specialty workspaces (dermatology, dentistry), workspace onboarding | ❌ not started | Phases 10d–10f |
 | AI-Vaidya hardening | ❌ | Phase 11 |
 
 ## Validation summary

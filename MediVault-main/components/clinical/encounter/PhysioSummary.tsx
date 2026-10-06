@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { positiveRedFlags } from '@medivault/clinical-core/forms';
+import { positiveRedFlags } from '@medivault/clinical-core/forms/physiotherapy';
 import { precautionText, RED_FLAG_LABELS, type PrecautionRecord } from '@medivault/clinical-core/physio';
 import { usePatientQuery } from '../../../lib/api/query';
 import type { Output } from '../../../lib/api/typed';

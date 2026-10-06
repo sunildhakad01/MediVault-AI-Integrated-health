@@ -350,6 +350,13 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "teal",
       },
       {
+        name: "My Therapy",
+        key: "therapy",
+        href: "/patient/therapy",
+        icon: MdHealthAndSafety,
+        color: "indigo",
+      },
+      {
         name: "Invoices & Bills",
         key: "invoices",
         href: "/patient/invoices",
@@ -664,7 +671,8 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         {/* Quick actions footer — only for logged-in roles */}
         <div className="px-4 py-4 border-t border-emerald-100 bg-gradient-to-r from-emerald-25 to-teal-25 flex-shrink-0">
           {currentRole === "patient" && <LanguageSwitcher className="mb-3" />}
-          {currentRole === "doctor" && (
+          {/* Only for professions that may prescribe (psychologists, dietitians … have no prescribing UI). */}
+          {currentRole === "doctor" && userType?.canPrescribe && (
             <button
               onClick={() => handleNavigation("/doctor/patients")}
               className="w-full flex items-center justify-center px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-teal-600 to-cyan-700 rounded-xl hover:from-teal-700 hover:to-cyan-800 transition-all duration-200 motion-safe:transform motion-safe:hover:scale-105 shadow-lg"

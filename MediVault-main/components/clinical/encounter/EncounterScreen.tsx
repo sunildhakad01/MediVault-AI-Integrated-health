@@ -9,7 +9,7 @@ import {
   type FieldDefinition,
   type FormDefinition,
 } from '@medivault/clinical-core/fields';
-import { formById } from '@medivault/clinical-core/forms';
+import { useFormDefinition } from '../../../lib/forms';
 import { Button } from '../../ui/button';
 import { ErrorState, Skeleton } from '../../ui/states';
 import { requestIdOf, usePatientQuery } from '../../../lib/api/query';
@@ -38,6 +38,25 @@ const PhysioBanners = dynamic(() => import('./PhysioSummary').then((m) => m.Phys
 const PhysioProgressCard = dynamic(() => import('./PhysioSummary').then((m) => m.PhysioProgressCard), {
   ssr: false,
 });
+const loading4 = () => <Skeleton lines={4} />;
+const InstrumentPanel = dynamic(() => import('./PsychPanels').then((m) => m.InstrumentPanel), {
+  ssr: false,
+  loading: loading4,
+});
+const SafetyPlanEditor = dynamic(() => import('./PsychPanels').then((m) => m.SafetyPlanEditor), {
+  ssr: false,
+  loading: loading4,
+});
+const ProcessNotesPanel = dynamic(() => import('./PsychPanels').then((m) => m.ProcessNotesPanel), {
+  ssr: false,
+  loading: loading4,
+});
+const PsychRiskBanner = dynamic(() => import('./PsychPanels').then((m) => m.PsychRiskBanner), { ssr: false });
+const PsychSummaryCard = dynamic(() => import('./PsychPanels').then((m) => m.PsychSummaryCard), { ssr: false });
+const TreatmentPlanBuilder = dynamic(() => import('./TreatmentPlanBuilder').then((m) => m.TreatmentPlanBuilder), {
+  ssr: false,
+  loading: () => <Skeleton lines={8} />,
+});
 const RehabPlanBuilder = dynamic(() => import('./RehabPlanBuilder').then((m) => m.RehabPlanBuilder), {
   ssr: false,
   loading: () => <Skeleton lines={8} />,
@@ -54,7 +73,16 @@ interface StepDef {
   /** Form sections shown in this step, in order. */
   sections: readonly string[];
   /** What else the step holds. */
-  extra?: 'carry-forward' | 'prescription' | 'diet-plan' | 'rehab-plan' | 'sign';
+  extra?:
+    | 'carry-forward'
+    | 'prescription'
+    | 'diet-plan'
+    | 'rehab-plan'
+    | 'instruments'
+    | 'safety-plan'
+    | 'process-notes'
+    | 'treatment-plan'
+    | 'sign';
 }
 
 // Steps per workspace: GENERAL is Review → Record → Decide → Sign (§7.0.16); NUTRITION follows
@@ -88,8 +116,23 @@ const STEPS: Record<string, readonly StepDef[]> = {
     { id: 'plan', label: 'Exercise plan', sections: ['assessment', 'plan'], extra: 'rehab-plan' },
     { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
   ],
+  // §7.4: intake → assessment with psychometrics → risk (safety plan) → formulation → session
+  // (process notes kept apart) → therapy plan → sign. No prescription for psychology.
+  PSYCHOLOGY: [
+    { id: 'review', label: 'Review', sections: [], extra: 'carry-forward' },
+    { id: 'intake', label: 'Intake', sections: ['intake', 'trauma'] },
+    { id: 'assessment', label: 'Assessment & measures', sections: ['assessment'], extra: 'instruments' },
+    { id: 'risk', label: 'Risk & safety plan', sections: ['risk'], extra: 'safety-plan' },
+    { id: 'formulation', label: 'Formulation', sections: ['formulation'] },
+    { id: 'session', label: 'Session', sections: ['session'], extra: 'process-notes' },
+    { id: 'plan', label: 'Therapy plan', sections: ['plan'], extra: 'treatment-plan' },
+    { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
+  ],
 };
-const COLLAPSED: Record<string, string> = { vitals: 'Vitals (optional unless marked)' };
+const COLLAPSED: Record<string, string> = {
+  vitals: 'Vitals (optional unless marked)',
+  trauma: 'Trauma and adversity (sensitive — open only when needed)',
+};
 
 function Summary({ ctx }: { ctx: EncounterContext }) {
   return (
@@ -275,7 +318,9 @@ function Editor({
     setNavError(null);
     if (
       target &&
-      (target.extra === 'diet-plan' || target.extra === 'rehab-plan' || target.extra === 'sign') &&
+      ['diet-plan', 'rehab-plan', 'treatment-plan', 'safety-plan', 'instruments', 'sign'].includes(
+        target.extra ?? '',
+      ) &&
       autosave.dirty
     ) {
       try {
@@ -307,9 +352,11 @@ function Editor({
         <Summary ctx={ctx} />
         {encounter.workspace === 'NUTRITION' && <NutritionSummaryCard patientId={encounter.patientId} />}
         {encounter.workspace === 'PHYSIOTHERAPY' && <PhysioProgressCard patientId={encounter.patientId} />}
+        {encounter.workspace === 'PSYCHOLOGY' && <PsychSummaryCard patientId={encounter.patientId} />}
       </div>
       <div className="space-y-4">
         {encounter.workspace === 'PHYSIOTHERAPY' && <PhysioBanners patientId={encounter.patientId} values={values} />}
+        {encounter.workspace === 'PSYCHOLOGY' && <PsychRiskBanner encounterId={encounter.id} values={values} />}
         <nav aria-label="Encounter steps">
           <ol className="flex flex-wrap gap-2">
             {steps.map((s, i) => (
@@ -389,6 +436,25 @@ function Editor({
         {current.extra === 'diet-plan' && (
           <DietPlanBuilder encounterId={encounter.id} patientName={ctx.patient.fullName} />
         )}
+        {current.extra === 'instruments' && (
+          <InstrumentPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />
+        )}
+        {current.extra === 'safety-plan' && (
+          <SafetyPlanEditor encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />
+        )}
+        {current.extra === 'process-notes' && <ProcessNotesPanel encounterId={encounter.id} />}
+        {current.extra === 'treatment-plan' && (
+          <TreatmentPlanBuilder
+            encounterId={encounter.id}
+            patientName={ctx.patient.fullName}
+            signed={encounter.status === 'SIGNED'}
+            goalsFromIntake={
+              Array.isArray(values['psych.clientGoals'])
+                ? (values['psych.clientGoals'] as Array<{ goal?: string }>).map((g) => g.goal ?? '').filter(Boolean)
+                : []
+            }
+          />
+        )}
         {current.extra === 'rehab-plan' && (
           <RehabPlanBuilder
             encounterId={encounter.id}
@@ -429,7 +495,8 @@ function Editor({
 export function EncounterScreen({ patientId, encounterId }: { patientId: string; encounterId: string }) {
   const enc = usePatientQuery(patientId, '/v1/encounters/{id}', { path: { id: encounterId } });
   const ctx = usePatientQuery(patientId, '/v1/encounters/{id}/context', { path: { id: encounterId } });
-  if (enc.isPending || ctx.isPending) return <Skeleton lines={8} />;
+  const form = useFormDefinition(enc.data?.data.form.id ?? '', enc.data?.data.form.version ?? 0);
+  if (enc.isPending || ctx.isPending || (enc.isSuccess && form === undefined)) return <Skeleton lines={8} />;
   if (enc.isError || ctx.isError)
     return (
       <ErrorState
@@ -439,7 +506,6 @@ export function EncounterScreen({ patientId, encounterId }: { patientId: string;
       />
     );
   const e = enc.data.data;
-  const form = formById(e.form.id, e.form.version);
   if (!form) return <ErrorState message="This encounter uses a form this version of the app does not know." />;
   const refresh = () => Promise.all([enc.refetch(), ctx.refetch()]);
   // Keyed by the server version the editor started from, so a reload after a conflict starts clean.

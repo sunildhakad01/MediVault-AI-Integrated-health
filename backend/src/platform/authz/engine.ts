@@ -25,6 +25,9 @@ export interface ActorContext {
 }
 
 const PRESCRIBERS = new Set(['MEDICAL_PRACTITIONER', 'DENTAL_SURGEON']);
+/** Whether a registered profession may prescribe medicines (§3.7). */
+export const isPrescriber = (professionType: string | null | undefined) =>
+  !!professionType && PRESCRIBERS.has(professionType);
 
 export async function loadActor(
   db: PrismaClient,

@@ -1,4 +1,5 @@
 // /api/v1/auth — the single authentication system (brief §3.3, Phase 3).
+import { isPrescriber } from '../../platform/authz/engine.ts';
 import { randomBytes, randomInt } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -408,7 +409,7 @@ authRouter.get(
         lastName: true,
         sessionPinHash: true,
         patient: { select: { id: true } },
-        doctor: { select: { id: true, ownedPractice: { select: { id: true } } } },
+        doctor: { select: { id: true, professionType: true, ownedPractice: { select: { id: true } } } },
       },
     });
     const [memberships, enrolled] = await Promise.all([
@@ -430,6 +431,8 @@ authRouter.get(
         doctorId: user.doctor?.id ?? null,
         /** The independent practice this doctor owns and administers (decision 2026-10-06). */
         ownedPracticeId: user.doctor?.ownedPractice?.id ?? null,
+        /** Prescribing follows the registered profession (§3.7); psychologists, dietitians … do not. */
+        canPrescribe: isPrescriber(user.doctor?.professionType),
       },
       session: {
         stage: view.stage,

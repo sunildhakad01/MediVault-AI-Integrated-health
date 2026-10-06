@@ -18,6 +18,7 @@
       "prescriptions": "My Prescriptions",
       "dietPlan": "My Diet Plan",
       "exercisePlan": "My Exercise Plan",
+      "therapy": "My Therapy",
       "invoices": "Invoices & Bills",
       "reminders": "Med Reminders",
       "notifications": "Notifications",
@@ -221,5 +222,36 @@
     "load": "{kg} kg",
     "perDay": "{n, plural, =1 {once a day} =2 {twice a day} other {# times a day}}",
     "daysPerWeek": "{n, plural, =7 {every day} other {# days a week}}"
+  },
+  "therapy": {
+    "title": "My therapy",
+    "crisisTitle": "If you need help now",
+    "crisisLine": "Call {name} on {number} — free, 24 hours",
+    "none": "Your therapy plan will appear here after your therapist shares it.",
+    "goals": "What we are working towards",
+    "approach": "Approach: {modality}, {frequency}",
+    "homework": "Homework",
+    "homeworkNone": "No homework set yet.",
+    "checkIn": "How did it go?",
+    "done": "Done",
+    "partly": "Partly done",
+    "notDone": "Not done",
+    "checkedIn": "Thank you — your therapist will see this.",
+    "failed": "Could not save. Please try again.",
+    "progress": "My progress",
+    "reliable": "{direction, select, improved {This is a reliable improvement.} worsened {This is a reliable worsening — talk to your therapist.} other {No reliable change yet.}}",
+    "safetyPlan": "My safety plan",
+    "safetyNone": "You do not have a safety plan yet.",
+    "print": "Print my safety plan",
+    "nextSession": "Next session",
+    "version": "Version {n}",
+    "sections": {
+      "warningSigns": "Warning signs",
+      "copingStrategies": "Things I can do on my own to cope",
+      "distractions": "People and places that help me take my mind off things",
+      "supportContacts": "People I can ask for help",
+      "professionals": "Professionals and services I can contact in a crisis",
+      "meansSafety": "Making my environment safe"
+    }
   }
 }
