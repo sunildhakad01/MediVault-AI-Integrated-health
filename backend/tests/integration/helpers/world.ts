@@ -283,6 +283,9 @@ export async function buildTenant(su: PrismaClient, tag: string): Promise<Tenant
       data: { patientId: patient.id, doctorId: doctor.id, appointmentId: appt.id, hospitalId: hospital.id, stars: 5 },
     })
   ).id;
+  // One clock reading: separate Date.now() calls made the session a millisecond longer than
+  // the 60-minute cap (break_glass_sessions_expiry_chk) whenever the clock ticked between them.
+  const now = Date.now();
   ids.break_glass = (
     await su.breakGlassSession.create({
       data: {
@@ -291,10 +294,10 @@ export async function buildTenant(su: PrismaClient, tag: string): Promise<Tenant
         patientId: patient.id,
         reasonCode: 'OTHER',
         reasonText: 'synthetic fixture session for tests',
-        startedAt: new Date(Date.now() - 7_200_000),
-        expiresAt: new Date(Date.now() - 3_600_000),
-        endedAt: new Date(Date.now() - 3_600_000),
-        reviewDueAt: new Date(Date.now() + 86_400_000),
+        startedAt: new Date(now - 7_200_000),
+        expiresAt: new Date(now - 3_600_000),
+        endedAt: new Date(now - 3_600_000),
+        reviewDueAt: new Date(now + 86_400_000),
       },
     })
   ).id;
