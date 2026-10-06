@@ -21,6 +21,23 @@ import {
   type ActivityLevel,
 } from '../calc/nutrition.ts';
 import { GAIT_SPEED, gaitSpeed, LSI_PCT, limbSymmetryIndex } from '../calc/physiotherapy.ts';
+import {
+  areaGrade,
+  BSA_PALM,
+  bsaPalm,
+  EASI,
+  easi,
+  IHS4,
+  ihs4,
+  NAPSI,
+  napsi,
+  PASI,
+  pasi,
+  SALT,
+  salt,
+  SCORAD,
+  scorad,
+} from '../calc/dermatology.ts';
 import type { CalcMeta, CalcResult, Sex } from '../calc/core.ts';
 import type { FormDefinition } from './types.ts';
 
@@ -48,6 +65,31 @@ const result = (
   inputs: ComputedValue['inputs'],
 ): ComputedValue | null =>
   r.ok ? { value: round(r.value, dp), calcId: meta.id, calcVersion: meta.version, inputs } : null;
+
+type AreaKey = 'head' | 'upperLimbs' | 'trunk' | 'lowerLimbs';
+const AREA_KEYS: Record<string, AreaKey> = {
+  HEAD: 'head',
+  UPPER_LIMBS: 'upperLimbs',
+  TRUNK: 'trunk',
+  LOWER_LIMBS: 'lowerLimbs',
+};
+/** A four-area grading grid (PASI / EASI) as calculator input: every area present, area % → grade 0–6. */
+function fourAreas(rows: unknown, cols: readonly string[]): Record<AreaKey, Record<string, number>> | null {
+  if (!Array.isArray(rows) || rows.length !== 4) return null;
+  const out: Partial<Record<AreaKey, Record<string, number>>> = {};
+  for (const r of rows as Array<Record<string, unknown>>) {
+    const k = AREA_KEYS[String(r.area)];
+    const g = areaGrade(r.areaPct as number);
+    if (!k || out[k] || !g.ok) return null;
+    const row: Record<string, number> = { area: g.value };
+    for (const c of cols) {
+      if (typeof r[c] !== 'number') return null;
+      row[c] = r[c] as number;
+    }
+    out[k] = row;
+  }
+  return out as Record<AreaKey, Record<string, number>>;
+}
 
 export function computeValues(
   form: FormDefinition,
@@ -157,6 +199,73 @@ export function computeValues(
             uninvolvedKg: uninv,
           });
         }
+        break;
+      }
+      case 'pasi': {
+        const g = fourAreas(values['derm.pasiGrid'], ['erythema', 'induration', 'desquamation']);
+        if (g) c = result(pasi(g as never), PASI, 1, { grid: JSON.stringify(g) });
+        break;
+      }
+      case 'easi': {
+        const g = fourAreas(values['derm.easiGrid'], ['erythema', 'oedema', 'excoriation', 'lichenification']);
+        if (g && age !== null) c = result(easi(age, g as never), EASI, 1, { ageYears: age, grid: JSON.stringify(g) });
+        break;
+      }
+      case 'scorad': {
+        const intensity = ['Erythema', 'Oedema', 'Oozing', 'Excoriation', 'Lichenification', 'Dryness'].map((n) =>
+          num(values[`derm.scorad${n}`]),
+        );
+        const extent = num(values['derm.scoradExtent']);
+        const itch = num(values['derm.scoradItch']);
+        const sleep = num(values['derm.scoradSleep']);
+        if (extent !== null && itch !== null && sleep !== null && intensity.every((x) => x !== null))
+          c = result(
+            scorad({ bsaPercent: extent, intensity: intensity as number[], itchVas: itch, sleeplessnessVas: sleep }),
+            SCORAD,
+            1,
+            {
+              bsaPercent: extent,
+              intensity: (intensity as number[]).join(','),
+              itchVas: itch,
+              sleeplessnessVas: sleep,
+            },
+          );
+        break;
+      }
+      case 'bsa_palm': {
+        const palms = num(values['derm.bsaPalms']);
+        if (palms !== null) c = result(bsaPalm(palms), BSA_PALM, 1, { palms });
+        break;
+      }
+      case 'ihs4': {
+        const [n, a, t] = ['derm.ihs4Nodules', 'derm.ihs4Abscesses', 'derm.ihs4Tunnels'].map((k) => num(values[k]));
+        if (n != null && a != null && t != null) {
+          const r = ihs4(n, a, t);
+          if (r.ok)
+            c = {
+              value: r.value.score,
+              calcId: IHS4.id,
+              calcVersion: IHS4.version,
+              inputs: { nodules: n, abscesses: a, drainingTunnels: t },
+            };
+        }
+        break;
+      }
+      case 'salt': {
+        const [v, rr, l, po] = ['Vertex', 'Right', 'Left', 'Posterior'].map((q) => num(values[`derm.salt${q}`]));
+        if (v != null && rr != null && l != null && po != null)
+          c = result(salt({ vertex: v, right: rr, left: l, posterior: po }), SALT, 1, {
+            vertex: v,
+            right: rr,
+            left: l,
+            posterior: po,
+          });
+        break;
+      }
+      case 'napsi': {
+        const rows = values['derm.napsiGrid'];
+        if (Array.isArray(rows) && rows.length)
+          c = result(napsi(rows as Array<{ matrix: number; bed: number }>), NAPSI, 0, { nails: rows.length });
         break;
       }
       default:

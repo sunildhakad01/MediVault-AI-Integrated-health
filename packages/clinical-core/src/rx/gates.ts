@@ -46,6 +46,12 @@ export interface RxFacts {
   egfr: number | null;
   pregnant: boolean | null;
   lactating: boolean | null;
+  /** Dermatology encounters: what isotretinoin needs recorded before it can be issued (§7.2). */
+  isotretinoin?: {
+    reproductivePotential: 'YES' | 'NO' | 'NOT_APPLICABLE' | null;
+    pregnancyStatus: 'NOT_PREGNANT' | 'PREGNANT' | 'UNKNOWN' | null;
+    baselineLabsConfirmed: boolean;
+  };
 }
 
 export interface Finding {
@@ -306,6 +312,40 @@ function populationGate(items: readonly RxItem[], f: RxFacts): Finding[] {
       message: 'Patient is recorded as breastfeeding — check each medicine for use in lactation',
       positions: all,
     });
+  // Isotretinoin (§7.2 Dermatology Rx): weight, pregnancy status when of reproductive potential,
+  // and reviewed baseline tests are required; a recorded pregnancy blocks it. Not overridable.
+  const iso = items.filter((i) => mentions(i.drugText, 'isotretinoin')).map((i) => i.position);
+  if (iso.length) {
+    const t = f.isotretinoin;
+    const missing: string[] = [];
+    if (f.weightKg === null) missing.push('a current weight');
+    if (!t?.reproductivePotential) missing.push('whether the patient is of reproductive potential');
+    else if (
+      t.reproductivePotential === 'YES' &&
+      t.pregnancyStatus !== 'NOT_PREGNANT' &&
+      t.pregnancyStatus !== 'PREGNANT'
+    )
+      missing.push('the pregnancy status');
+    if (!t?.baselineLabsConfirmed) missing.push('confirmation that the baseline tests were reviewed');
+    if (t?.reproductivePotential === 'YES' && t.pregnancyStatus === 'PREGNANT')
+      out.push({
+        id: 'POPULATION|isotretinoin-pregnancy',
+        gate: 'POPULATION',
+        rule: 'population.isotretinoin-pregnancy',
+        severity: 'blocked',
+        message: 'Isotretinoin cannot be prescribed: the patient is recorded as pregnant',
+        positions: iso,
+      });
+    else if (missing.length)
+      out.push({
+        id: 'POPULATION|isotretinoin-requirements',
+        gate: 'POPULATION',
+        rule: 'population.isotretinoin-requirements',
+        severity: 'blocked',
+        message: `Isotretinoin needs ${missing.join(', ')} recorded in this encounter`,
+        positions: iso,
+      });
+  }
   if (f.ageYears !== null && f.ageYears >= 65)
     out.push({
       id: 'POPULATION|older-adult',

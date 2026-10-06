@@ -16,13 +16,15 @@
     "./forms/nutrition": "./src/forms/nutrition.ts",
     "./forms/physiotherapy": "./src/forms/physiotherapy.ts",
     "./forms/psychology": "./src/forms/psychology.ts",
+    "./forms/dermatology": "./src/forms/dermatology.ts",
     "./rx": "./src/rx/index.ts",
     "./nutrition": "./src/nutrition/index.ts",
     "./workspace": "./src/workspace/index.ts",
     "./physio": "./src/physio/index.ts",
     "./diagrams": "./src/diagrams/index.ts",
     "./psych": "./src/psych/index.ts",
-    "./instruments": "./src/instruments/index.ts"
+    "./instruments": "./src/instruments/index.ts",
+    "./derm": "./src/derm/index.ts"
   },
   "scripts": {
     "test": "vitest run --coverage",
