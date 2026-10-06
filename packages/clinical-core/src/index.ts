@@ -1,0 +1,6 @@
+// @medivault/clinical-core — pure clinical logic shared by the API and the web app (brief §7.0).
+export * as calc from './calc/index.ts';
+export * as units from './units/index.ts';
+export * as fields from './fields/index.ts';
+export * as forms from './forms/index.ts';
+export * as dental from './dental/notation.ts';
