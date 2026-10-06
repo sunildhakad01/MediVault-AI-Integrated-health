@@ -18,6 +18,8 @@ export interface ActorContext {
   patientId: string | null;
   doctorId: string | null;
   canPrescribe: boolean;
+  /** The independent practice this doctor owns (approved or not), if any. */
+  ownedPracticeId: string | null;
   /** Re-authenticated within the step-up window (§3.3). */
   stepUpFresh: boolean;
 }
@@ -30,7 +32,10 @@ export async function loadActor(
 ): Promise<ActorContext> {
   const [patient, doctor, memberships] = await Promise.all([
     db.patient.findUnique({ where: { userId: s.userId }, select: { id: true } }),
-    db.doctor.findUnique({ where: { userId: s.userId }, select: { id: true, professionType: true } }),
+    db.doctor.findUnique({
+      where: { userId: s.userId },
+      select: { id: true, professionType: true, ownedPractice: { select: { id: true } } },
+    }),
     db.hospitalMembership.findMany({ where: { userId: s.userId, status: 'ACTIVE' }, select: { hospitalId: true } }),
   ]);
   const hospitalIds = memberships.map((m) => m.hospitalId);
@@ -44,6 +49,7 @@ export async function loadActor(
     patientId: patient?.id ?? null,
     doctorId: doctor?.id ?? null,
     canPrescribe: !!doctor?.professionType && PRESCRIBERS.has(doctor.professionType),
+    ownedPracticeId: s.role === 'doctor' ? (doctor?.ownedPractice?.id ?? null) : null,
     stepUpFresh: s.stepUpFresh === true,
   };
 }
@@ -247,9 +253,15 @@ export async function authorize(
   const def = ACTIONS[action];
   const base: DbContext = { userId: actor.userId, role: actor.role };
 
-  // 1. role permission (§8.1)
-  if (def.roles && !def.roles.includes(actor.role)) return deny(403, 'FORBIDDEN', 'Your role cannot do this');
-  const { level, stepUp } = grantFor(actor.role, def.capability);
+  // 1. role permission (§8.1); an independent practice's owner administers that practice only
+  const owner =
+    'practiceOwner' in def &&
+    def.practiceOwner === true &&
+    actor.role === 'doctor' &&
+    actor.ownedPracticeId !== null &&
+    resource.hospitalId === actor.ownedPracticeId;
+  if (!owner && def.roles && !def.roles.includes(actor.role)) return deny(403, 'FORBIDDEN', 'Your role cannot do this');
+  const { level, stepUp } = owner ? { level: 'full' as const, stepUp: true } : grantFor(actor.role, def.capability);
   if (level === 'none') return deny(403, 'FORBIDDEN', 'Your role cannot do this');
   if (def.op === 'write' && level === 'read') return deny(403, 'FORBIDDEN', 'Your role has read-only access here');
   // §8.1 marks some grants "(step-up)": changes need a fresh re-authentication.

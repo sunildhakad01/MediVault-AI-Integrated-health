@@ -13,7 +13,7 @@ export interface InviteRequest {
   role: Role;
   hospitalId: string | null;
   invitedBy: string | null;
-  source?: 'admin' | 'hospital_application';
+  source?: 'admin' | 'hospital_application' | 'practice_application';
   fullName?: string | null;
 }
 
@@ -81,6 +81,7 @@ export async function mayInvite(
   role: Role,
   hospitalId: string | null,
 ): Promise<boolean> {
+  if (actor.role === 'doctor') return mayInviteToOwnPractice(db, actor.userId, role, hospitalId);
   if (!invitableRoles(actor.role).includes(role)) return false;
   if (actor.role !== 'hospital_admin') return true;
   if (!hospitalId) return false;
@@ -89,6 +90,18 @@ export async function mayInvite(
     select: { id: true },
   });
   return m !== null;
+}
+
+/** Roles the owner of an independent practice may invite: non-clinician and nursing staff, never doctors. */
+export const PRACTICE_OWNER_INVITABLE: readonly Role[] = STAFF_ROLES.filter((r) => r !== 'doctor');
+
+/** The owner of an independent practice invites its staff (decision 2026-10-06). */
+async function mayInviteToOwnPractice(db: PrismaClient, userId: string, role: Role, hospitalId: string | null) {
+  if (!hospitalId || !PRACTICE_OWNER_INVITABLE.includes(role)) return false;
+  const owned = await db.hospital.count({
+    where: { id: hospitalId, kind: 'INDEPENDENT_PRACTICE', ownerDoctor: { userId } },
+  });
+  return owned === 1;
 }
 
 /**

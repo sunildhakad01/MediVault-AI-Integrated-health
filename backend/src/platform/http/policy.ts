@@ -262,6 +262,7 @@ const ADMIN_ACTIONS = new Set<string>([
   'platform.registries',
   'platform.admins',
   'staff.manage',
+  'clinician.manage',
   'clinician.verify',
   'hospital.write',
 ]);

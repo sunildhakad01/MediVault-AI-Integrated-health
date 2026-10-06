@@ -31,6 +31,7 @@ const actor = (role: Role, over: Partial<ActorContext> = {}): ActorContext => ({
   patientId: role === 'patient' ? 'P1' : null,
   doctorId: role === 'doctor' ? 'D1' : null,
   canPrescribe: role === 'doctor',
+  ownedPracticeId: null,
   stepUpFresh: false,
   ...over,
 });
@@ -206,5 +207,50 @@ describe('consent and break-glass', () => {
     expect(await authorize(dbWith({ related: true }), actor('receptionist'), 'patient.read', r)).toMatchObject({
       allow: true,
     });
+  });
+});
+
+describe('independent practice owner (decision 2026-10-06)', () => {
+  const practice = res({ kind: 'hospital', patientId: null, doctorId: null, hospitalId: 'H1' });
+  const owner = (over: Partial<ActorContext> = {}) => actor('doctor', { ownedPracticeId: 'H1', ...over });
+
+  test('administers their own practice (profile, staff) with a fresh step-up for changes', async () => {
+    expect(await authorize(dbWith(), owner(), 'staff.manage', practice)).toMatchObject({
+      allow: false,
+      code: 'STEP_UP_REQUIRED',
+    });
+    for (const action of ['staff.manage', 'staff.read', 'hospital.write', 'hospital.resubmit'] as const)
+      expect(await authorize(dbWith(), owner({ stepUpFresh: true }), action, practice)).toMatchObject({ allow: true });
+  });
+  test('never manages clinicians, even at their own practice', async () => {
+    expect(await authorize(dbWith(), owner({ stepUpFresh: true }), 'clinician.manage', practice)).toMatchObject({
+      allow: false,
+      status: 403,
+    });
+    expect(await authorize(dbWith(), owner({ stepUpFresh: true }), 'clinician.verify', practice)).toMatchObject({
+      allow: false,
+      status: 403,
+    });
+  });
+  test('has no administrative rights at another tenant, and ordinary doctors have none', async () => {
+    const elsewhere = actor('doctor', {
+      ownedPracticeId: 'H9',
+      stepUpFresh: true,
+      memberships: ['H1', 'H9'],
+    });
+    expect(await authorize(dbWith(), elsewhere, 'staff.manage', practice)).toMatchObject({ allow: false, status: 403 });
+    expect(await authorize(dbWith(), actor('doctor', { stepUpFresh: true }), 'hospital.write', practice)).toMatchObject(
+      { allow: false, status: 403 },
+    );
+  });
+  test('ownership does not lift the tenant checks', async () => {
+    const pending = res({ kind: 'hospital', patientId: null, doctorId: null, hospitalStatus: 'pending' });
+    expect(await authorize(dbWith(), owner({ stepUpFresh: true }), 'staff.manage', pending)).toMatchObject({
+      allow: false,
+      code: 'HOSPITAL_NOT_APPROVED',
+    });
+    expect(
+      await authorize(dbWith(), owner({ stepUpFresh: true, memberships: [] }), 'staff.manage', practice),
+    ).toMatchObject({ allow: false, status: 404 });
   });
 });

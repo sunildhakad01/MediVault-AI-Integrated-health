@@ -408,7 +408,7 @@ authRouter.get(
         lastName: true,
         sessionPinHash: true,
         patient: { select: { id: true } },
-        doctor: { select: { id: true } },
+        doctor: { select: { id: true, ownedPractice: { select: { id: true } } } },
       },
     });
     const [memberships, enrolled] = await Promise.all([
@@ -428,6 +428,8 @@ authRouter.get(
         lastName: user.lastName,
         patientId: user.patient?.id ?? null,
         doctorId: user.doctor?.id ?? null,
+        /** The independent practice this doctor owns and administers (decision 2026-10-06). */
+        ownedPracticeId: user.doctor?.ownedPractice?.id ?? null,
       },
       session: {
         stage: view.stage,

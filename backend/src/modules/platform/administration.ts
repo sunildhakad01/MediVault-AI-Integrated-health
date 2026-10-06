@@ -263,8 +263,9 @@ const AdminHospital = z.object({
   state: z.string(),
   email: z.string(),
   phone: z.string(),
-  registrationNumber: z.string(),
+  registrationNumber: z.string().nullable(),
   licenseNumber: z.string().nullable(),
+  kind: z.enum(['HOSPITAL', 'INDEPENDENT_PRACTICE']),
   status: z.string(),
   rejectionReason: z.string().nullable(),
   suspensionReason: z.string().nullable(),
@@ -294,6 +295,7 @@ route(platformRouter, {
   paginated: true,
   query: z.strictObject({
     status: z.enum(['pending', 'approved', 'rejected', 'suspended', 'inactive']).optional(),
+    kind: z.enum(['HOSPITAL', 'INDEPENDENT_PRACTICE']).optional(),
     search: z.string().trim().max(100).optional(),
   }),
   response: z.array(AdminHospital),
@@ -302,6 +304,7 @@ route(platformRouter, {
       where: {
         deletedAt: null,
         ...(query.status && { status: query.status }),
+        ...(query.kind && { kind: query.kind }),
         ...(query.search && {
           OR: [
             { name: { contains: query.search, mode: 'insensitive' } },
@@ -317,10 +320,71 @@ route(platformRouter, {
   },
 });
 
+/**
+ * An independent practice and its owning doctor are verified together (decision 2026-10-06):
+ * approving the practice verifies the doctor's registration and activates the profile;
+ * rejecting it rejects the doctor's application. Suspension acts on the practice only (no
+ * clinical action is possible at a suspended tenant). The doctor is told either way, and a
+ * fresh invitation is sent on approval if the first one lapsed unaccepted.
+ */
+async function decidePracticeOwner(
+  db: Prisma.TransactionClient,
+  adminUserId: string,
+  h: { id: string; name: string; ownerDoctorId: string | null },
+  body: { decision: keyof typeof HOSPITAL_DECISIONS; reason?: string | undefined },
+) {
+  const doctorId = h.ownerDoctorId as string;
+  const verified = {
+    verifiedBy: 'admin',
+    verifiedById: adminUserId,
+    verifiedAt: new Date(),
+    version: { increment: 1 },
+  };
+  if (body.decision === 'approve')
+    await db.doctor.updateMany({
+      where: { id: doctorId, status: 'pending_admin' },
+      data: { ...verified, status: 'approved', isActive: true, rejectionReason: null },
+    });
+  if (body.decision === 'reject')
+    await db.doctor.updateMany({
+      where: { id: doctorId, status: 'pending_admin' },
+      data: { ...verified, status: 'rejected', rejectionReason: body.reason ?? null },
+    });
+  const d = await db.doctor.findUniqueOrThrow({
+    where: { id: doctorId },
+    select: { userId: true, email: true, fullName: true },
+  });
+  const to = HOSPITAL_DECISIONS[body.decision].to;
+  if (d.userId) {
+    await notifyUser(db, {
+      userId: d.userId,
+      type: 'verification',
+      title: `Practice ${to}`,
+      message: body.reason ? `Reason: ${body.reason}` : `${h.name} is now ${to}.`,
+      email: { subject: `Your practice is ${to}` },
+    });
+  } else if (body.decision === 'approve') {
+    const live = await db.userInvite.count({
+      where: { email: d.email, hospitalId: h.id, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
+    });
+    if (!live) {
+      const invite = await createInvite(db, {
+        email: d.email,
+        role: 'doctor',
+        hospitalId: h.id,
+        invitedBy: adminUserId,
+        fullName: d.fullName,
+      });
+      await queueInviteEmail(db, invite.token, d.email, 'doctor', h.id);
+    }
+  }
+}
+
 route(platformRouter, {
   method: 'POST',
   path: '/hospitals/:id/decision',
-  summary: 'Approve, reject, suspend or reinstate a hospital (reasons required to reject or suspend)',
+  summary:
+    'Approve, reject, suspend or reinstate a hospital or independent practice (reasons required to reject or suspend)',
   action: 'platform.tenants',
   resource: ['hospital', 'params.id'],
   params: z.strictObject({ id: Id }),
@@ -347,11 +411,12 @@ route(platformRouter, {
       throw conflict('STATUS_CHANGED', `A hospital can be ${body.decision}d only from ${rule.from.join(' / ')}`);
     const h = await db.hospital.findUniqueOrThrow({
       where: { id: params.id },
-      select: { ...hospitalSelect, adminUserId: true },
+      select: { ...hospitalSelect, adminUserId: true, ownerDoctorId: true },
     });
+    if (h.ownerDoctorId) await decidePracticeOwner(db, actor?.userId as string, h, body);
     // Approval makes the applicant's administrator role effective; if their invitation
     // lapsed unaccepted, a fresh one is sent.
-    if (body.decision === 'approve' && !h.adminUserId && h.adminEmail) {
+    else if (body.decision === 'approve' && !h.adminUserId && h.adminEmail) {
       const live = await db.userInvite.count({
         where: { email: h.adminEmail, hospitalId: h.id, acceptedAt: null, expiresAt: { gt: new Date() } },
       });
@@ -366,20 +431,23 @@ route(platformRouter, {
         await queueInviteEmail(db, invite.token, h.adminEmail, 'hospital_admin', h.id);
       }
     }
-    await notifyHospitalAdmins(
-      db,
-      h.id,
-      `Hospital ${rule.to}`,
-      body.reason ? `Reason: ${body.reason}` : `${h.name} is now ${rule.to}.`,
-    );
+    if (!h.ownerDoctorId)
+      await notifyHospitalAdmins(
+        db,
+        h.id,
+        `Hospital ${rule.to}`,
+        body.reason ? `Reason: ${body.reason}` : `${h.name} is now ${rule.to}.`,
+      );
     await recordAdmin(db, adminActorOf(req), {
       action: `hospital.${body.decision}`,
       targetType: 'hospital',
       targetId: h.id,
-      after: { status: rule.to },
+      after: { status: rule.to, kind: h.kind },
       reason: body.reason ?? null,
     });
-    return Object.fromEntries(Object.entries(h).filter(([k]) => k !== 'adminUserId')) as z.infer<typeof AdminHospital>;
+    return Object.fromEntries(
+      Object.entries(h).filter(([k]) => k !== 'adminUserId' && k !== 'ownerDoctorId'),
+    ) as z.infer<typeof AdminHospital>;
   },
 });
 
@@ -462,6 +530,14 @@ route(platformRouter, {
   handler: async ({ db, actor, req, params, body }) => {
     const rule = DOCTOR_DECISIONS[body.decision];
     if (rule.reason && !body.reason) throw badRequest('Give the reason');
+    if (
+      (body.decision === 'approve' || body.decision === 'reject') &&
+      (await db.hospital.count({ where: { ownerDoctorId: params.id } }))
+    )
+      throw conflict(
+        'DECIDE_PRACTICE',
+        'This doctor applied with an independent practice: decide the practice application',
+      );
     const data: Prisma.DoctorUpdateManyMutationInput = {
       status: rule.to,
       verifiedBy: 'admin',

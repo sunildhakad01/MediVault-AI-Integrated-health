@@ -2873,7 +2873,7 @@ export interface paths {
           emergencyPhone: string | null;
           email: string;
           website: string | null;
-          registrationNumber: string;
+          registrationNumber: string | null;
           licenseNumber: string | null;
           gstin: string | null;
           yearEstablished: (number | null);
@@ -2887,6 +2887,7 @@ export interface paths {
           rejectionReason: string | null;
           adminName: string | null;
           timeZone: string;
+          kind: "HOSPITAL" | "INDEPENDENT_PRACTICE";
           version: number;
         };
       };
@@ -2930,7 +2931,7 @@ export interface paths {
           emergencyPhone: string | null;
           email: string;
           website: string | null;
-          registrationNumber: string;
+          registrationNumber: string | null;
           licenseNumber: string | null;
           gstin: string | null;
           yearEstablished: (number | null);
@@ -2944,6 +2945,7 @@ export interface paths {
           rejectionReason: string | null;
           adminName: string | null;
           timeZone: string;
+          kind: "HOSPITAL" | "INDEPENDENT_PRACTICE";
           version: number;
         };
       };
@@ -3616,6 +3618,48 @@ export interface paths {
             paidPaise: number;
             invoices: number;
           }>;
+        };
+      };
+    };
+  };
+  "/api/v1/hospitals/practice-applications": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        practiceName: string;
+        addressLine1: string;
+        addressLine2?: string;
+        city: string;
+        state: string;
+        pincode: string;
+        practicePhone: string;
+        establishmentRegistrationNumber?: string;
+        workingHours?: {
+          [key: string]: {
+            open: boolean;
+            start: string;
+            end: string;
+          };
+        };
+        fullName: string;
+        email: string;
+        phone: string;
+        medicalCouncil: string;
+        medicalCouncilRegNo: string;
+        degree: string;
+        specialization: string;
+        experienceYears?: number;
+        consultationFeePaise: number;
+        languagesSpoken?: Array<string>;
+        declaration: true;
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          name: string;
+          status: string;
         };
       };
     };
@@ -5743,6 +5787,7 @@ export interface paths {
       path: never;
       query: {
         status?: "pending" | "approved" | "rejected" | "suspended" | "inactive";
+        kind?: "HOSPITAL" | "INDEPENDENT_PRACTICE";
         search?: string;
         cursor?: string;
         limit?: number;
@@ -5758,8 +5803,9 @@ export interface paths {
           state: string;
           email: string;
           phone: string;
-          registrationNumber: string;
+          registrationNumber: string | null;
           licenseNumber: string | null;
+          kind: "HOSPITAL" | "INDEPENDENT_PRACTICE";
           status: string;
           rejectionReason: string | null;
           suspensionReason: string | null;
@@ -5796,8 +5842,9 @@ export interface paths {
           state: string;
           email: string;
           phone: string;
-          registrationNumber: string;
+          registrationNumber: string | null;
           licenseNumber: string | null;
+          kind: "HOSPITAL" | "INDEPENDENT_PRACTICE";
           status: string;
           rejectionReason: string | null;
           suspensionReason: string | null;

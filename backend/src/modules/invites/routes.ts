@@ -90,6 +90,10 @@ invitesRouter.post(
   },
 );
 
+/** The independent practice's owning doctor sees its invitations (decision 2026-10-06). */
+const ownsPractice = async (userId: string, hospitalId: string) =>
+  (await db.hospital.count({ where: { id: hospitalId, kind: 'INDEPENDENT_PRACTICE', ownerDoctor: { userId } } })) === 1;
+
 invitesRouter.get(
   '/',
   sessionGuarded({ summary: 'Invitations I may see', query: ListQuery }),
@@ -100,6 +104,12 @@ invitesRouter.get(
     if (PLATFORM_ROLES.includes(actor.role))
       where = req.query.hospitalId ? { hospitalId: String(req.query.hospitalId) } : {};
     else if (actor.role === 'hospital_admin' && actor.activeHospitalId) where = { hospitalId: actor.activeHospitalId };
+    else if (
+      actor.role === 'doctor' &&
+      actor.activeHospitalId &&
+      (await ownsPractice(actor.userId, actor.activeHospitalId))
+    )
+      where = { hospitalId: actor.activeHospitalId };
     else return fail(res, 403, 'FORBIDDEN', 'Insufficient permissions');
     const rows = await db.userInvite.findMany({
       where: { ...where, acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },

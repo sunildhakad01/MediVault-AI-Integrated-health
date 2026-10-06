@@ -174,6 +174,136 @@ route(hospitalsRouter, {
   },
 });
 
+// An independent (solo) practice (decision 2026-10-06): the doctor applies with their practice;
+// the practice is a tenant of kind INDEPENDENT_PRACTICE owned by that doctor. Both stay pending
+// until a platform administrator approves the practice, which also verifies the doctor.
+const PracticeApplication = z.strictObject({
+  practiceName: z.string().trim().min(3).max(200),
+  addressLine1: z.string().trim().min(3).max(300),
+  addressLine2: z.string().trim().max(300).optional(),
+  city: z.string().trim().min(2).max(100),
+  state: z.string().trim().min(2).max(100),
+  pincode: Pincode,
+  practicePhone: Phone,
+  /** Clinical-establishment registration, where the state requires one. */
+  establishmentRegistrationNumber: z.string().trim().min(3).max(64).optional(),
+  workingHours: WorkingHours.optional(),
+  fullName: z.string().trim().min(2).max(200),
+  email: z.email().max(254),
+  phone: Phone,
+  medicalCouncil: z.string().trim().min(2).max(200),
+  medicalCouncilRegNo: z.string().trim().min(3).max(50),
+  degree: z.string().trim().min(2).max(200),
+  specialization: z.string().trim().min(2).max(200),
+  experienceYears: z.number().int().min(0).max(70).default(0),
+  consultationFeePaise: z.number().int().min(0).max(10_000_000),
+  languagesSpoken: z.array(z.string().trim().min(2).max(40)).max(20).default([]),
+  /** The applicant confirms the details and that their registration is current. */
+  declaration: z.literal(true),
+});
+
+route(hospitalsRouter, {
+  method: 'POST',
+  path: '/practice-applications',
+  summary: 'Register an independent practice (pending platform approval; the doctor is invited by e-mail)',
+  public: 'independent practice application form (creates a pending practice, doctor and invitation)',
+  rateLimit: 'auth',
+  body: PracticeApplication,
+  response: z.object({ id: z.string(), name: z.string(), status: z.string() }),
+  handler: async ({ db, body }) => {
+    const email = normaliseEmail(body.email);
+    const regNo = body.establishmentRegistrationNumber ?? null;
+    const [userEmail, userPhone, practiceEmail, doctorEmail, establishment, council] = await Promise.all([
+      db.user.count({ where: { email } }),
+      db.user.count({ where: { mobile: body.phone } }),
+      db.hospital.count({ where: { email } }),
+      db.doctor.count({ where: { OR: [{ email }, { phone: body.phone }] } }),
+      regNo ? db.hospital.count({ where: { registrationNumber: regNo } }) : 0,
+      db.doctor.count({
+        where: {
+          medicalCouncilRegNo: { equals: body.medicalCouncilRegNo, mode: 'insensitive' },
+          medicalCouncil: { equals: body.medicalCouncil, mode: 'insensitive' },
+          status: { not: 'rejected' },
+        },
+      }),
+    ]);
+    if (userEmail || userPhone || practiceEmail || doctorEmail)
+      throw conflict('ACCOUNT_EXISTS', 'An account with this e-mail or phone already exists');
+    if (establishment) throw conflict('ALREADY_REGISTERED', 'An establishment with this registration number exists');
+    if (council) throw conflict('ALREADY_REGISTERED', 'A doctor with this council registration is already registered');
+
+    const doctor = await db.doctor.create({
+      data: {
+        fullName: body.fullName,
+        email,
+        phone: body.phone,
+        medicalCouncil: body.medicalCouncil,
+        medicalCouncilRegNo: body.medicalCouncilRegNo,
+        degree: body.degree,
+        specialization: body.specialization,
+        experienceYears: body.experienceYears,
+        consultationFeePaise: body.consultationFeePaise,
+        languagesSpoken: body.languagesSpoken,
+        clinicName: body.practiceName,
+        clinicAddress: [body.addressLine1, body.addressLine2].filter(Boolean).join(', '),
+        clinicCity: body.city,
+        clinicState: body.state,
+        clinicPincode: body.pincode,
+        clinicPhone: body.practicePhone,
+        // Derived from the registered qualification; the platform verifies it (section 3.7).
+        professionType: professionFromDegree(body.degree),
+        doctorType: 'individual',
+        status: 'pending_admin',
+        isActive: false,
+      },
+      select: { id: true },
+    });
+    const practice = await db.hospital.create({
+      data: {
+        kind: 'INDEPENDENT_PRACTICE',
+        ownerDoctorId: doctor.id,
+        name: body.practiceName,
+        hospitalType: 'Independent practice',
+        addressLine1: body.addressLine1,
+        addressLine2: body.addressLine2 ?? null,
+        city: body.city,
+        state: body.state,
+        pincode: body.pincode,
+        phone: body.practicePhone,
+        email,
+        registrationNumber: regNo,
+        workingHours: body.workingHours ?? {},
+        specialisations: [body.specialization],
+        adminName: body.fullName,
+        adminEmail: email,
+        adminPhone: body.phone,
+        status: 'pending',
+        submittedAt: new Date(),
+      },
+      select: { id: true, name: true, status: true },
+    });
+    await db.doctor.update({ where: { id: doctor.id }, data: { hospitalId: practice.id } });
+    // The doctor sets up their account through the invitation now; clinical work at the
+    // practice is possible only once a platform administrator approves it.
+    const invite = await createInvite(db, {
+      email,
+      role: 'doctor',
+      hospitalId: practice.id,
+      invitedBy: null,
+      source: 'practice_application',
+      fullName: body.fullName,
+    });
+    await queueInviteEmail(db, invite.token, email, 'doctor', practice.id);
+    await notifyPlatformAdmins(
+      db,
+      'New independent practice application',
+      `${practice.name} (Dr. ${body.fullName}) applied to join. Ref: ${practice.id}`,
+      practice.id,
+    );
+    return practice;
+  },
+});
+
 route(hospitalsRouter, {
   method: 'GET',
   path: '/applications/:id',
@@ -224,7 +354,7 @@ const Profile = z.object({
   emergencyPhone: z.string().nullable(),
   email: z.string(),
   website: z.string().nullable(),
-  registrationNumber: z.string(),
+  registrationNumber: z.string().nullable(),
   licenseNumber: z.string().nullable(),
   gstin: z.string().nullable(),
   yearEstablished: z.number().int().nullable(),
@@ -238,6 +368,7 @@ const Profile = z.object({
   rejectionReason: z.string().nullable(),
   adminName: z.string().nullable(),
   timeZone: z.string(),
+  kind: z.enum(['HOSPITAL', 'INDEPENDENT_PRACTICE']),
   version: z.number().int(),
 });
 const profileSelect = Object.fromEntries(Object.keys(Profile.shape).map((k) => [k, true])) as Record<
@@ -315,8 +446,14 @@ route(hospitalsRouter, {
     if (!count) throw conflict('NOT_REJECTED', 'Only a rejected application can be resubmitted');
     const h = await db.hospital.findUniqueOrThrow({
       where: { id: tenant(actor) },
-      select: { id: true, name: true, status: true },
+      select: { id: true, name: true, status: true, ownerDoctorId: true },
     });
+    // A practice's owning doctor returns to verification with it.
+    if (h.ownerDoctorId)
+      await db.doctor.updateMany({
+        where: { id: h.ownerDoctorId, status: 'rejected' },
+        data: { status: 'pending_admin', rejectionReason: null, version: { increment: 1 } },
+      });
     await notifyPlatformAdmins(db, 'Hospital resubmitted', `${h.name} resubmitted its application. Ref: ${h.id}`, h.id);
     return { id: h.id, status: h.status };
   },
@@ -365,7 +502,7 @@ const doctorView = ({ userId, ...d }: Prisma.DoctorGetPayload<{ select: typeof d
   hasAccount: !!userId,
 });
 const DoctorParams = z.strictObject({ doctorId: Id });
-const onDoctor = (action: 'hospital.read' | 'hospital.write' | 'staff.manage' | 'clinician.verify') =>
+const onDoctor = (action: 'hospital.read' | 'clinician.manage' | 'clinician.verify') =>
   ({ action, resource: ['doctor', 'params.doctorId'] }) as { action: typeof action; resource: ['doctor', string] };
 
 async function ownDoctor(db: Prisma.TransactionClient, doctorId: string, hospitalId: string) {
@@ -433,7 +570,7 @@ route(hospitalsRouter, {
   method: 'POST',
   path: '/me/doctors',
   summary: 'Register a doctor at my hospital and send their sign-in invitation',
-  action: 'staff.manage',
+  action: 'clinician.manage',
   resource: 'tenant',
   idempotent: true,
   body: z.strictObject({
@@ -514,7 +651,7 @@ route(hospitalsRouter, {
   method: 'PUT',
   path: '/me/doctors/:doctorId/settings',
   summary: 'Department, designation, fee and profession type of a doctor here',
-  ...onDoctor('hospital.write'),
+  ...onDoctor('clinician.manage'),
   params: DoctorParams,
   body: z.strictObject({
     version: z.number().int().min(1),
@@ -599,7 +736,7 @@ route(hospitalsRouter, {
   method: 'POST',
   path: '/me/doctors/:doctorId/status',
   summary: 'Suspend or reinstate a doctor at my hospital (reason required to suspend; signs them out)',
-  ...onDoctor('staff.manage'),
+  ...onDoctor('clinician.manage'),
   params: DoctorParams,
   body: z.strictObject({ active: z.boolean(), reason: z.string().trim().min(5).max(1000).optional() }),
   status: 200,
@@ -643,7 +780,7 @@ route(hospitalsRouter, {
   method: 'POST',
   path: '/me/doctors/:doctorId/resend-invite',
   summary: 'Send a fresh sign-in invitation to a registered doctor who has no account yet',
-  ...onDoctor('staff.manage'),
+  ...onDoctor('clinician.manage'),
   params: DoctorParams,
   status: 200,
   response: z.object({ inviteExpiresAt: Iso }),
@@ -690,8 +827,8 @@ const inviteSelect = {
   createdAt: true,
 } as const;
 const InviteParams = z.strictObject({ inviteId: Id });
-const onInvite = { action: 'staff.manage', resource: ['doctor_invite', 'params.inviteId'] } as {
-  action: 'staff.manage';
+const onInvite = { action: 'clinician.manage', resource: ['doctor_invite', 'params.inviteId'] } as {
+  action: 'clinician.manage';
   resource: ['doctor_invite', string];
 };
 
@@ -722,7 +859,7 @@ route(hospitalsRouter, {
   method: 'POST',
   path: '/me/doctor-invites',
   summary: 'Invite a doctor to join my hospital',
-  action: 'staff.manage',
+  action: 'clinician.manage',
   resource: 'tenant',
   idempotent: true,
   body: z.strictObject({

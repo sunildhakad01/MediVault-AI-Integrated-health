@@ -16208,7 +16208,10 @@
                           ]
                         },
                         "registrationNumber": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "licenseNumber": {
                           "type": [
@@ -16293,6 +16296,13 @@
                         "timeZone": {
                           "type": "string"
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "HOSPITAL",
+                            "INDEPENDENT_PRACTICE"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -16327,6 +16337,7 @@
                         "rejectionReason",
                         "adminName",
                         "timeZone",
+                        "kind",
                         "version"
                       ],
                       "additionalProperties": false
@@ -16608,7 +16619,10 @@
                           ]
                         },
                         "registrationNumber": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "licenseNumber": {
                           "type": [
@@ -16693,6 +16707,13 @@
                         "timeZone": {
                           "type": "string"
                         },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "HOSPITAL",
+                            "INDEPENDENT_PRACTICE"
+                          ]
+                        },
                         "version": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -16727,6 +16748,7 @@
                         "rejectionReason",
                         "adminName",
                         "timeZone",
+                        "kind",
                         "version"
                       ],
                       "additionalProperties": false
@@ -18188,7 +18210,7 @@
           "hospitals"
         ],
         "x-policy": {
-          "action": "staff.manage",
+          "action": "clinician.manage",
           "resource": "tenant"
         },
         "x-validated": true,
@@ -18364,7 +18386,7 @@
           "hospitals"
         ],
         "x-policy": {
-          "action": "staff.manage",
+          "action": "clinician.manage",
           "resource": [
             "doctor_invite",
             "params.inviteId"
@@ -18489,7 +18511,7 @@
           "hospitals"
         ],
         "x-policy": {
-          "action": "staff.manage",
+          "action": "clinician.manage",
           "resource": [
             "doctor_invite",
             "params.inviteId"
@@ -18847,7 +18869,7 @@
           "hospitals"
         ],
         "x-policy": {
-          "action": "staff.manage",
+          "action": "clinician.manage",
           "resource": "tenant"
         },
         "x-validated": true,
@@ -19349,7 +19371,7 @@
           "hospitals"
         ],
         "x-policy": {
-          "action": "staff.manage",
+          "action": "clinician.manage",
           "resource": [
             "doctor",
             "params.doctorId"
@@ -19425,7 +19447,7 @@
           "hospitals"
         ],
         "x-policy": {
-          "action": "hospital.write",
+          "action": "clinician.manage",
           "resource": [
             "doctor",
             "params.doctorId"
@@ -19652,7 +19674,7 @@
           "hospitals"
         ],
         "x-policy": {
-          "action": "staff.manage",
+          "action": "clinician.manage",
           "resource": [
             "doctor",
             "params.doctorId"
@@ -20660,6 +20682,245 @@
                         "invoices",
                         "byDay",
                         "byDoctor"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospitals/practice-applications": {
+      "post": {
+        "operationId": "post_api_v1_hospitals_practice_applications",
+        "summary": "Register an independent practice (pending platform approval; the doctor is invited by e-mail)",
+        "tags": [
+          "hospitals"
+        ],
+        "x-policy": {
+          "public": "independent practice application form (creates a pending practice, doctor and invitation)"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "auth",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "practiceName": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "addressLine1": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  },
+                  "addressLine2": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "city": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "state": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 100
+                  },
+                  "pincode": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  },
+                  "practicePhone": {
+                    "type": "string",
+                    "pattern": "^\\+91[2-9]\\d{9}$"
+                  },
+                  "establishmentRegistrationNumber": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 64
+                  },
+                  "workingHours": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "Mon",
+                        "Tue",
+                        "Wed",
+                        "Thu",
+                        "Fri",
+                        "Sat",
+                        "Sun"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "boolean"
+                        },
+                        "start": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        }
+                      },
+                      "required": [
+                        "open",
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "required": [
+                      "Mon",
+                      "Tue",
+                      "Wed",
+                      "Thu",
+                      "Fri",
+                      "Sat",
+                      "Sun"
+                    ]
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "pattern": "^\\+91[2-9]\\d{9}$"
+                  },
+                  "medicalCouncil": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "medicalCouncilRegNo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 50
+                  },
+                  "degree": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "specialization": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "experienceYears": {
+                    "default": 0,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 70
+                  },
+                  "consultationFeePaise": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "languagesSpoken": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 40
+                    }
+                  },
+                  "declaration": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "practiceName",
+                  "addressLine1",
+                  "city",
+                  "state",
+                  "pincode",
+                  "practicePhone",
+                  "fullName",
+                  "email",
+                  "phone",
+                  "medicalCouncil",
+                  "medicalCouncilRegNo",
+                  "degree",
+                  "specialization",
+                  "consultationFeePaise",
+                  "declaration"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "status"
                       ],
                       "additionalProperties": false
                     }
@@ -33294,6 +33555,18 @@
             }
           },
           {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "HOSPITAL",
+                "INDEPENDENT_PRACTICE"
+              ]
+            }
+          },
+          {
             "name": "search",
             "in": "query",
             "required": false,
@@ -33369,12 +33642,22 @@
                             "type": "string"
                           },
                           "registrationNumber": {
-                            "type": "string"
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "licenseNumber": {
                             "type": [
                               "string",
                               "null"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "HOSPITAL",
+                              "INDEPENDENT_PRACTICE"
                             ]
                           },
                           "status": {
@@ -33437,6 +33720,7 @@
                           "phone",
                           "registrationNumber",
                           "licenseNumber",
+                          "kind",
                           "status",
                           "rejectionReason",
                           "suspensionReason",
@@ -33480,7 +33764,7 @@
     "/api/v1/platform/hospitals/{id}/decision": {
       "post": {
         "operationId": "post_api_v1_platform_hospitals_id_decision",
-        "summary": "Approve, reject, suspend or reinstate a hospital (reasons required to reject or suspend)",
+        "summary": "Approve, reject, suspend or reinstate a hospital or independent practice (reasons required to reject or suspend)",
         "tags": [
           "platform"
         ],
@@ -33583,12 +33867,22 @@
                           "type": "string"
                         },
                         "registrationNumber": {
-                          "type": "string"
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "licenseNumber": {
                           "type": [
                             "string",
                             "null"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "HOSPITAL",
+                            "INDEPENDENT_PRACTICE"
                           ]
                         },
                         "status": {
@@ -33651,6 +33945,7 @@
                         "phone",
                         "registrationNumber",
                         "licenseNumber",
+                        "kind",
                         "status",
                         "rejectionReason",
                         "suspensionReason",

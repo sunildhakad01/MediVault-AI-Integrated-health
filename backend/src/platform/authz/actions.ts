@@ -23,6 +23,11 @@ export interface ActionDef {
   allowPendingHospital?: boolean;
   /** Extra fact the actor must have. */
   requires?: 'canPrescribe';
+  /**
+   * The doctor who owns an independent practice may do this for that practice only, with a
+   * fresh step-up for changes (decision 2026-10-06). Never set on clinician management.
+   */
+  practiceOwner?: boolean;
 }
 
 const CLINICIANS: readonly Role[] = ['doctor', 'nurse', 'pharmacist', 'lab_technician'];
@@ -111,10 +116,20 @@ export const ACTIONS = {
 
   // Hospital administration
   'hospital.read': a({ capability: 'hospital.profile', op: 'read', allowPendingHospital: true }),
-  'hospital.write': a({ capability: 'hospital.profile', op: 'write' }),
-  'hospital.resubmit': a({ capability: 'hospital.profile', op: 'write', allowPendingHospital: true }),
-  'staff.read': a({ capability: 'staff.manage', op: 'read' }),
-  'staff.manage': a({ capability: 'staff.manage', op: 'write' }),
+  'hospital.write': a({ capability: 'hospital.profile', op: 'write', practiceOwner: true }),
+  'hospital.resubmit': a({
+    capability: 'hospital.profile',
+    op: 'write',
+    allowPendingHospital: true,
+    practiceOwner: true,
+  }),
+  // Non-clinician staff (nurses, reception, billing, pharmacy, lab).
+  'staff.read': a({ capability: 'staff.manage', op: 'read', practiceOwner: true }),
+  'staff.manage': a({ capability: 'staff.manage', op: 'write', practiceOwner: true }),
+  // Doctors of the hospital: registering, inviting, settings (incl. profession type), status.
+  // Same grant as staff.manage but never extended to a practice owner, who could otherwise
+  // change their own profession type.
+  'clinician.manage': a({ capability: 'staff.manage', op: 'write' }),
   'clinician.verify': a({ capability: 'clinician.verify', op: 'write' }),
   'audit.report': a({ capability: 'audit.report', op: 'read' }),
 
