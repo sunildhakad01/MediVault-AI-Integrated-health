@@ -11851,6 +11851,2907 @@
         }
       }
     },
+    "/api/v1/encounters": {
+      "post": {
+        "operationId": "post_api_v1_encounters",
+        "summary": "Open the encounter for an appointment (returns the existing one if already open)",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.write",
+          "resource": [
+            "appointment",
+            "body.appointmentId"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "appointmentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  }
+                },
+                "required": [
+                  "appointmentId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "hospitalId": {
+                          "type": "string"
+                        },
+                        "clinicianId": {
+                          "type": "string"
+                        },
+                        "clinicianName": {
+                          "type": "string"
+                        },
+                        "appointmentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "workspace": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "IN_PROGRESS",
+                            "READY_TO_SIGN",
+                            "SIGNED"
+                          ]
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "version"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "signed"
+                          ]
+                        },
+                        "values": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "additionalProperties": {}
+                        },
+                        "computed": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "number"
+                              },
+                              "calcId": {
+                                "type": "string"
+                              },
+                              "calcVersion": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "calcId",
+                              "calcVersion"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "problems": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "obligations": {
+                          "type": "object",
+                          "properties": {
+                            "missing": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommended": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "hidden": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "missing",
+                            "recommended",
+                            "hidden"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "carryForward": {
+                          "type": "object",
+                          "properties": {
+                            "allergyReview": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcome": {
+                                      "type": "string"
+                                    },
+                                    "reviewedAt": {}
+                                  },
+                                  "required": [
+                                    "outcome",
+                                    "reviewedAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "medicationsReviewedAt": {
+                              "anyOf": [
+                                {},
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "allergyReview",
+                            "medicationsReviewedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "signedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signedVersionNo": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "createdAt": {},
+                        "updatedAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "hospitalId",
+                        "clinicianId",
+                        "clinicianName",
+                        "appointmentId",
+                        "workspace",
+                        "type",
+                        "status",
+                        "form",
+                        "source",
+                        "values",
+                        "computed",
+                        "problems",
+                        "obligations",
+                        "carryForward",
+                        "signedAt",
+                        "signedVersionNo",
+                        "version",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}": {
+      "get": {
+        "operationId": "get_api_v1_encounters_id",
+        "summary": "An encounter: the working copy for its author, the latest signed version for everyone else",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.detail",
+          "resource": [
+            "encounter",
+            "params.id"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "hospitalId": {
+                          "type": "string"
+                        },
+                        "clinicianId": {
+                          "type": "string"
+                        },
+                        "clinicianName": {
+                          "type": "string"
+                        },
+                        "appointmentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "workspace": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "IN_PROGRESS",
+                            "READY_TO_SIGN",
+                            "SIGNED"
+                          ]
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "version"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "signed"
+                          ]
+                        },
+                        "values": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "additionalProperties": {}
+                        },
+                        "computed": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "number"
+                              },
+                              "calcId": {
+                                "type": "string"
+                              },
+                              "calcVersion": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "calcId",
+                              "calcVersion"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "problems": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "obligations": {
+                          "type": "object",
+                          "properties": {
+                            "missing": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommended": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "hidden": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "missing",
+                            "recommended",
+                            "hidden"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "carryForward": {
+                          "type": "object",
+                          "properties": {
+                            "allergyReview": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcome": {
+                                      "type": "string"
+                                    },
+                                    "reviewedAt": {}
+                                  },
+                                  "required": [
+                                    "outcome",
+                                    "reviewedAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "medicationsReviewedAt": {
+                              "anyOf": [
+                                {},
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "allergyReview",
+                            "medicationsReviewedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "signedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signedVersionNo": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "createdAt": {},
+                        "updatedAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "hospitalId",
+                        "clinicianId",
+                        "clinicianName",
+                        "appointmentId",
+                        "workspace",
+                        "type",
+                        "status",
+                        "form",
+                        "source",
+                        "values",
+                        "computed",
+                        "problems",
+                        "obligations",
+                        "carryForward",
+                        "signedAt",
+                        "signedVersionNo",
+                        "version",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}/allergy-review": {
+      "post": {
+        "operationId": "post_api_v1_encounters_id_allergy_review",
+        "summary": "Review the patient's allergies in this encounter: add, inactivate (with a reason), then state the outcome",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.write",
+          "resource": [
+            "encounter",
+            "params.id"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "NO_KNOWN_ALLERGIES",
+                      "KNOWN_ALLERGIES",
+                      "CONFIRMED_UNCHANGED"
+                    ]
+                  },
+                  "add": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "substanceText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "reaction": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "severity": {
+                          "default": "UNKNOWN",
+                          "type": "string",
+                          "enum": [
+                            "MILD",
+                            "MODERATE",
+                            "SEVERE",
+                            "UNKNOWN"
+                          ]
+                        },
+                        "certainty": {
+                          "default": "CONFIRMED",
+                          "type": "string",
+                          "enum": [
+                            "CONFIRMED",
+                            "SUSPECTED"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "substanceText"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "inactivate": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "minLength": 5,
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "outcome"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "allergyStatus": {
+                          "type": "string"
+                        },
+                        "outcome": {
+                          "type": "string"
+                        },
+                        "reviewedAt": {},
+                        "activeAllergies": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "allergyStatus",
+                        "outcome",
+                        "reviewedAt",
+                        "activeAllergies"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}/amend": {
+      "post": {
+        "operationId": "post_api_v1_encounters_id_amend",
+        "summary": "Sign the edited working copy of a signed encounter as a new version, with the reason (step-up)",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.write",
+          "resource": [
+            "encounter",
+            "params.id"
+          ],
+          "phi": "ENCOUNTERS",
+          "stepUp": true
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "version",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "encounter": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "patientId": {
+                              "type": "string"
+                            },
+                            "hospitalId": {
+                              "type": "string"
+                            },
+                            "clinicianId": {
+                              "type": "string"
+                            },
+                            "clinicianName": {
+                              "type": "string"
+                            },
+                            "appointmentId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "workspace": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "DRAFT",
+                                "IN_PROGRESS",
+                                "READY_TO_SIGN",
+                                "SIGNED"
+                              ]
+                            },
+                            "form": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "draft",
+                                "signed"
+                              ]
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "maxLength": 100
+                              },
+                              "additionalProperties": {}
+                            },
+                            "computed": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "number"
+                                  },
+                                  "calcId": {
+                                    "type": "string"
+                                  },
+                                  "calcVersion": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "calcId",
+                                  "calcVersion"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "problems": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            "obligations": {
+                              "type": "object",
+                              "properties": {
+                                "missing": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "recommended": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "hidden": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "missing",
+                                "recommended",
+                                "hidden"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "carryForward": {
+                              "type": "object",
+                              "properties": {
+                                "allergyReview": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "outcome": {
+                                          "type": "string"
+                                        },
+                                        "reviewedAt": {}
+                                      },
+                                      "required": [
+                                        "outcome",
+                                        "reviewedAt"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "medicationsReviewedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "allergyReview",
+                                "medicationsReviewedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "signedAt": {
+                              "anyOf": [
+                                {},
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "signedVersionNo": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "createdAt": {},
+                            "updatedAt": {}
+                          },
+                          "required": [
+                            "id",
+                            "patientId",
+                            "hospitalId",
+                            "clinicianId",
+                            "clinicianName",
+                            "appointmentId",
+                            "workspace",
+                            "type",
+                            "status",
+                            "form",
+                            "source",
+                            "values",
+                            "computed",
+                            "problems",
+                            "obligations",
+                            "carryForward",
+                            "signedAt",
+                            "signedVersionNo",
+                            "version",
+                            "createdAt",
+                            "updatedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "versionNo": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "contentHash": {
+                          "type": "string"
+                        },
+                        "provenance": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        }
+                      },
+                      "required": [
+                        "encounter",
+                        "versionNo",
+                        "contentHash",
+                        "provenance"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}/context": {
+      "get": {
+        "operationId": "get_api_v1_encounters_id_context",
+        "summary": "Patient summary for the encounter: allergies, current medications, carried values with dates, last encounter",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.detail",
+          "resource": [
+            "encounter",
+            "params.id"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "patient": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "uniquePatientId": {
+                              "type": "string"
+                            },
+                            "fullName": {
+                              "type": "string"
+                            },
+                            "sex": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "ageYears": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "allergyStatus": {
+                              "type": "string",
+                              "enum": [
+                                "NO_KNOWN_ALLERGIES",
+                                "KNOWN_ALLERGIES",
+                                "NOT_YET_ASSESSED"
+                              ]
+                            },
+                            "allergyStatusRecordedAt": {
+                              "anyOf": [
+                                {},
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "uniquePatientId",
+                            "fullName",
+                            "sex",
+                            "ageYears",
+                            "allergyStatus",
+                            "allergyStatusRecordedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "allergies": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "substanceText": {
+                                "type": "string"
+                              },
+                              "reaction": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "severity": {
+                                "type": "string"
+                              },
+                              "certainty": {
+                                "type": "string"
+                              },
+                              "recordedAt": {}
+                            },
+                            "required": [
+                              "id",
+                              "substanceText",
+                              "reaction",
+                              "severity",
+                              "certainty",
+                              "recordedAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "medications": {
+                          "type": "object",
+                          "properties": {
+                            "platform": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "prescriptionId": {
+                                    "type": "string"
+                                  },
+                                  "drugText": {
+                                    "type": "string"
+                                  },
+                                  "dose": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "issuedAt": {},
+                                  "endsOn": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ACTIVE",
+                                      "DURATION_NOT_RECORDED",
+                                      "LEGACY_UNSTRUCTURED"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "prescriptionId",
+                                  "drugText",
+                                  "dose",
+                                  "issuedAt",
+                                  "endsOn",
+                                  "status"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "external": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "drugText": {
+                                    "type": "string"
+                                  },
+                                  "dose": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "startedOn": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "prescriber": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "reconciledAt": {}
+                                },
+                                "required": [
+                                  "id",
+                                  "drugText",
+                                  "dose",
+                                  "startedOn",
+                                  "prescriber",
+                                  "reconciledAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "patientReported": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "history": {
+                              "type": "string",
+                              "enum": [
+                                "RECONCILED",
+                                "INSUFFICIENT_HISTORY"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "platform",
+                            "external",
+                            "patientReported",
+                            "history"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "carried": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "number"
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "effectiveAt": {},
+                              "stale": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "unit",
+                              "effectiveAt",
+                              "stale"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "previous": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "signedAt": {},
+                                "clinicianName": {
+                                  "type": "string"
+                                },
+                                "diagnoses": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "signedAt",
+                                "clinicianName",
+                                "diagnoses"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "patient",
+                        "allergies",
+                        "medications",
+                        "carried",
+                        "previous"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}/draft": {
+      "put": {
+        "operationId": "put_api_v1_encounters_id_draft",
+        "summary": "Save the working copy (autosave; optimistic version). Problems are reported, not blocking.",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.write",
+          "resource": [
+            "encounter",
+            "params.id"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "values": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "version",
+                  "values"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "hospitalId": {
+                          "type": "string"
+                        },
+                        "clinicianId": {
+                          "type": "string"
+                        },
+                        "clinicianName": {
+                          "type": "string"
+                        },
+                        "appointmentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "workspace": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "IN_PROGRESS",
+                            "READY_TO_SIGN",
+                            "SIGNED"
+                          ]
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "version"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "signed"
+                          ]
+                        },
+                        "values": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "additionalProperties": {}
+                        },
+                        "computed": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "number"
+                              },
+                              "calcId": {
+                                "type": "string"
+                              },
+                              "calcVersion": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "calcId",
+                              "calcVersion"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "problems": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "obligations": {
+                          "type": "object",
+                          "properties": {
+                            "missing": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "recommended": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "hidden": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "missing",
+                            "recommended",
+                            "hidden"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "carryForward": {
+                          "type": "object",
+                          "properties": {
+                            "allergyReview": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcome": {
+                                      "type": "string"
+                                    },
+                                    "reviewedAt": {}
+                                  },
+                                  "required": [
+                                    "outcome",
+                                    "reviewedAt"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "medicationsReviewedAt": {
+                              "anyOf": [
+                                {},
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "allergyReview",
+                            "medicationsReviewedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "signedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "signedVersionNo": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "createdAt": {},
+                        "updatedAt": {}
+                      },
+                      "required": [
+                        "id",
+                        "patientId",
+                        "hospitalId",
+                        "clinicianId",
+                        "clinicianName",
+                        "appointmentId",
+                        "workspace",
+                        "type",
+                        "status",
+                        "form",
+                        "source",
+                        "values",
+                        "computed",
+                        "problems",
+                        "obligations",
+                        "carryForward",
+                        "signedAt",
+                        "signedVersionNo",
+                        "version",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}/medication-review": {
+      "post": {
+        "operationId": "post_api_v1_encounters_id_medication_review",
+        "summary": "Reconcile current medications in this encounter (add or stop medicines from elsewhere), then confirm",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.write",
+          "resource": [
+            "encounter",
+            "params.id"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "default": [],
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "drugText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "dose": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "startedOn": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        },
+                        "prescriber": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "drugText"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "stop": {
+                    "default": [],
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "medicationsReviewedAt": {},
+                        "externalActive": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "medicationsReviewedAt",
+                        "externalActive"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}/sign": {
+      "post": {
+        "operationId": "post_api_v1_encounters_id_sign",
+        "summary": "Sign the encounter (step-up; required fields, confirmations, codes and prescriptions checked; sealed version 1)",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.write",
+          "resource": [
+            "encounter",
+            "params.id"
+          ],
+          "phi": "ENCOUNTERS",
+          "stepUp": true
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "encounter": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "patientId": {
+                              "type": "string"
+                            },
+                            "hospitalId": {
+                              "type": "string"
+                            },
+                            "clinicianId": {
+                              "type": "string"
+                            },
+                            "clinicianName": {
+                              "type": "string"
+                            },
+                            "appointmentId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "workspace": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "DRAFT",
+                                "IN_PROGRESS",
+                                "READY_TO_SIGN",
+                                "SIGNED"
+                              ]
+                            },
+                            "form": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "source": {
+                              "type": "string",
+                              "enum": [
+                                "draft",
+                                "signed"
+                              ]
+                            },
+                            "values": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string",
+                                "maxLength": 100
+                              },
+                              "additionalProperties": {}
+                            },
+                            "computed": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "number"
+                                  },
+                                  "calcId": {
+                                    "type": "string"
+                                  },
+                                  "calcVersion": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "calcId",
+                                  "calcVersion"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "problems": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string"
+                              }
+                            },
+                            "obligations": {
+                              "type": "object",
+                              "properties": {
+                                "missing": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "recommended": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "hidden": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "missing",
+                                "recommended",
+                                "hidden"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "carryForward": {
+                              "type": "object",
+                              "properties": {
+                                "allergyReview": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "outcome": {
+                                          "type": "string"
+                                        },
+                                        "reviewedAt": {}
+                                      },
+                                      "required": [
+                                        "outcome",
+                                        "reviewedAt"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "medicationsReviewedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "allergyReview",
+                                "medicationsReviewedAt"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "signedAt": {
+                              "anyOf": [
+                                {},
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "signedVersionNo": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "createdAt": {},
+                            "updatedAt": {}
+                          },
+                          "required": [
+                            "id",
+                            "patientId",
+                            "hospitalId",
+                            "clinicianId",
+                            "clinicianName",
+                            "appointmentId",
+                            "workspace",
+                            "type",
+                            "status",
+                            "form",
+                            "source",
+                            "values",
+                            "computed",
+                            "problems",
+                            "obligations",
+                            "carryForward",
+                            "signedAt",
+                            "signedVersionNo",
+                            "version",
+                            "createdAt",
+                            "updatedAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "versionNo": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "contentHash": {
+                          "type": "string"
+                        },
+                        "provenance": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        }
+                      },
+                      "required": [
+                        "encounter",
+                        "versionNo",
+                        "contentHash",
+                        "provenance"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}/versions": {
+      "get": {
+        "operationId": "get_api_v1_encounters_id_versions",
+        "summary": "Signed versions of an encounter",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.detail",
+          "resource": [
+            "encounter",
+            "params.id"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "versionNo": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "signedAt": {},
+                          "signedBy": {
+                            "type": "string"
+                          },
+                          "contentHash": {
+                            "type": "string"
+                          },
+                          "amendmentReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "versionNo",
+                          "signedAt",
+                          "signedBy",
+                          "contentHash",
+                          "amendmentReason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/{id}/versions/{versionNo}": {
+      "get": {
+        "operationId": "get_api_v1_encounters_id_versions_versionNo",
+        "summary": "One signed version, with its changes from the version before",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.detail",
+          "resource": [
+            "encounter",
+            "params.id"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "versionNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "versionNo": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "signedAt": {},
+                        "contentHash": {
+                          "type": "string"
+                        },
+                        "amendmentReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "values": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "additionalProperties": {}
+                        },
+                        "computed": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "number"
+                              },
+                              "calcId": {
+                                "type": "string"
+                              },
+                              "calcVersion": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "calcId",
+                              "calcVersion"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "changes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "added",
+                                  "removed",
+                                  "changed"
+                                ]
+                              },
+                              "before": {},
+                              "after": {}
+                            },
+                            "required": [
+                              "id",
+                              "label",
+                              "kind",
+                              "before",
+                              "after"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "versionNo",
+                        "signedAt",
+                        "contentHash",
+                        "amendmentReason",
+                        "values",
+                        "computed",
+                        "changes"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/mine": {
+      "get": {
+        "operationId": "get_api_v1_encounters_mine",
+        "summary": "My encounters in the active hospital (e.g. drafts to resume)",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "clinician.records",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "IN_PROGRESS",
+                "READY_TO_SIGN",
+                "SIGNED"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "patientName": {
+                            "type": "string"
+                          },
+                          "appointmentId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "workspace": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "DRAFT",
+                              "IN_PROGRESS",
+                              "READY_TO_SIGN",
+                              "SIGNED"
+                            ]
+                          },
+                          "updatedAt": {}
+                        },
+                        "required": [
+                          "id",
+                          "patientId",
+                          "patientName",
+                          "appointmentId",
+                          "workspace",
+                          "type",
+                          "status",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/encounters/patient/{patientId}": {
+      "get": {
+        "operationId": "get_api_v1_encounters_patient_patientId",
+        "summary": "A patient's signed encounters (plus my own drafts) in this hospital",
+        "tags": [
+          "encounters"
+        ],
+        "x-policy": {
+          "action": "encounter.detail",
+          "resource": [
+            "patient",
+            "params.patientId"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "clinicianName": {
+                            "type": "string"
+                          },
+                          "workspace": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "DRAFT",
+                              "IN_PROGRESS",
+                              "READY_TO_SIGN",
+                              "SIGNED"
+                            ]
+                          },
+                          "signedAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "signedVersionNo": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {}
+                        },
+                        "required": [
+                          "id",
+                          "clinicianName",
+                          "workspace",
+                          "type",
+                          "status",
+                          "signedAt",
+                          "signedVersionNo",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erasure-requests": {
       "get": {
         "operationId": "get_api_v1_erasure_requests",

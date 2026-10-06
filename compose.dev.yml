@@ -33,6 +33,7 @@ services:
     ports: ["127.0.0.1:3002:3002"]
     volumes:
       - ./backend:/repo/backend
+      - ./packages/clinical-core:/repo/packages/clinical-core
       - /repo/backend/node_modules
     depends_on:
       mailpit:
@@ -51,6 +52,7 @@ services:
       EMAIL_PASSWORD: ""
     volumes:
       - ./backend:/repo/backend
+      - ./packages/clinical-core:/repo/packages/clinical-core
       - /repo/backend/node_modules
 
   web:

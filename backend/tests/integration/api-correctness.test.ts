@@ -1504,7 +1504,8 @@ describe('V6 contention on a single replica (brief §9)', () => {
           const i = start + j;
           const u = await db.su.user.create({
             data: {
-              userId: `MV-V6${prefix}-${randomUUID().slice(0, 6)}`.toUpperCase(),
+              // The index makes it unique; six random hex characters alone collided once in 200.
+              userId: `MV-V6${prefix}-${i}-${randomUUID().slice(0, 6)}`.toUpperCase(),
               role: 'patient',
               email: `v6${prefix}${i}.${randomUUID().slice(0, 4)}@test.invalid`,
               pinHash: 'x'.repeat(60),

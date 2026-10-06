@@ -1,0 +1,170 @@
+// Encounter content: from a validated form draft to the rows of a signed version, and back.
+// Pure functions — the routes do the I/O. The content hash covers exactly what the signing
+// transaction writes (sections, diagnoses, observations, follow-up, computed values and the
+// carry-forward confirmations), as canonical JSON (brief §7.0.4).
+import { createHash } from 'node:crypto';
+import { bmi, BMI } from '@medivault/clinical-core/calc';
+import type {
+  DiagnosisEntry,
+  FieldDefinition,
+  FollowUpEntry,
+  FormDefinition,
+  Provenance,
+} from '@medivault/clinical-core/fields';
+import { canonicalJSON } from '../../platform/audit/chain.ts';
+
+export interface ComputedValue {
+  value: number;
+  calcId: string;
+  calcVersion: number;
+  inputs: Record<string, number>;
+}
+
+/** Calculator-backed fields: computed from the entered values, never typed in (P2). */
+export function computeValues(form: FormDefinition, values: Record<string, unknown>): Record<string, ComputedValue> {
+  const out: Record<string, ComputedValue> = {};
+  for (const f of form.fields) {
+    if (f.computed !== 'bmi') continue;
+    const w = values['vitals.weight'];
+    const h = values['vitals.height'];
+    if (typeof w !== 'number' || typeof h !== 'number') continue;
+    const r = bmi(w, h);
+    if (r.ok)
+      out[f.id] = {
+        value: Math.round(r.value * 10) / 10,
+        calcId: BMI.id,
+        calcVersion: BMI.version,
+        inputs: { weightKg: w, heightCm: h },
+      };
+  }
+  return out;
+}
+
+export interface SectionRow {
+  sectionKey: string;
+  schemaVersion: number;
+  content: Record<string, unknown>;
+}
+export interface ObservationRow {
+  fieldId: string;
+  codeSystem: 'LOINC' | 'SNOMED' | 'LOCAL';
+  code: string;
+  display: string;
+  valueNumeric: number;
+  unit: string | null;
+  provenance: Provenance;
+}
+
+export interface VersionContent {
+  sections: SectionRow[];
+  diagnoses: DiagnosisEntry[];
+  observations: ObservationRow[];
+  followUp: FollowUpEntry | null;
+  computed: Record<string, ComputedValue>;
+  /** Count of recorded values per provenance class (§7.0.3 provenance telemetry). */
+  provenance: Partial<Record<Provenance, number>>;
+}
+
+const observationCode = (f: FieldDefinition): Pick<ObservationRow, 'codeSystem' | 'code'> => {
+  const code = f.storage.kind === 'observation' ? f.storage.code : `LOCAL:${f.id}`;
+  const [system, value] = code.split(':') as [string, string];
+  return { codeSystem: system === 'LOINC' || system === 'SNOMED' ? system : 'LOCAL', code: value };
+};
+
+/** Splits validated values into the rows of a version. */
+export function buildContent(form: FormDefinition, values: Record<string, unknown>): VersionContent {
+  const computed = computeValues(form, values);
+  const sections = new Map<string, SectionRow>();
+  const content: VersionContent = {
+    sections: [],
+    diagnoses: [],
+    observations: [],
+    followUp: null,
+    computed,
+    provenance: {},
+  };
+  const count = (p: Provenance) => (content.provenance[p] = (content.provenance[p] ?? 0) + 1);
+
+  for (const f of form.fields) {
+    const v = f.computed ? computed[f.id]?.value : values[f.id];
+    if (v === undefined || v === null) continue;
+    count(f.provenance);
+    if (f.storage.kind === 'observation') {
+      content.observations.push({
+        fieldId: f.id,
+        ...observationCode(f),
+        display: f.label,
+        valueNumeric: v as number,
+        unit: f.unit ?? null,
+        provenance: f.provenance,
+      });
+    } else if (f.storage.kind === 'json') {
+      const key = f.section;
+      const s = sections.get(key) ?? { sectionKey: key, schemaVersion: f.storage.schemaVersion, content: {} };
+      s.content[f.id] = v;
+      sections.set(key, s);
+    } else if (f.storage.table === 'diagnoses') {
+      content.diagnoses = v as DiagnosisEntry[];
+    } else if (f.storage.table === 'follow_ups') {
+      content.followUp = v as FollowUpEntry;
+    }
+  }
+  content.sections = [...sections.values()];
+  return content;
+}
+
+export interface HashInput {
+  encounter: {
+    id: string;
+    patientId: string;
+    hospitalId: string;
+    clinicianId: string;
+    workspace: string;
+    type: string;
+    appointmentId: string | null;
+  };
+  form: { id: string; version: number };
+  versionNo: number;
+  amendsVersionId: string | null;
+  amendmentReason: string | null;
+  content: VersionContent;
+  allergyReview: { id: string; outcome: string; reviewedAt: Date } | null;
+  medicationsReviewedAt: Date | null;
+  signedBy: string;
+}
+
+export const contentHash = (h: HashInput): string => createHash('sha256').update(canonicalJSON(h)).digest('hex');
+
+/** Field values of a signed version, rebuilt from its rows (for viewing and diffing versions). */
+export function versionValues(
+  form: FormDefinition,
+  rows: {
+    sections: Array<{ content: unknown }>;
+    diagnoses: Array<DiagnosisEntry & { position: number }>;
+    observations: Array<{ codeSystem: string; code: string; valueNumeric: unknown }>;
+    followUp: FollowUpEntry | null;
+  },
+): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const s of rows.sections) Object.assign(values, s.content as Record<string, unknown>);
+  for (const f of form.fields) {
+    if (f.storage.kind === 'observation') {
+      const { codeSystem, code } = observationCode(f);
+      const o = rows.observations.find((x) => x.codeSystem === codeSystem && x.code === code);
+      if (o && o.valueNumeric !== null) values[f.id] = Number(o.valueNumeric);
+    } else if (f.storage.kind === 'column' && f.storage.table === 'diagnoses' && rows.diagnoses.length) {
+      values[f.id] = [...rows.diagnoses]
+        .sort((a, b) => a.position - b.position)
+        .map(({ rank, certainty, icd10Code, snomedCode, display, freeText, uncodedReason }) =>
+          Object.fromEntries(
+            Object.entries({ rank, certainty, icd10Code, snomedCode, display, freeText, uncodedReason }).filter(
+              ([, x]) => x !== null && x !== undefined,
+            ),
+          ),
+        );
+    } else if (f.storage.kind === 'column' && f.storage.table === 'follow_ups' && rows.followUp) {
+      values[f.id] = rows.followUp;
+    }
+  }
+  return values;
+}

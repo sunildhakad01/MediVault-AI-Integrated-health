@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkDraft, valueProblem } from '../src/fields/values.ts';
+import { diffValues, sameValue } from '../src/fields/diff.ts';
 import { definitionProblems, evaluateObligations } from '../src/fields/obligations.ts';
 import { currentForm, formById, GENERAL_ENCOUNTER } from '../src/forms/general.ts';
 import type { RuleContext } from '../src/fields/rules.ts';
@@ -144,5 +145,42 @@ describe('GENERAL encounter form', () => {
       fields: [{ ...(GENERAL_ENCOUNTER.fields[0] as FieldDefinition), editable: false }],
     };
     expect(checkDraft(ro, { 'core.complaint': 'x' }).errors).toEqual({ 'core.complaint': 'is read-only' });
+  });
+});
+
+describe('version diff', () => {
+  it('reports added, removed and changed fields in form order', () => {
+    const before = {
+      'core.plan': 'Rest',
+      'core.complaint': 'Fever',
+      'core.diagnoses': [dx()],
+      'x.legacy': 1,
+      'vitals.pulse': 70,
+    };
+    const after = {
+      'core.complaint': 'Fever and cough',
+      'core.diagnoses': [{ ...dx(), display: 'Test display' }],
+      'vitals.weight': 60,
+      'z.new': true,
+      'vitals.pulse': null,
+    };
+    expect(diffValues(GENERAL_ENCOUNTER, before, after)).toEqual([
+      { id: 'core.complaint', label: 'Chief complaint', kind: 'changed', before: 'Fever', after: 'Fever and cough' },
+      { id: 'vitals.weight', label: 'Weight', kind: 'added', before: null, after: 60 },
+      { id: 'vitals.pulse', label: 'Pulse', kind: 'removed', before: 70, after: null },
+      { id: 'core.plan', label: 'Plan', kind: 'removed', before: 'Rest', after: null },
+      { id: 'x.legacy', label: 'x.legacy', kind: 'removed', before: 1, after: null },
+      { id: 'z.new', label: 'z.new', kind: 'added', before: null, after: true },
+    ]);
+  });
+  it('compares JSON values structurally', () => {
+    expect(sameValue({ a: 1, b: [1, { c: 2 }] }, { b: [1, { c: 2 }], a: 1 })).toBe(true);
+    expect(sameValue({ a: 1, x: undefined }, { a: 1 })).toBe(true);
+    expect(sameValue({ a: 1 }, { a: 2 })).toBe(false);
+    expect(sameValue({ a: 1 }, { b: 1 })).toBe(false);
+    expect(sameValue([1], { 0: 1 })).toBe(false);
+    expect(sameValue([1, 2], [1])).toBe(false);
+    expect(sameValue(null, {})).toBe(false);
+    expect(sameValue(1, '1')).toBe(false);
   });
 });

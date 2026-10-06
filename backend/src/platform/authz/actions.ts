@@ -49,6 +49,9 @@ export const ACTIONS = {
   // Clinical
   'encounter.read': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS' }),
   'encounter.write': a({ capability: 'encounter.write', op: 'write', phi: 'ENCOUNTERS' }),
+  // The full encounter (fields, diagnoses, versions): its doctors and the patient (signed only).
+  // Nurses, pharmacists and lab staff have limited grants and read through their own endpoints.
+  'encounter.detail': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
   'prescription.read': a({ capability: 'encounter.read', op: 'read', phi: 'PRESCRIPTIONS' }),
   'prescription.issue': a({
     capability: 'prescription.issue',

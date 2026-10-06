@@ -310,5 +310,43 @@ export async function buildTenant(su: PrismaClient, tag: string): Promise<Tenant
     })
   ).id;
   ids.user = otherDocUser.userId;
+  // Phase 9 clinical core.
+  const encounter = await su.encounter.create({
+    data: {
+      hospitalId: hospital.id,
+      patientId: patient.id,
+      clinicianId: doctor.id,
+      appointmentId: appt.id,
+      workspace: 'GENERAL',
+      type: 'NEW',
+      formDefinitionId: 'general.encounter',
+      formDefinitionVersion: 1,
+      createdBy: users.doctor.userId,
+    },
+  });
+  ids.encounter = encounter.id;
+  ids.follow_up = (
+    await su.followUp.create({
+      data: {
+        hospitalId: hospital.id,
+        patientId: patient.id,
+        encounterId: encounter.id,
+        workspace: 'GENERAL',
+        dueDate: new Date('2026-12-01T00:00:00Z'),
+        purpose: 'Synthetic follow-up',
+        createdBy: users.doctor.userId,
+      },
+    })
+  ).id;
+  ids.patient_allergy = (
+    await su.patientAllergy.create({
+      data: {
+        patientId: patient.id,
+        hospitalId: hospital.id,
+        substanceText: 'Synthetic substance',
+        recordedBy: users.doctor.userId,
+      },
+    })
+  ).id;
   return { tag, hospitalId: hospital.id, users, ids };
 }

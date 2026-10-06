@@ -332,9 +332,9 @@ describe('row-level security on the clinical core (mv_app)', () => {
     });
   });
 
-  test('hospital B cannot write an encounter into hospital A', async () => {
+  test('hospital B cannot write an encounter into hospital A — not even with consent for the patient', async () => {
     const err = await pgError(
-      db.app.$withContext({ hospitalId: fx.b.id }, (tx) =>
+      db.app.$withContext({ hospitalId: fx.b.id, authorizedPatientId: fx.inA.patient.id }, (tx) =>
         tx.encounter.create({
           data: {
             hospitalId: fx.a.id,
@@ -388,6 +388,28 @@ describe('row-level security on the clinical core (mv_app)', () => {
       ),
     );
     expect(del).toMatch(/permission denied/i);
+  });
+
+  test('the patient and an authorised clinician read signed versions; mv_app may only seal', async () => {
+    const enc = await encounterIn('A');
+    const { v } = await signWithDiagnosis(enc.id);
+    await db.app.$withContext({ patientId: fx.inA.patient.id }, async (tx) => {
+      expect(await tx.clinicalRecordVersion.findUnique({ where: { id: v.id } })).not.toBeNull();
+    });
+    await db.app.$withContext({ hospitalId: fx.b.id, authorizedPatientId: fx.inA.patient.id }, async (tx) => {
+      expect(await tx.clinicalRecordVersion.findUnique({ where: { id: v.id } })).not.toBeNull();
+    });
+    await db.app.$withContext({ patientId: fx.inB.patient.id }, async (tx) => {
+      expect(await tx.clinicalRecordVersion.findUnique({ where: { id: v.id } })).toBeNull();
+    });
+    const hash = await pgError(
+      db.app.$withContext(
+        { hospitalId: fx.a.id },
+        (tx) =>
+          tx.$executeRaw`UPDATE clinical_record_versions SET "contentHash" = ${'0'.repeat(64)} WHERE id = ${v.id}::uuid`,
+      ),
+    );
+    expect(hash).toMatch(/permission denied/i);
   });
 
   test('mv_resolve knows the new resource kinds', async () => {

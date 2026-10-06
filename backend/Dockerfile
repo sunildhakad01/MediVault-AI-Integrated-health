@@ -12,9 +12,11 @@ FROM base AS deps
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY backend/package.json backend/package.json
 COPY MediVault-main/package.json MediVault-main/package.json
+COPY packages/clinical-core/package.json packages/clinical-core/package.json
 RUN npm ci --workspace backend --ignore-scripts --no-audit --no-fund
 
 FROM deps AS dev
+COPY packages/clinical-core packages/clinical-core
 COPY backend backend
 RUN npx --workspace backend prisma generate
 WORKDIR /repo/backend
@@ -22,6 +24,7 @@ WORKDIR /repo/backend
 CMD ["sh", "-c", "npx prisma generate && npm run dev"]
 
 FROM deps AS build
+COPY packages/clinical-core packages/clinical-core
 COPY backend backend
 RUN npx --workspace backend prisma generate \
  && npm prune --workspace backend --omit=dev --ignore-scripts --no-audit --no-fund
@@ -30,6 +33,9 @@ FROM base AS prod
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /repo/node_modules /repo/node_modules
 COPY --from=build --chown=node:node /repo/backend /repo/backend
+# Shared clinical logic (node_modules/@medivault/clinical-core links here).
+COPY --from=build --chown=node:node /repo/packages/clinical-core/package.json /repo/packages/clinical-core/package.json
+COPY --from=build --chown=node:node /repo/packages/clinical-core/src /repo/packages/clinical-core/src
 WORKDIR /repo/backend
 USER node
 EXPOSE 3002

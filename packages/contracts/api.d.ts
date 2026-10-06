@@ -2060,6 +2060,549 @@ export interface paths {
       };
     };
   };
+  "/api/v1/encounters": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        appointmentId: string;
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          patientId: string;
+          hospitalId: string;
+          clinicianId: string;
+          clinicianName: string;
+          appointmentId: string | null;
+          workspace: string;
+          type: string;
+          status: "DRAFT" | "IN_PROGRESS" | "READY_TO_SIGN" | "SIGNED";
+          form: {
+            id: string;
+            version: number;
+          };
+          source: "draft" | "signed";
+          values: {
+            [key: string]: unknown;
+          };
+          computed: {
+            [key: string]: {
+              value: number;
+              calcId: string;
+              calcVersion: number;
+            };
+          };
+          problems: {
+            [key: string]: string;
+          };
+          obligations: {
+            missing: Array<string>;
+            recommended: Array<string>;
+            hidden: Array<string>;
+          };
+          carryForward: {
+            allergyReview: ({
+              outcome: string;
+              reviewedAt: unknown;
+            } | null);
+            medicationsReviewedAt: (unknown | null);
+          };
+          signedAt: (unknown | null);
+          signedVersionNo: (number | null);
+          version: number;
+          createdAt: unknown;
+          updatedAt: unknown;
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/mine": {
+    get: {
+      path: never;
+      query: {
+        status?: "DRAFT" | "IN_PROGRESS" | "READY_TO_SIGN" | "SIGNED";
+        cursor?: string;
+        limit?: number;
+      };
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          patientId: string;
+          patientName: string;
+          appointmentId: string | null;
+          workspace: string;
+          type: string;
+          status: "DRAFT" | "IN_PROGRESS" | "READY_TO_SIGN" | "SIGNED";
+          updatedAt: unknown;
+        }>;
+        meta?: {
+          nextCursor?: string | null;
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/patient/{patientId}": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: {
+        cursor?: string;
+        limit?: number;
+      };
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          clinicianName: string;
+          workspace: string;
+          type: string;
+          status: "DRAFT" | "IN_PROGRESS" | "READY_TO_SIGN" | "SIGNED";
+          signedAt: (unknown | null);
+          signedVersionNo: (number | null);
+          createdAt: unknown;
+        }>;
+        meta?: {
+          nextCursor?: string | null;
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/{id}": {
+    get: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          patientId: string;
+          hospitalId: string;
+          clinicianId: string;
+          clinicianName: string;
+          appointmentId: string | null;
+          workspace: string;
+          type: string;
+          status: "DRAFT" | "IN_PROGRESS" | "READY_TO_SIGN" | "SIGNED";
+          form: {
+            id: string;
+            version: number;
+          };
+          source: "draft" | "signed";
+          values: {
+            [key: string]: unknown;
+          };
+          computed: {
+            [key: string]: {
+              value: number;
+              calcId: string;
+              calcVersion: number;
+            };
+          };
+          problems: {
+            [key: string]: string;
+          };
+          obligations: {
+            missing: Array<string>;
+            recommended: Array<string>;
+            hidden: Array<string>;
+          };
+          carryForward: {
+            allergyReview: ({
+              outcome: string;
+              reviewedAt: unknown;
+            } | null);
+            medicationsReviewedAt: (unknown | null);
+          };
+          signedAt: (unknown | null);
+          signedVersionNo: (number | null);
+          version: number;
+          createdAt: unknown;
+          updatedAt: unknown;
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/{id}/allergy-review": {
+    post: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        outcome: "NO_KNOWN_ALLERGIES" | "KNOWN_ALLERGIES" | "CONFIRMED_UNCHANGED";
+        add?: Array<{
+          substanceText: string;
+          reaction?: string;
+          severity?: "MILD" | "MODERATE" | "SEVERE" | "UNKNOWN";
+          certainty?: "CONFIRMED" | "SUSPECTED";
+        }>;
+        inactivate?: Array<{
+          id: string;
+          reason: string;
+        }>;
+      };
+      response: {
+        success: true;
+        data: {
+          allergyStatus: string;
+          outcome: string;
+          reviewedAt: unknown;
+          activeAllergies: number;
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/{id}/amend": {
+    post: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        reason: string;
+      };
+      response: {
+        success: true;
+        data: {
+          encounter: {
+            id: string;
+            patientId: string;
+            hospitalId: string;
+            clinicianId: string;
+            clinicianName: string;
+            appointmentId: string | null;
+            workspace: string;
+            type: string;
+            status: "DRAFT" | "IN_PROGRESS" | "READY_TO_SIGN" | "SIGNED";
+            form: {
+              id: string;
+              version: number;
+            };
+            source: "draft" | "signed";
+            values: {
+              [key: string]: unknown;
+            };
+            computed: {
+              [key: string]: {
+                value: number;
+                calcId: string;
+                calcVersion: number;
+              };
+            };
+            problems: {
+              [key: string]: string;
+            };
+            obligations: {
+              missing: Array<string>;
+              recommended: Array<string>;
+              hidden: Array<string>;
+            };
+            carryForward: {
+              allergyReview: ({
+                outcome: string;
+                reviewedAt: unknown;
+              } | null);
+              medicationsReviewedAt: (unknown | null);
+            };
+            signedAt: (unknown | null);
+            signedVersionNo: (number | null);
+            version: number;
+            createdAt: unknown;
+            updatedAt: unknown;
+          };
+          versionNo: number;
+          contentHash: string;
+          provenance: {
+            [key: string]: number;
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/{id}/context": {
+    get: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          patient: {
+            id: string;
+            uniquePatientId: string;
+            fullName: string;
+            sex: string | null;
+            ageYears: (number | null);
+            allergyStatus: "NO_KNOWN_ALLERGIES" | "KNOWN_ALLERGIES" | "NOT_YET_ASSESSED";
+            allergyStatusRecordedAt: (unknown | null);
+          };
+          allergies: Array<{
+            id: string;
+            substanceText: string;
+            reaction: string | null;
+            severity: string;
+            certainty: string;
+            recordedAt: unknown;
+          }>;
+          medications: {
+            platform: Array<{
+              prescriptionId: string;
+              drugText: string;
+              dose: string | null;
+              issuedAt: unknown;
+              endsOn: string | null;
+              status: "ACTIVE" | "DURATION_NOT_RECORDED" | "LEGACY_UNSTRUCTURED";
+            }>;
+            external: Array<{
+              id: string;
+              drugText: string;
+              dose: string | null;
+              startedOn: string | null;
+              prescriber: string | null;
+              reconciledAt: unknown;
+            }>;
+            patientReported: string | null;
+            history: "RECONCILED" | "INSUFFICIENT_HISTORY";
+          };
+          carried: {
+            [key: string]: {
+              value: number;
+              unit: string | null;
+              effectiveAt: unknown;
+              stale: boolean | null;
+            };
+          };
+          previous: ({
+            id: string;
+            signedAt: unknown;
+            clinicianName: string;
+            diagnoses: Array<string>;
+          } | null);
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/{id}/draft": {
+    put: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        values: {
+          [key: string]: unknown;
+        };
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          patientId: string;
+          hospitalId: string;
+          clinicianId: string;
+          clinicianName: string;
+          appointmentId: string | null;
+          workspace: string;
+          type: string;
+          status: "DRAFT" | "IN_PROGRESS" | "READY_TO_SIGN" | "SIGNED";
+          form: {
+            id: string;
+            version: number;
+          };
+          source: "draft" | "signed";
+          values: {
+            [key: string]: unknown;
+          };
+          computed: {
+            [key: string]: {
+              value: number;
+              calcId: string;
+              calcVersion: number;
+            };
+          };
+          problems: {
+            [key: string]: string;
+          };
+          obligations: {
+            missing: Array<string>;
+            recommended: Array<string>;
+            hidden: Array<string>;
+          };
+          carryForward: {
+            allergyReview: ({
+              outcome: string;
+              reviewedAt: unknown;
+            } | null);
+            medicationsReviewedAt: (unknown | null);
+          };
+          signedAt: (unknown | null);
+          signedVersionNo: (number | null);
+          version: number;
+          createdAt: unknown;
+          updatedAt: unknown;
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/{id}/medication-review": {
+    post: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        add?: Array<{
+          drugText: string;
+          dose?: string;
+          startedOn?: string;
+          prescriber?: string;
+        }>;
+        stop?: Array<string>;
+      };
+      response: {
+        success: true;
+        data: {
+          medicationsReviewedAt: unknown;
+          externalActive: number;
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/{id}/sign": {
+    post: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        version: number;
+      };
+      response: {
+        success: true;
+        data: {
+          encounter: {
+            id: string;
+            patientId: string;
+            hospitalId: string;
+            clinicianId: string;
+            clinicianName: string;
+            appointmentId: string | null;
+            workspace: string;
+            type: string;
+            status: "DRAFT" | "IN_PROGRESS" | "READY_TO_SIGN" | "SIGNED";
+            form: {
+              id: string;
+              version: number;
+            };
+            source: "draft" | "signed";
+            values: {
+              [key: string]: unknown;
+            };
+            computed: {
+              [key: string]: {
+                value: number;
+                calcId: string;
+                calcVersion: number;
+              };
+            };
+            problems: {
+              [key: string]: string;
+            };
+            obligations: {
+              missing: Array<string>;
+              recommended: Array<string>;
+              hidden: Array<string>;
+            };
+            carryForward: {
+              allergyReview: ({
+                outcome: string;
+                reviewedAt: unknown;
+              } | null);
+              medicationsReviewedAt: (unknown | null);
+            };
+            signedAt: (unknown | null);
+            signedVersionNo: (number | null);
+            version: number;
+            createdAt: unknown;
+            updatedAt: unknown;
+          };
+          versionNo: number;
+          contentHash: string;
+          provenance: {
+            [key: string]: number;
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/encounters/{id}/versions": {
+    get: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          versionNo: number;
+          signedAt: unknown;
+          signedBy: string;
+          contentHash: string;
+          amendmentReason: string | null;
+        }>;
+      };
+    };
+  };
+  "/api/v1/encounters/{id}/versions/{versionNo}": {
+    get: {
+      path: {
+        id: string;
+        versionNo: number;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          versionNo: number;
+          signedAt: unknown;
+          contentHash: string;
+          amendmentReason: string | null;
+          values: {
+            [key: string]: unknown;
+          };
+          computed: {
+            [key: string]: {
+              value: number;
+              calcId: string;
+              calcVersion: number;
+            };
+          };
+          changes: Array<{
+            id: string;
+            label: string;
+            kind: "added" | "removed" | "changed";
+            before: unknown;
+            after: unknown;
+          }>;
+        };
+      };
+    };
+  };
   "/api/v1/erasure-requests": {
     get: {
       path: never;

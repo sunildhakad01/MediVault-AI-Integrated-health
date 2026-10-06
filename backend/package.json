@@ -29,6 +29,7 @@
     "seed:load": "node scripts/prisma-owner.mjs db execute --schema prisma/schema.prisma --file prisma/seed/load.sql"
   },
   "dependencies": {
+    "@medivault/clinical-core": "0.1.0",
     "@node-rs/argon2": "^2.2.1",
     "@prisma/client": "^6.19.3",
     "@socket.io/redis-adapter": "^8.3.0",
