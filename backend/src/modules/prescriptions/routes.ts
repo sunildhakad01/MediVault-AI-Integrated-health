@@ -27,6 +27,7 @@ import { AllergyReviewBody, AllergyReviewOut, recordAllergyReview } from '../enc
 import { queueRender } from '../documents/render.ts';
 import type { ActorContext } from '../../platform/authz/engine.ts';
 import { toDateOnly } from '../../platform/time/zoned.ts';
+import { adviceOf, isotretinoinFacts } from '@medivault/clinical-core/derm';
 
 const require = createRequire(import.meta.url);
 const { generatePrescriptionPDF } = require('../../services/pdf.service.js') as {
@@ -312,6 +313,10 @@ const DraftOut = z.object({
   encounterId: z.string().nullable(),
   patientId: z.string(),
   status: z.enum(['DRAFT', 'ISSUED', 'CANCELLED']),
+  /** GENERAL | DERMATOLOGY — the layout it prints with (from the encounter's workspace). */
+  template: z.enum(['GENERAL', 'DERMATOLOGY']),
+  /** What the template prints besides the items, snapshotted at issue. */
+  templateData: z.record(z.string(), z.unknown()).nullable(),
   items: z.array(RxItemBody),
   specialInstructions: z.string().nullable(),
   issuedAt: IsoOpt,
@@ -334,6 +339,8 @@ const draftSelect = {
   doctorId: true,
   hospitalId: true,
   status: true,
+  template: true,
+  templateData: true,
   medicines: true,
   specialInstructions: true,
   issuedAt: true,
@@ -359,6 +366,9 @@ const draftSelect = {
       prn: true,
       instructions: true,
       indication: true,
+      category: true,
+      applicationSites: true,
+      taper: true,
     },
   },
 } as const satisfies Prisma.PrescriptionSelect;
@@ -387,6 +397,8 @@ const draftView = (r: DraftRow) => ({
   encounterId: r.encounterId,
   patientId: r.patientId,
   status: r.status,
+  template: r.template as 'GENERAL' | 'DERMATOLOGY',
+  templateData: (r.templateData ?? null) as Record<string, unknown> | null,
   items: itemsOf(r),
   specialInstructions: r.specialInstructions,
   issuedAt: r.issuedAt,
@@ -401,12 +413,51 @@ async function loadDraft(db: PrismaClient, id: string, actor: ActorContext | nul
   return r;
 }
 
-/** The weight typed into the encounter's working copy, when there is one. */
-async function encounterWeight(db: PrismaClient, encounterId: string | null): Promise<number | null | undefined> {
-  if (!encounterId) return undefined;
+/**
+ * Facts from the encounter's working copy: a weight typed there (fresher than any signed one)
+ * and, for isotretinoin, reproductive potential, pregnancy status and reviewed baseline tests.
+ */
+async function encounterFacts(db: PrismaClient, encounterId: string | null) {
+  if (!encounterId) return {};
   const e = await db.encounter.findUnique({ where: { id: encounterId }, select: { draft: true } });
-  const w = (e?.draft as Record<string, unknown> | null)?.['vitals.weight'];
-  return typeof w === 'number' ? w : undefined;
+  const values = (e?.draft ?? {}) as Record<string, unknown>;
+  const w = values['vitals.weight'];
+  return { ...(typeof w === 'number' && { draftWeightKg: w }), isotretinoin: isotretinoinFacts(values) };
+}
+
+const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+/** What a Dermatology Rx prints besides the items (§7.2), from the encounter at issue. */
+async function dermTemplateData(db: PrismaClient, encounterId: string | null) {
+  const e = encounterId ? await db.encounter.findUnique({ where: { id: encounterId }, select: { draft: true } }) : null;
+  const v = (e?.draft ?? {}) as Record<string, unknown>;
+  const diagnoses = (Array.isArray(v['core.diagnoses']) ? v['core.diagnoses'] : []) as Array<Record<string, unknown>>;
+  const fu = (v['core.followUp'] ?? null) as { dueDate?: string; purpose?: string } | null;
+  return {
+    diagnoses: diagnoses.map((d) => ({
+      rank: String(d.rank ?? ''),
+      display: String(d.display ?? d.freeText ?? ''),
+      icd10Code: (d.icd10Code as string | undefined) ?? null,
+    })),
+    advice: adviceOf(v),
+    followUp: {
+      dueDate: fu?.dueDate ?? null,
+      purpose: str(fu?.purpose),
+      scores: Array.isArray(v['derm.followUpScores']) ? (v['derm.followUpScores'] as string[]) : [],
+      photographs: v['derm.followUpPhotos'] === true,
+      investigations: str(v['derm.followUpInvestigations']),
+    },
+  };
+}
+
+/** A Dermatology Rx: every item is topical or systemic, and every topical says where it goes. */
+function dermItemProblems(items: readonly RxItemInput[]): string[] {
+  const p: string[] = [];
+  for (const [i, it] of items.entries()) {
+    if (!it.category) p.push(`Medicine ${i + 1}: say whether it is topical or systemic`);
+    else if (it.category === 'TOPICAL' && !it.applicationSites?.length)
+      p.push(`Medicine ${i + 1}: pick where it is applied on the body map`);
+  }
+  return p;
 }
 
 const Items = z.array(RxItemBody).min(1, 'Add at least one medicine').max(30);
@@ -451,7 +502,7 @@ route(prescriptionsRouter, {
   handler: async ({ db, actor, body }) => {
     const e = await db.encounter.findUniqueOrThrow({
       where: { id: body.encounterId },
-      select: { id: true, clinicianId: true, patientId: true, hospitalId: true },
+      select: { id: true, clinicianId: true, patientId: true, hospitalId: true, workspace: true },
     });
     if (e.clinicianId !== actor?.doctorId) throw notFound('Encounter');
     const open = await db.prescription.findFirst({
@@ -468,6 +519,7 @@ route(prescriptionsRouter, {
         doctorId: actor.doctorId,
         hospitalId: e.hospitalId,
         status: 'DRAFT',
+        template: e.workspace === 'DERMATOLOGY' ? 'DERMATOLOGY' : 'GENERAL',
         medicines: body.items as Prisma.InputJsonValue,
         specialInstructions: body.specialInstructions ?? null,
       },
@@ -476,7 +528,7 @@ route(prescriptionsRouter, {
     const check = await checkItems(db, {
       patientId: e.patientId,
       items: body.items,
-      draftWeightKg: await encounterWeight(db, e.id),
+      ...(await encounterFacts(db, e.id)),
       prescriptionId: created.id,
     });
     return { prescription: draftView(created), check };
@@ -511,7 +563,7 @@ route(prescriptionsRouter, {
     const check = await checkItems(db, {
       patientId: r.patientId,
       items: body.items,
-      draftWeightKg: await encounterWeight(db, r.encounterId),
+      ...(await encounterFacts(db, r.encounterId)),
       prescriptionId: r.id,
     });
     return { prescription: draftView(await loadDraft(db, r.id, actor)), check };
@@ -531,7 +583,7 @@ route(prescriptionsRouter, {
     return checkItems(db, {
       patientId: r.patientId,
       items: itemsOf(r),
-      draftWeightKg: await encounterWeight(db, r.encounterId),
+      ...(await encounterFacts(db, r.encounterId)),
       prescriptionId: r.id,
     });
   },
@@ -559,10 +611,13 @@ route(prescriptionsRouter, {
       throw conflict('VERSION_CONFLICT', 'This prescription changed in another window. Reload to continue.');
     const items = itemsOf(r);
     if (!items.length) throw badRequest('Add at least one medicine');
+    const derm = r.template === 'DERMATOLOGY';
+    const incomplete = derm ? dermItemProblems(items) : [];
+    if (incomplete.length) throw new AppError(422, 'RX_INCOMPLETE', incomplete[0] as string, { problems: incomplete });
     const report = await checkItems(db, {
       patientId: r.patientId,
       items,
-      draftWeightKg: await encounterWeight(db, r.encounterId),
+      ...(await encounterFacts(db, r.encounterId)),
       prescriptionId: r.id,
     });
     const overrides = requireOverrides(report, body.overrides, !!actor?.stepUpFresh);
@@ -573,6 +628,9 @@ route(prescriptionsRouter, {
         issuedAt: new Date(),
         medicines: legacyView(items) as Prisma.InputJsonValue,
         registrationSnapshot: await registrationSnapshot(db, r.doctorId, r.hospitalId),
+        ...(derm && {
+          templateData: (await dermTemplateData(db, r.encounterId)) as unknown as Prisma.InputJsonValue,
+        }),
         version: { increment: 1 },
       },
     });

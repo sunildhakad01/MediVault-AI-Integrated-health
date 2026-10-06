@@ -2,8 +2,16 @@
 // with persisted override reasons (B-20). The gates themselves are pure
 // (@medivault/clinical-core/rx); this module gathers facts and writes the rows.
 import { z } from 'zod';
-import type { Prisma, PrismaClient } from '@prisma/client';
-import { checkOverrides, runGates, type Finding, type GateReport, type RxItem } from '@medivault/clinical-core/rx';
+import { Prisma, type PrismaClient } from '@prisma/client';
+import {
+  checkOverrides,
+  runGates,
+  type Finding,
+  type GateReport,
+  type RxFacts,
+  type RxItem,
+} from '@medivault/clinical-core/rx';
+import { siteProblem } from '@medivault/clinical-core/derm';
 import { AppError } from '../../platform/http/errors.ts';
 import { gatherFacts } from './facts.ts';
 
@@ -24,6 +32,25 @@ export const RxItemBody = z.strictObject({
   prn: z.boolean().default(false),
   instructions: z.string().trim().max(500).optional(),
   indication: z.string().trim().max(200).optional(),
+  // Dermatology Rx (§7.2): topical / systemic, where a topical is applied (body-map regions
+  // with laterality) and a taper.
+  category: z.enum(['TOPICAL', 'SYSTEMIC']).optional(),
+  applicationSites: z
+    .array(
+      z.strictObject({
+        region: z.string().trim().min(1).max(40),
+        side: z.enum(['LEFT', 'RIGHT', 'BILATERAL']).optional(),
+      }),
+    )
+    .max(20)
+    .optional()
+    .superRefine((sites, ctx) => {
+      for (const [i, s] of (sites ?? []).entries()) {
+        const p = siteProblem(s);
+        if (p) ctx.addIssue({ code: 'custom', path: [i], message: p });
+      }
+    }),
+  taper: z.string().trim().max(300).optional(),
 });
 export type RxItemInput = z.infer<typeof RxItemBody>;
 
@@ -52,14 +79,23 @@ const asGateItems = (items: readonly RxItemInput[]): RxItem[] =>
 
 export async function checkItems(
   db: Db,
-  input: { patientId: string; items: readonly RxItemInput[]; draftWeightKg?: number | null; prescriptionId?: string },
+  input: {
+    patientId: string;
+    items: readonly RxItemInput[];
+    draftWeightKg?: number | null;
+    prescriptionId?: string;
+    isotretinoin?: RxFacts['isotretinoin'];
+  },
 ): Promise<GateReport> {
   const facts = await gatherFacts(db, {
     patientId: input.patientId,
     ...(input.draftWeightKg !== undefined && { draftWeightKg: input.draftWeightKg }),
     ...(input.prescriptionId && { prescriptionId: input.prescriptionId }),
   });
-  return runGates(asGateItems(input.items), facts);
+  return runGates(asGateItems(input.items), {
+    ...facts,
+    ...(input.isotretinoin && { isotretinoin: input.isotretinoin }),
+  });
 }
 
 /**
@@ -131,6 +167,9 @@ export async function persistIssue(
       prn: it.prn,
       instructions: it.instructions ?? null,
       indication: it.indication ?? null,
+      category: it.category ?? null,
+      applicationSites: it.applicationSites?.length ? (it.applicationSites as Prisma.InputJsonValue) : Prisma.DbNull,
+      taper: it.taper ?? null,
     })),
   });
   if (overrides.length)

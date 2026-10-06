@@ -6,8 +6,17 @@ import {
   REPRODUCTIVE_POTENTIAL,
   SIGN_RESULTS,
   ADVICE_SECTIONS,
+  BIOPSY_TYPES,
+  FOLLOW_UP_SCORES,
+  MASI_AREAS,
+  PROCEDURES,
+  REGION_IDS,
+  UNPAIRED_REGIONS,
+  VASI_DEPIGMENTATION,
+  VASI_REGIONS,
   type ScoreContext,
 } from '../derm/model.ts';
+import { SIDES } from '../diagrams/engine.ts';
 import { GENERAL_ENCOUNTER } from './general.ts';
 
 // DERMATOLOGY workspace encounter form (brief §7.2). Lesions are not fields: each lesion is a
@@ -334,12 +343,109 @@ export const DERM_ENCOUNTER: FormDefinition = {
       { visibility: inContext('PSORIASIS') },
     ),
     score('napsi', 'NAPSI', 'napsi', '{score}', 0, 160, ['PSORIASIS']),
+    d(
+      'vasiGrid',
+      'VASI (per region)',
+      'scores',
+      {
+        type: 'rows',
+        maxRows: 6,
+        unique: ['region'],
+        columns: [
+          { id: 'region', label: 'Region', value: { type: 'enum', values: VASI_REGIONS }, required: true },
+          {
+            id: 'handUnits',
+            label: 'Hand units involved',
+            value: { type: 'number', min: 0, max: 100 },
+            required: true,
+          },
+          {
+            id: 'depigmentation',
+            label: 'Depigmentation (fraction)',
+            value: { type: 'enum', values: VASI_DEPIGMENTATION },
+            required: true,
+          },
+        ],
+      },
+      'O',
+      { visibility: inContext('VITILIGO'), helpText: 'One hand unit (palm with fingers) ≈ 1 % body surface' },
+    ),
+    score('vasi', 'VASI', 'vasi', '{score}', 0, 100, ['VITILIGO']),
+    ...MASI_AREAS.flatMap(([k, label]) => [
+      d(`masi${k}Area`, `MASI — ${label} area (0–6)`, 'scores', grade(6), 'O', {
+        unit: '{score}',
+        visibility: inContext('MELASMA'),
+      }),
+      d(`masi${k}Darkness`, `MASI — ${label} darkness (0–4)`, 'scores', grade(4), 'O', {
+        unit: '{score}',
+        visibility: inContext('MELASMA'),
+      }),
+      d(`masi${k}Homogeneity`, `MASI — ${label} homogeneity (0–4)`, 'scores', grade(4), 'O', {
+        unit: '{score}',
+        visibility: inContext('MELASMA'),
+        helpText: 'Not used by mMASI',
+      }),
+    ]),
+    score('masi', 'MASI', 'masi', '{score}', 0, 48, ['MELASMA']),
+    score('mmasi', 'mMASI', 'mmasi', '{score}', 0, 24, ['MELASMA']),
+    // ── procedure (if any) ──
+    d(
+      'procedures',
+      'Procedures done today',
+      'procedure',
+      {
+        type: 'rows',
+        maxRows: 10,
+        columns: [
+          { id: 'type', label: 'Procedure', value: { type: 'enum', values: PROCEDURES }, required: true },
+          { id: 'region', label: 'Site', value: { type: 'enum', values: REGION_IDS }, required: true },
+          {
+            id: 'side',
+            label: 'Side',
+            value: { type: 'enum', values: SIDES },
+            requiredUnless: { column: 'region', values: UNPAIRED_REGIONS },
+            forbiddenWhen: { column: 'region', values: UNPAIRED_REGIONS },
+          },
+          {
+            id: 'agent',
+            label: 'Agent and strength',
+            value: { type: 'text', maxLength: 120 },
+            requiredWhen: { column: 'type', values: ['CHEMICAL_PEEL', 'INTRALESIONAL_INJECTION'] },
+          },
+          {
+            id: 'parameters',
+            label: 'Parameters',
+            value: { type: 'text', maxLength: 200 },
+            requiredWhen: { column: 'type', values: ['LASER', 'CRYOTHERAPY'] },
+          },
+          {
+            id: 'biopsyType',
+            label: 'Biopsy type',
+            value: { type: 'enum', values: BIOPSY_TYPES },
+            requiredWhen: { column: 'type', values: ['BIOPSY'] },
+            forbiddenWhen: { column: 'type', values: PROCEDURES.filter((p) => p !== 'BIOPSY') },
+          },
+          { id: 'notes', label: 'Notes', value: { type: 'text', maxLength: 300 } },
+        ],
+      },
+      'O',
+      { helpText: 'Agent and strength for peels and injections; settings for laser and cryotherapy' },
+    ),
     // ── diagnosis and plan ──
     shared('core.impression', { label: 'Clinical impression' }),
     shared('core.diagnoses', { obligation: 'M', helpText: 'Primary required; differentials ranked' }),
     shared('core.plan'),
     shared('core.followUp', { obligation: 'R' }),
+    d('followUpScores', 'Scores to reassess at follow-up', 'plan', { type: 'multi', values: FOLLOW_UP_SCORES }, 'O'),
+    d('followUpPhotos', 'Photographs planned at follow-up', 'plan', { type: 'boolean' }, 'O'),
+    d('followUpInvestigations', 'Investigations before follow-up', 'plan', txt(500), 'O'),
     // ── systemic treatment requirements (isotretinoin) ──
+    shared('vitals.weight', {
+      section: 'systemic',
+      obligation: 'O',
+      condition: undefined,
+      helpText: 'Needed for weight-based systemic doses (isotretinoin)',
+    }),
     d(
       'reproductivePotential',
       'Of reproductive potential',

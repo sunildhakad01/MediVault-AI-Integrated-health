@@ -28,6 +28,10 @@ import {
   EASI,
   easi,
   IHS4,
+  MASI,
+  masi,
+  MMASI,
+  mmasi,
   ihs4,
   NAPSI,
   napsi,
@@ -37,6 +41,8 @@ import {
   salt,
   SCORAD,
   scorad,
+  VASI,
+  vasi,
 } from '../calc/dermatology.ts';
 import type { CalcMeta, CalcResult, Sex } from '../calc/core.ts';
 import type { FormDefinition } from './types.ts';
@@ -266,6 +272,40 @@ export function computeValues(
         const rows = values['derm.napsiGrid'];
         if (Array.isArray(rows) && rows.length)
           c = result(napsi(rows as Array<{ matrix: number; bed: number }>), NAPSI, 0, { nails: rows.length });
+        break;
+      }
+      case 'vasi': {
+        const rows = values['derm.vasiGrid'];
+        if (Array.isArray(rows) && rows.length) {
+          const regions = (rows as Array<Record<string, unknown>>).map((r) => ({
+            handUnits: r.handUnits as number,
+            depigmentation: Number(r.depigmentation),
+          }));
+          c = result(vasi(regions), VASI, 2, { regions: JSON.stringify(regions) });
+        }
+        break;
+      }
+      case 'masi':
+      case 'mmasi': {
+        const withH = f.computed === 'masi';
+        const grid: Record<string, Record<string, number>> = {};
+        let complete = true;
+        for (const [k, key] of [
+          ['Forehead', 'forehead'],
+          ['RightMalar', 'rightMalar'],
+          ['LeftMalar', 'leftMalar'],
+          ['Chin', 'chin'],
+        ] as const) {
+          const area = num(values[`derm.masi${k}Area`]);
+          const dark = num(values[`derm.masi${k}Darkness`]);
+          const hom = num(values[`derm.masi${k}Homogeneity`]);
+          if (area === null || dark === null || (withH && hom === null)) complete = false;
+          else grid[key] = { area, darkness: dark, ...(withH && { homogeneity: hom as number }) };
+        }
+        if (complete)
+          c = withH
+            ? result(masi(grid as never), MASI, 1, { grid: JSON.stringify(grid) })
+            : result(mmasi(grid as never), MMASI, 1, { grid: JSON.stringify(grid) });
         break;
       }
       default:

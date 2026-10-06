@@ -11,7 +11,9 @@ import {
   adviceOf,
   dermContexts,
   isotretinoinFacts,
+  applicationSiteLabel,
   lesionProblems,
+  siteProblem,
   type LesionObservation,
 } from '../src/derm/model.ts';
 import { runGates, type RxFacts } from '../src/rx/gates.ts';
@@ -265,5 +267,59 @@ describe('Dermatology Rx: isotretinoin requirements and patient advice', () => {
     expect(adviceOf({ 'derm.advice.sunscreen': 'SPF 30 every morning', 'derm.advice.bathing': '  ' })).toEqual({
       sunscreen: 'SPF 30 every morning',
     });
+  });
+});
+
+describe('VASI / MASI / mMASI, procedures and application sites', () => {
+  it('computes VASI and MASI / mMASI from the form (melasma and vitiligo contexts only)', () => {
+    const c = computeValues(DERM_ENCOUNTER, {
+      'derm.vasiGrid': [
+        { region: 'HANDS', handUnits: 2, depigmentation: '0.5' },
+        { region: 'TRUNK', handUnits: 10, depigmentation: '0.25' },
+      ],
+      'derm.masiForeheadArea': 2,
+      'derm.masiForeheadDarkness': 2,
+      'derm.masiForeheadHomogeneity': 1,
+      'derm.masiRightMalarArea': 3,
+      'derm.masiRightMalarDarkness': 3,
+      'derm.masiRightMalarHomogeneity': 2,
+      'derm.masiLeftMalarArea': 1,
+      'derm.masiLeftMalarDarkness': 1,
+      'derm.masiLeftMalarHomogeneity': 1,
+      'derm.masiChinArea': 0,
+      'derm.masiChinDarkness': 0,
+      'derm.masiChinHomogeneity': 0,
+    });
+    expect(c['derm.vasi']).toMatchObject({ value: 3.5, calcId: 'vasi' });
+    // 0.3·2·(2+1) + 0.3·3·(3+2) + 0.3·1·(1+1) + 0 = 1.8 + 4.5 + 0.6 = 6.9
+    expect(c['derm.masi']).toMatchObject({ value: 6.9, calcId: 'masi' });
+    // 0.3·2·2 + 0.3·3·3 + 0.3·1·1 = 1.2 + 2.7 + 0.3 = 4.2
+    expect(c['derm.mmasi']).toMatchObject({ value: 4.2, calcId: 'mmasi' });
+    const hidden = (contexts: string[]) =>
+      evaluateObligations(DERM_ENCOUNTER, ctx('NEW', dermFacts(contexts as never))).hidden;
+    expect(hidden(['VITILIGO'])).not.toContain('derm.vasi');
+    expect(hidden(['VITILIGO'])).toEqual(expect.arrayContaining(['derm.masi', 'derm.mmasi']));
+    expect(hidden(['MELASMA'])).not.toContain('derm.masi');
+    expect(hidden(['MELASMA'])).toContain('derm.vasi');
+  });
+  it('procedures: side follows the region; peels and injections name the agent; biopsies their type', () => {
+    const p = field('derm.procedures').value;
+    expect(valueProblem(p, [{ type: 'BIOPSY', region: 'forearm', side: 'LEFT', biopsyType: 'PUNCH' }])).toBeNull();
+    expect(valueProblem(p, [{ type: 'BIOPSY', region: 'forearm', biopsyType: 'PUNCH' }])).toBe(
+      'row 1: side is required',
+    );
+    expect(valueProblem(p, [{ type: 'CRYOTHERAPY', region: 'chest', side: 'LEFT', parameters: '2 cycles' }])).toBe(
+      'row 1: side does not apply here',
+    );
+    expect(valueProblem(p, [{ type: 'CHEMICAL_PEEL', region: 'face' }])).toBe('row 1: agent and strength is required');
+    expect(valueProblem(p, [{ type: 'BIOPSY', region: 'face' }])).toBe('row 1: biopsy type is required');
+  });
+  it('application sites obey the laterality invariant', () => {
+    expect(siteProblem({ region: 'palm', side: 'BILATERAL' })).toBeNull();
+    expect(siteProblem({ region: 'palm' })).toBe('Palm needs a side (left, right or both)');
+    expect(siteProblem({ region: 'face', side: 'LEFT' })).toBe('Face has no side');
+    expect(siteProblem({ region: 'elbow' })).toBe('Choose the application site on the body map');
+    expect(applicationSiteLabel({ region: 'palm', side: 'BILATERAL' })).toBe('Palm (both)');
+    expect(applicationSiteLabel({ region: 'lower_leg', side: 'LEFT' })).toBe('Lower leg (left)');
   });
 });

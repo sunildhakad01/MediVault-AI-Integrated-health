@@ -1,0 +1,137 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Dermatology Rx PDF > sections snapshot: diagnosis, topical (where), systemic, instructions, follow-up 1`] = `
+[
+  {
+    "heading": "Diagnosis",
+    "table": {
+      "columns": [
+        "Rank",
+        "Diagnosis",
+        "ICD-10",
+      ],
+      "rows": [
+        [
+          "Primary",
+          "Fixture concept A",
+          "L40.0",
+        ],
+        [
+          "Differential",
+          "Fixture concept B",
+          "—",
+        ],
+      ],
+      "widths": [
+        0.2,
+        0.6,
+        0.2,
+      ],
+    },
+  },
+  {
+    "heading": "Topical treatment",
+    "table": {
+      "columns": [
+        "#",
+        "Medicine",
+        "Where",
+        "How often",
+        "Duration",
+        "How to apply",
+      ],
+      "rows": [
+        [
+          "1",
+          "Synthetic topical 0.05% ointment",
+          "Forearm (both), Scalp",
+          "2× daily",
+          "14 d",
+          "Thin layer · Taper: Once daily for the second week",
+        ],
+      ],
+      "widths": [
+        0.05,
+        0.25,
+        0.2,
+        0.12,
+        0.1,
+        0.28,
+      ],
+    },
+  },
+  {
+    "heading": "Systemic treatment",
+    "table": {
+      "columns": [
+        "#",
+        "Medicine",
+        "Dose",
+        "Frequency",
+        "Duration",
+        "Instructions",
+      ],
+      "rows": [
+        [
+          "1",
+          "Synthetic systemic 10 mg capsule oral",
+          "10 mg",
+          "1× daily",
+          "30 d",
+          "For Fixture indication · after food",
+        ],
+      ],
+      "widths": [
+        0.05,
+        0.27,
+        0.12,
+        0.14,
+        0.1,
+        0.32,
+      ],
+    },
+  },
+  {
+    "heading": "Instructions for you",
+    "rows": [
+      [
+        "Skin care",
+        "Use a mild soap-free cleanser.",
+      ],
+      [
+        "Sun protection",
+        "Apply a broad-spectrum sunscreen every morning.",
+      ],
+      [
+        "When to seek help",
+        "Return if the rash spreads quickly or blisters.",
+      ],
+    ],
+  },
+  {
+    "heading": "Follow-up",
+    "rows": [
+      [
+        "Due",
+        "2026-11-04",
+      ],
+      [
+        "Purpose",
+        "Review response",
+      ],
+      [
+        "Scores to reassess",
+        "PASI, BSA",
+      ],
+      [
+        "Photographs",
+        "Planned",
+      ],
+      [
+        "Investigations",
+        "Fasting lipids",
+      ],
+    ],
+  },
+]
+`;

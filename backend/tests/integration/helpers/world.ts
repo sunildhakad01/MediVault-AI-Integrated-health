@@ -372,5 +372,18 @@ export async function buildTenant(su: PrismaClient, tag: string): Promise<Tenant
       data: { hospitalId: hospital.id, patientId: patient.id, createdBy: users.doctor.userId },
     })
   ).id;
+  ids.derm_lesion = (
+    await su.dermLesion.create({
+      data: {
+        hospitalId: hospital.id,
+        patientId: patient.id,
+        label: 'L1',
+        region: 'forearm',
+        side: 'LEFT',
+        firstEncounterId: encounter.id,
+        createdBy: users.doctor.userId,
+      },
+    })
+  ).id;
   return { tag, hospitalId: hospital.id, users, ids };
 }

@@ -89,6 +89,10 @@ export const ACTIONS = {
   'psych.notes.write': a({ capability: 'encounter.write', op: 'write', phi: 'PSYCHOTHERAPY_NOTES', roles: ['doctor'] }),
   'psych.supervision': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'] }),
   'psych.instruments': a({ capability: 'encounter.read', op: 'read', roles: ['doctor'] }),
+  // Dermatology (§7.2): lesions are written inside the author's encounter; reads (lesion history,
+  // scores, the patient's plan) need DERMATOLOGY consent; photographs stay under CLINICAL_PHOTOS.
+  'derm.write': a({ capability: 'encounter.write', op: 'write', phi: 'DERMATOLOGY', roles: ['doctor'] }),
+  'derm.read': a({ capability: 'encounter.read', op: 'read', phi: 'DERMATOLOGY', roles: ['doctor', 'patient'] }),
   'patient.timeline': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
   'prescription.read': a({ capability: 'encounter.read', op: 'read', phi: 'PRESCRIPTIONS' }),
   'prescription.issue': a({

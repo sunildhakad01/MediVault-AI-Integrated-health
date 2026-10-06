@@ -203,3 +203,64 @@ export const adviceOf = (values: Readonly<Record<string, unknown>>): Partial<Rec
       ([, v]) => typeof v === 'string' && (v as string).trim(),
     ),
   ) as Partial<Record<AdviceKey, string>>;
+
+// ── regions as used outside the map (procedures, application sites) ─────────
+
+/** Map regions with a side (left / right / both) and those without. */
+export const PAIRED_REGIONS: readonly string[] = DERM_MAP.regions.filter((r) => r.paired).map((r) => r.id);
+export const UNPAIRED_REGIONS: readonly string[] = DERM_MAP.regions.filter((r) => !r.paired).map((r) => r.id);
+export const REGION_IDS: readonly string[] = DERM_MAP.regions.map((r) => r.id);
+
+export interface ApplicationSite {
+  region: string;
+  side?: Side;
+}
+/** Where a topical goes: a map region, with a side exactly when the region is paired. */
+export function siteProblem(s: ApplicationSite): string | null {
+  const region = DERM_MAP.regions.find((r) => r.id === s.region);
+  if (!region) return 'Choose the application site on the body map';
+  if (region.paired && !SIDES.includes(s.side as Side)) return `${region.label} needs a side (left, right or both)`;
+  if (!region.paired && s.side !== undefined) return `${region.label} has no side`;
+  return null;
+}
+export const applicationSiteLabel = (s: ApplicationSite): string => {
+  const label = DERM_MAP.regions.find((r) => r.id === s.region)?.label ?? s.region;
+  return s.side ? `${label} (${s.side === 'BILATERAL' ? 'both' : s.side.toLowerCase()})` : label;
+};
+
+// ── procedures ───────────────────────────────────────────────────────────────
+
+export const PROCEDURES = [
+  'CRYOTHERAPY',
+  'ELECTROCAUTERY',
+  'CHEMICAL_PEEL',
+  'INTRALESIONAL_INJECTION',
+  'LASER',
+  'BIOPSY',
+  'OTHER',
+] as const;
+export const BIOPSY_TYPES = ['PUNCH', 'SHAVE', 'INCISIONAL', 'EXCISIONAL'] as const;
+
+/** VASI body regions (hand units per region). */
+export const VASI_REGIONS = ['HANDS', 'UPPER_LIMBS', 'TRUNK', 'LOWER_LIMBS', 'FEET', 'HEAD_NECK'] as const;
+export const VASI_DEPIGMENTATION = ['0', '0.1', '0.25', '0.5', '0.75', '0.9', '1'] as const;
+export const MASI_AREAS = [
+  ['Forehead', 'forehead'],
+  ['RightMalar', 'right malar'],
+  ['LeftMalar', 'left malar'],
+  ['Chin', 'chin'],
+] as const;
+
+/** Scores a follow-up can plan to reassess. */
+export const FOLLOW_UP_SCORES = [
+  'PASI',
+  'EASI',
+  'SCORAD',
+  'BSA',
+  'IHS4',
+  'SALT',
+  'VASI',
+  'MASI',
+  'NAPSI',
+  'UAS7',
+] as const;

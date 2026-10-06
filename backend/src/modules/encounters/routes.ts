@@ -29,6 +29,8 @@ import { DAY, patientReported, platformMedications } from '../prescriptions/fact
 import { AllergyReviewBody, AllergyReviewOut, recordAllergyReview } from './allergies.ts';
 import { syncPrecautions } from '../physio/precautions.ts';
 import { psychSignCheck } from '../psych/routes.ts';
+import { dermContexts } from '@medivault/clinical-core/derm';
+import { dermFacts } from '@medivault/clinical-core/forms/dermatology';
 import { queueRender } from '../documents/render.ts';
 
 export const encountersRouter = guardedRouter('backend/src/modules/encounters/routes.ts');
@@ -141,6 +143,8 @@ async function ruleContext(
       'encounter.type': e.type,
       'psych.riskTriggered': given.some((a) => a.riskEscalation),
       'psych.instrumentsAdministered': given.length > 0,
+      // Dermatology: scores are offered by the visit's diagnosis context (§7.2).
+      ...(e.workspace === 'DERMATOLOGY' && dermFacts(dermContexts(values['core.diagnoses']))),
     },
     actor: { ...(actor && { role: actor.role, canPrescribeMedicines: actor.canPrescribe }) },
     patient: { sex: facts.sex, ageYears: facts.ageYears },

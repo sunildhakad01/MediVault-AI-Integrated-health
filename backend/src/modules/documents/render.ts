@@ -12,6 +12,7 @@ import { MEAL_SLOTS, orderedMeals, type DietPlanContent } from '@medivault/clini
 import { dosageText, homeProgramme, type RehabPlanContent } from '@medivault/clinical-core/physio';
 import { BODY_CHART, siteLabel, type Annotation } from '@medivault/clinical-core/diagrams';
 import { CRISIS_LINES, MODALITY_LABELS, type TreatmentPlanContent } from '@medivault/clinical-core/psych';
+import { ADVICE_SECTIONS, applicationSiteLabel, type ApplicationSite } from '@medivault/clinical-core/derm';
 import { DIET_LABELS } from './diet-labels.ts';
 import { canonicalJSON } from '../../platform/audit/chain.ts';
 import { uuidv7 } from '../../platform/http/errors.ts';
@@ -356,6 +357,170 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
   };
 }
 
+export interface RxItemRow {
+  drugText: string;
+  strength: string | null;
+  form: string | null;
+  route: string | null;
+  dose: Prisma.Decimal | number | null;
+  doseUnit: string | null;
+  timesPerDay: number | null;
+  intervalHours: Prisma.Decimal | number | null;
+  timing: string | null;
+  durationDays: number | null;
+  quantity: string | null;
+  prn: boolean;
+  instructions: string | null;
+  indication?: string | null;
+  category?: string | null;
+  applicationSites?: Prisma.JsonValue;
+  taper?: string | null;
+}
+export interface RxPrintable {
+  template: string;
+  templateData: Prisma.JsonValue;
+  items: RxItemRow[];
+  medicines: Prisma.JsonValue;
+  specialInstructions: string | null;
+  followUpDate: Date | null;
+}
+interface DermTemplateData {
+  diagnoses?: Array<{ rank: string; display: string; icd10Code: string | null }>;
+  advice?: Partial<Record<string, string>>;
+  followUp?: {
+    dueDate: string | null;
+    purpose: string | null;
+    scores: string[];
+    photographs: boolean;
+    investigations: string | null;
+  };
+}
+
+const doseOf = (it: RxItemRow) => (it.dose !== null ? `${Number(it.dose)}${it.doseUnit ? ` ${it.doseUnit}` : ''}` : '');
+const frequencyOf = (it: RxItemRow) =>
+  it.timesPerDay
+    ? `${it.timesPerDay}× daily`
+    : it.intervalHours
+      ? `every ${Number(it.intervalHours)} h`
+      : it.prn
+        ? 'when needed'
+        : '';
+const durationOf = (it: RxItemRow) => (it.durationDays ? `${it.durationDays} d` : '');
+const medicineOf = (it: RxItemRow) => [it.drugText, it.strength, it.form, it.route].filter(Boolean).join(' ');
+
+/** What a prescription prints (pure — snapshot-tested): the general layout or the dermatology one. */
+export function rxSections(rx: RxPrintable): DocSection[] {
+  if (rx.template === 'DERMATOLOGY' && rx.items.length) return dermRxSections(rx);
+  const rows = rx.items.length
+    ? rx.items.map((it, i) => [
+        String(i + 1),
+        medicineOf(it),
+        doseOf(it),
+        frequencyOf(it),
+        durationOf(it),
+        [it.timing, it.instructions, it.quantity && `Qty ${it.quantity}`].filter(Boolean).join(' · '),
+      ])
+    : ((Array.isArray(rx.medicines) ? rx.medicines : []) as Array<Record<string, string | undefined>>).map((m, i) => [
+        String(i + 1),
+        m.name ?? '',
+        m.dose ?? '',
+        m.frequency ?? '',
+        m.duration ?? '',
+        m.instructions ?? '',
+      ]);
+  const sections: DocSection[] = [
+    {
+      heading: 'Rx',
+      table: {
+        columns: ['#', 'Medicine', 'Dose', 'Frequency', 'Duration', 'Instructions'],
+        widths: [0.05, 0.33, 0.12, 0.14, 0.1, 0.26],
+        rows,
+      },
+    },
+  ];
+  if (rx.specialInstructions) sections.push({ heading: 'Advice', paragraphs: [rx.specialInstructions] });
+  if (rx.followUpDate)
+    sections.push({ heading: 'Follow-up', rows: [['Due', rx.followUpDate.toISOString().slice(0, 10)]] });
+  return sections;
+}
+
+/** Dermatology Rx (§7.2): diagnosis, topical (with where), systemic, patient instructions, follow-up. */
+function dermRxSections(rx: RxPrintable): DocSection[] {
+  const data = (rx.templateData ?? {}) as DermTemplateData;
+  const sections: DocSection[] = [];
+  if (data.diagnoses?.length)
+    sections.push({
+      heading: 'Diagnosis',
+      table: {
+        columns: ['Rank', 'Diagnosis', 'ICD-10'],
+        widths: [0.2, 0.6, 0.2],
+        rows: data.diagnoses.map((d) => [human(d.rank), d.display, d.icd10Code ?? '—']),
+      },
+    });
+  const topical = rx.items.filter((it) => it.category === 'TOPICAL');
+  const systemic = rx.items.filter((it) => it.category !== 'TOPICAL');
+  if (topical.length)
+    sections.push({
+      heading: 'Topical treatment',
+      table: {
+        columns: ['#', 'Medicine', 'Where', 'How often', 'Duration', 'How to apply'],
+        widths: [0.05, 0.25, 0.2, 0.12, 0.1, 0.28],
+        rows: topical.map((it, i) => [
+          String(i + 1),
+          medicineOf(it),
+          ((Array.isArray(it.applicationSites) ? it.applicationSites : []) as unknown as ApplicationSite[])
+            .map(applicationSiteLabel)
+            .join(', '),
+          frequencyOf(it),
+          durationOf(it),
+          [it.instructions, it.taper && `Taper: ${it.taper}`, it.quantity && `Qty ${it.quantity}`]
+            .filter(Boolean)
+            .join(' · '),
+        ]),
+      },
+    });
+  if (systemic.length)
+    sections.push({
+      heading: 'Systemic treatment',
+      table: {
+        columns: ['#', 'Medicine', 'Dose', 'Frequency', 'Duration', 'Instructions'],
+        widths: [0.05, 0.27, 0.12, 0.14, 0.1, 0.32],
+        rows: systemic.map((it, i) => [
+          String(i + 1),
+          medicineOf(it),
+          doseOf(it),
+          frequencyOf(it),
+          durationOf(it),
+          [
+            it.indication && `For ${it.indication}`,
+            it.timing,
+            it.instructions,
+            it.taper && `Taper: ${it.taper}`,
+            it.quantity && `Qty ${it.quantity}`,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        ]),
+      },
+    });
+  const advice = ADVICE_SECTIONS.flatMap(([k, label]): Array<[string, string]> => {
+    const t = data.advice?.[k];
+    return t ? [[label, t]] : [];
+  });
+  if (advice.length) sections.push({ heading: 'Instructions for you', rows: advice });
+  if (rx.specialInstructions) sections.push({ heading: 'Advice', paragraphs: [rx.specialInstructions] });
+  const fu = data.followUp;
+  const fuRows: Array<[string, string]> = [];
+  if (fu?.dueDate) fuRows.push(['Due', fu.dueDate]);
+  else if (rx.followUpDate) fuRows.push(['Due', rx.followUpDate.toISOString().slice(0, 10)]);
+  if (fu?.purpose) fuRows.push(['Purpose', fu.purpose]);
+  if (fu?.scores.length) fuRows.push(['Scores to reassess', fu.scores.join(', ')]);
+  if (fu?.photographs) fuRows.push(['Photographs', 'Planned']);
+  if (fu?.investigations) fuRows.push(['Investigations', fu.investigations]);
+  if (fuRows.length) sections.push({ heading: 'Follow-up', rows: fuRows });
+  return sections;
+}
+
 async function generalRx(db: Db, e: RenderEvent): Promise<Prepared> {
   const rx = await db.prescription.findUniqueOrThrow({
     where: { id: e.sourceId },
@@ -387,9 +552,15 @@ async function generalRx(db: Db, e: RenderEvent): Promise<Prepared> {
           quantity: true,
           prn: true,
           instructions: true,
+          indication: true,
+          category: true,
+          applicationSites: true,
+          taper: true,
         },
       },
       medicines: true,
+      template: true,
+      templateData: true,
     },
   });
   if (rx.status !== 'ISSUED') throw new Error('render: prescription is not issued');
@@ -403,42 +574,7 @@ async function generalRx(db: Db, e: RenderEvent): Promise<Prepared> {
     medicalCouncil: snap?.medicalCouncil ?? rx.doctor.medicalCouncil,
     medicalCouncilRegNo: snap?.medicalCouncilRegNo ?? rx.doctor.medicalCouncilRegNo,
   });
-  const rows = rx.items.length
-    ? rx.items.map((it, i) => [
-        String(i + 1),
-        [it.drugText, it.strength, it.form, it.route].filter(Boolean).join(' '),
-        it.dose !== null ? `${Number(it.dose)}${it.doseUnit ? ` ${it.doseUnit}` : ''}` : '',
-        it.timesPerDay
-          ? `${it.timesPerDay}× daily`
-          : it.intervalHours
-            ? `every ${Number(it.intervalHours)} h`
-            : it.prn
-              ? 'when needed'
-              : '',
-        it.durationDays ? `${it.durationDays} d` : '',
-        [it.timing, it.instructions, it.quantity && `Qty ${it.quantity}`].filter(Boolean).join(' · '),
-      ])
-    : ((Array.isArray(rx.medicines) ? rx.medicines : []) as Array<Record<string, string | undefined>>).map((m, i) => [
-        String(i + 1),
-        m.name ?? '',
-        m.dose ?? '',
-        m.frequency ?? '',
-        m.duration ?? '',
-        m.instructions ?? '',
-      ]);
-  const sections: DocSection[] = [
-    {
-      heading: 'Rx',
-      table: {
-        columns: ['#', 'Medicine', 'Dose', 'Frequency', 'Duration', 'Instructions'],
-        widths: [0.05, 0.33, 0.12, 0.14, 0.1, 0.26],
-        rows,
-      },
-    },
-  ];
-  if (rx.specialInstructions) sections.push({ heading: 'Advice', paragraphs: [rx.specialInstructions] });
-  if (rx.followUpDate)
-    sections.push({ heading: 'Follow-up', rows: [['Due', rx.followUpDate.toISOString().slice(0, 10)]] });
+  const sections = rxSections(rx);
   return {
     model: {
       title: `${TITLES.GENERAL_RX} ${rx.id}`,
