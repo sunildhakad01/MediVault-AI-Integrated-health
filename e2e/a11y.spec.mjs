@@ -178,7 +178,7 @@ test.afterAll(async () => {
   }
 });
 
-const PUBLIC = ['/', '/login/', '/login/?as=staff', '/register/', '/register/role-select/', '/forgot-password/', '/forgot-pin/', '/admin/login/', '/hospital/login/', '/hospital/register/', '/invite/accept/?token=invalid-token-for-a11y'];
+const PUBLIC = ['/', '/login/', '/login/?as=staff', '/register/', '/register/role-select/', '/register/doctor/', '/forgot-password/', '/forgot-pin/', '/admin/login/', '/hospital/login/', '/hospital/register/', '/invite/accept/?token=invalid-token-for-a11y'];
 const PATIENT = ['/patient/dashboard/', '/patient/appointment/', '/patient/appointments/', '/patient/consents/', '/patient/access-log/', '/patient/devices/', '/patient/history/', '/patient/invoices/', '/patient/lab-reports/', '/patient/medication-reminders/', '/patient/notifications/', '/patient/prescriptions/', '/patient/profile/', '/patient/records/', '/patient/erasure/', '/ai-vaidya/'];
 const DOCTOR = ['/doctor/dashboard/', '/doctor/appointments/', '/doctor/availability/', '/doctor/imaging/', '/doctor/lab-orders/', '/doctor/patients/', '/doctor/profile/', '/doctor/records/', '/hospital/break-glass/'];
 const HOSPITAL = ['/hospital/dashboard/', '/hospital/beds/', '/hospital/billing/', '/hospital/claims/', '/hospital/compliance/', '/hospital/departments/', '/hospital/doctors/', '/hospital/lab/', '/hospital/notifications/', '/hospital/pharmacy/', '/hospital/profile/', '/hospital/staff/', '/hospital/status/', '/hospital/erasure/'];

@@ -325,7 +325,7 @@ const HomePage = () => {
 
             {/* Doctor */}
             <button
-              onClick={() => router.push("/register?role=doctor")}
+              onClick={() => router.push("/register/doctor")}
               className="group p-8 bg-gradient-to-br from-white to-teal-50 border-2 border-transparent hover:border-teal-300 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-2 text-left"
             >
               <div className="p-4 bg-gradient-to-br from-teal-500 to-cyan-500 rounded-2xl w-fit mb-5 group-hover:scale-110 transition-transform duration-300 shadow-lg">

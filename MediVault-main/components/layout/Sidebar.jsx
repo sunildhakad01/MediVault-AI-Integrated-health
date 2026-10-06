@@ -630,7 +630,7 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
               </button>
 
               <button
-                onClick={() => handleNavigation("/register?role=doctor")}
+                onClick={() => handleNavigation("/register/doctor")}
                 className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-600 hover:to-cyan-600 rounded-xl transition-all duration-200 transform hover:scale-105 shadow-md"
               >
                 <FaUserMd className="h-4 w-4" />

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import AuthShell from '../components/auth/AuthShell';
@@ -15,6 +15,11 @@ const errorText = (err) => err?.response?.data?.error?.message || err?.response?
 
 export default function RegisterPage() {
   const router = useRouter();
+  // Old links (/register?role=doctor) lead to the invitation explanation, not patient sign-up.
+  const role = router.isReady ? router.query.role : undefined;
+  useEffect(() => {
+    if (role && role !== 'patient') router.replace('/register/doctor');
+  }, [role, router]);
   const { initiateRegistration, verifyRegistration, completeRegistration } = useAuth();
   const [stage, setStage] = useState('contact');
   const [method, setMethod] = useState('mobile');
