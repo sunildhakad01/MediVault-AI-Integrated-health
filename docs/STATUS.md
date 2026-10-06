@@ -19,7 +19,8 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 | File storage: encrypted PostgreSQL store (per-file keys, virus scan, metadata stripped), clinical documents and photographs, erasure requests; legacy gateway and ledger retired | ✅ | Phase 6 — [gate](validation/reports/phase6-gate.md) |
 | Runtime: BullMQ worker, 2+ API replicas, teleconsult across replicas, health/readiness, graceful shutdown, hardened images | ✅ | Phase 7 — [gate](validation/reports/phase7-gate.md) |
 | Web foundation: design system, typed query layer, identity banner, in-page Rx drawer, encrypted autosave + offline queue, confirmations, CSP nonce, en/hi patient text (partial), per-route JS budget | ✅ (see open items 3–4) | Phase 8 — [gate](validation/reports/phase8-gate.md) |
-| Specialty workspaces | ❌ not started | Phases 9–10 |
+| Clinical platform core: clinical-core package (field engine, calculators, units, dental notation), encounters with sealed signed versions and amendments, five-gate prescription engine with persisted overrides, generated PDFs, timeline, search, GENERAL encounter screen | ✅ (see open items 6–8) | Phase 9 — [gate](validation/reports/phase9-gate.md) |
+| Specialty workspaces | ❌ not started | Phase 10 |
 | AI-Vaidya hardening | ❌ | Phase 11 |
 
 ## Validation summary
@@ -34,6 +35,8 @@ V9 (restore) measured early: [restore drill](validation/reports/restore-drill-20
 4. Patient-portal translation (Hindi) covers navigation, consent control, access log, erasure requests and the language switch; the remaining patient screens are still English-only, and the Hindi text is a draft pending a human translator (§4.8) — Phase 10 (each workspace's patient output).
 5. Doctor/hospital application document upload before approval (N-32): copy corrected, documents collected offline; an upload flow lands with clinician onboarding — Phase 10f.
 6. Generated PDFs use the standard Latin-1 fonts: names or text in other scripts (e.g. Devanagari) print as "?". Embedding an open-licence Unicode font (e.g. Noto Sans + Noto Sans Devanagari, OFL) is needed before Hindi documents — Phase 10 (patient outputs).
+7. Interaction screening is limited to the audit-named pairs (curated provider, pending clinical review); brand → ingredient matching, dose-range data, Beers and QT lists need the human-supplied drug files (§4.5). Diagnosis coding needs the ICD-10/SNOMED import (§4) — until then clinicians record an uncoded reason.
+8. Not yet built from the Phase 9 list: the diagram engine (arrives with its first workspace in Phase 10), handwritten / e-pen prescriptions with structured items (the drawer still refuses handwritten mode), the right-hand Rx/documents column of §7.0.16 (the prescription is in the Decide step) — Phase 10.
 
 ## Deferred (brief §3.8)
 

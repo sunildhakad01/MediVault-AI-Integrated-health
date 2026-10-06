@@ -412,6 +412,31 @@ async function encounterWeight(db: PrismaClient, encounterId: string | null): Pr
 const Items = z.array(RxItemBody).min(1, 'Add at least one medicine').max(30);
 
 route(prescriptionsRouter, {
+  method: 'GET',
+  path: '/encounter/:encounterId',
+  summary: "An encounter's prescriptions (issued ones; drafts too for their prescriber)",
+  action: 'prescription.read',
+  resource: ['encounter', 'params.encounterId'],
+  params: z.strictObject({ encounterId: z.uuid() }),
+  response: z.array(DraftOut),
+  handler: async ({ db, actor, params }) => {
+    const rows = await db.prescription.findMany({
+      where: {
+        encounterId: params.encounterId,
+        deletedAt: null,
+        OR: [
+          { status: 'ISSUED' },
+          ...(actor?.doctorId ? [{ doctorId: actor.doctorId, status: 'DRAFT' as const }] : []),
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+      select: draftSelect,
+    });
+    return rows.map(draftView);
+  },
+});
+
+route(prescriptionsRouter, {
   method: 'POST',
   path: '/drafts',
   summary: 'Start a structured prescription in my encounter (returns the safety check)',

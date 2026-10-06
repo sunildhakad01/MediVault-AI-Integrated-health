@@ -1,0 +1,6 @@
+Running 4 tests using 1 worker
+  ok 1 [chromium] › e2e\encounter.spec.mjs:137:1 › Gate 9: doctor completes, prescribes with an allergy override and signs a General encounter (21.8s)
+  ok 2 [chromium] › e2e\encounter.spec.mjs:203:1 › Gate 9: an amendment creates version 2 with a reason; version 1 stays viewable (8.0s)
+  ok 3 [chromium] › e2e\encounter.spec.mjs:228:1 › Gate 9: the patient sees the generated documents (15.6s)
+  ok 4 [chromium] › e2e\encounter.spec.mjs:260:1 › Gate 9: the new clinical screens have 0 serious/critical axe violations (9ms)
+  4 passed (57.4s)

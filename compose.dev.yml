@@ -69,6 +69,7 @@ services:
     ports: ["127.0.0.1:3000:3000"]
     volumes:
       - ./MediVault-main:/repo/MediVault-main
+      - ./packages/clinical-core:/repo/packages/clinical-core
       - /repo/MediVault-main/node_modules
       - /repo/MediVault-main/.next
 

@@ -54,6 +54,14 @@ export function latin1(text: string): string {
   return Array.from(mapped, (c) => (printable(c.codePointAt(0) ?? 0) ? c : '?')).join('');
 }
 
+export const istDate = (d: Date) =>
+  new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(d);
+
 export const istDateTime = (d: Date) =>
   `${new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(d)} IST`;
 

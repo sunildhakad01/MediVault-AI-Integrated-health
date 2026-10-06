@@ -8,6 +8,9 @@ import { PatientBannerView, PatientChartLayout, usePinnedPatient } from '../../.
 import { Button } from '../../../components/ui/button';
 import { EmptyState, ErrorState, Skeleton } from '../../../components/ui/states';
 import { requestIdOf, usePatientQuery } from '../../../lib/api/query';
+import { apiSend } from '../../../lib/api/typed';
+import { errorMessage } from '../../../utils/api';
+import { PatientTimeline } from '../../../components/clinical/PatientTimeline';
 import { formatDateDMY } from '../../../utils/helpers';
 
 // The prescriber is heavy and only needed when the drawer opens.
@@ -31,14 +34,42 @@ function Chart() {
   const [rxOpen, setRxOpen] = useState(false);
   const summary = usePatientQuery(patient.id, '/v1/consents/summary/{patientId}', { path: { patientId: patient.id } });
   const appointmentId = typeof router.query.appointmentId === 'string' ? router.query.appointmentId : null;
+  const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState(null);
+  const encounterHref = (id) => `/doctor/patients/${encodeURIComponent(patient.id)}/encounters/${encodeURIComponent(id)}/`;
+
+  // Opens (or resumes) the encounter for this appointment.
+  async function startEncounter() {
+    setOpening(true);
+    setOpenError(null);
+    try {
+      const res = await apiSend('post', '/v1/encounters', { body: { appointmentId } });
+      await router.push(encounterHref(res.data.id));
+    } catch (err) {
+      setOpenError(errorMessage(err) || 'The encounter could not be opened');
+      setOpening(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => setRxOpen(true)}>
+        {appointmentId && (
+          <Button onClick={startEncounter} loading={opening}>
+            Start encounter for <strong className="ml-1">{patient.fullName}</strong>
+          </Button>
+        )}
+        <Button variant={appointmentId ? 'secondary' : 'primary'} onClick={() => setRxOpen(true)}>
           Prescribe for <strong className="ml-1">{patient.fullName}</strong>
         </Button>
       </div>
+
+      {openError && (
+        <p role="alert" className="text-sm text-red-700">
+          {openError}
+        </p>
+      )}
+      <PatientTimeline patientId={patient.id} encounterHref={encounterHref} />
 
       {summary.isPending && <Skeleton lines={6} />}
       {summary.isError && (

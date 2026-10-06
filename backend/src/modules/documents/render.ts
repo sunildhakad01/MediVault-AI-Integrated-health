@@ -13,7 +13,7 @@ import { uuidv7 } from '../../platform/http/errors.ts';
 import { enqueue } from '../../platform/outbox/outbox.ts';
 import { storeGenerated } from '../../platform/files/store.ts';
 import { versionValues } from '../encounters/content.ts';
-import { renderPdf, type DocModel, type DocSection } from './pdf.ts';
+import { istDate, renderPdf, type DocModel, type DocSection } from './pdf.ts';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -355,7 +355,11 @@ export async function renderDocument(db: Db, e: RenderEvent): Promise<string> {
       fileId: file.id,
       source: 'GENERATED',
       category: e.kind === 'GENERAL_RX' ? 'prescription' : 'other',
-      title: e.kind === 'GENERAL_RX' ? prepared.model.title : `${TITLES.ENCOUNTER_SUMMARY} (v${e.sourceVersion})`,
+      // Dated, so a patient's list tells encounters apart.
+      title:
+        e.kind === 'GENERAL_RX'
+          ? prepared.model.title
+          : `${TITLES.ENCOUNTER_SUMMARY}, ${istDate(prepared.documentDate)} (v${e.sourceVersion})`,
       documentDate: prepared.documentDate,
       createdBy: prepared.createdBy,
       generatedKind: e.kind,

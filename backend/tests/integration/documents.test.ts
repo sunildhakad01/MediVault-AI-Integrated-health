@@ -157,8 +157,9 @@ describe('generated documents', () => {
 
     const mine = await as(A.users.patient, 'get', '/api/v1/records');
     const listed = mine.body.data.filter((d: { source: string }) => d.source === 'GENERATED');
+    // Encounter summaries are dated so a patient's list tells encounters apart.
     expect(listed.map((d: { title: string }) => d.title).sort()).toEqual([
-      'Encounter summary (v1)',
+      expect.stringMatching(/^Encounter summary, \d{2} [A-Z][a-z]{2} \d{4} \(v1\)$/),
       `Prescription ${rxId}`,
     ]);
     const file = await as(A.users.patient, 'get', `/api/v1/records/${docs[1]?.id}/file`)
@@ -200,7 +201,7 @@ describe('generated documents', () => {
       where: { generatedKind: 'ENCOUNTER_SUMMARY' },
       orderBy: { sourceVersion: 'asc' },
     });
-    expect(summaries.map((d) => [d.sourceVersion, d.title, d.deletedAt])).toEqual([
+    expect(summaries.map((d) => [d.sourceVersion, d.title.replace(/, .* \(/, ' ('), d.deletedAt])).toEqual([
       [1, 'Encounter summary (v1)', null],
       [2, 'Encounter summary (v2)', null],
     ]);

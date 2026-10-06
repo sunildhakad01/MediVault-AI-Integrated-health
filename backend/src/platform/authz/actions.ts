@@ -84,6 +84,8 @@ export const ACTIONS = {
   'erasure.review': a({ capability: 'erasure.review', op: 'write', audit: true }),
   'erasure.list': a({ capability: 'erasure.review', op: 'read', audit: true }),
   'consent.check': a({ capability: 'encounter.read', op: 'read', roles: ['doctor'] }),
+  // Imported code systems (reference data, no patient data): clinicians coding entries.
+  'terminology.read': a({ op: 'read', roles: ['doctor', 'nurse', 'pharmacist', 'lab_technician'] }),
 
   // Operations
   'billing.read': a({ capability: 'billing.manage', op: 'read', audit: true }),

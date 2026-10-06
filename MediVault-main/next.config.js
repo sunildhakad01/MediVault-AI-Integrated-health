@@ -4,6 +4,8 @@ const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3002';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Shared clinical logic is TypeScript source in a workspace package (packages/clinical-core).
+  transpilePackages: ['@medivault/clinical-core'],
   // Linting runs once at the repo root (`npm run lint`, CI) with the
   // eslint-suppressions.json ratchet; the build must not re-lint without it.
   eslint: { ignoreDuringBuilds: true },

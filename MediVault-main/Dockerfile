@@ -10,6 +10,8 @@ COPY backend/package.json backend/package.json
 COPY MediVault-main/package.json MediVault-main/package.json
 # The generated API contract (types the web data hooks) is a workspace package.
 COPY packages/contracts packages/contracts
+# Shared clinical logic (forms, obligations, calculators) — the same code the API runs.
+COPY packages/clinical-core packages/clinical-core
 # Root devDependencies include typescript, which Next needs for the .ts/.tsx sources.
 RUN npm ci --workspace MediVault-main --include-workspace-root --ignore-scripts --no-audit --no-fund
 

@@ -37,6 +37,7 @@ import {
 import { Card, Badge, Button } from "../common";
 import LoadingSpinner from "../common/LoadingSpinner";
 import { useRouter } from "next/router";
+import { ResumeEncounters } from "../clinical/ResumeEncounters";
 
 const getTodayString = () => {
   const now = new Date();
@@ -455,6 +456,8 @@ const DoctorDashboard = () => {
         doctor={doctorData}
         onReApply={() => router.push("/doctor/register")}
       />
+
+      <ResumeEncounters />
 
       {/* Enhanced Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

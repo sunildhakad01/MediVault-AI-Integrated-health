@@ -5427,6 +5427,51 @@ export interface paths {
       };
     };
   };
+  "/api/v1/prescriptions/encounter/{encounterId}": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          encounterId: string | null;
+          patientId: string;
+          status: "DRAFT" | "ISSUED" | "CANCELLED";
+          items: Array<{
+            drugText: string;
+            strength?: string;
+            form?: string;
+            route?: string;
+            dose?: number;
+            doseUnit?: string;
+            timesPerDay?: number;
+            intervalHours?: number;
+            timing?: string;
+            durationDays?: number;
+            quantity?: string;
+            prn: boolean;
+            instructions?: string;
+            indication?: string;
+          }>;
+          specialInstructions: string | null;
+          issuedAt?: (unknown | null);
+          version: number;
+          overrides: Array<{
+            gate: string;
+            rule: string;
+            severity: string;
+            message: string;
+            reason: string;
+            createdAt: unknown;
+          }>;
+        }>;
+      };
+    };
+  };
   "/api/v1/prescriptions/mine": {
     get: {
       path: never;
@@ -6057,6 +6102,29 @@ export interface paths {
             credential?: string;
           }>;
           expiresAt: string | null;
+        };
+      };
+    };
+  };
+  "/api/v1/terminology/search": {
+    get: {
+      path: never;
+      query: {
+        system: "ICD10" | "SNOMED" | "LOINC" | "ATC";
+        q: string;
+        limit?: number;
+      };
+      body: never;
+      response: {
+        success: true;
+        data: {
+          imported: boolean;
+          concepts: Array<{
+            system: string;
+            code: string;
+            display: string;
+            version: string;
+          }>;
         };
       };
     };

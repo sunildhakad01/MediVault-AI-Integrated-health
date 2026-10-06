@@ -32360,6 +32360,237 @@
         }
       }
     },
+    "/api/v1/prescriptions/encounter/{encounterId}": {
+      "get": {
+        "operationId": "get_api_v1_prescriptions_encounter_encounterId",
+        "summary": "An encounter's prescriptions (issued ones; drafts too for their prescriber)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.read",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PRESCRIPTIONS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "encounterId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "DRAFT",
+                              "ISSUED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "drugText": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "strength": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                },
+                                "form": {
+                                  "type": "string",
+                                  "maxLength": 40
+                                },
+                                "route": {
+                                  "type": "string",
+                                  "maxLength": 40
+                                },
+                                "dose": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 100000
+                                },
+                                "doseUnit": {
+                                  "type": "string",
+                                  "maxLength": 20
+                                },
+                                "timesPerDay": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 24
+                                },
+                                "intervalHours": {
+                                  "type": "number",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 720
+                                },
+                                "timing": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                },
+                                "durationDays": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 3650
+                                },
+                                "quantity": {
+                                  "type": "string",
+                                  "maxLength": 40
+                                },
+                                "prn": {
+                                  "default": false,
+                                  "type": "boolean"
+                                },
+                                "instructions": {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                "indication": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "drugText",
+                                "prn"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "specialInstructions": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "issuedAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "overrides": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "gate": {
+                                  "type": "string"
+                                },
+                                "rule": {
+                                  "type": "string"
+                                },
+                                "severity": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "type": "string"
+                                },
+                                "createdAt": {}
+                              },
+                              "required": [
+                                "gate",
+                                "rule",
+                                "severity",
+                                "message",
+                                "reason",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "encounterId",
+                          "patientId",
+                          "status",
+                          "items",
+                          "specialInstructions",
+                          "version",
+                          "overrides"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prescriptions/mine": {
       "get": {
         "operationId": "get_api_v1_prescriptions_mine",
@@ -34623,6 +34854,134 @@
                       "required": [
                         "iceServers",
                         "expiresAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/terminology/search": {
+      "get": {
+        "operationId": "get_api_v1_terminology_search",
+        "summary": "Search imported code systems by code or words (for coded entry)",
+        "tags": [
+          "terminology"
+        ],
+        "x-policy": {
+          "action": "terminology.read",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "search",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "system",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ICD10",
+                "SNOMED",
+                "LOINC",
+                "ATC"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "imported": {
+                          "type": "boolean"
+                        },
+                        "concepts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "system": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "display": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "system",
+                              "code",
+                              "display",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "imported",
+                        "concepts"
                       ],
                       "additionalProperties": false
                     }

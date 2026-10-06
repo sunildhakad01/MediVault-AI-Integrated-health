@@ -8,6 +8,8 @@
     "allowJs": true,
     "checkJs": false,
     "incremental": true,
+    // packages/clinical-core imports with explicit .ts extensions (it also runs under Node).
+    "allowImportingTsExtensions": true,
     "plugins": [{ "name": "next" }],
     "paths": { "@/*": ["./*"] }
   },

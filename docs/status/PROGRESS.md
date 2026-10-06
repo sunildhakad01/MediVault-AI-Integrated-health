@@ -1,4 +1,4 @@
-# Progress — current: Phase 9, Task 9.7 ▶
+# Progress — current: Phase 10, Task 10a ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -11,7 +11,7 @@
 | 6 Storage (remove IPFS/Fabric) | ✅ 2026-10-04 | [phase6-gate.md](../validation/reports/phase6-gate.md) |
 | 7 Runtime / scaling | ✅ 2026-10-04 | [phase7-gate.md](../validation/reports/phase7-gate.md) |
 | 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
-| 9 Clinical core | ⏳ | — |
+| 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
 | 10 Specialty workspaces (a–f) | ⏳ | — |
 | 11 AI-Vaidya hardening | ⏳ | — |
 | 12 Observability, edge, CI/CD | ⏳ | — |
@@ -98,21 +98,32 @@
 - [x] 9.4 Prescription engine: structured drafts, five gates (`rx.test.ts`), persisted overrides, medication list (platform Rx + reconciled external + patient-reported), drawer allergy review (`prescription-engine.test.ts`, 5). Handwritten upload with structured items: with the encounter UI (9.7)
 - [x] 9.5 Documents: General Rx + Encounter Summary rendered in the worker, encrypted, versioned, hashed; patient lists/downloads (`documents.test.ts`, 4; `documents-pdf.test.ts`, 4). Specialty templates (Derm/Dental Rx, Diet, Rehab, Psychology plan/report) with their workspaces in Phase 10
 - [x] 9.6 Patient timeline (per-category consent, psychology redaction, cursor paging) and search (MRN / phone / ABHA / date / ICD-10 / name / workspace; tenant + consent; audited) — `timeline-search.test.ts` (7), `search-classify.test.ts` (2). Plan-type search with the plans in Phase 10
-- [ ] 9.7 UI building blocks + GENERAL encounter screen ▶
-- [ ] 9.8 Gate 9 E2E + report
+- [x] 9.7 UI building blocks (FieldRenderer, Obligation/Provenance badges, CarriedValue, ComputedValue, CodedSearch, diagnosis editor, PrescriptionBuilder, SignPanel, VersionHistory, PatientTimeline, resume list) + GENERAL encounter screen; `/terminology/search` (`clinical-fields.test.tsx`, 5). Diagram engine with its first consumer in Phase 10
+- [x] 9.8 Gate 9 E2E (`e2e/encounter.spec.mjs`, 4 incl. axe on the new screens) + [report](../validation/reports/phase9-gate.md)
+
+## Phase 10 tasks (brief §6 Phase 10, §7.1–7.5; order 10a → 10f)
+- [ ] 10a Nutrition & Dietetics workspace (§7.1): form, calculators already in clinical-core, diet plan + PDF, patient output, golden tests, E2E ▶
+- [ ] 10b Physiotherapy & Rehabilitation (§7.5) — diagram engine (body chart) starts here
+- [ ] 10c Clinical Psychology / Counselling (§7.4) — instrument registry gating, process-note isolation
+- [ ] 10d Dermatology (§7.2) — body map, lesion photos (clinical-photograph screens move here)
+- [ ] 10e Dentistry (§7.3) — odontogram, periodontal chart, LA checks
+- [ ] 10f Doctor registration → workspace routing (§7.0.1), application documents (N-32)
 
 ## Carried into Phase 8+
-- Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering with the clinical platform core (Phase 9)
+- Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering — Phase 12 (STATUS open item 2)
 - AI-Vaidya context builder still calls legacy `/patient/*` paths (N-31, Phase 11)
 - Teleconsult media E2E with two browsers (RT-2) — Phase 13; login_history archival (DB-3) — Phase 12
-- Clinical photograph screens — with encounters in Phase 9 (the API moves from appointments to encounters)
+- Clinical photograph screens — Phase 10d (dermatology), on encounters
+- Handwritten / e-pen prescriptions with structured items; §7.0.16 right-hand Rx/documents column — Phase 10 (STATUS open item 8)
+- Unicode font for generated PDFs (Hindi) — Phase 10 patient outputs (STATUS open item 6)
 - Accessibility lint backlog (95) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 9 + §7.0, §8.2. `npm run verify:quick` (63 API + 47 web unit tests),
-`npm run test:integration -w backend` (114), `node backend/scripts/e2e-seed.js && npm run test:e2e` (12 incl. axe crawl, ~18 min, dev stack up).
-Web budget: `NEXT_DIST_DIR=.next-build npm run build -w MediVault-main && npm run bundle:budget` (never build into the dev container's `.next`).
-New web deps → `docker compose -f compose.yml -f compose.dev.yml up -d --build -V web`. Start 9.1.
+Read AGENTS.md, this file, brief §6 Phase 10 + §7.1 (and §7.0 for the shared core), §8.2. `npm run verify:quick`,
+`npm run test:integration -w backend` (11 suites, ~4 min; stop `web` on an 8 GB machine if Docker returns HTTP 500),
+`node backend/scripts/e2e-seed.js && npm run test:e2e` (dev stack up; `e2e/encounter.spec.mjs` is the Gate 9 journey).
+Web budget: `NEXT_DIST_DIR=.next-build npm run build -w MediVault-main && NEXT_DIST_DIR=.next-build npm run bundle:budget`.
+New web or workspace deps → `docker compose -f compose.yml -f compose.dev.yml up -d --build -V web api worker`. Start 10a.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1

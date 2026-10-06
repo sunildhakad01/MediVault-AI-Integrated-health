@@ -37,6 +37,15 @@ test.beforeAll(async ({ browser }) => {
     select: { id: true, userId: true },
   });
   await revokeAll('e2e reset');
+  // Precondition: allergies never assessed (other specs record them; entries are inactivated, never deleted).
+  await db.patientAllergy.updateMany({
+    where: { patientId: patient.id, active: true },
+    data: { active: false, inactivatedBy: doctor.userId, inactivatedAt: new Date(), inactivatedReason: 'e2e reset' },
+  });
+  await db.patient.update({
+    where: { id: patient.id },
+    data: { allergyStatus: 'NOT_YET_ASSESSED', allergyStatusRecordedAt: null, allergyStatusRecordedBy: null },
+  });
 
   // Doctor signs in through the UI, enrolling TOTP afresh (as e2e-seed resets it, so this
   // spec does not depend on run order).
