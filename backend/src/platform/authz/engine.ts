@@ -76,6 +76,7 @@ export const RESOLVABLE = [
   'encounter',
   'follow_up',
   'patient_allergy',
+  'diet_plan',
 ] as const;
 export type ResourceKind = 'self' | 'hospital' | 'patient' | 'doctor' | 'user' | 'none' | (typeof RESOLVABLE)[number];
 
