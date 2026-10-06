@@ -73,6 +73,9 @@ export const RESOLVABLE = [
   'clinical_document',
   'clinical_image',
   'erasure_request',
+  'encounter',
+  'follow_up',
+  'patient_allergy',
 ] as const;
 export type ResourceKind = 'self' | 'hospital' | 'patient' | 'doctor' | 'user' | 'none' | (typeof RESOLVABLE)[number];
 

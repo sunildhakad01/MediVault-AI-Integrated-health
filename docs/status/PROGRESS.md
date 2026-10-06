@@ -1,4 +1,4 @@
-# Progress — current: Phase 9, Task 9.2 ▶
+# Progress — current: Phase 9, Task 9.3 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -93,8 +93,8 @@
 
 ## Phase 9 tasks (brief §6 Phase 9 — clinical platform core)
 - [x] 9.1 `packages/clinical-core`: field registry types, obligation evaluator, value validation, units, calculators with golden tests (100 % branches on `calc/**`), dental notation, GENERAL encounter form
-- [ ] 9.2 DB models: encounters, sections, diagnoses, observations, allergies + reviews, external meds, Rx items + overrides, follow-ups; sealed versions; RLS ▶
-- [ ] 9.3 Encounter API: create from appointment, draft (versioned), allergy/medication confirmation, sign (step-up + obligations + contentHash + seal), amend → v n+1, versions
+- [x] 9.2 DB models: encounters, sections, diagnoses, observations, allergies + reviews, external meds, Rx items + overrides, follow-ups; sealed versions; RLS (`clinical-core.test.ts`, 12)
+- [ ] 9.3 Encounter API: create from appointment, draft (versioned), allergy/medication confirmation, sign (step-up + obligations + contentHash + seal), amend → v n+1, versions ▶
 - [ ] 9.4 Prescription engine: structured items, five gates, persisted overrides, medication list (platform Rx + reconciled external); handwritten requires structured items
 - [ ] 9.5 Documents: PDF templates rendered in the worker, encrypted, versioned, hashed
 - [ ] 9.6 Patient timeline and search

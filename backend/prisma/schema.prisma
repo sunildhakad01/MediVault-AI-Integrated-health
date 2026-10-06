@@ -172,9 +172,17 @@ model Hospital {
   labTests               LabTest[]
   stockMovements         PharmacyStockMovement[]
 
-  clinicalDocuments ClinicalDocument[]
-  clinicalImages    ClinicalImage[]
-  erasureRequests   ErasureRequest[]
+  clinicalDocuments   ClinicalDocument[]
+  clinicalImages      ClinicalImage[]
+  erasureRequests     ErasureRequest[]
+  encounters          Encounter[]
+  encounterSections   EncounterSection[]
+  diagnoses           Diagnosis[]
+  observations        ClinicalObservation[]
+  allergies           PatientAllergy[]
+  allergyReviews      AllergyReview[]
+  externalMedications ExternalMedication[]
+  followUps           FollowUp[]
 
   @@map("hospitals")
 }
@@ -245,6 +253,7 @@ model Doctor {
   labOrders                LabOrder[]
   prescriptions            Prescription[]
   ratings                  Rating[]
+  encounters               Encounter[]
 
   @@index([hospitalId, status, specialization, clinicCity])
   @@map("doctors")
@@ -304,9 +313,17 @@ model Patient {
   ratings                 Rating[]
   stockMovements          PharmacyStockMovement[]
 
-  clinicalDocuments ClinicalDocument[]
-  clinicalImages    ClinicalImage[]
-  erasureRequests   ErasureRequest[]
+  clinicalDocuments   ClinicalDocument[]
+  clinicalImages      ClinicalImage[]
+  erasureRequests     ErasureRequest[]
+  encounters          Encounter[]
+  encounterSections   EncounterSection[]
+  diagnoses           Diagnosis[]
+  observations        ClinicalObservation[]
+  allergies           PatientAllergy[]
+  allergyReviews      AllergyReview[]
+  externalMedications ExternalMedication[]
+  followUps           FollowUp[]
 
   @@index([email])
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -351,6 +368,7 @@ model Appointment {
   rating             Rating?
 
   clinicalImages ClinicalImage[]
+  encounter      Encounter?
 
   @@index([doctorId, startsAt])
   @@index([hospitalId, status, startsAt])
@@ -359,33 +377,41 @@ model Appointment {
 }
 
 model Prescription {
-  id                  String               @id @default(cuid())
-  patientId           String
-  doctorId            String
-  appointmentId       String?              @unique
-  hospitalId          String
-  medicines           Json?
-  specialInstructions String?              @db.VarChar(4000)
-  followUpDate        DateTime?            @db.Date
-  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
-  handwrittenCid      String?
-  handwrittenUrl      String?
+  id                   String                 @id @default(cuid())
+  patientId            String
+  doctorId             String
+  appointmentId        String?                @unique
+  hospitalId           String
+  medicines            Json?
+  specialInstructions  String?                @db.VarChar(4000)
+  followUpDate         DateTime?              @db.Date
+  createdAt            DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime               @updatedAt @db.Timestamptz(3)
+  handwrittenCid       String?
+  handwrittenUrl       String?
   /// Warnings shown, reason, actor and time when the prescriber proceeded despite safety warnings.
-  safetyOverride      Json?
-  deletedAt           DateTime?            @db.Timestamptz(3)
-  deletedBy           String?
-  deleteReason        String?              @db.VarChar(500)
-  version             Int                  @default(1)
-  medicationReminders MedicationReminder[]
-  appointment         Appointment?         @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
-  doctor              Doctor               @relation(fields: [doctorId], references: [id])
-  hospital            Hospital             @relation(fields: [hospitalId], references: [id])
-  patient             Patient              @relation(fields: [patientId], references: [id])
+  safetyOverride       Json?
+  deletedAt            DateTime?              @db.Timestamptz(3)
+  deletedBy            String?
+  deleteReason         String?                @db.VarChar(500)
+  version              Int                    @default(1)
+  medicationReminders  MedicationReminder[]
+  appointment          Appointment?           @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  doctor               Doctor                 @relation(fields: [doctorId], references: [id])
+  hospital             Hospital               @relation(fields: [hospitalId], references: [id])
+  patient              Patient                @relation(fields: [patientId], references: [id])
+  encounterId          String?                @db.Uuid
+  status               PrescriptionStatus     @default(ISSUED)
+  issuedAt             DateTime?              @db.Timestamptz(3)
+  registrationSnapshot Json?
+  encounter            Encounter?             @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  items                PrescriptionItem[]
+  overrides            PrescriptionOverride[]
 
   @@index([doctorId])
   @@index([hospitalId])
   @@index([patientId])
+  @@index([encounterId])
   @@map("prescriptions")
 }
 
@@ -1102,6 +1128,10 @@ model ClinicalRecordVersion {
   amendments            ClinicalRecordVersion[] @relation("clinical_record_versionsToclinical_record_versions")
   hospital              Hospital                @relation(fields: [hospitalId], references: [id])
   record                ClinicalRecord          @relation(fields: [recordId], references: [id])
+  sealed                Boolean                 @default(true)
+  sections              EncounterSection[]
+  diagnoses             Diagnosis[]
+  observations          ClinicalObservation[]
 
   @@unique([recordId, versionNo])
   @@index([amendsVersionId])
@@ -1125,6 +1155,7 @@ model ClinicalRecord {
   versions         ClinicalRecordVersion[]
   hospital         Hospital                @relation(fields: [hospitalId], references: [id])
   patient          Patient                 @relation(fields: [patientId], references: [id])
+  encounter        Encounter?
 
   @@index([hospitalId])
   @@index([patientId])
@@ -1967,4 +1998,349 @@ enum AdmissionType {
   emergency
   day_care
   transfer
+}
+
+// ── Clinical platform core (Phase 9.2, brief §7.0) ──────────────────────────
+
+enum Workspace {
+  NUTRITION
+  DERMATOLOGY
+  DENTISTRY
+  PSYCHOLOGY
+  PHYSIOTHERAPY
+  GENERAL
+}
+
+enum EncounterType {
+  NEW
+  FOLLOW_UP
+  PROCEDURE
+  TELE
+}
+
+enum EncounterStatus {
+  DRAFT
+  IN_PROGRESS
+  READY_TO_SIGN
+  SIGNED
+}
+
+enum DiagnosisRank {
+  PRIMARY
+  SECONDARY
+  DIFFERENTIAL
+}
+
+enum DiagnosisCertainty {
+  CONFIRMED
+  PROVISIONAL
+}
+
+enum Provenance {
+  P1_INHERITED
+  P2_COMPUTED
+  P3_DEVICE
+  P4_PATIENT_REPORTED
+  P5_SELECTED
+  P6_AUTHORED
+}
+
+enum AllergySeverity {
+  MILD
+  MODERATE
+  SEVERE
+  UNKNOWN
+}
+
+enum AllergyCertainty {
+  CONFIRMED
+  SUSPECTED
+}
+
+enum AllergyReviewOutcome {
+  NO_KNOWN_ALLERGIES
+  KNOWN_ALLERGIES
+  CONFIRMED_UNCHANGED
+}
+
+enum PrescriptionStatus {
+  DRAFT
+  ISSUED
+  CANCELLED
+}
+
+enum SafetyGate {
+  ALLERGY
+  INTERACTION
+  DUPLICATE
+  DOSE
+  POPULATION
+}
+
+enum FollowUpStatus {
+  PLANNED
+  BOOKED
+  DONE
+  MISSED
+  CANCELLED
+}
+
+/// Working encounter; signed content lives in rows tied to a sealed ClinicalRecordVersion.
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model Encounter {
+  id                    String                @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId            String
+  patientId             String
+  clinicianId           String
+  appointmentId         String?               @unique
+  workspace             Workspace
+  type                  EncounterType
+  status                EncounterStatus       @default(DRAFT)
+  formDefinitionId      String                @db.VarChar(60)
+  formDefinitionVersion Int
+  draft                 Json                  @default("{}")
+  recordId              String?               @unique @db.Uuid
+  signedVersionNo       Int?
+  signedAt              DateTime?             @db.Timestamptz(3)
+  signedBy              String?
+  medicationsReviewedAt DateTime?             @db.Timestamptz(3)
+  medicationsReviewedBy String?
+  createdBy             String
+  createdAt             DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime              @updatedAt @db.Timestamptz(3)
+  version               Int                   @default(1)
+  hospital              Hospital              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient               Patient               @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  clinician             Doctor                @relation(fields: [clinicianId], references: [id], onDelete: Restrict)
+  appointment           Appointment?          @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  record                ClinicalRecord?       @relation(fields: [recordId], references: [id], onDelete: Restrict)
+  sections              EncounterSection[]
+  diagnoses             Diagnosis[]
+  observations          ClinicalObservation[]
+  allergyReviews        AllergyReview[]
+  followUps             FollowUp[]
+  prescriptions         Prescription[]
+
+  @@index([patientId, createdAt])
+  @@index([clinicianId, status])
+  @@index([hospitalId])
+  @@map("encounters")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model EncounterSection {
+  id              String                @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  recordVersionId String                @db.Uuid
+  encounterId     String                @db.Uuid
+  hospitalId      String
+  patientId       String
+  sectionKey      String                @db.VarChar(60)
+  schemaVersion   Int
+  content         Json
+  createdAt       DateTime              @default(now()) @db.Timestamptz(3)
+  recordVersion   ClinicalRecordVersion @relation(fields: [recordVersionId], references: [id], onDelete: Restrict)
+  encounter       Encounter             @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  hospital        Hospital              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient         Patient               @relation(fields: [patientId], references: [id], onDelete: Restrict)
+
+  @@unique([recordVersionId, sectionKey])
+  @@index([encounterId])
+  @@index([patientId])
+  @@map("encounter_sections")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model Diagnosis {
+  id              String                @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  recordVersionId String                @db.Uuid
+  encounterId     String                @db.Uuid
+  hospitalId      String
+  patientId       String
+  rank            DiagnosisRank
+  position        Int                   @default(0)
+  certainty       DiagnosisCertainty    @default(CONFIRMED)
+  icd10Code       String?               @db.VarChar(10)
+  snomedCode      String?               @db.VarChar(20)
+  display         String                @db.VarChar(300)
+  freeText        String?               @db.VarChar(500)
+  uncodedReason   String?               @db.VarChar(300)
+  createdAt       DateTime              @default(now()) @db.Timestamptz(3)
+  recordVersion   ClinicalRecordVersion @relation(fields: [recordVersionId], references: [id], onDelete: Restrict)
+  encounter       Encounter             @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  hospital        Hospital              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient         Patient               @relation(fields: [patientId], references: [id], onDelete: Restrict)
+
+  @@index([patientId])
+  @@index([encounterId])
+  @@index([icd10Code])
+  @@index([recordVersionId])
+  @@map("diagnoses")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ClinicalObservation {
+  id              String                 @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId      String
+  patientId       String
+  encounterId     String?                @db.Uuid
+  recordVersionId String?                @db.Uuid
+  codeSystem      String                 @db.VarChar(10)
+  code            String                 @db.VarChar(40)
+  display         String                 @db.VarChar(200)
+  valueNumeric    Decimal?               @db.Decimal(14, 4)
+  valueText       String?                @db.VarChar(500)
+  unit            String?                @db.VarChar(40)
+  effectiveAt     DateTime               @db.Timestamptz(3)
+  provenance      Provenance
+  enteredBy       String
+  createdAt       DateTime               @default(now()) @db.Timestamptz(3)
+  hospital        Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient         Patient                @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter       Encounter?             @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  recordVersion   ClinicalRecordVersion? @relation(fields: [recordVersionId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, code, effectiveAt])
+  @@index([encounterId])
+  @@index([recordVersionId])
+  @@map("clinical_observations")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model PatientAllergy {
+  id                String           @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  patientId         String
+  hospitalId        String
+  substanceSystem   String?          @db.VarChar(10)
+  substanceCode     String?          @db.VarChar(40)
+  substanceText     String           @db.VarChar(200)
+  reaction          String?          @db.VarChar(500)
+  severity          AllergySeverity  @default(UNKNOWN)
+  certainty         AllergyCertainty @default(CONFIRMED)
+  active            Boolean          @default(true)
+  recordedBy        String
+  recordedAt        DateTime         @default(now()) @db.Timestamptz(3)
+  inactivatedBy     String?
+  inactivatedAt     DateTime?        @db.Timestamptz(3)
+  inactivatedReason String?          @db.VarChar(300)
+  version           Int              @default(1)
+  patient           Patient          @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  hospital          Hospital         @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, active])
+  @@map("patient_allergies")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model AllergyReview {
+  id          String               @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  patientId   String
+  hospitalId  String
+  encounterId String?              @db.Uuid
+  outcome     AllergyReviewOutcome
+  reviewedBy  String
+  reviewedAt  DateTime             @default(now()) @db.Timestamptz(3)
+  patient     Patient              @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  hospital    Hospital             @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  encounter   Encounter?           @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, reviewedAt])
+  @@map("allergy_reviews")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ExternalMedication {
+  id              String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  patientId       String
+  hospitalId      String
+  drugText        String    @db.VarChar(200)
+  ingredientCodes String[]  @default([])
+  dose            String?   @db.VarChar(100)
+  startedOn       DateTime? @db.Date
+  prescriber      String?   @db.VarChar(200)
+  active          Boolean   @default(true)
+  reconciledBy    String
+  reconciledAt    DateTime  @default(now()) @db.Timestamptz(3)
+  stoppedBy       String?
+  stoppedAt       DateTime? @db.Timestamptz(3)
+  version         Int       @default(1)
+  patient         Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  hospital        Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, active])
+  @@map("external_medications")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model PrescriptionItem {
+  id              String       @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  prescriptionId  String
+  position        Int
+  drugText        String       @db.VarChar(200)
+  ingredientCodes String[]     @default([])
+  strength        String?      @db.VarChar(60)
+  form            String?      @db.VarChar(40)
+  route           String?      @db.VarChar(40)
+  dose            Decimal?     @db.Decimal(12, 4)
+  doseUnit        String?      @db.VarChar(20)
+  timesPerDay     Int?
+  intervalHours   Decimal?     @db.Decimal(6, 2)
+  timing          String?      @db.VarChar(60)
+  durationDays    Int?
+  quantity        String?      @db.VarChar(40)
+  prn             Boolean      @default(false)
+  instructions    String?      @db.VarChar(500)
+  indication      String?      @db.VarChar(200)
+  prescription    Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Restrict)
+
+  @@unique([prescriptionId, position])
+  @@map("prescription_items")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model PrescriptionOverride {
+  id             String       @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  prescriptionId String
+  gate           SafetyGate
+  rule           String       @db.VarChar(100)
+  severity       String       @db.VarChar(20)
+  message        String       @db.VarChar(500)
+  reason         String       @db.VarChar(1000)
+  actorUserId    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  prescription   Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Restrict)
+
+  @@index([prescriptionId])
+  @@index([gate, rule])
+  @@map("prescription_overrides")
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model FollowUp {
+  id                 String         @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId         String
+  patientId          String
+  encounterId        String         @db.Uuid
+  workspace          Workspace
+  dueDate            DateTime       @db.Date
+  purpose            String         @db.VarChar(300)
+  plannedAssessments String[]       @default([])
+  status             FollowUpStatus @default(PLANNED)
+  appointmentId      String?
+  createdBy          String
+  createdAt          DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime       @updatedAt @db.Timestamptz(3)
+  version            Int            @default(1)
+  hospital           Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient            Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter          Encounter      @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, dueDate])
+  @@index([hospitalId, status, dueDate])
+  @@map("follow_ups")
 }
