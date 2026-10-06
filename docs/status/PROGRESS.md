@@ -1,4 +1,4 @@
-# Progress — current: Phase 10, Task 10d ▶
+# Progress — current: Phase 10, Task 10e ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -12,7 +12,7 @@
 | 7 Runtime / scaling | ✅ 2026-10-04 | [phase7-gate.md](../validation/reports/phase7-gate.md) |
 | 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
 | 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
-| 10 Specialty workspaces (a–f) | ⏳ 10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) |
+| 10 Specialty workspaces (a–f) | ⏳ 10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ 2026-10-07 | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) |
 | 11 AI-Vaidya hardening | ⏳ | — |
 | 12 Observability, edge, CI/CD | ⏳ | — |
 | 13 TRL-4 validation | ⏳ | — |
@@ -105,8 +105,8 @@
 - [x] 10a Nutrition & Dietetics workspace (§7.1): NUTRITION form, computed analysis, versioned diet plans with safety guards and eating-concern lockout, Hindi plan PDF, patient diet-plan page + weight log (`nutrition-*.test.ts`, `e2e/nutrition.spec.mjs`) — [gate](../validation/reports/phase10a-gate.md)
 - [x] 10b Physiotherapy & Rehabilitation (§7.5): diagram engine (body chart), `rows` values, PHYSIOTHERAPY form, precautions carried to sessions, red-flag publish block, precaution-vs-exercise checks, versioned exercise plans + PDF, progress trends, patient home programme with P4 adherence (`physio*.test.ts`, `e2e/physio.spec.mjs`) — [gate](../validation/reports/phase10b-gate.md)
 - [x] 10c Clinical Psychology / Counselling (§7.4): instrument registry (licence-gated, no item wording), server-scored administrations, deterministic risk workflow with the safety-plan sign gate, isolated encrypted process notes, versioned therapy and safety plans, outcomes with reliable change, client page with crisis line (`psych*.test.ts`, `e2e/psych.spec.mjs`) — [gate](../validation/reports/phase10c-gate.md)
-- [ ] 10d Dermatology (§7.2) — body map, lesion photos (clinical-photograph screens move here) ▶
-- [ ] 10e Dentistry (§7.3) — odontogram, periodontal chart, LA checks
+- [x] 10d Dermatology (§7.2): body map with insets (genital view opened deliberately), lesion records stable across visits with history, score grids by diagnosis context (PASI / EASI / SCORAD / BSA / IHS4 / SALT / NAPSI / VASI / MASI), photographs per lesion with two-date comparison and genital media consent, Dermatology Rx template (application sites, taper, isotretinoin gate, snapshot, PDF), patient skin page with application map and UAS7 diary (`derm*.test.ts`, `e2e/derm.spec.mjs`) — [gate](../validation/reports/phase10d-gate.md)
+- [ ] 10e Dentistry (§7.3) — odontogram, periodontal chart, LA checks ▶
 - [ ] 10f Doctor registration → workspace routing (§7.0.1), application documents (N-32)
 - [x] 10.P Independent (solo) practice registration — added 2026-10-06 at the user's request (decision 2026-10-06):
   - [x] public "Register my independent practice" form (from *Joining as a doctor*) → pending practice (tenant kind `INDEPENDENT_PRACTICE`, owned by the doctor) + pending doctor (council registration mandatory, profession from qualification) + doctor invitation; platform admins notified
@@ -119,17 +119,16 @@
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering — Phase 12 (STATUS open item 2)
 - AI-Vaidya context builder still calls legacy `/patient/*` paths (N-31, Phase 11)
 - Teleconsult media E2E with two browsers (RT-2) — Phase 13; login_history archival (DB-3) — Phase 12
-- Clinical photograph screens — Phase 10d (dermatology), on encounters
 - Handwritten / e-pen prescriptions with structured items; §7.0.16 right-hand Rx/documents column — Phase 10 (STATUS open item 8)
 - Unicode font for generated PDFs (Hindi) — Phase 10 patient outputs (STATUS open item 6)
 - Accessibility lint backlog (95) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 10 + §7.5 (and §7.0.7 diagram engine), §8.2 physiotherapy, §8.3. `npm run verify:quick`,
+Read AGENTS.md, this file, brief §6 Phase 10 + §7.3 dentistry (and §7.0.7 diagram engine), §8.2 dentistry, §8.3. `npm run verify:quick`,
 `npm run test:integration -w backend` (15 suites, ~5 min; stop `web` on an 8 GB machine if Docker returns HTTP 500 or refuses connections),
 `node backend/scripts/e2e-seed.js && npm run test:e2e` (dev stack up; seeds e2e.dietitian for the NUTRITION journey).
 Web budget: `NEXT_DIST_DIR=.next-build npm run build -w MediVault-main && NEXT_DIST_DIR=.next-build npm run bundle:budget`.
-New web or workspace deps → `docker compose -f compose.yml -f compose.dev.yml up -d --build -V web api worker`. Start 10d.
+New web or workspace deps → `docker compose -f compose.yml -f compose.dev.yml up -d --build -V web api worker`. After a Prisma schema change, regenerate the client inside the dev containers (`MSYS_NO_PATHCONV=1 docker exec -w /repo/backend medivault-api-1 npx prisma generate`, same for `medivault-worker-1`) and restart them. Encounter page is 241.7 kB of 250 — keep 10e panels lazy. Start 10e.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1

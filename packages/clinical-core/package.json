@@ -24,7 +24,8 @@
     "./diagrams": "./src/diagrams/index.ts",
     "./psych": "./src/psych/index.ts",
     "./instruments": "./src/instruments/index.ts",
-    "./derm": "./src/derm/index.ts"
+    "./derm": "./src/derm/index.ts",
+    "./derm/contexts": "./src/derm/contexts.ts"
   },
   "scripts": {
     "test": "vitest run --coverage",

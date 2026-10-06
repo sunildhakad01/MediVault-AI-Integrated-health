@@ -9,7 +9,7 @@ import {
   type FieldDefinition,
   type FormDefinition,
 } from '@medivault/clinical-core/fields';
-import { dermContexts } from '@medivault/clinical-core/derm';
+import { dermContexts } from '@medivault/clinical-core/derm/contexts';
 import { useFormDefinition } from '../../../lib/forms';
 import { Button } from '../../ui/button';
 import { ErrorState, Skeleton } from '../../ui/states';

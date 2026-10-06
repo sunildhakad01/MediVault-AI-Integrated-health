@@ -200,10 +200,11 @@ export function PrescriptionBuilder({
   const [error, setError] = React.useState<string | null>(null);
   const [issueKey, setIssueKey] = React.useState(idempotencyKey);
 
-  // Pick up an existing draft once, when the list first arrives.
+  // Pick up an existing draft once, when a settled list arrives (not a cached copy from before
+  // the draft was made — leaving the step and coming back must show it).
   const [initialised, setInitialised] = React.useState(false);
   const existing = list.data?.data.find((p) => p.status === 'DRAFT') ?? null;
-  if (!initialised && list.data) {
+  if (!initialised && list.data && !list.isFetching) {
     setInitialised(true);
     if (existing) {
       setDraft(existing);
@@ -240,6 +241,7 @@ export function PrescriptionBuilder({
       setDraft(res.data.prescription);
       setCheck(res.data.check);
       setIssueKey(idempotencyKey());
+      void list.refetch();
     } catch (err) {
       if (errorCode(err) === 'DRAFT_EXISTS') await list.refetch();
       setError(errorMessage(err) || 'The safety check could not run');

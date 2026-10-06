@@ -33,7 +33,9 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
   const tUser = await upsertUser('e2e.physio@test.mv', 'doctor');
   // A synthetic clinical psychologist: encounters open in the PSYCHOLOGY workspace (Phase 10c).
   const yUser = await upsertUser('e2e.psych@test.mv', 'doctor');
-  const staffIds = [dUser.userId, aUser.userId, hUser.userId, nUser.userId, tUser.userId, yUser.userId];
+  // A synthetic dermatologist: encounters open in the DERMATOLOGY workspace (Phase 10d).
+  const mUser = await upsertUser('e2e.derm@test.mv', 'doctor');
+  const staffIds = [dUser.userId, aUser.userId, hUser.userId, nUser.userId, tUser.userId, yUser.userId, mUser.userId];
   // Every run starts without TOTP so the E2E flow enrols the factor itself (synthetic users only).
   await prisma.mfaFactor.updateMany({ where: { userId: { in: staffIds }, disabledAt: null }, data: { disabledAt: new Date() } });
   await prisma.recoveryCode.updateMany({ where: { userId: { in: staffIds }, usedAt: null }, data: { usedAt: new Date() } });
@@ -90,6 +92,20 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
     where: { userId_hospitalId: { userId: yUser.userId, hospitalId: hospital.id } },
     update: { status: 'ACTIVE', role: 'doctor' },
     create: { userId: yUser.userId, hospitalId: hospital.id, role: 'doctor' },
+  });
+  await prisma.hospitalMembership.upsert({
+    where: { userId_hospitalId: { userId: mUser.userId, hospitalId: hospital.id } },
+    update: { status: 'ACTIVE', role: 'doctor' },
+    create: { userId: mUser.userId, hospitalId: hospital.id, role: 'doctor' },
+  });
+  const derm = await prisma.doctor.upsert({
+    where: { userId: mUser.userId },
+    update: { hospitalId: hospital.id, specialization: 'Dermatology', professionType: 'MEDICAL_PRACTITIONER', status: 'approved', isApproved: true },
+    create: {
+      userId: mUser.userId, fullName: 'E2E Dermatologist', email: 'e2e.derm@test.mv', degree: 'MBBS, MD Dermatology',
+      specialization: 'Dermatology', professionType: 'MEDICAL_PRACTITIONER', status: 'approved', isApproved: true, hospitalId: hospital.id,
+      languagesSpoken: ['hindi', 'english'],
+    },
   });
   const psych = await prisma.doctor.upsert({
     where: { userId: yUser.userId },
@@ -149,7 +165,7 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
 
   console.log(JSON.stringify({
     patientUserId: pUser.userId, patientId: patient.id,
-    doctorUserId: dUser.userId, doctorId: doctor.id, dietitianUserId: nUser.userId, dietitianId: dietitian.id, physioUserId: tUser.userId, physioId: physio.id, psychUserId: yUser.userId, psychId: psych.id,
+    doctorUserId: dUser.userId, doctorId: doctor.id, dietitianUserId: nUser.userId, dietitianId: dietitian.id, physioUserId: tUser.userId, physioId: physio.id, psychUserId: yUser.userId, psychId: psych.id, dermUserId: mUser.userId, dermId: derm.id,
     adminUserId: aUser.userId, hospitalAdminUserId: hUser.userId, hospitalId: hospital.id, appointmentId: appt.id,
   }));
   await prisma.$disconnect();
