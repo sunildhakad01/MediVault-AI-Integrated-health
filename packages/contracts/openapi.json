@@ -24375,6 +24375,200 @@
         }
       }
     },
+    "/api/v1/patients/{patientId}/timeline": {
+      "get": {
+        "operationId": "get_api_v1_patients_patientId_timeline",
+        "summary": "A patient's timeline, newest first (each category under its own consent)",
+        "tags": [
+          "patients"
+        ],
+        "x-policy": {
+          "action": "patient.timeline",
+          "resource": [
+            "patient",
+            "params.patientId"
+          ],
+          "phi": "ENCOUNTERS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "appointment",
+                "encounter",
+                "diagnosis",
+                "prescription",
+                "investigation",
+                "clinical_image",
+                "follow_up",
+                "document"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "appointment",
+                                  "encounter",
+                                  "diagnosis",
+                                  "prescription",
+                                  "investigation",
+                                  "clinical_image",
+                                  "follow_up",
+                                  "document"
+                                ]
+                              },
+                              "at": {},
+                              "workspace": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "ref": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string"
+                                  },
+                                  "id": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "id"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "type",
+                              "at",
+                              "workspace",
+                              "title",
+                              "detail",
+                              "ref"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hiddenCategories": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "events",
+                        "nextCursor",
+                        "hiddenCategories"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/patients/duplicates": {
       "get": {
         "operationId": "get_api_v1_patients_duplicates",
@@ -33245,6 +33439,159 @@
                             "null"
                           ]
                         }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "get_api_v1_search",
+        "summary": "Find a patient in my hospital (MRN, phone, ABHA, appointment date, ICD-10 code or name)",
+        "tags": [
+          "search"
+        ],
+        "x-policy": {
+          "action": "patient.search",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "search",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "workspace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NUTRITION",
+                "DERMATOLOGY",
+                "DENTISTRY",
+                "PSYCHOLOGY",
+                "PHYSIOTHERAPY",
+                "GENERAL"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "patientId": {
+                            "type": "string"
+                          },
+                          "uniquePatientId": {
+                            "type": "string"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "ageYears": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "sex": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "phoneLast4": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "matchedOn": {
+                            "type": "string",
+                            "enum": [
+                              "mrn",
+                              "phone",
+                              "abha",
+                              "appointment_date",
+                              "diagnosis",
+                              "name",
+                              "workspace"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "patientId",
+                          "uniquePatientId",
+                          "fullName",
+                          "ageYears",
+                          "sex",
+                          "phoneLast4",
+                          "matchedOn"
+                        ],
+                        "additionalProperties": false
                       }
                     }
                   }

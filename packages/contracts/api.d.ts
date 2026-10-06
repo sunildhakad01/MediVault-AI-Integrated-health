@@ -4508,6 +4508,38 @@ export interface paths {
       };
     };
   };
+  "/api/v1/patients/{patientId}/timeline": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: {
+        cursor?: string;
+        limit?: number;
+        type?: "appointment" | "encounter" | "diagnosis" | "prescription" | "investigation" | "clinical_image" | "follow_up" | "document";
+      };
+      body: never;
+      response: {
+        success: true;
+        data: {
+          events: Array<{
+            key: string;
+            type: "appointment" | "encounter" | "diagnosis" | "prescription" | "investigation" | "clinical_image" | "follow_up" | "document";
+            at: unknown;
+            workspace: string | null;
+            title: string;
+            detail: string | null;
+            ref: {
+              kind: string;
+              id: string;
+            };
+          }>;
+          nextCursor: string | null;
+          hiddenCategories: Array<string>;
+        };
+      };
+    };
+  };
   "/api/v1/payments/orders": {
     post: {
       path: never;
@@ -5831,6 +5863,29 @@ export interface paths {
       query: never;
       body: never;
       response: unknown;
+    };
+  };
+  "/api/v1/search": {
+    get: {
+      path: never;
+      query: {
+        q?: string;
+        workspace?: "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY" | "GENERAL";
+        limit?: number;
+      };
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          patientId: string;
+          uniquePatientId: string;
+          fullName: string;
+          ageYears: (number | null);
+          sex: string | null;
+          phoneLast4: string | null;
+          matchedOn: "mrn" | "phone" | "abha" | "appointment_date" | "diagnosis" | "name" | "workspace";
+        }>;
+      };
     };
   };
   "/api/v1/staff": {

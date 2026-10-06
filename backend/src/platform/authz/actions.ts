@@ -41,6 +41,14 @@ export const ACTIONS = {
   // Demographics
   'patient.read': a({ capability: 'patient.demographics', op: 'read', audit: true }),
   'patient.write': a({ capability: 'patient.demographics', op: 'write', audit: true }),
+  // Search (§7.0.11): patients the actor's hospital has a relationship with; clinicians also
+  // need DEMOGRAPHICS consent per result. One access-audit row per search with the count.
+  'patient.search': a({
+    capability: 'patient.demographics',
+    op: 'read',
+    audit: true,
+    roles: ['doctor', 'nurse', 'receptionist', 'billing_staff', 'pharmacist', 'lab_technician', 'hospital_admin'],
+  }),
 
   // Appointments
   'appointment.read': a({ capability: 'appointment.manage', op: 'read', audit: true }),
@@ -52,6 +60,9 @@ export const ACTIONS = {
   // The full encounter (fields, diagnoses, versions): its doctors and the patient (signed only).
   // Nurses, pharmacists and lab staff have limited grants and read through their own endpoints.
   'encounter.detail': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
+  // The unified timeline (§7.0.10): entry under ENCOUNTERS consent, then each category filtered
+  // by its own consent.
+  'patient.timeline': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
   'prescription.read': a({ capability: 'encounter.read', op: 'read', phi: 'PRESCRIPTIONS' }),
   'prescription.issue': a({
     capability: 'prescription.issue',
