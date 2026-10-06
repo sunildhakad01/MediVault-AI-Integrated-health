@@ -312,7 +312,7 @@ route(patientsRouter, {
   handler: async ({ db, actor, body }) => {
     const patientId = actor?.patientId as string;
     const rx = await db.prescription.findFirst({
-      where: { id: body.prescriptionId, patientId, deletedAt: null },
+      where: { id: body.prescriptionId, patientId, status: 'ISSUED', deletedAt: null },
       select: { id: true },
     });
     if (!rx) throw notFound('Prescription');

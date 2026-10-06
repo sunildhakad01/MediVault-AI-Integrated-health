@@ -29934,7 +29934,7 @@
                   },
                   "overrideReason": {
                     "type": "string",
-                    "minLength": 10,
+                    "minLength": 15,
                     "maxLength": 1000
                   }
                 },
@@ -29966,6 +29966,28 @@
                       "properties": {
                         "id": {
                           "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "ISSUED",
+                            "CANCELLED"
+                          ]
+                        },
+                        "encounterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "issuedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "patientId": {
                           "type": "string"
@@ -30030,6 +30052,8 @@
                       },
                       "required": [
                         "id",
+                        "status",
+                        "encounterId",
                         "patientId",
                         "doctorId",
                         "doctorName",
@@ -30117,6 +30141,28 @@
                         "id": {
                           "type": "string"
                         },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "ISSUED",
+                            "CANCELLED"
+                          ]
+                        },
+                        "encounterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "issuedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "patientId": {
                           "type": "string"
                         },
@@ -30180,6 +30226,8 @@
                       },
                       "required": [
                         "id",
+                        "status",
+                        "encounterId",
                         "patientId",
                         "doctorId",
                         "doctorName",
@@ -30191,6 +30239,1079 @@
                         "handwritten",
                         "safetyOverride",
                         "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{id}/cancel": {
+      "post": {
+        "operationId": "post_api_v1_prescriptions_id_cancel",
+        "summary": "Discard my draft prescription (kept as CANCELLED; issued prescriptions are not cancelled here)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.issue",
+          "resource": [
+            "prescription",
+            "params.id"
+          ],
+          "phi": "PRESCRIPTIONS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "encounterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "ISSUED",
+                            "CANCELLED"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "drugText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "strength": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "form": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "route": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "dose": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "maximum": 100000
+                              },
+                              "doseUnit": {
+                                "type": "string",
+                                "maxLength": 20
+                              },
+                              "timesPerDay": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 24
+                              },
+                              "intervalHours": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "maximum": 720
+                              },
+                              "timing": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "durationDays": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 3650
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "prn": {
+                                "default": false,
+                                "type": "boolean"
+                              },
+                              "instructions": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "indication": {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "drugText",
+                              "prn"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "specialInstructions": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "issuedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "overrides": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "gate": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "severity": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "createdAt": {}
+                            },
+                            "required": [
+                              "gate",
+                              "rule",
+                              "severity",
+                              "message",
+                              "reason",
+                              "createdAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "encounterId",
+                        "patientId",
+                        "status",
+                        "items",
+                        "specialInstructions",
+                        "version",
+                        "overrides"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{id}/check": {
+      "get": {
+        "operationId": "get_api_v1_prescriptions_id_check",
+        "summary": "Run the safety gates on my draft prescription now",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.issue",
+          "resource": [
+            "prescription",
+            "params.id"
+          ],
+          "phi": "PRESCRIPTIONS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "findings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "gate": {
+                                "type": "string",
+                                "enum": [
+                                  "ALLERGY",
+                                  "INTERACTION",
+                                  "DUPLICATE",
+                                  "DOSE",
+                                  "POPULATION"
+                                ]
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "severity": {
+                                "type": "string",
+                                "enum": [
+                                  "blocked",
+                                  "hard_stop",
+                                  "major",
+                                  "moderate",
+                                  "minor"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "positions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "gate",
+                              "rule",
+                              "severity",
+                              "message",
+                              "positions"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "interactionCoverage": {
+                          "type": "string",
+                          "const": "LIMITED"
+                        }
+                      },
+                      "required": [
+                        "findings",
+                        "interactionCoverage"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{id}/draft": {
+      "put": {
+        "operationId": "put_api_v1_prescriptions_id_draft",
+        "summary": "Edit my draft prescription (optimistic version; returns the safety check)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.issue",
+          "resource": [
+            "prescription",
+            "params.id"
+          ],
+          "phi": "PRESCRIPTIONS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "drugText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "strength": {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "form": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "route": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "dose": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 100000
+                        },
+                        "doseUnit": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "timesPerDay": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 24
+                        },
+                        "intervalHours": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 720
+                        },
+                        "timing": {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "durationDays": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 3650
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "prn": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "instructions": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "indication": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "drugText"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "specialInstructions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "prescription": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "encounterId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "patientId": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "DRAFT",
+                                "ISSUED",
+                                "CANCELLED"
+                              ]
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "drugText": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "strength": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "form": {
+                                    "type": "string",
+                                    "maxLength": 40
+                                  },
+                                  "route": {
+                                    "type": "string",
+                                    "maxLength": 40
+                                  },
+                                  "dose": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 100000
+                                  },
+                                  "doseUnit": {
+                                    "type": "string",
+                                    "maxLength": 20
+                                  },
+                                  "timesPerDay": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 24
+                                  },
+                                  "intervalHours": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 720
+                                  },
+                                  "timing": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "durationDays": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 3650
+                                  },
+                                  "quantity": {
+                                    "type": "string",
+                                    "maxLength": 40
+                                  },
+                                  "prn": {
+                                    "default": false,
+                                    "type": "boolean"
+                                  },
+                                  "instructions": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  "indication": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "drugText",
+                                  "prn"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "specialInstructions": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "issuedAt": {
+                              "anyOf": [
+                                {},
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "overrides": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "gate": {
+                                    "type": "string"
+                                  },
+                                  "rule": {
+                                    "type": "string"
+                                  },
+                                  "severity": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "createdAt": {}
+                                },
+                                "required": [
+                                  "gate",
+                                  "rule",
+                                  "severity",
+                                  "message",
+                                  "reason",
+                                  "createdAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "encounterId",
+                            "patientId",
+                            "status",
+                            "items",
+                            "specialInstructions",
+                            "version",
+                            "overrides"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "findings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "gate": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ALLERGY",
+                                      "INTERACTION",
+                                      "DUPLICATE",
+                                      "DOSE",
+                                      "POPULATION"
+                                    ]
+                                  },
+                                  "rule": {
+                                    "type": "string"
+                                  },
+                                  "severity": {
+                                    "type": "string",
+                                    "enum": [
+                                      "blocked",
+                                      "hard_stop",
+                                      "major",
+                                      "moderate",
+                                      "minor"
+                                    ]
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "positions": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "gate",
+                                  "rule",
+                                  "severity",
+                                  "message",
+                                  "positions"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "interactionCoverage": {
+                              "type": "string",
+                              "const": "LIMITED"
+                            }
+                          },
+                          "required": [
+                            "findings",
+                            "interactionCoverage"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "prescription",
+                        "check"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/{id}/issue": {
+      "post": {
+        "operationId": "post_api_v1_prescriptions_id_issue",
+        "summary": "Issue my draft prescription (step-up; each hard stop / major finding needs a reason of 15+ characters)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.issue",
+          "resource": [
+            "prescription",
+            "params.id"
+          ],
+          "phi": "PRESCRIPTIONS",
+          "stepUp": true
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "overrides": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "encounterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "patientId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "ISSUED",
+                            "CANCELLED"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "drugText": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "strength": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "form": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "route": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "dose": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "maximum": 100000
+                              },
+                              "doseUnit": {
+                                "type": "string",
+                                "maxLength": 20
+                              },
+                              "timesPerDay": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 24
+                              },
+                              "intervalHours": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "maximum": 720
+                              },
+                              "timing": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "durationDays": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 3650
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "prn": {
+                                "default": false,
+                                "type": "boolean"
+                              },
+                              "instructions": {
+                                "type": "string",
+                                "maxLength": 500
+                              },
+                              "indication": {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "drugText",
+                              "prn"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "specialInstructions": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "issuedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "overrides": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "gate": {
+                                "type": "string"
+                              },
+                              "rule": {
+                                "type": "string"
+                              },
+                              "severity": {
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "createdAt": {}
+                            },
+                            "required": [
+                              "gate",
+                              "rule",
+                              "severity",
+                              "message",
+                              "reason",
+                              "createdAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "encounterId",
+                        "patientId",
+                        "status",
+                        "items",
+                        "specialInstructions",
+                        "version",
+                        "overrides"
                       ],
                       "additionalProperties": false
                     }
@@ -30250,6 +31371,182 @@
         "responses": {
           "200": {
             "description": "File or stream"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/allergy-review": {
+      "post": {
+        "operationId": "post_api_v1_prescriptions_allergy_review",
+        "summary": "Review a patient's allergies before prescribing outside an encounter (prescribers; consent)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.issue",
+          "resource": [
+            "patient",
+            "body.patientId"
+          ],
+          "phi": "PRESCRIPTIONS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "NO_KNOWN_ALLERGIES",
+                      "KNOWN_ALLERGIES",
+                      "CONFIRMED_UNCHANGED"
+                    ]
+                  },
+                  "add": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "substanceText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "reaction": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "severity": {
+                          "default": "UNKNOWN",
+                          "type": "string",
+                          "enum": [
+                            "MILD",
+                            "MODERATE",
+                            "SEVERE",
+                            "UNKNOWN"
+                          ]
+                        },
+                        "certainty": {
+                          "default": "CONFIRMED",
+                          "type": "string",
+                          "enum": [
+                            "CONFIRMED",
+                            "SUSPECTED"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "substanceText"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "inactivate": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "minLength": 5,
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "reason"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "patientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "patientId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "allergyStatus": {
+                          "type": "string"
+                        },
+                        "outcome": {
+                          "type": "string"
+                        },
+                        "reviewedAt": {},
+                        "activeAllergies": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "allergyStatus",
+                        "outcome",
+                        "reviewedAt",
+                        "activeAllergies"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",
@@ -30342,6 +31639,28 @@
                           "id": {
                             "type": "string"
                           },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "DRAFT",
+                              "ISSUED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "encounterId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "issuedAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "patientId": {
                             "type": "string"
                           },
@@ -30405,6 +31724,8 @@
                         },
                         "required": [
                           "id",
+                          "status",
+                          "encounterId",
                           "patientId",
                           "doctorId",
                           "doctorName",
@@ -30430,6 +31751,402 @@
                           ]
                         }
                       }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prescriptions/drafts": {
+      "post": {
+        "operationId": "post_api_v1_prescriptions_drafts",
+        "summary": "Start a structured prescription in my encounter (returns the safety check)",
+        "tags": [
+          "prescriptions"
+        ],
+        "x-policy": {
+          "action": "prescription.issue",
+          "resource": [
+            "encounter",
+            "body.encounterId"
+          ],
+          "phi": "PRESCRIPTIONS"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "encounterId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "drugText": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "strength": {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "form": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "route": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "dose": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 100000
+                        },
+                        "doseUnit": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "timesPerDay": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 24
+                        },
+                        "intervalHours": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 720
+                        },
+                        "timing": {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "durationDays": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 3650
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "prn": {
+                          "default": false,
+                          "type": "boolean"
+                        },
+                        "instructions": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "indication": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "drugText"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "specialInstructions": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "encounterId",
+                  "items"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "prescription": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "encounterId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "patientId": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "DRAFT",
+                                "ISSUED",
+                                "CANCELLED"
+                              ]
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "drugText": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 200
+                                  },
+                                  "strength": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "form": {
+                                    "type": "string",
+                                    "maxLength": 40
+                                  },
+                                  "route": {
+                                    "type": "string",
+                                    "maxLength": 40
+                                  },
+                                  "dose": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 100000
+                                  },
+                                  "doseUnit": {
+                                    "type": "string",
+                                    "maxLength": 20
+                                  },
+                                  "timesPerDay": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 24
+                                  },
+                                  "intervalHours": {
+                                    "type": "number",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 720
+                                  },
+                                  "timing": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "durationDays": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 3650
+                                  },
+                                  "quantity": {
+                                    "type": "string",
+                                    "maxLength": 40
+                                  },
+                                  "prn": {
+                                    "default": false,
+                                    "type": "boolean"
+                                  },
+                                  "instructions": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  "indication": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "drugText",
+                                  "prn"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "specialInstructions": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "issuedAt": {
+                              "anyOf": [
+                                {},
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "overrides": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "gate": {
+                                    "type": "string"
+                                  },
+                                  "rule": {
+                                    "type": "string"
+                                  },
+                                  "severity": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "createdAt": {}
+                                },
+                                "required": [
+                                  "gate",
+                                  "rule",
+                                  "severity",
+                                  "message",
+                                  "reason",
+                                  "createdAt"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "encounterId",
+                            "patientId",
+                            "status",
+                            "items",
+                            "specialInstructions",
+                            "version",
+                            "overrides"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "check": {
+                          "type": "object",
+                          "properties": {
+                            "findings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "gate": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ALLERGY",
+                                      "INTERACTION",
+                                      "DUPLICATE",
+                                      "DOSE",
+                                      "POPULATION"
+                                    ]
+                                  },
+                                  "rule": {
+                                    "type": "string"
+                                  },
+                                  "severity": {
+                                    "type": "string",
+                                    "enum": [
+                                      "blocked",
+                                      "hard_stop",
+                                      "major",
+                                      "moderate",
+                                      "minor"
+                                    ]
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  },
+                                  "positions": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "gate",
+                                  "rule",
+                                  "severity",
+                                  "message",
+                                  "positions"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "interactionCoverage": {
+                              "type": "string",
+                              "const": "LIMITED"
+                            }
+                          },
+                          "required": [
+                            "findings",
+                            "interactionCoverage"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "prescription",
+                        "check"
+                      ],
+                      "additionalProperties": false
                     }
                   }
                 }
@@ -30512,6 +32229,28 @@
                           "id": {
                             "type": "string"
                           },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "DRAFT",
+                              "ISSUED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "encounterId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "issuedAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "patientId": {
                             "type": "string"
                           },
@@ -30575,6 +32314,8 @@
                         },
                         "required": [
                           "id",
+                          "status",
+                          "encounterId",
                           "patientId",
                           "doctorId",
                           "doctorName",

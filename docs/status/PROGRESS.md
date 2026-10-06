@@ -1,4 +1,4 @@
-# Progress — current: Phase 9, Task 9.4 ▶
+# Progress — current: Phase 9, Task 9.5 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -95,8 +95,8 @@
 - [x] 9.1 `packages/clinical-core`: field registry types, obligation evaluator, value validation, units, calculators with golden tests (100 % branches on `calc/**`), dental notation, GENERAL encounter form
 - [x] 9.2 DB models: encounters, sections, diagnoses, observations, allergies + reviews, external meds, Rx items + overrides, follow-ups; sealed versions; RLS (`clinical-core.test.ts`, 12)
 - [x] 9.3 Encounter API: create from appointment, draft (versioned), allergy/medication confirmation, sign (step-up + obligations + codes + contentHash + seal), amend → v n+1, versions with per-field diff, patient summary (`encounters.test.ts`, 10)
-- [ ] 9.4 Prescription engine: structured items, five gates, persisted overrides, medication list (platform Rx + reconciled external); handwritten requires structured items ▶
-- [ ] 9.5 Documents: PDF templates rendered in the worker, encrypted, versioned, hashed
+- [x] 9.4 Prescription engine: structured drafts, five gates (`rx.test.ts`), persisted overrides, medication list (platform Rx + reconciled external + patient-reported), drawer allergy review (`prescription-engine.test.ts`, 5). Handwritten upload with structured items: with the encounter UI (9.7)
+- [ ] 9.5 Documents: PDF templates rendered in the worker, encrypted, versioned, hashed ▶
 - [ ] 9.6 Patient timeline and search
 - [ ] 9.7 UI building blocks + GENERAL encounter screen
 - [ ] 9.8 Gate 9 E2E + report

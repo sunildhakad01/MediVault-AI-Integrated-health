@@ -791,11 +791,28 @@ describe('prescriptions (5.7, F-BE-3)', () => {
       'HANDWRITTEN_UNAVAILABLE',
     );
 
+    // Allergies not yet assessed: prescribing waits for the clinician's review (§7.0.2).
+    const unassessed = await issue(body);
+    expect(unassessed.status).toBe(422);
+    expect(unassessed.body.error).toMatchObject({
+      code: 'SAFETY_BLOCKED',
+      details: { findings: [{ rule: 'allergy.not-assessed' }] },
+    });
+    const review = await as(doctor, 'post', '/api/v1/prescriptions/allergy-review').send({
+      patientId: patient.id,
+      outcome: 'KNOWN_ALLERGIES',
+      add: [{ substanceText: 'Penicillin', reaction: 'Rash in childhood', severity: 'MILD' }],
+    });
+    expect(review.status).toBe(200);
+    expect(review.body.data.allergyStatus).toBe('KNOWN_ALLERGIES');
+
     const warned = await issue(body);
     expect(warned.status).toBe(409);
     expect(warned.body.error.code).toBe('SAFETY_WARNINGS');
-    expect(warned.body.error.details.warnings.length).toBeGreaterThan(0);
-    expect((await issue({ ...body, overrideReason: 'short' })).status).toBe(400);
+    expect(warned.body.error.details.warnings).toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: 'allergy', severity: 'hard_stop' })]),
+    );
+    expect((await issue({ ...body, overrideReason: 'too short' })).status).toBe(400);
 
     const key = randomUUID();
     const ok = await issue(
@@ -808,11 +825,24 @@ describe('prescriptions (5.7, F-BE-3)', () => {
       key,
     );
     expect(again.body.data.id).toBe(ok.body.data.id);
-    const stored = await db.su.prescription.findUniqueOrThrow({ where: { id: ok.body.data.id } });
-    expect(stored.safetyOverride).toMatchObject({
-      reason: expect.stringContaining('childhood rash'),
-      by: doctor.userId,
+    const stored = await db.su.prescription.findUniqueOrThrow({
+      where: { id: ok.body.data.id },
+      include: { overrides: true, items: true },
     });
+    expect(stored).toMatchObject({
+      status: 'ISSUED',
+      registrationSnapshot: expect.objectContaining({ fullName: expect.any(String) }),
+    });
+    expect(stored.items.map((i) => i.drugText)).toEqual(['Penicillin V 250 mg']);
+    // B-20: each overridden finding is its own append-only row with the reason and the actor.
+    expect(stored.overrides.length).toBeGreaterThan(0);
+    for (const o of stored.overrides)
+      expect(o).toMatchObject({
+        gate: 'ALLERGY',
+        severity: 'hard_stop',
+        reason: expect.stringContaining('childhood rash'),
+        actorUserId: doctor.userId,
+      });
     expect(
       await db.su.outboxEvent.count({
         where: { topic: 'notification', payload: { path: ['metadata', 'prescriptionId'], equals: ok.body.data.id } },
@@ -970,9 +1000,15 @@ describe('patient identity banner (8.4, B-42)', () => {
       where: { patientId: A.ids.patient, revokedAt: null },
       data: { revokedAt: new Date(), revokedBy: 'test', revokeReason: 'test reset' },
     });
+    // Precondition: never assessed (an earlier test in this file records a review).
     await db.su.patient.update({
       where: { id: A.ids.patient },
-      data: { healthInfo: { allergies: ['Penicillin'] } },
+      data: {
+        healthInfo: { allergies: ['Penicillin'] },
+        allergyStatus: 'NOT_YET_ASSESSED',
+        allergyStatusRecordedAt: null,
+        allergyStatusRecordedBy: null,
+      },
     });
     const url = `/api/v1/patients/${A.ids.patient}/banner`;
     expect((await as(A.users.doctor, 'get', url)).status).toBe(403); // no consent yet
@@ -1609,6 +1645,20 @@ describe('V6 contention on a single replica (brief §9)', () => {
   });
 
   test('a double prescription submit stores one prescription', async () => {
+    // Precondition: allergies assessed (the safety gates block an unassessed patient).
+    await db.su.patient.update({
+      where: { id: A.ids.patient },
+      data: {
+        allergyStatus: 'NO_KNOWN_ALLERGIES',
+        allergyStatusRecordedAt: new Date(),
+        allergyStatusRecordedBy: A.users.doctor.userId,
+        healthInfo: {},
+      },
+    });
+    await db.su.patientAllergy.updateMany({
+      where: { patientId: A.ids.patient, active: true },
+      data: { active: false, inactivatedBy: 'test', inactivatedAt: new Date(), inactivatedReason: 'test precondition' },
+    });
     const appt = await db.su.appointment.create({
       data: {
         patientId: A.ids.patient as string,

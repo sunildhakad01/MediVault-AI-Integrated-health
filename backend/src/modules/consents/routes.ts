@@ -302,7 +302,7 @@ route(consentsRouter, {
       }),
       rx
         ? db.prescription.findMany({
-            where: { patientId, deletedAt: null },
+            where: { patientId, status: 'ISSUED', deletedAt: null },
             orderBy: { createdAt: 'desc' },
             take: 10,
             select: { id: true, createdAt: true, medicines: true },

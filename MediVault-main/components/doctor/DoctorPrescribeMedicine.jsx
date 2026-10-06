@@ -10,6 +10,7 @@ import toast from "react-hot-toast";
 import DoctorSignaturePad from "./DoctorSignaturePad";
 import HandwrittenRxPad from "./HandwrittenRxPad";
 import { escapeHtml } from "../../utils/html";
+import { AllergyReviewPrompt } from "../clinical/AllergyReviewPrompt";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const COMMON_DRUGS = [
@@ -320,6 +321,8 @@ export default function DoctorPrescribeMedicine({ pinnedPatient, appointmentId =
   // Safety warnings returned by the server; proceeding needs a stated clinical reason (recorded).
   const [safetyWarnings, setSafetyWarnings] = useState(null);
   const [overrideReason, setOverrideReason] = useState("");
+  // Prescribing waits for an allergy review when allergies were never assessed (§7.0.2).
+  const [needsAllergyReview, setNeedsAllergyReview] = useState(false);
   // One key per prescription attempt: a retried submit cannot issue twice.
   const [requestKey, setRequestKey] = useState(idempotencyKey);
 
@@ -352,8 +355,8 @@ export default function DoctorPrescribeMedicine({ pinnedPatient, appointmentId =
     const filledMedicines = medicines.filter((m) => m.name.trim());
     if (filledMedicines.length === 0) { toast.error("Add at least one medicine with a name."); return; }
     const withOverride = !!safetyWarnings;
-    if (withOverride && overrideReason.trim().length < 10) {
-      toast.error("Give the clinical reason for proceeding (at least 10 characters).");
+    if (withOverride && overrideReason.trim().length < 15) {
+      toast.error("Give the clinical reason for proceeding (at least 15 characters).");
       return;
     }
     const clean = (v) => (v && String(v).trim() ? String(v).trim() : undefined);
@@ -380,7 +383,13 @@ export default function DoctorPrescribeMedicine({ pinnedPatient, appointmentId =
       toast.success(`Prescription created. ID: ${id}`);
       onIssued?.(id);
     } catch (err) {
-      if (errorCode(err) === "SAFETY_WARNINGS") {
+      const blocked = errorCode(err) === "SAFETY_BLOCKED" ? err.response?.data?.error?.details?.findings ?? [] : null;
+      if (blocked?.some((f) => f.rule === "allergy.not-assessed")) {
+        setNeedsAllergyReview(true);
+        setRequestKey(idempotencyKey());
+      } else if (blocked) {
+        toast.error(blocked[0]?.message || errorMessage(err));
+      } else if (errorCode(err) === "SAFETY_WARNINGS") {
         // Show the warnings in the page; a new attempt (with a reason) gets a new key.
         setSafetyWarnings(err.response.data.error.details?.warnings ?? []);
         setRequestKey(idempotencyKey());
@@ -677,6 +686,17 @@ export default function DoctorPrescribeMedicine({ pinnedPatient, appointmentId =
                 </button>
               </div>
             </div>
+          )}
+
+          {needsAllergyReview && (
+            <AllergyReviewPrompt
+              patientName={patientName}
+              submit={(review) => apiClient.post("/v1/prescriptions/allergy-review", { patientId, ...review })}
+              onDone={() => {
+                setNeedsAllergyReview(false);
+                toast.success("Allergy review recorded. Issue the prescription again.");
+              }}
+            />
           )}
 
           {/* Safety warnings (server-side check); proceeding needs a reason, which is recorded */}

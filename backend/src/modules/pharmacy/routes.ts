@@ -235,7 +235,7 @@ route(pharmacyRouter, {
     }
     if (body.prescriptionId) {
       const rx = await db.prescription.findFirst({
-        where: { id: body.prescriptionId, hospitalId, deletedAt: null },
+        where: { id: body.prescriptionId, hospitalId, status: 'ISSUED', deletedAt: null },
         select: { patientId: true, doctorId: true },
       });
       if (!rx || (patientId && rx.patientId !== patientId))

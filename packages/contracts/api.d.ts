@@ -5232,6 +5232,9 @@ export interface paths {
         success: true;
         data: {
           id: string;
+          status: "DRAFT" | "ISSUED" | "CANCELLED";
+          encounterId: string | null;
+          issuedAt?: (unknown | null);
           patientId: string;
           doctorId: string;
           doctorName: string;
@@ -5250,6 +5253,35 @@ export interface paths {
       };
     };
   };
+  "/api/v1/prescriptions/allergy-review": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        outcome: "NO_KNOWN_ALLERGIES" | "KNOWN_ALLERGIES" | "CONFIRMED_UNCHANGED";
+        add?: Array<{
+          substanceText: string;
+          reaction?: string;
+          severity?: "MILD" | "MODERATE" | "SEVERE" | "UNKNOWN";
+          certainty?: "CONFIRMED" | "SUSPECTED";
+        }>;
+        inactivate?: Array<{
+          id: string;
+          reason: string;
+        }>;
+        patientId: string;
+      };
+      response: {
+        success: true;
+        data: {
+          allergyStatus: string;
+          outcome: string;
+          reviewedAt: unknown;
+          activeAllergies: number;
+        };
+      };
+    };
+  };
   "/api/v1/prescriptions/doctor/{doctorId}": {
     get: {
       path: {
@@ -5264,6 +5296,9 @@ export interface paths {
         success: true;
         data: Array<{
           id: string;
+          status: "DRAFT" | "ISSUED" | "CANCELLED";
+          encounterId: string | null;
+          issuedAt?: (unknown | null);
           patientId: string;
           doctorId: string;
           doctorName: string;
@@ -5285,6 +5320,81 @@ export interface paths {
       };
     };
   };
+  "/api/v1/prescriptions/drafts": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        encounterId: string;
+        items: Array<{
+          drugText: string;
+          strength?: string;
+          form?: string;
+          route?: string;
+          dose?: number;
+          doseUnit?: string;
+          timesPerDay?: number;
+          intervalHours?: number;
+          timing?: string;
+          durationDays?: number;
+          quantity?: string;
+          prn?: boolean;
+          instructions?: string;
+          indication?: string;
+        }>;
+        specialInstructions?: string;
+      };
+      response: {
+        success: true;
+        data: {
+          prescription: {
+            id: string;
+            encounterId: string | null;
+            patientId: string;
+            status: "DRAFT" | "ISSUED" | "CANCELLED";
+            items: Array<{
+              drugText: string;
+              strength?: string;
+              form?: string;
+              route?: string;
+              dose?: number;
+              doseUnit?: string;
+              timesPerDay?: number;
+              intervalHours?: number;
+              timing?: string;
+              durationDays?: number;
+              quantity?: string;
+              prn: boolean;
+              instructions?: string;
+              indication?: string;
+            }>;
+            specialInstructions: string | null;
+            issuedAt?: (unknown | null);
+            version: number;
+            overrides: Array<{
+              gate: string;
+              rule: string;
+              severity: string;
+              message: string;
+              reason: string;
+              createdAt: unknown;
+            }>;
+          };
+          check: {
+            findings: Array<{
+              id: string;
+              gate: "ALLERGY" | "INTERACTION" | "DUPLICATE" | "DOSE" | "POPULATION";
+              rule: string;
+              severity: "blocked" | "hard_stop" | "major" | "moderate" | "minor";
+              message: string;
+              positions: Array<number>;
+            }>;
+            interactionCoverage: "LIMITED";
+          };
+        };
+      };
+    };
+  };
   "/api/v1/prescriptions/mine": {
     get: {
       path: never;
@@ -5297,6 +5407,9 @@ export interface paths {
         success: true;
         data: Array<{
           id: string;
+          status: "DRAFT" | "ISSUED" | "CANCELLED";
+          encounterId: string | null;
+          issuedAt?: (unknown | null);
           patientId: string;
           doctorId: string;
           doctorName: string;
@@ -5329,6 +5442,9 @@ export interface paths {
         success: true;
         data: {
           id: string;
+          status: "DRAFT" | "ISSUED" | "CANCELLED";
+          encounterId: string | null;
+          issuedAt?: (unknown | null);
           patientId: string;
           doctorId: string;
           doctorName: string;
@@ -5343,6 +5459,203 @@ export interface paths {
           safetyOverride: (unknown | null);
           createdAt: unknown;
           updatedAt?: (unknown | null);
+        };
+      };
+    };
+  };
+  "/api/v1/prescriptions/{id}/cancel": {
+    post: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        version: number;
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          encounterId: string | null;
+          patientId: string;
+          status: "DRAFT" | "ISSUED" | "CANCELLED";
+          items: Array<{
+            drugText: string;
+            strength?: string;
+            form?: string;
+            route?: string;
+            dose?: number;
+            doseUnit?: string;
+            timesPerDay?: number;
+            intervalHours?: number;
+            timing?: string;
+            durationDays?: number;
+            quantity?: string;
+            prn: boolean;
+            instructions?: string;
+            indication?: string;
+          }>;
+          specialInstructions: string | null;
+          issuedAt?: (unknown | null);
+          version: number;
+          overrides: Array<{
+            gate: string;
+            rule: string;
+            severity: string;
+            message: string;
+            reason: string;
+            createdAt: unknown;
+          }>;
+        };
+      };
+    };
+  };
+  "/api/v1/prescriptions/{id}/check": {
+    get: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          findings: Array<{
+            id: string;
+            gate: "ALLERGY" | "INTERACTION" | "DUPLICATE" | "DOSE" | "POPULATION";
+            rule: string;
+            severity: "blocked" | "hard_stop" | "major" | "moderate" | "minor";
+            message: string;
+            positions: Array<number>;
+          }>;
+          interactionCoverage: "LIMITED";
+        };
+      };
+    };
+  };
+  "/api/v1/prescriptions/{id}/draft": {
+    put: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        items: Array<{
+          drugText: string;
+          strength?: string;
+          form?: string;
+          route?: string;
+          dose?: number;
+          doseUnit?: string;
+          timesPerDay?: number;
+          intervalHours?: number;
+          timing?: string;
+          durationDays?: number;
+          quantity?: string;
+          prn?: boolean;
+          instructions?: string;
+          indication?: string;
+        }>;
+        specialInstructions?: (string | null);
+      };
+      response: {
+        success: true;
+        data: {
+          prescription: {
+            id: string;
+            encounterId: string | null;
+            patientId: string;
+            status: "DRAFT" | "ISSUED" | "CANCELLED";
+            items: Array<{
+              drugText: string;
+              strength?: string;
+              form?: string;
+              route?: string;
+              dose?: number;
+              doseUnit?: string;
+              timesPerDay?: number;
+              intervalHours?: number;
+              timing?: string;
+              durationDays?: number;
+              quantity?: string;
+              prn: boolean;
+              instructions?: string;
+              indication?: string;
+            }>;
+            specialInstructions: string | null;
+            issuedAt?: (unknown | null);
+            version: number;
+            overrides: Array<{
+              gate: string;
+              rule: string;
+              severity: string;
+              message: string;
+              reason: string;
+              createdAt: unknown;
+            }>;
+          };
+          check: {
+            findings: Array<{
+              id: string;
+              gate: "ALLERGY" | "INTERACTION" | "DUPLICATE" | "DOSE" | "POPULATION";
+              rule: string;
+              severity: "blocked" | "hard_stop" | "major" | "moderate" | "minor";
+              message: string;
+              positions: Array<number>;
+            }>;
+            interactionCoverage: "LIMITED";
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/prescriptions/{id}/issue": {
+    post: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        overrides?: {
+          [key: string]: string;
+        };
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          encounterId: string | null;
+          patientId: string;
+          status: "DRAFT" | "ISSUED" | "CANCELLED";
+          items: Array<{
+            drugText: string;
+            strength?: string;
+            form?: string;
+            route?: string;
+            dose?: number;
+            doseUnit?: string;
+            timesPerDay?: number;
+            intervalHours?: number;
+            timing?: string;
+            durationDays?: number;
+            quantity?: string;
+            prn: boolean;
+            instructions?: string;
+            indication?: string;
+          }>;
+          specialInstructions: string | null;
+          issuedAt?: (unknown | null);
+          version: number;
+          overrides: Array<{
+            gate: string;
+            rule: string;
+            severity: string;
+            message: string;
+            reason: string;
+            createdAt: unknown;
+          }>;
         };
       };
     };

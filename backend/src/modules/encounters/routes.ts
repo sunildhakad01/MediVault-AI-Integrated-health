@@ -22,6 +22,8 @@ import { DateOnly, Id, Iso, page, cursorArgs, route } from '../../platform/http/
 import { AppError, conflict, notFound } from '../../platform/http/errors.ts';
 import type { ActorContext } from '../../platform/authz/engine.ts';
 import { buildContent, contentHash, versionValues, type VersionContent } from './content.ts';
+import { DAY, patientReported, platformMedications } from '../prescriptions/facts.ts';
+import { AllergyReviewBody, AllergyReviewOut, recordAllergyReview } from './allergies.ts';
 
 export const encountersRouter = guardedRouter('backend/src/modules/encounters/routes.ts');
 
@@ -440,13 +442,6 @@ route(encountersRouter, {
 
 // ── carry-forward confirmations (§7.0.6 rule 4) ──────────────────────────────
 
-const NewAllergy = z.strictObject({
-  substanceText: z.string().trim().min(1).max(200),
-  reaction: z.string().trim().max(500).optional(),
-  severity: z.enum(['MILD', 'MODERATE', 'SEVERE', 'UNKNOWN']).default('UNKNOWN'),
-  certainty: z.enum(['CONFIRMED', 'SUSPECTED']).default('CONFIRMED'),
-});
-
 route(encountersRouter, {
   method: 'POST',
   path: '/:id/allergy-review',
@@ -454,78 +449,16 @@ route(encountersRouter, {
   action: 'encounter.write',
   resource: ['encounter', 'params.id'],
   params: z.strictObject({ id: Uuid }),
-  body: z.strictObject({
-    outcome: z.enum(['NO_KNOWN_ALLERGIES', 'KNOWN_ALLERGIES', 'CONFIRMED_UNCHANGED']),
-    add: z.array(NewAllergy).max(20).default([]),
-    inactivate: z
-      .array(z.strictObject({ id: Uuid, reason: z.string().trim().min(5).max(300) }))
-      .max(20)
-      .default([]),
-  }),
+  body: AllergyReviewBody,
   status: 200,
-  response: z.object({
-    allergyStatus: z.string(),
-    outcome: z.string(),
-    reviewedAt: Iso,
-    activeAllergies: z.number().int(),
-  }),
+  response: AllergyReviewOut,
   handler: async ({ db, actor, params, body }) => {
     const e = await loadOwn(db, params.id, actor);
-    const now = new Date();
-    for (const x of body.inactivate) {
-      const { count } = await db.patientAllergy.updateMany({
-        where: { id: x.id, patientId: e.patientId, active: true },
-        data: {
-          active: false,
-          inactivatedBy: actor?.userId as string,
-          inactivatedAt: now,
-          inactivatedReason: x.reason,
-          version: { increment: 1 },
-        },
-      });
-      if (!count) throw notFound('Active allergy');
-    }
-    if (body.add.length)
-      await db.patientAllergy.createMany({
-        data: body.add.map((a) => ({
-          ...a,
-          patientId: e.patientId,
-          hospitalId: e.hospitalId,
-          recordedBy: actor?.userId as string,
-        })),
-      });
-    const patient = await db.patient.findUniqueOrThrow({ where: { id: e.patientId }, select: { allergyStatus: true } });
-    const active = await db.patientAllergy.count({ where: { patientId: e.patientId, active: true } });
-    // Empty is never "no known allergies" (§7.0.2): each outcome must match the list.
-    if (body.outcome === 'NO_KNOWN_ALLERGIES' && active > 0)
-      throw conflict(
-        'ALLERGIES_RECORDED',
-        'Active allergies are recorded — inactivate them with a reason, or choose "known allergies"',
-      );
-    if (body.outcome === 'KNOWN_ALLERGIES' && active === 0)
-      throw conflict('NO_ALLERGIES_RECORDED', 'Add the allergy before recording "known allergies"');
-    if (body.outcome === 'CONFIRMED_UNCHANGED') {
-      if (patient.allergyStatus === 'NOT_YET_ASSESSED')
-        throw conflict('NOT_YET_ASSESSED', 'Allergies have not been assessed yet — record the outcome');
-      if (body.add.length || body.inactivate.length)
-        throw conflict('LIST_CHANGED', 'The list changed — record the new outcome instead of "unchanged"');
-    }
-    const status = body.outcome === 'CONFIRMED_UNCHANGED' ? patient.allergyStatus : body.outcome;
-    await db.patient.update({
-      where: { id: e.patientId },
-      data: { allergyStatus: status, allergyStatusRecordedAt: now, allergyStatusRecordedBy: actor?.userId as string },
-    });
-    const review = await db.allergyReview.create({
-      data: {
-        patientId: e.patientId,
-        hospitalId: e.hospitalId,
-        encounterId: e.id,
-        outcome: body.outcome,
-        reviewedBy: actor?.userId as string,
-        reviewedAt: now,
-      },
-    });
-    return { allergyStatus: status, outcome: review.outcome, reviewedAt: review.reviewedAt, activeAllergies: active };
+    return recordAllergyReview(
+      db,
+      { patientId: e.patientId, hospitalId: e.hospitalId, encounterId: e.id, userId: actor?.userId as string },
+      body,
+    );
   },
 });
 
@@ -895,9 +828,6 @@ route(encountersRouter, {
 
 // ── patient summary for the encounter screen (§7.0.2, §7.0.6) ───────────────
 
-const DAY = 86_400_000;
-/** Medicines issued without a duration are listed (as such) for this long after issue. */
-const UNKNOWN_DURATION_DAYS = 90;
 /** Staleness only where the brief sets it (§7.0.6 rule 3): weight (child < 5 y: 30 d), BP. */
 const staleAfterDays = (fieldId: string, ageYears: number | null): number | null =>
   fieldId === 'vitals.weight'
@@ -964,7 +894,6 @@ const ContextOut = z.object({
     .object({ id: z.string(), signedAt: Iso, clinicianName: z.string(), diagnoses: z.array(z.string()) })
     .nullable(),
 });
-type PlatformMed = z.input<typeof ContextOut>['medications']['platform'][number];
 
 route(encountersRouter, {
   method: 'GET',
@@ -996,7 +925,7 @@ route(encountersRouter, {
     const years = p.dob ? age(p.dob.toISOString().slice(0, 10), new Date(now).toISOString().slice(0, 10)) : null;
     const ageYears = years?.ok ? years.value.years : null;
 
-    const [allergies, external, prescriptions, reviewed, observations, previous] = await Promise.all([
+    const [allergies, external, platform, reviewed, observations, previous] = await Promise.all([
       db.patientAllergy.findMany({
         where: { patientId: p.id, active: true },
         orderBy: { recordedAt: 'asc' },
@@ -1007,21 +936,7 @@ route(encountersRouter, {
         orderBy: { reconciledAt: 'asc' },
         select: { id: true, drugText: true, dose: true, startedOn: true, prescriber: true, reconciledAt: true },
       }),
-      db.prescription.findMany({
-        where: { patientId: p.id, status: 'ISSUED', deletedAt: null },
-        orderBy: { createdAt: 'desc' },
-        take: 50,
-        select: {
-          id: true,
-          issuedAt: true,
-          createdAt: true,
-          medicines: true,
-          items: {
-            orderBy: { position: 'asc' },
-            select: { drugText: true, dose: true, doseUnit: true, durationDays: true },
-          },
-        },
-      }),
+      platformMedications(db, p.id, now),
       db.encounter.count({ where: { patientId: p.id, medicationsReviewedAt: { not: null } } }),
       db.clinicalObservation.findMany({
         where: { patientId: p.id, recordVersionId: { not: null }, encounterId: { not: e.id } },
@@ -1041,50 +956,6 @@ route(encountersRouter, {
         },
       }),
     ]);
-
-    const platform: PlatformMed[] = [];
-    for (const rx of prescriptions) {
-      const issuedAt = rx.issuedAt ?? rx.createdAt;
-      const recent = now - issuedAt.getTime() <= UNKNOWN_DURATION_DAYS * DAY;
-      if (rx.items.length) {
-        for (const it of rx.items) {
-          const dose = it.dose !== null ? `${Number(it.dose)}${it.doseUnit ? ` ${it.doseUnit}` : ''}` : null;
-          if (it.durationDays) {
-            const end = issuedAt.getTime() + it.durationDays * DAY;
-            if (end >= now)
-              platform.push({
-                prescriptionId: rx.id,
-                drugText: it.drugText,
-                dose,
-                issuedAt,
-                endsOn: new Date(end).toISOString().slice(0, 10),
-                status: 'ACTIVE',
-              });
-          } else if (recent) {
-            platform.push({
-              prescriptionId: rx.id,
-              drugText: it.drugText,
-              dose,
-              issuedAt,
-              endsOn: null,
-              status: 'DURATION_NOT_RECORDED',
-            });
-          }
-        }
-      } else if (recent && Array.isArray(rx.medicines)) {
-        for (const m of rx.medicines as Array<Record<string, unknown>>) {
-          if (typeof m.name === 'string')
-            platform.push({
-              prescriptionId: rx.id,
-              drugText: m.name,
-              dose: typeof m.dose === 'string' ? m.dose : null,
-              issuedAt,
-              endsOn: null,
-              status: 'LEGACY_UNSTRUCTURED',
-            });
-        }
-      }
-    }
 
     const carried: Record<string, z.input<typeof Carried>> = {};
     for (const f of form.fields) {
@@ -1116,12 +987,7 @@ route(encountersRouter, {
       };
     }
 
-    const reported = ((p.healthInfo ?? {}) as Record<string, unknown>).currentMedications;
-    const patientReported = Array.isArray(reported)
-      ? reported.map(String).join(', ').slice(0, 1000) || null
-      : typeof reported === 'string' && reported.trim()
-        ? reported.trim().slice(0, 1000)
-        : null;
+    const reported = patientReported(p.healthInfo).medications.join(', ').slice(0, 1000) || null;
     return {
       patient: {
         id: p.id,
@@ -1139,7 +1005,7 @@ route(encountersRouter, {
           ...m,
           startedOn: m.startedOn ? m.startedOn.toISOString().slice(0, 10) : null,
         })),
-        patientReported,
+        patientReported: reported,
         // "Insufficient history" until a clinician has reconciled this patient's medicines once (F-BE-2).
         history: reviewed > 0 || external.length > 0 ? 'RECONCILED' : 'INSUFFICIENT_HISTORY',
       },
