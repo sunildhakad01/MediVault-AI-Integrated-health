@@ -95,12 +95,17 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, confirmLabel
     <div className="fixed inset-0 z-[60] overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen px-4">
         <div className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
-        <div className="relative bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full z-10 border-2 border-gray-100">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="adminhospitals-confirm-title"
+          className="relative bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full z-10 border-2 border-gray-100"
+        >
           <div className="flex items-center space-x-3 mb-4">
             <div className="p-3 bg-gradient-to-r from-teal-500 to-emerald-500 rounded-xl shadow-lg">
-              <FiAlertTriangle className="h-6 w-6 text-white" />
+              <FiAlertTriangle className="h-6 w-6 text-white" aria-hidden="true" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900">{title}</h3>
+            <h3 id="adminhospitals-confirm-title" className="text-xl font-bold text-gray-900">{title}</h3>
           </div>
           <p className="text-gray-600 mb-6 leading-relaxed">{message}</p>
           <div className="flex justify-end space-x-3">
@@ -146,12 +151,17 @@ const ReasonModal = ({ isOpen, onClose, onConfirm, title, confirmLabel, confirmC
     <div className="fixed inset-0 z-[60] overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen px-4">
         <div className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
-        <div className="relative bg-white rounded-2xl shadow-2xl p-8 max-w-lg w-full z-10 border-2 border-gray-100">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="adminhospitals-reason-title"
+          className="relative bg-white rounded-2xl shadow-2xl p-8 max-w-lg w-full z-10 border-2 border-gray-100"
+        >
           <div className="flex items-center space-x-3 mb-4">
             <div className="p-3 bg-gradient-to-r from-red-500 to-rose-500 rounded-xl shadow-lg">
-              <FiAlertTriangle className="h-6 w-6 text-white" />
+              <FiAlertTriangle className="h-6 w-6 text-white" aria-hidden="true" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900">{title}</h3>
+            <h3 id="adminhospitals-reason-title" className="text-xl font-bold text-gray-900">{title}</h3>
           </div>
           <div className="mb-6">
             <label htmlFor="adminhospitals-reason" className="block text-sm font-bold text-gray-700 mb-2">
@@ -256,6 +266,7 @@ const HospitalDetailModal = ({
                   <div className="space-y-3">
                     {[
                       ["Hospital Name", hospital.name],
+                      ["Type", hospital.kind === "INDEPENDENT_PRACTICE" ? "Independent practice (doctor-owned)" : hospital.hospitalType],
                       ["Registration No.", hospital.registrationNumber],
                       ["License No.", hospital.licenseNumber],
                       ["GSTIN", hospital.gstin || "—"],
@@ -863,6 +874,11 @@ const AdminHospitals = () => {
                         </div>
                         <div>
                           <p className="font-bold text-gray-900 text-sm">{hospital.name || "—"}</p>
+                          {hospital.kind === "INDEPENDENT_PRACTICE" && (
+                            <p className="text-xs font-semibold text-emerald-800">
+                              Independent practice · approving also verifies the doctor
+                            </p>
+                          )}
                           <p className="text-xs text-gray-500 font-mono">{hospital.registrationNumber || "—"}</p>
                         </div>
                       </div>
@@ -1007,8 +1023,12 @@ const AdminHospitals = () => {
         isOpen={confirmModal.open && confirmModal.type === "approve"}
         onClose={() => setConfirmModal({ open: false, hospital: null, type: "" })}
         onConfirm={handleApproveConfirm}
-        title="Approve Hospital"
-        message={`Are you sure you want to approve "${confirmModal.hospital?.name}"? This will grant them access to the platform.`}
+        title={confirmModal.hospital?.kind === "INDEPENDENT_PRACTICE" ? "Approve Independent Practice" : "Approve Hospital"}
+        message={
+          confirmModal.hospital?.kind === "INDEPENDENT_PRACTICE"
+            ? `Approve "${confirmModal.hospital?.name}"? This also verifies its doctor's council registration and activates their profile.`
+            : `Are you sure you want to approve "${confirmModal.hospital?.name}"? This will grant them access to the platform.`
+        }
         confirmLabel="Approve"
         confirmClass="bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600"
         loading={actionLoading}

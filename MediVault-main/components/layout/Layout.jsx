@@ -18,7 +18,7 @@ const Layout = ({ children }) => {
   const { user } = useAuth();
 
   // Derive userType from live auth state — never from stale localStorage
-  const userType = user ? { userType: user.userType } : null;
+  const userType = user ? { userType: user.userType, ownedPracticeId: user.ownedPracticeId ?? null } : null;
 
   return (
     <div className="flex h-screen bg-gradient-to-br from-gray-50 via-emerald-25 to-teal-25 relative overflow-hidden">

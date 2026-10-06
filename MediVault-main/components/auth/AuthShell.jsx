@@ -4,7 +4,7 @@ import { MdLocalHospital } from 'react-icons/md';
 import { FiArrowLeft } from 'react-icons/fi';
 
 // Shared frame for sign-in, registration, reset and invite pages.
-export default function AuthShell({ title, heading, subtitle, children, aside }) {
+export default function AuthShell({ title, heading, subtitle, children, aside, wide = false }) {
   return (
     <>
       <Head>
@@ -21,7 +21,7 @@ export default function AuthShell({ title, heading, subtitle, children, aside })
           </Link>
         </div>
         {aside && <div className="absolute top-4 right-4 z-10">{aside}</div>}
-        <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
+        <div className={`relative bg-white rounded-2xl shadow-2xl w-full ${wide ? 'max-w-2xl' : 'max-w-md'} p-8`}>
           <div className="text-center mb-6">
             <div className="flex justify-center mb-3">
               <div className="p-3 bg-gradient-to-r from-emerald-100 to-teal-100 rounded-2xl">

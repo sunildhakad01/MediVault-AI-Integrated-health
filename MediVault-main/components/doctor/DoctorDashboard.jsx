@@ -454,7 +454,8 @@ const DoctorDashboard = () => {
       {/* Status Banner */}
       <StatusBanner
         doctor={doctorData}
-        onReApply={() => router.push("/doctor/register")}
+        // A practice owner corrects and resubmits the practice application instead.
+        onReApply={() => router.push(user?.ownedPracticeId ? "/doctor/practice" : "/doctor/register")}
       />
 
       <ResumeEncounters />

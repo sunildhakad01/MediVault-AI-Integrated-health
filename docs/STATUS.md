@@ -21,6 +21,7 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 | Web foundation: design system, typed query layer, identity banner, in-page Rx drawer, encrypted autosave + offline queue, confirmations, CSP nonce, en/hi patient text (partial), per-route JS budget | ✅ (see open items 3–4) | Phase 8 — [gate](validation/reports/phase8-gate.md) |
 | Clinical platform core: clinical-core package (field engine, calculators, units, dental notation), encounters with sealed signed versions and amendments, five-gate prescription engine with persisted overrides, generated PDFs, timeline, search, GENERAL encounter screen | ✅ (see open items 6–8) | Phase 9 — [gate](validation/reports/phase9-gate.md) |
 | Nutrition & Dietetics workspace: intake with 24-h recall and Indian dietary pattern, computed analysis, versioned diet plans with safety guards and eating-concern lockout, Hindi plan PDF, patient plan view and weight log | ✅ (see 10a deviations) | Phase 10a — [gate](validation/reports/phase10a-gate.md) |
+| Independent (solo) practice registration: public application, platform approval that also verifies the doctor, practice-owner administration (profile, non-clinician staff; never clinicians) | ✅ | Phase 10 task 10.P — [gate](validation/reports/phase10p-gate.md) |
 | Other specialty workspaces (physiotherapy, psychology, dermatology, dentistry), workspace onboarding | ❌ not started | Phases 10b–10f |
 | AI-Vaidya hardening | ❌ | Phase 11 |
 

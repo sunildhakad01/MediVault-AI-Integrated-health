@@ -402,7 +402,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
   };
 
   const currentRole = getUserRole();
-  const menuItems = navigation[currentRole] || navigation.guest;
+  // The owner of an independent practice administers it (decision 2026-10-06).
+  const practiceItems =
+    currentRole === "doctor" && userType?.ownedPracticeId
+      ? [{ name: "My Practice", href: "/doctor/practice", icon: MdLocalHospital, color: "emerald" }]
+      : [];
+  const menuItems = [...(navigation[currentRole] || navigation.guest), ...practiceItems];
 
   const handleNavigation = (href) => {
     router.push(href);

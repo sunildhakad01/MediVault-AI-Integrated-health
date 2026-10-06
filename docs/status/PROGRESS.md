@@ -12,7 +12,7 @@
 | 7 Runtime / scaling | ✅ 2026-10-04 | [phase7-gate.md](../validation/reports/phase7-gate.md) |
 | 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
 | 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
-| 10 Specialty workspaces (a–f) | ⏳ 10a ✅ 2026-10-06 | [phase10a-gate.md](../validation/reports/phase10a-gate.md) |
+| 10 Specialty workspaces (a–f) | ⏳ 10a ✅ 2026-10-06 · 10.P ✅ 2026-10-06 | [phase10a-gate.md](../validation/reports/phase10a-gate.md) · [phase10p-gate.md](../validation/reports/phase10p-gate.md) |
 | 11 AI-Vaidya hardening | ⏳ | — |
 | 12 Observability, edge, CI/CD | ⏳ | — |
 | 13 TRL-4 validation | ⏳ | — |
@@ -108,6 +108,12 @@
 - [ ] 10d Dermatology (§7.2) — body map, lesion photos (clinical-photograph screens move here)
 - [ ] 10e Dentistry (§7.3) — odontogram, periodontal chart, LA checks
 - [ ] 10f Doctor registration → workspace routing (§7.0.1), application documents (N-32)
+- [x] 10.P Independent (solo) practice registration — added 2026-10-06 at the user's request (decision 2026-10-06):
+  - [x] public "Register my independent practice" form (from *Joining as a doctor*) → pending practice (tenant kind `INDEPENDENT_PRACTICE`, owned by the doctor) + pending doctor (council registration mandatory, profession from qualification) + doctor invitation; platform admins notified
+  - [x] platform approval of the practice verifies and activates its doctor; rejection rejects both; resubmission returns both to review; the doctor's own approve/reject is refused (`DECIDE_PRACTICE`)
+  - [x] practice-owner rights: profile, departments/lab catalogue, non-clinician staff and their invitations, resubmission — own practice only, fresh step-up; never clinician management (new `clinician.manage` action) or their own profession type
+  - [x] doctor portal "My practice" (status, resubmit, staff); admin console marks practices
+  - [x] evidence: `practice-api.test.ts` (7), engine unit tests (4), `e2e/practice.spec.mjs` (4) — [gate](../validation/reports/phase10p-gate.md)
 
 ## Carried into Phase 8+
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering — Phase 12 (STATUS open item 2)

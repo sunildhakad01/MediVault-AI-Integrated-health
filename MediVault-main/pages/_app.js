@@ -26,6 +26,7 @@ const NO_LAYOUT_PAGES = [
   "/register",
   "/register/role-select",
   "/register/doctor",
+  "/register/practice",
   "/forgot-pin",
   "/admin/login",
   "/hospital/register",
