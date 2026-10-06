@@ -9,6 +9,7 @@ import { open } from '../crypto/secretbox.ts';
 import { inviteLink } from '../auth/invites.ts';
 import { inviteEmail } from '../../modules/auth/delivery.ts';
 import { INVITE_CONTEXT, type Claimed, type InviteEmailEvent, type NotificationEvent } from './outbox.ts';
+import { renderDocument, type RenderEvent } from '../../modules/documents/render.ts';
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -55,5 +56,9 @@ async function deliverInviteEmail(db: PrismaClient, e: InviteEmailEvent) {
 export async function deliver(db: PrismaClient, e: Claimed): Promise<void> {
   if (e.topic === 'notification') return deliverNotification(db, e.id, e.payload as NotificationEvent);
   if (e.topic === 'invite.email') return deliverInviteEmail(db, e.payload as InviteEmailEvent);
+  if (e.topic === 'document.render') {
+    await renderDocument(db, e.payload as RenderEvent);
+    return;
+  }
   throw new Error(`unknown outbox topic ${e.topic}`);
 }

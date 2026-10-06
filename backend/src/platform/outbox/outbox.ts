@@ -8,7 +8,7 @@ import { seal } from '../crypto/secretbox.ts';
 
 type Tx = Prisma.TransactionClient | PrismaClient;
 
-export type Topic = 'notification' | 'invite.email';
+export type Topic = 'notification' | 'invite.email' | 'document.render';
 
 export interface NotificationEvent {
   /** User.id only — contact details are resolved at delivery (B-50). */

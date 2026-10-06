@@ -24,6 +24,7 @@ import type { ActorContext } from '../../platform/authz/engine.ts';
 import { buildContent, contentHash, versionValues, type VersionContent } from './content.ts';
 import { DAY, patientReported, platformMedications } from '../prescriptions/facts.ts';
 import { AllergyReviewBody, AllergyReviewOut, recordAllergyReview } from './allergies.ts';
+import { queueRender } from '../documents/render.ts';
 
 export const encountersRouter = guardedRouter('backend/src/modules/encounters/routes.ts');
 
@@ -685,6 +686,8 @@ async function signVersion(db: Db, e: Row, actor: ActorContext, amendmentReason:
     },
   });
   if (!count) throw conflict('VERSION_CONFLICT', 'This encounter changed in another window. Reload to continue.');
+  // The encounter summary PDF is rendered by the worker after this transaction commits.
+  await queueRender(db, { kind: 'ENCOUNTER_SUMMARY', sourceId: e.id, sourceVersion: versionNo }, e.hospitalId);
   return { versionNo, contentHash: hash, provenance: content.provenance };
 }
 

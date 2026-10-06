@@ -24,6 +24,7 @@ import {
   type RxItemInput,
 } from './engine.ts';
 import { AllergyReviewBody, AllergyReviewOut, recordAllergyReview } from '../encounters/allergies.ts';
+import { queueRender } from '../documents/render.ts';
 import type { ActorContext } from '../../platform/authz/engine.ts';
 import { toDateOnly } from '../../platform/time/zoned.ts';
 
@@ -190,6 +191,7 @@ route(prescriptionsRouter, {
         throw err;
       });
     await persistIssue(db, created.id, items, overrides, actor?.userId as string);
+    await queueRender(db, { kind: 'GENERAL_RX', sourceId: created.id, sourceVersion: 1 }, hospitalId);
     if (patient.userId) {
       await notifyUser(
         db,
@@ -551,6 +553,7 @@ route(prescriptionsRouter, {
     });
     if (!count) throw conflict('VERSION_CONFLICT', 'This prescription changed in another window. Reload to continue.');
     await persistIssue(db, r.id, items, overrides, actor?.userId as string);
+    await queueRender(db, { kind: 'GENERAL_RX', sourceId: r.id, sourceVersion: body.version + 1 }, r.hospitalId);
     const patient = await db.patient.findUniqueOrThrow({ where: { id: r.patientId }, select: { userId: true } });
     if (patient.userId)
       await notifyUser(

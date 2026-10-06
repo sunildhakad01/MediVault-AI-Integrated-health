@@ -33,6 +33,7 @@ V9 (restore) measured early: [restore drill](validation/reports/restore-drill-20
 3. 250 legacy lint violations remain in the suppression ratchet (was 396), 95 of them accessibility: 50 labels not tied to their control (mostly in mapped fields of doctor profile/registration screens and admin dialogs), 40 click handlers on non-interactive elements. axe finds 0 serious/critical issues on the 66 rendered screens; these sit in states the crawl does not open (modals, edit modes) — Phase 9 UI rework.
 4. Patient-portal translation (Hindi) covers navigation, consent control, access log, erasure requests and the language switch; the remaining patient screens are still English-only, and the Hindi text is a draft pending a human translator (§4.8) — Phase 10 (each workspace's patient output).
 5. Doctor/hospital application document upload before approval (N-32): copy corrected, documents collected offline; an upload flow lands with clinician onboarding — Phase 10f.
+6. Generated PDFs use the standard Latin-1 fonts: names or text in other scripts (e.g. Devanagari) print as "?". Embedding an open-licence Unicode font (e.g. Noto Sans + Noto Sans Devanagari, OFL) is needed before Hindi documents — Phase 10 (patient outputs).
 
 ## Deferred (brief §3.8)
 

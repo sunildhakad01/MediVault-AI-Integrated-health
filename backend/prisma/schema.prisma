@@ -1278,27 +1278,35 @@ model FileObject {
 /// A document in a patient's record: vault upload, lab report file, generated PDF (Phase 6).
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model ClinicalDocument {
-  id           String                 @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
-  patientId    String
-  hospitalId   String?
-  fileId       String                 @unique @db.Uuid
-  source       ClinicalDocumentSource
-  category     RecordCategory         @default(other)
-  title        String                 @db.VarChar(200)
-  documentDate DateTime?              @db.Date
-  labReportId  String?                @unique
-  createdBy    String
-  createdAt    DateTime               @default(now()) @db.Timestamptz(3)
-  deletedAt    DateTime?              @db.Timestamptz(3)
-  deletedBy    String?
-  deleteReason String?                @db.VarChar(500)
-  version      Int                    @default(1)
-  patient      Patient                @relation(fields: [patientId], references: [id], onDelete: Restrict)
-  hospital     Hospital?              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
-  file         FileObject             @relation(fields: [fileId], references: [id], onDelete: Restrict)
-  labReport    LabReport?             @relation(fields: [labReportId], references: [id], onDelete: Restrict)
-  legacyRecord MedicalRecord?
+  id            String                 @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  patientId     String
+  hospitalId    String?
+  fileId        String                 @unique @db.Uuid
+  source        ClinicalDocumentSource
+  category      RecordCategory         @default(other)
+  title         String                 @db.VarChar(200)
+  documentDate  DateTime?              @db.Date
+  labReportId   String?                @unique
+  createdBy     String
+  createdAt     DateTime               @default(now()) @db.Timestamptz(3)
+  deletedAt     DateTime?              @db.Timestamptz(3)
+  deletedBy     String?
+  deleteReason  String?                @db.VarChar(500)
+  version       Int                    @default(1)
+  /// GENERATED documents: what was rendered, from which source and source version (Phase 9.5).
+  generatedKind String?                @db.VarChar(40)
+  sourceType    String?                @db.VarChar(30)
+  sourceId      String?
+  sourceVersion Int?
+  /// SHA-256 of the canonical render input (its prefix is printed in the footer).
+  renderHash    String?                @db.Char(64)
+  patient       Patient                @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  hospital      Hospital?              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  file          FileObject             @relation(fields: [fileId], references: [id], onDelete: Restrict)
+  labReport     LabReport?             @relation(fields: [labReportId], references: [id], onDelete: Restrict)
+  legacyRecord  MedicalRecord?
 
+  @@unique([generatedKind, sourceId, sourceVersion], map: "clinical_documents_generated_key")
   @@index([patientId, createdAt])
   @@index([hospitalId])
   @@map("clinical_documents")

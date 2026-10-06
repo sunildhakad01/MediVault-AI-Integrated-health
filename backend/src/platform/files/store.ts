@@ -219,6 +219,18 @@ export async function storeUpload(db: Tx, input: StoreInput): Promise<StoredUplo
   return { file, thumbnail };
 }
 
+/**
+ * Stores a PDF the server rendered itself (generated clinical documents): encrypted like any
+ * upload; no type sniffing or virus scan because the bytes never came from a client.
+ */
+export function storeGenerated(
+  db: Tx,
+  input: { data: Buffer; filename: string; patientId: string; hospitalId: string | null; createdBy: string },
+): Promise<StoredFile> {
+  if (input.data.subarray(0, 5).toString('latin1') !== '%PDF-') throw new Error('storeGenerated: not a PDF');
+  return insertEncrypted(db, input.data, { ...input, mimeType: 'application/pdf' });
+}
+
 /** Decrypts a stored file chunk by chunk. Throws on any missing or altered chunk. */
 export async function* decryptFile(db: Tx, fileId: string): AsyncGenerator<Buffer> {
   const f = await db.fileObject.findFirst({
