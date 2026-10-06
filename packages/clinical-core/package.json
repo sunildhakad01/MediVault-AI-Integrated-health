@@ -16,7 +16,9 @@
     "./nutrition": "./src/nutrition/index.ts",
     "./workspace": "./src/workspace/index.ts",
     "./physio": "./src/physio/index.ts",
-    "./diagrams": "./src/diagrams/index.ts"
+    "./diagrams": "./src/diagrams/index.ts",
+    "./psych": "./src/psych/index.ts",
+    "./instruments": "./src/instruments/index.ts"
   },
   "scripts": {
     "test": "vitest run --coverage",

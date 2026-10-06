@@ -9,3 +9,5 @@ export * as nutrition from './nutrition/index.ts';
 export * as workspace from './workspace/index.ts';
 export * as physio from './physio/index.ts';
 export * as diagrams from './diagrams/index.ts';
+export * as psych from './psych/index.ts';
+export * as instruments from './instruments/index.ts';
