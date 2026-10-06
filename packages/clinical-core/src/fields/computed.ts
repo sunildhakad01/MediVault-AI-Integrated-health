@@ -20,6 +20,7 @@ import {
   whr,
   type ActivityLevel,
 } from '../calc/nutrition.ts';
+import { GAIT_SPEED, gaitSpeed, LSI_PCT, limbSymmetryIndex } from '../calc/physiotherapy.ts';
 import type { CalcMeta, CalcResult, Sex } from '../calc/core.ts';
 import type { FormDefinition } from './types.ts';
 
@@ -137,6 +138,27 @@ export function computeValues(
               ? result(fluidAdult(w, age), FLUID_ADULT, 0, { weightKg: w, ageYears: age })
               : result(fluidPaeds(w), FLUID_PAEDS, 0, { weightKg: w });
         break;
+      case 'gait_speed': {
+        const d = num(values['physio.tenMwtDistance']);
+        const t = num(values['physio.tenMwtTime']);
+        if (d !== null && t !== null) c = result(gaitSpeed(d, t), GAIT_SPEED, 2, { distanceM: d, timeS: t });
+        break;
+      }
+      case 'lsi_pct': {
+        // Grip: involved ÷ uninvolved, the involved side recorded by the clinician.
+        const side = values['physio.involvedSide'];
+        const l = num(values['physio.gripLeft']);
+        const r = num(values['physio.gripRight']);
+        if ((side === 'LEFT' || side === 'RIGHT') && l !== null && r !== null) {
+          const [inv, uninv] = side === 'LEFT' ? [l, r] : [r, l];
+          c = result(limbSymmetryIndex(inv, uninv), LSI_PCT, 0, {
+            involvedSide: side,
+            involvedKg: inv,
+            uninvolvedKg: uninv,
+          });
+        }
+        break;
+      }
       default:
         break;
     }

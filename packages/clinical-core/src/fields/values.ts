@@ -1,5 +1,8 @@
 import type { FieldDefinition, FormDefinition, ValueSpec } from './types.ts';
 import { HOUSEHOLD_UNITS, MEAL_SLOTS, type HouseholdUnit, type MealSlot } from '../nutrition/plan.ts';
+import { annotationsProblem } from '../diagrams/engine.ts';
+import { diagramById } from '../diagrams/index.ts';
+import { rowsProblem } from './rows.ts';
 
 // Value validation for the field engine. The UI and the API run the same checks, so a draft
 // the screen accepts is a draft the server accepts.
@@ -143,6 +146,12 @@ export function valueProblem(spec: ValueSpec, v: unknown): string | null {
     }
     case 'recall':
       return recallProblem(v);
+    case 'rows':
+      return rowsProblem(spec, v);
+    case 'diagram': {
+      const config = diagramById(spec.diagram);
+      return config ? annotationsProblem(config, v) : `unknown diagram ${spec.diagram}`;
+    }
     case 'follow-up':
       if (!isObject(v) || Object.keys(v).some((k) => k !== 'dueDate' && k !== 'purpose'))
         return 'must have a due date and a purpose';

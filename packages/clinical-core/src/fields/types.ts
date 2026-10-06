@@ -24,12 +24,40 @@ export type ControlType =
   | 'tooth-surface'
   | 'grid'
   | 'date'
-  | 'free-text';
+  | 'free-text'
+  /** A table of structured rows (ValueSpec 'rows'). */
+  | 'rows'
+  /** Annotations on a diagram configuration (ValueSpec 'diagram', brief §7.0.7). */
+  | 'diagram';
 
 export type Storage =
   | { kind: 'observation'; code: string }
   | { kind: 'column'; table: string; column: string }
   | { kind: 'json'; table: string; path: string; schemaVersion: number };
+
+/** A cell of a 'rows' value: one primitive value per column. */
+export type CellSpec =
+  | { type: 'number'; min: number; max: number; integer?: boolean }
+  | { type: 'text'; maxLength: number }
+  | { type: 'enum'; values: readonly string[] }
+  | { type: 'date' }
+  | { type: 'boolean' };
+
+export interface ColumnSpec {
+  id: string;
+  label: string;
+  value: CellSpec;
+  unit?: string;
+  required?: boolean;
+  /** Required when another column of the row holds one of these values. */
+  requiredWhen?: { column: string; values: readonly string[] };
+  /** Required unless another column of the row holds one of these values (e.g. side, except axial joints). */
+  requiredUnless?: { column: string; values: readonly string[] };
+  /** Must be empty when another column of the row holds one of these values. */
+  forbiddenWhen?: { column: string; values: readonly string[] };
+  /** The allowed values depend on another column (e.g. a movement belongs to its joint). */
+  allowedBy?: { column: string; map: Readonly<Record<string, readonly string[]>> };
+}
 
 /** Value validation is expressed as data here; the zod schema is built from it where it runs. */
 export type ValueSpec =
@@ -46,7 +74,20 @@ export type ValueSpec =
   /** A planned follow-up (§7.0.15). */
   | { type: 'follow-up' }
   /** 24-hour dietary recall by meal: what was eaten, how much, in household units (§7.1). */
-  | { type: 'recall' };
+  | { type: 'recall' }
+  /**
+   * A table of structured rows. `unique` columns identify a row (no two rows share them);
+   * `exclusive` is a value that must stand alone (e.g. "none" in a checklist).
+   */
+  | {
+      type: 'rows';
+      columns: readonly ColumnSpec[];
+      maxRows: number;
+      unique?: readonly string[];
+      exclusive?: { column: string; value: string };
+    }
+  /** Structured annotations (with coordinates) on a registered diagram configuration (§7.0.7). */
+  | { type: 'diagram'; diagram: string };
 
 export interface FieldDefinition {
   /** Stable forever, e.g. 'derm.lesion.morphology'. */

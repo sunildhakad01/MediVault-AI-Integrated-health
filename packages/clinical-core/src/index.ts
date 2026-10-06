@@ -7,3 +7,5 @@ export * as dental from './dental/notation.ts';
 export * as rx from './rx/index.ts';
 export * as nutrition from './nutrition/index.ts';
 export * as workspace from './workspace/index.ts';
+export * as physio from './physio/index.ts';
+export * as diagrams from './diagrams/index.ts';
