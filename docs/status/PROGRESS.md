@@ -1,4 +1,4 @@
-# Progress — current: Phase 10, Task 10b ▶
+# Progress — current: Phase 10, Task 10c ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -12,7 +12,7 @@
 | 7 Runtime / scaling | ✅ 2026-10-04 | [phase7-gate.md](../validation/reports/phase7-gate.md) |
 | 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
 | 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
-| 10 Specialty workspaces (a–f) | ⏳ 10a ✅ 2026-10-06 · 10.P ✅ 2026-10-06 | [phase10a-gate.md](../validation/reports/phase10a-gate.md) · [phase10p-gate.md](../validation/reports/phase10p-gate.md) |
+| 10 Specialty workspaces (a–f) | ⏳ 10a ✅ · 10.P ✅ · 10b ✅ 2026-10-06 | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) |
 | 11 AI-Vaidya hardening | ⏳ | — |
 | 12 Observability, edge, CI/CD | ⏳ | — |
 | 13 TRL-4 validation | ⏳ | — |
@@ -103,8 +103,8 @@
 
 ## Phase 10 tasks (brief §6 Phase 10, §7.1–7.5; order 10a → 10f)
 - [x] 10a Nutrition & Dietetics workspace (§7.1): NUTRITION form, computed analysis, versioned diet plans with safety guards and eating-concern lockout, Hindi plan PDF, patient diet-plan page + weight log (`nutrition-*.test.ts`, `e2e/nutrition.spec.mjs`) — [gate](../validation/reports/phase10a-gate.md)
-- [ ] 10b Physiotherapy & Rehabilitation (§7.5) — diagram engine (body chart) starts here ▶
-- [ ] 10c Clinical Psychology / Counselling (§7.4) — instrument registry gating, process-note isolation
+- [x] 10b Physiotherapy & Rehabilitation (§7.5): diagram engine (body chart), `rows` values, PHYSIOTHERAPY form, precautions carried to sessions, red-flag publish block, precaution-vs-exercise checks, versioned exercise plans + PDF, progress trends, patient home programme with P4 adherence (`physio*.test.ts`, `e2e/physio.spec.mjs`) — [gate](../validation/reports/phase10b-gate.md)
+- [ ] 10c Clinical Psychology / Counselling (§7.4) — instrument registry gating, process-note isolation ▶
 - [ ] 10d Dermatology (§7.2) — body map, lesion photos (clinical-photograph screens move here)
 - [ ] 10e Dentistry (§7.3) — odontogram, periodontal chart, LA checks
 - [ ] 10f Doctor registration → workspace routing (§7.0.1), application documents (N-32)
@@ -129,7 +129,7 @@ Read AGENTS.md, this file, brief §6 Phase 10 + §7.5 (and §7.0.7 diagram engin
 `npm run test:integration -w backend` (15 suites, ~5 min; stop `web` on an 8 GB machine if Docker returns HTTP 500 or refuses connections),
 `node backend/scripts/e2e-seed.js && npm run test:e2e` (dev stack up; seeds e2e.dietitian for the NUTRITION journey).
 Web budget: `NEXT_DIST_DIR=.next-build npm run build -w MediVault-main && NEXT_DIST_DIR=.next-build npm run bundle:budget`.
-New web or workspace deps → `docker compose -f compose.yml -f compose.dev.yml up -d --build -V web api worker`. Start 10b.
+New web or workspace deps → `docker compose -f compose.yml -f compose.dev.yml up -d --build -V web api worker`. Start 10c.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1

@@ -22,7 +22,8 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 | Clinical platform core: clinical-core package (field engine, calculators, units, dental notation), encounters with sealed signed versions and amendments, five-gate prescription engine with persisted overrides, generated PDFs, timeline, search, GENERAL encounter screen | ✅ (see open items 6–8) | Phase 9 — [gate](validation/reports/phase9-gate.md) |
 | Nutrition & Dietetics workspace: intake with 24-h recall and Indian dietary pattern, computed analysis, versioned diet plans with safety guards and eating-concern lockout, Hindi plan PDF, patient plan view and weight log | ✅ (see 10a deviations) | Phase 10a — [gate](validation/reports/phase10a-gate.md) |
 | Independent (solo) practice registration: public application, platform approval that also verifies the doctor, practice-owner administration (profile, non-clinician staff; never clinicians) | ✅ | Phase 10 task 10.P — [gate](validation/reports/phase10p-gate.md) |
-| Other specialty workspaces (physiotherapy, psychology, dermatology, dentistry), workspace onboarding | ❌ not started | Phases 10b–10f |
+| Physiotherapy & Rehabilitation workspace: body chart (diagram engine), ROM/MMT tables, precautions carried to every session, red-flag publish block, precaution-vs-exercise checks, versioned exercise plans + PDF, progress trends, patient home programme with adherence | ✅ (see 10b deviations) | Phase 10b — [gate](validation/reports/phase10b-gate.md) |
+| Other specialty workspaces (psychology, dermatology, dentistry), workspace onboarding | ❌ not started | Phases 10c–10f |
 | AI-Vaidya hardening | ❌ | Phase 11 |
 
 ## Validation summary
@@ -38,7 +39,7 @@ V9 (restore) measured early: [restore drill](validation/reports/restore-drill-20
 5. Doctor/hospital application document upload before approval (N-32): copy corrected, documents collected offline; an upload flow lands with clinician onboarding — Phase 10f.
 6. Generated PDFs embed a Devanagari font (Hindi prints correctly; copied text from the PDF can come out in visual order). Scripts other than Latin-1 and Devanagari still print as "?". Hindi labels are a draft awaiting a human translator (§4.8).
 7. Interaction screening is limited to the audit-named pairs (curated provider, pending clinical review); brand → ingredient matching, dose-range data, Beers and QT lists need the human-supplied drug files (§4.5). Diagnosis coding needs the ICD-10/SNOMED import (§4) — until then clinicians record an uncoded reason.
-8. Not yet built from the Phase 9 list: the diagram engine (arrives with its first workspace in Phase 10), handwritten / e-pen prescriptions with structured items (the drawer still refuses handwritten mode), the right-hand Rx/documents column of §7.0.16 (the prescription is in the Decide step) — Phase 10.
+8. Not yet built from the Phase 9 list: handwritten / e-pen prescriptions with structured items (the drawer still refuses handwritten mode), the right-hand Rx/documents column of §7.0.16 (the prescription is in the Decide step) — Phase 10. (The diagram engine shipped with the physio body chart in 10b.)
 
 ## Deferred (brief §3.8)
 

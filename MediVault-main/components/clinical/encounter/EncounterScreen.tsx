@@ -34,6 +34,14 @@ const DietPlanBuilder = dynamic(() => import('./DietPlanBuilder').then((m) => m.
   ssr: false,
   loading: () => <Skeleton lines={8} />,
 });
+const PhysioBanners = dynamic(() => import('./PhysioSummary').then((m) => m.PhysioBanners), { ssr: false });
+const PhysioProgressCard = dynamic(() => import('./PhysioSummary').then((m) => m.PhysioProgressCard), {
+  ssr: false,
+});
+const RehabPlanBuilder = dynamic(() => import('./RehabPlanBuilder').then((m) => m.RehabPlanBuilder), {
+  ssr: false,
+  loading: () => <Skeleton lines={8} />,
+});
 
 // The encounter screen (brief §7.0.16): Review → Record → Decide → Sign, not type → submit.
 // Left: the patient summary (carried facts with dates). Centre: the current step. The same
@@ -46,7 +54,7 @@ interface StepDef {
   /** Form sections shown in this step, in order. */
   sections: readonly string[];
   /** What else the step holds. */
-  extra?: 'carry-forward' | 'prescription' | 'diet-plan' | 'sign';
+  extra?: 'carry-forward' | 'prescription' | 'diet-plan' | 'rehab-plan' | 'sign';
 }
 
 // Steps per workspace: GENERAL is Review → Record → Decide → Sign (§7.0.16); NUTRITION follows
@@ -65,6 +73,19 @@ const STEPS: Record<string, readonly StepDef[]> = {
     { id: 'screening', label: 'Screening', sections: ['screening'] },
     { id: 'analysis', label: 'Analysis', sections: ['analysis'] },
     { id: 'plan', label: 'Diet plan', sections: ['assessment', 'plan'], extra: 'diet-plan' },
+    { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
+  ],
+  // §7.5: assessment (history, precautions, flags) → pain → examination → outcome measures →
+  // session record (follow-ups) → impression and exercise plan → sign.
+  PHYSIOTHERAPY: [
+    { id: 'review', label: 'Review', sections: [], extra: 'carry-forward' },
+    { id: 'intake', label: 'Intake & goals', sections: ['intake'] },
+    { id: 'safety', label: 'Precautions & flags', sections: ['safety'] },
+    { id: 'pain', label: 'Pain & body chart', sections: ['pain'] },
+    { id: 'examination', label: 'Examination', sections: ['examination', 'neuro'] },
+    { id: 'outcomes', label: 'Outcome measures', sections: ['outcomes'] },
+    { id: 'session', label: 'Session', sections: ['session'] },
+    { id: 'plan', label: 'Exercise plan', sections: ['assessment', 'plan'], extra: 'rehab-plan' },
     { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
   ],
 };
@@ -252,7 +273,11 @@ function Editor({
   const goTo = async (id: string) => {
     const target = steps.find((x) => x.id === id);
     setNavError(null);
-    if (target && (target.extra === 'diet-plan' || target.extra === 'sign') && autosave.dirty) {
+    if (
+      target &&
+      (target.extra === 'diet-plan' || target.extra === 'rehab-plan' || target.extra === 'sign') &&
+      autosave.dirty
+    ) {
       try {
         await saveDraft();
       } catch (err) {
@@ -281,8 +306,10 @@ function Editor({
       <div className="space-y-4">
         <Summary ctx={ctx} />
         {encounter.workspace === 'NUTRITION' && <NutritionSummaryCard patientId={encounter.patientId} />}
+        {encounter.workspace === 'PHYSIOTHERAPY' && <PhysioProgressCard patientId={encounter.patientId} />}
       </div>
       <div className="space-y-4">
+        {encounter.workspace === 'PHYSIOTHERAPY' && <PhysioBanners patientId={encounter.patientId} values={values} />}
         <nav aria-label="Encounter steps">
           <ol className="flex flex-wrap gap-2">
             {steps.map((s, i) => (
@@ -361,6 +388,17 @@ function Editor({
         )}
         {current.extra === 'diet-plan' && (
           <DietPlanBuilder encounterId={encounter.id} patientName={ctx.patient.fullName} />
+        )}
+        {current.extra === 'rehab-plan' && (
+          <RehabPlanBuilder
+            encounterId={encounter.id}
+            patientName={ctx.patient.fullName}
+            assessmentGoals={
+              Array.isArray(values['physio.goals'])
+                ? (values['physio.goals'] as Array<{ goal?: string }>).map((g) => g.goal ?? '').filter(Boolean)
+                : []
+            }
+          />
         )}
         {current.extra === 'sign' && (
           <>

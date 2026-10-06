@@ -343,6 +343,13 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "indigo",
       },
       {
+        name: "My Exercise Plan",
+        key: "exercisePlan",
+        href: "/patient/exercise-plan",
+        icon: FaHeartbeat,
+        color: "teal",
+      },
+      {
         name: "Invoices & Bills",
         key: "invoices",
         href: "/patient/invoices",

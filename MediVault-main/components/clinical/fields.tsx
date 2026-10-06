@@ -1,11 +1,27 @@
 import * as React from 'react';
-import type { DiagnosisEntry, FieldDefinition, Obligation, Provenance, Recall } from '@medivault/clinical-core/fields';
+import dynamic from 'next/dynamic';
+import type { Annotation } from '@medivault/clinical-core/diagrams';
+import type {
+  DiagnosisEntry,
+  FieldDefinition,
+  Obligation,
+  Provenance,
+  Recall,
+  Row,
+} from '@medivault/clinical-core/fields';
 import { Button } from '../ui/button';
 import { Combobox, type ComboOption } from '../ui/combobox';
 import { DateField, Field, Input, Select, Textarea } from '../ui/field';
 import { NumberWithUnit, SegmentedControl, ToggleChip } from '../ui/choice';
 import { useApiQuery, useDebouncedValue } from '../../lib/api/query';
 import { human, RecallEditor } from './RecallEditor';
+import { RowsEditor } from './RowsEditor';
+
+// Diagram artwork loads with the first diagram field (bundle budget, Phase 8.10).
+const DiagramEditor = dynamic(() => import('../diagrams/DiagramEditor').then((m) => m.DiagramEditor), {
+  ssr: false,
+  loading: () => <p className="text-sm text-gray-700">Loading the diagram…</p>,
+});
 import { formatDateDMY } from '../../utils/helpers';
 
 // Building blocks of the clinical field engine (brief §7.0.3, §7.0.6): one renderer for every
@@ -30,6 +46,9 @@ export function unitLabel(unit: string | undefined): string {
     'g/kg/d': 'g/kg/day',
     'L/d': 'L/day',
     'h/d': 'h/day',
+    'm/s': 'm/s',
+    '{falls}': 'falls',
+    '{repetitions}': 'repetitions',
   };
   return unit ? (map[unit] ?? unit) : '';
 }
@@ -342,6 +361,35 @@ export function FieldRenderer({
           value={(value ?? null) as Recall | null}
           onChange={onChange}
         />
+        {state.problem && (
+          <p role="alert" className="text-sm text-red-700">
+            {state.problem}
+          </p>
+        )}
+      </section>
+    );
+  if (spec.type === 'rows' || spec.type === 'diagram')
+    return (
+      <section aria-label={field.label} className="space-y-2">
+        <h4 className="text-sm font-medium text-gray-900">{label}</h4>
+        {field.helpText && <p className="text-xs text-gray-600">{field.helpText}</p>}
+        {spec.type === 'rows' ? (
+          <RowsEditor
+            idPrefix={field.id.replace(/\W/g, '-')}
+            label={field.label}
+            columns={spec.columns}
+            maxRows={spec.maxRows}
+            value={Array.isArray(value) ? (value as Row[]) : null}
+            onChange={onChange}
+          />
+        ) : (
+          <DiagramEditor
+            diagram={spec.diagram}
+            label={field.label}
+            value={Array.isArray(value) ? (value as Annotation[]) : null}
+            onChange={onChange}
+          />
+        )}
         {state.problem && (
           <p role="alert" className="text-sm text-red-700">
             {state.problem}

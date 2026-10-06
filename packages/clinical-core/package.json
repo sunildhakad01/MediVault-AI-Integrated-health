@@ -4,6 +4,7 @@
   "private": true,
   "description": "Pure clinical logic shared by the API and the web app: calculators, units, obligation rules, field types and forms, dental notation (brief §7.0)",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./calc": "./src/calc/index.ts",
