@@ -1,10 +1,11 @@
 import * as React from 'react';
-import type { DiagnosisEntry, FieldDefinition, Obligation, Provenance } from '@medivault/clinical-core/fields';
+import type { DiagnosisEntry, FieldDefinition, Obligation, Provenance, Recall } from '@medivault/clinical-core/fields';
 import { Button } from '../ui/button';
 import { Combobox, type ComboOption } from '../ui/combobox';
 import { DateField, Field, Input, Select, Textarea } from '../ui/field';
 import { NumberWithUnit, SegmentedControl, ToggleChip } from '../ui/choice';
 import { useApiQuery, useDebouncedValue } from '../../lib/api/query';
+import { human, RecallEditor } from './RecallEditor';
 import { formatDateDMY } from '../../utils/helpers';
 
 // Building blocks of the clinical field engine (brief §7.0.3, §7.0.6): one renderer for every
@@ -16,10 +17,19 @@ export function unitLabel(unit: string | undefined): string {
   const map: Record<string, string> = {
     Cel: '°C',
     'mm[Hg]': 'mmHg',
-    '{score}': '/ 10',
+    // Scores carry their range in the label (e.g. "Pain (0–10)").
+    '{score}': '',
+    '{level}': '',
+    '{persons}': 'people',
     'kg/m2': 'kg/m²',
     d: 'days',
     '/min': '/min',
+    'kcal/d': 'kcal/day',
+    'mL/d': 'mL/day',
+    'g/d': 'g/day',
+    'g/kg/d': 'g/kg/day',
+    'L/d': 'L/day',
+    'h/d': 'h/day',
   };
   return unit ? (map[unit] ?? unit) : '';
 }
@@ -82,11 +92,14 @@ export function ComputedValue({
   value,
   unit,
   calcId,
+  note = null,
 }: {
   label: string;
   value: number | null;
   unit?: string;
   calcId: string;
+  /** e.g. the BMI band and its cut-offs. */
+  note?: string | null;
 }) {
   return (
     <div className="rounded-xl border border-dashed border-gray-400 bg-gray-50 px-3 py-2">
@@ -96,11 +109,12 @@ export function ComputedValue({
       </p>
       <p className="text-base text-gray-900" aria-live="polite">
         {value === null ? (
-          <span className="text-gray-600">Needs height and weight</span>
+          <span className="text-gray-600">Not enough information to calculate yet</span>
         ) : (
           `${value} ${unitLabel(unit)}`
         )}
       </p>
+      {note && value !== null && <p className="text-xs text-gray-700">{note}</p>}
       <p className="text-xs text-gray-600">Calculated ({calcId}); not editable</p>
     </div>
   );
@@ -318,6 +332,73 @@ export function FieldRenderer({
         )}
       </section>
     );
+  if (spec.type === 'recall')
+    return (
+      <section aria-label={field.label} className="space-y-2">
+        <h4 className="text-sm font-medium text-gray-900">{label}</h4>
+        {field.helpText && <p className="text-xs text-gray-600">{field.helpText}</p>}
+        <RecallEditor
+          idPrefix={field.id.replace(/\W/g, '-')}
+          value={(value ?? null) as Recall | null}
+          onChange={onChange}
+        />
+        {state.problem && (
+          <p role="alert" className="text-sm text-red-700">
+            {state.problem}
+          </p>
+        )}
+      </section>
+    );
+  if (spec.type === 'multi') {
+    const chosen = Array.isArray(value) ? (value as string[]) : [];
+    // "None" style options are exclusive: choosing one clears the rest, and vice versa.
+    const exclusive = (v: string) => /^(none|NONE_IDENTIFIED)$/.test(v);
+    const toggle = (v: string, on: boolean) => {
+      const next = on
+        ? exclusive(v)
+          ? [v]
+          : [...chosen.filter((x) => !exclusive(x)), v]
+        : chosen.filter((x) => x !== v);
+      onChange(next.length ? next : null);
+    };
+    return (
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-medium text-gray-900">{label}</legend>
+        {field.helpText && <p className="text-xs text-gray-600">{field.helpText}</p>}
+        <div className="flex flex-wrap gap-2">
+          {spec.values.map((v) => (
+            <ToggleChip key={v} pressed={chosen.includes(v)} onPressedChange={(on) => toggle(v, on)}>
+              {human(v)}
+            </ToggleChip>
+          ))}
+        </div>
+        {state.problem && (
+          <p role="alert" className="text-sm text-red-700">
+            {state.problem}
+          </p>
+        )}
+      </fieldset>
+    );
+  }
+  if (spec.type === 'tri-state' || (spec.type === 'enum' && field.control === 'segmented' && spec.values.length <= 6)) {
+    const options = spec.type === 'tri-state' ? (['YES', 'NO', 'UNKNOWN'] as const) : spec.values;
+    return (
+      <div className="space-y-1">
+        <SegmentedControl
+          label={`${field.label}${state.missing ? ' (required)' : ''}`}
+          options={options.map((v) => ({ value: v, label: human(v) }))}
+          value={typeof value === 'string' ? value : null}
+          onChange={onChange}
+        />
+        {field.helpText && <p className="text-xs text-gray-600">{field.helpText}</p>}
+        {state.problem && (
+          <p role="alert" className="text-sm text-red-700">
+            {state.problem}
+          </p>
+        )}
+      </div>
+    );
+  }
   if (spec.type === 'follow-up') {
     const fu = (value ?? {}) as { dueDate?: string; purpose?: string };
     const update = (patch: Partial<typeof fu>) => {
@@ -400,7 +481,7 @@ export function FieldRenderer({
                 <option value="">Not recorded</option>
                 {spec.values.map((v) => (
                   <option key={v} value={v}>
-                    {v}
+                    {human(v)}
                   </option>
                 ))}
               </Select>

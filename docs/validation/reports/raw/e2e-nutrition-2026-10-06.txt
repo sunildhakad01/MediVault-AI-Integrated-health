@@ -1,0 +1,7 @@
+Running 5 tests using 1 worker
+  ok 1 [chromium] › e2e\nutrition.spec.mjs:122:1 › Gate 10a: intake, anthropometry and screening in the NUTRITION workspace (18.2s)
+  ok 2 [chromium] › e2e\nutrition.spec.mjs:173:1 › Gate 10a: guards and lockout, publish v n, change with a reason to v n+1 (6.1s)
+  ok 3 [chromium] › e2e\nutrition.spec.mjs:224:1 › Gate 10a: sign the encounter; the Hindi plan PDF embeds Devanagari (2.3s)
+  ok 4 [chromium] › e2e\nutrition.spec.mjs:236:1 › Gate 10a: the patient sees the plan, logs weight (patient-reported) and has the Hindi PDF (32.5s)
+  ok 5 [chromium] › e2e\nutrition.spec.mjs:274:1 › Gate 10a: the new nutrition screens have 0 serious/critical axe violations (7ms)
+  5 passed (1.1m)

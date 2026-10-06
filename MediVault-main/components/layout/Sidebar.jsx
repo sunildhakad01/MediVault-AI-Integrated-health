@@ -39,6 +39,7 @@ import {
   FaNotesMedical,
   FaAmbulance,
   FaSyringe,
+  FaAppleAlt,
   FaMicroscope,
 } from "react-icons/fa";
 
@@ -332,6 +333,13 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         key: "prescriptions",
         href: "/patient/prescriptions",
         icon: FaSyringe,
+        color: "indigo",
+      },
+      {
+        name: "My Diet Plan",
+        key: "dietPlan",
+        href: "/patient/diet-plan",
+        icon: FaAppleAlt,
         color: "indigo",
       },
       {

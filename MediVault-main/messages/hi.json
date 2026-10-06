@@ -19,6 +19,7 @@
       "history": "चिकित्सा इतिहास",
       "records": "रिकॉर्ड तिजोरी",
       "prescriptions": "मेरे पर्चे",
+      "dietPlan": "मेरी आहार योजना",
       "invoices": "बिल और चालान",
       "reminders": "दवा रिमाइंडर",
       "notifications": "सूचनाएँ",
@@ -120,6 +121,75 @@
       "PARTIALLY_ACCEPTED": "आंशिक रूप से स्वीकार",
       "REJECTED": "अस्वीकार",
       "WITHDRAWN": "वापस लिया गया"
+    }
+  },
+  "dietPlan": {
+    "title": "मेरी आहार योजना",
+    "none": "आपके आहार विशेषज्ञ ने अभी आपको कोई योजना नहीं दी है।",
+    "version": "संस्करण {n}, {date} से",
+    "pattern": "आहार का प्रकार",
+    "schedule": "दैनिक आहार सारणी",
+    "time": "समय",
+    "meal": "भोजन",
+    "food": "खाद्य पदार्थ",
+    "portion": "मात्रा",
+    "alternatives": "विकल्प",
+    "targets": "लक्ष्य",
+    "perDay": "प्रतिदिन",
+    "instructions": "निर्देश",
+    "exercise": "व्यायाम",
+    "nextVisit": "अगली मुलाक़ात",
+    "pdf": "छपने योग्य योजना आपके रिकॉर्ड्स वॉल्ट में है।",
+    "myWeight": "मेरा वज़न",
+    "trend": "वज़न का रुझान",
+    "reportedNote": "खाली बिंदु आपके द्वारा दर्ज की गई जानकारी हैं।",
+    "log": "आज दर्ज करें",
+    "weightKg": "वज़न (किलो)",
+    "adherence": "इस सप्ताह आपने योजना का कितना पालन किया? (0–10)",
+    "save": "सहेजें",
+    "saved": "सहेजा गया — आपके आहार विशेषज्ञ इसे आपके द्वारा बताई गई जानकारी के रूप में देखेंगे।",
+    "nothingToSave": "अपना वज़न या अंक दर्ज करें।",
+    "target": {
+      "energyKcal": "ऊर्जा",
+      "proteinG": "प्रोटीन",
+      "carbsG": "कार्बोहाइड्रेट",
+      "fatG": "वसा",
+      "fibreG": "रेशा (फ़ाइबर)",
+      "fluidMl": "तरल",
+      "goalWeightKg": "लक्ष्य वज़न"
+    },
+    "slots": {
+      "EARLY_MORNING": "सुबह जल्दी",
+      "BREAKFAST": "नाश्ता",
+      "MID_MORNING": "दोपहर से पहले",
+      "LUNCH": "दोपहर का भोजन",
+      "EVENING": "शाम",
+      "DINNER": "रात का भोजन",
+      "BEDTIME": "सोने से पहले"
+    },
+    "units": {
+      "roti": "रोटी",
+      "katori": "कटोरी",
+      "glass": "गिलास",
+      "cup": "कप",
+      "teaspoon": "छोटा चम्मच",
+      "tablespoon": "बड़ा चम्मच",
+      "bowl": "कटोरा",
+      "piece": "टुकड़ा",
+      "handful": "मुट्ठी"
+    },
+    "patterns": {
+      "VEGETARIAN": "शाकाहारी",
+      "VEGAN": "वीगन",
+      "JAIN": "जैन",
+      "EGGETARIAN": "अंडाहारी",
+      "NON_VEGETARIAN": "मांसाहारी"
+    },
+    "rules": {
+      "RESTRICTION": "परहेज़ / कम करें",
+      "SUBSTITUTION": "बदलें",
+      "SUPPLEMENT": "पूरक",
+      "BEHAVIOURAL": "आदत"
     }
   }
 }

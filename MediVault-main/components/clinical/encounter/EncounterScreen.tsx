@@ -1,8 +1,11 @@
 import * as React from 'react';
-import { bmi } from '@medivault/clinical-core/calc';
+import dynamic from 'next/dynamic';
+import { bmiBandIn } from '@medivault/clinical-core/calc';
 import {
   checkDraft,
   evaluateObligations,
+  computeValues,
+  type ComputeFacts,
   type FieldDefinition,
   type FormDefinition,
 } from '@medivault/clinical-core/fields';
@@ -15,31 +18,57 @@ import { useAutosave } from '../../../lib/offline/useAutosave';
 import { useUnsavedGuard } from '../../../lib/offline/useUnsavedGuard';
 import { LeaveUnsavedDialog, RestoredDraftNotice, SaveIndicator } from '../../offline/SaveStatus';
 import { formatDateDMY } from '../../../utils/helpers';
+import { errorMessage } from '../../../utils/api';
 import { ComputedValue, FieldRenderer, WithCarried, type CarriedInfo } from '../fields';
 import { AllergiesCard, MedicinesCard } from './CarryForward';
-import { PrescriptionBuilder } from './PrescriptionBuilder';
+import { NutritionSummaryCard } from './NutritionSummary';
 import { SignPanel, VersionHistory } from './SignPanel';
 import type { EncounterContext, EncounterView } from './types';
+
+// Each workspace uses one of these: loaded when its step opens (bundle budget, Phase 8.10).
+const PrescriptionBuilder = dynamic(() => import('./PrescriptionBuilder').then((m) => m.PrescriptionBuilder), {
+  ssr: false,
+  loading: () => <Skeleton lines={6} />,
+});
+const DietPlanBuilder = dynamic(() => import('./DietPlanBuilder').then((m) => m.DietPlanBuilder), {
+  ssr: false,
+  loading: () => <Skeleton lines={8} />,
+});
 
 // The encounter screen (brief §7.0.16): Review → Record → Decide → Sign, not type → submit.
 // Left: the patient summary (carried facts with dates). Centre: the current step. The same
 // obligation evaluator and value checks as the API run here (packages/clinical-core), and
 // the working copy autosaves (device copy at once, server draft every 10 s).
 
-const STEPS = [
-  { id: 'review', label: 'Review' },
-  { id: 'record', label: 'Record' },
-  { id: 'decide', label: 'Decide' },
-  { id: 'sign', label: 'Sign' },
-] as const;
-type Step = (typeof STEPS)[number]['id'];
+interface StepDef {
+  id: string;
+  label: string;
+  /** Form sections shown in this step, in order. */
+  sections: readonly string[];
+  /** What else the step holds. */
+  extra?: 'carry-forward' | 'prescription' | 'diet-plan' | 'sign';
+}
 
-const SECTIONS: Record<Step, readonly string[]> = {
-  review: [],
-  record: ['complaint', 'vitals'],
-  decide: ['assessment', 'plan'],
-  sign: [],
+// Steps per workspace: GENERAL is Review → Record → Decide → Sign (§7.0.16); NUTRITION follows
+// §7.1 (intake & history → anthropometry → screening → computed analysis → diet plan → sign).
+const STEPS: Record<string, readonly StepDef[]> = {
+  GENERAL: [
+    { id: 'review', label: 'Review', sections: [], extra: 'carry-forward' },
+    { id: 'record', label: 'Record', sections: ['complaint', 'vitals'] },
+    { id: 'decide', label: 'Decide', sections: ['assessment', 'plan'], extra: 'prescription' },
+    { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
+  ],
+  NUTRITION: [
+    { id: 'review', label: 'Review', sections: [], extra: 'carry-forward' },
+    { id: 'intake', label: 'Intake & history', sections: ['complaint', 'intake', 'dietary', 'pattern', 'lifestyle'] },
+    { id: 'anthropometry', label: 'Anthropometry', sections: ['anthropometry'] },
+    { id: 'screening', label: 'Screening', sections: ['screening'] },
+    { id: 'analysis', label: 'Analysis', sections: ['analysis'] },
+    { id: 'plan', label: 'Diet plan', sections: ['assessment', 'plan'], extra: 'diet-plan' },
+    { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
+  ],
 };
+const COLLAPSED: Record<string, string> = { vitals: 'Vitals (optional unless marked)' };
 
 function Summary({ ctx }: { ctx: EncounterContext }) {
   return (
@@ -99,7 +128,8 @@ function Editor({
   const [values, setValues] = React.useState<Record<string, unknown>>(encounter.values);
   const [version, setVersion] = React.useState(encounter.version);
   const [serverMissing, setServerMissing] = React.useState<string[]>(encounter.obligations.missing);
-  const [step, setStep] = React.useState<Step>(encounter.status === 'SIGNED' ? 'sign' : 'review');
+  const steps = STEPS[encounter.workspace] ?? (STEPS.GENERAL as readonly StepDef[]);
+  const [step, setStep] = React.useState<string>(encounter.status === 'SIGNED' ? 'sign' : 'review');
   const formKey = `encounter:${encounter.id}`;
   const autosave = useAutosave({
     formKey,
@@ -123,21 +153,21 @@ function Editor({
   const guard = useUnsavedGuard(autosave.dirty || autosave.serverState === 'queued');
 
   const check = checkDraft(form, values);
+  const facts: ComputeFacts = {
+    sex: ctx.patient.sex === 'female' || ctx.patient.sex === 'male' ? ctx.patient.sex : null,
+    ageYears: ctx.patient.ageYears,
+  };
   // Server facts (e.g. a per-kg dose in the prescription) can add required fields.
-  const local = evaluateObligations(form, { fields: values, actor: {}, patient: {} });
+  const local = evaluateObligations(form, {
+    fields: { ...values, 'encounter.type': encounter.type },
+    actor: {},
+    patient: facts,
+  });
+  const computed = computeValues(form, values, facts);
   const missing = [
     ...new Set([...local.missing, ...serverMissing.filter((id) => values[id] === undefined || values[id] === null)]),
   ];
   const labels = Object.fromEntries(form.fields.map((f) => [f.id, f.label]));
-  const w = values['vitals.weight'];
-  const h = values['vitals.height'];
-  const bmiValue =
-    typeof w === 'number' && typeof h === 'number'
-      ? bmi(w, h).ok
-        ? Math.round((bmi(w, h) as { value: number }).value * 10) / 10
-        : null
-      : null;
-
   async function saveDraft(): Promise<number> {
     const res = await apiSend('put', '/v1/encounters/{id}/draft', {
       path: { id: encounter.id },
@@ -157,8 +187,25 @@ function Editor({
     });
 
   const renderField = (f: FieldDefinition) => {
-    if (f.computed === 'bmi')
-      return <ComputedValue key={f.id} label={f.label} value={bmiValue} unit={f.unit} calcId={f.computed} />;
+    if (local.hidden.includes(f.id)) return null;
+    if (f.computed) {
+      const v = computed[f.id]?.value ?? null;
+      const band = f.computed === 'bmi' && v !== null ? bmiBandIn(v) : null;
+      return (
+        <ComputedValue
+          key={f.id}
+          label={f.label}
+          value={v}
+          unit={f.unit}
+          calcId={f.computed}
+          note={
+            band?.ok
+              ? `${band.value} — ${f.helpText ?? 'Asian-Indian cut-offs: overweight ≥ 23, obesity ≥ 25'}`
+              : (f.helpText ?? null)
+          }
+        />
+      );
+    }
     const c = ctx.carried[f.id];
     const carried: CarriedInfo | null = c ? { ...c, effectiveAt: String(c.effectiveAt) } : null;
     return (
@@ -179,7 +226,8 @@ function Editor({
 
   const section = (s: string) => {
     const fields = form.fields.filter((f) => f.section === s);
-    if (s !== 'vitals')
+    const title = COLLAPSED[s];
+    if (!title)
       return (
         <div key={s} className="space-y-4">
           {fields.map(renderField)}
@@ -188,14 +236,34 @@ function Editor({
     const open = fields.some((f) => values[f.id] !== undefined || missing.includes(f.id));
     return (
       <details key={s} open={open} className="rounded-xl border border-gray-300 p-3">
-        <summary className="cursor-pointer text-sm font-medium text-gray-900">Vitals (optional unless marked)</summary>
+        <summary className="cursor-pointer text-sm font-medium text-gray-900">{title}</summary>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">{fields.map(renderField)}</div>
       </details>
     );
   };
 
-  const index = STEPS.findIndex((s) => s.id === step);
-  const go = (d: number) => setStep(STEPS[Math.min(STEPS.length - 1, Math.max(0, index + d))]?.id ?? step);
+  const index = Math.max(
+    0,
+    steps.findIndex((s) => s.id === step),
+  );
+  const current = steps[index] as StepDef;
+  const [navError, setNavError] = React.useState<string | null>(null);
+  /** Steps that read the server copy (plan guards, sign-off) first save the working copy. */
+  const goTo = async (id: string) => {
+    const target = steps.find((x) => x.id === id);
+    setNavError(null);
+    if (target && (target.extra === 'diet-plan' || target.extra === 'sign') && autosave.dirty) {
+      try {
+        await saveDraft();
+      } catch (err) {
+        setNavError(
+          errorMessage(err) || 'The encounter could not be saved — the next step may not show your latest entries',
+        );
+      }
+    }
+    setStep(id);
+  };
+  const go = (d: number) => void goTo(steps[Math.min(steps.length - 1, Math.max(0, index + d))]?.id ?? step);
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!e.altKey) return;
     if (e.key === 'ArrowRight') {
@@ -210,17 +278,20 @@ function Editor({
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Alt+Arrow step shortcuts for the whole form region
     <div className="grid gap-4 lg:grid-cols-[18rem_1fr]" onKeyDown={onKeyDown}>
-      <Summary ctx={ctx} />
+      <div className="space-y-4">
+        <Summary ctx={ctx} />
+        {encounter.workspace === 'NUTRITION' && <NutritionSummaryCard patientId={encounter.patientId} />}
+      </div>
       <div className="space-y-4">
         <nav aria-label="Encounter steps">
           <ol className="flex flex-wrap gap-2">
-            {STEPS.map((s, i) => (
+            {steps.map((s, i) => (
               <li key={s.id}>
                 <Button
                   variant={s.id === step ? 'primary' : 'secondary'}
                   size="sm"
                   aria-current={s.id === step ? 'step' : undefined}
-                  onClick={() => setStep(s.id)}
+                  onClick={() => void goTo(s.id)}
                 >
                   {i + 1}. {s.label}
                 </Button>
@@ -253,7 +324,7 @@ function Editor({
           />
         )}
 
-        {step === 'review' && (
+        {current.extra === 'carry-forward' && (
           <div className="space-y-4">
             <AllergiesCard
               encounterId={encounter.id}
@@ -275,11 +346,23 @@ function Editor({
             />
           </div>
         )}
-        {step !== 'review' && step !== 'sign' && (
-          <div className="space-y-6 rounded-2xl border border-gray-200 bg-white p-4">{SECTIONS[step].map(section)}</div>
+        {navError && (
+          <p role="alert" className="text-sm text-red-700">
+            {navError}
+          </p>
         )}
-        {step === 'decide' && <PrescriptionBuilder encounterId={encounter.id} patientName={ctx.patient.fullName} />}
-        {step === 'sign' && (
+        {current.sections.length > 0 && (
+          <div className="space-y-6 rounded-2xl border border-gray-200 bg-white p-4">
+            {current.sections.map(section)}
+          </div>
+        )}
+        {current.extra === 'prescription' && (
+          <PrescriptionBuilder encounterId={encounter.id} patientName={ctx.patient.fullName} />
+        )}
+        {current.extra === 'diet-plan' && (
+          <DietPlanBuilder encounterId={encounter.id} patientName={ctx.patient.fullName} />
+        )}
+        {current.extra === 'sign' && (
           <>
             <SignPanel
               encounter={encounter}
@@ -295,8 +378,8 @@ function Editor({
           <Button variant="secondary" onClick={() => go(-1)} disabled={index === 0}>
             Back
           </Button>
-          <Button onClick={() => go(1)} disabled={index === STEPS.length - 1}>
-            Next: {STEPS[index + 1]?.label ?? ''}
+          <Button onClick={() => go(1)} disabled={index === steps.length - 1}>
+            Next: {steps[index + 1]?.label ?? ''}
           </Button>
         </div>
       </div>

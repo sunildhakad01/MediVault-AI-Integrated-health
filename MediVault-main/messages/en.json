@@ -16,6 +16,7 @@
       "history": "Medical History",
       "records": "Records Vault",
       "prescriptions": "My Prescriptions",
+      "dietPlan": "My Diet Plan",
       "invoices": "Invoices & Bills",
       "reminders": "Med Reminders",
       "notifications": "Notifications",
@@ -117,6 +118,75 @@
       "PARTIALLY_ACCEPTED": "Partly accepted",
       "REJECTED": "Refused",
       "WITHDRAWN": "Withdrawn"
+    }
+  },
+  "dietPlan": {
+    "title": "My diet plan",
+    "none": "Your dietitian has not given you a plan yet.",
+    "version": "Version {n}, from {date}",
+    "pattern": "Diet type",
+    "schedule": "Daily schedule",
+    "time": "Time",
+    "meal": "Meal",
+    "food": "Food",
+    "portion": "Portion",
+    "alternatives": "Alternatives",
+    "targets": "Targets",
+    "perDay": "per day",
+    "instructions": "Instructions",
+    "exercise": "Exercise",
+    "nextVisit": "Next visit",
+    "pdf": "The printable plan is in your Records Vault.",
+    "myWeight": "My weight",
+    "trend": "Weight trend",
+    "reportedNote": "Hollow points are entries you logged.",
+    "log": "Log today",
+    "weightKg": "Weight (kg)",
+    "adherence": "How well did you follow the plan this week? (0–10)",
+    "save": "Save",
+    "saved": "Saved — your dietitian will see it marked as reported by you.",
+    "nothingToSave": "Enter your weight or a score.",
+    "target": {
+      "energyKcal": "Energy",
+      "proteinG": "Protein",
+      "carbsG": "Carbohydrate",
+      "fatG": "Fat",
+      "fibreG": "Fibre",
+      "fluidMl": "Fluid",
+      "goalWeightKg": "Goal weight"
+    },
+    "slots": {
+      "EARLY_MORNING": "Early morning",
+      "BREAKFAST": "Breakfast",
+      "MID_MORNING": "Mid-morning",
+      "LUNCH": "Lunch",
+      "EVENING": "Evening",
+      "DINNER": "Dinner",
+      "BEDTIME": "Bedtime"
+    },
+    "units": {
+      "roti": "roti",
+      "katori": "katori",
+      "glass": "glass",
+      "cup": "cup",
+      "teaspoon": "teaspoon",
+      "tablespoon": "tablespoon",
+      "bowl": "bowl",
+      "piece": "piece",
+      "handful": "handful"
+    },
+    "patterns": {
+      "VEGETARIAN": "Vegetarian",
+      "VEGAN": "Vegan",
+      "JAIN": "Jain",
+      "EGGETARIAN": "Eggetarian",
+      "NON_VEGETARIAN": "Non-vegetarian"
+    },
+    "rules": {
+      "RESTRICTION": "Avoid / limit",
+      "SUBSTITUTION": "Swap",
+      "SUPPLEMENT": "Supplement",
+      "BEHAVIOURAL": "Habit"
     }
   }
 }

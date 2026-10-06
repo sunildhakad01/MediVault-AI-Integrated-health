@@ -27,15 +27,17 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
   const dUser = await upsertUser('e2e.doctor@test.mv', 'doctor');
   const aUser = await upsertUser('e2e.admin@test.mv', 'super_admin', { firstName: 'E2E', lastName: 'Admin' });
   const hUser = await upsertUser('e2e.hadmin@test.mv', 'hospital_admin', { firstName: 'E2E', lastName: 'Hospital Admin' });
+  // A synthetic dietitian: encounters open in the NUTRITION workspace (Phase 10a).
+  const nUser = await upsertUser('e2e.dietitian@test.mv', 'doctor');
   // Every run starts without TOTP so the E2E flow enrols the factor itself (synthetic users only).
-  await prisma.mfaFactor.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId, hUser.userId] }, disabledAt: null }, data: { disabledAt: new Date() } });
-  await prisma.recoveryCode.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId, hUser.userId] }, usedAt: null }, data: { usedAt: new Date() } });
+  await prisma.mfaFactor.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId, hUser.userId, nUser.userId] }, disabledAt: null }, data: { disabledAt: new Date() } });
+  await prisma.recoveryCode.updateMany({ where: { userId: { in: [dUser.userId, aUser.userId, hUser.userId, nUser.userId] }, usedAt: null }, data: { usedAt: new Date() } });
 
   let patient = await prisma.patient.findFirst({ where: { userId: pUser.userId } });
   if (!patient) {
     patient = await prisma.patient.create({
       data: {
-        userId: pUser.userId, fullName: 'E2E Patient',
+        userId: pUser.userId, fullName: 'E2E Patient', dob: new Date('1986-03-01'),
         phone: '+919812345670', gender: 'female', bloodGroup: 'B+', city: 'Indore', state: 'MP',
         healthInfo: { allergies: ['penicillin'], currentMedications: ['warfarin'], chronicConditions: ['hypertension'] },
       },
@@ -43,7 +45,7 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
   } else {
     patient = await prisma.patient.update({
       where: { id: patient.id },
-      data: { healthInfo: { allergies: ['penicillin'], currentMedications: ['warfarin'], chronicConditions: ['hypertension'] } },
+      data: { dob: new Date('1986-03-01'), healthInfo: { allergies: ['penicillin'], currentMedications: ['warfarin'], chronicConditions: ['hypertension'] } },
     });
   }
 
@@ -67,6 +69,21 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
     where: { userId_hospitalId: { userId: hUser.userId, hospitalId: hospital.id } },
     update: { status: 'ACTIVE', role: 'hospital_admin' },
     create: { userId: hUser.userId, hospitalId: hospital.id, role: 'hospital_admin' },
+  });
+
+  await prisma.hospitalMembership.upsert({
+    where: { userId_hospitalId: { userId: nUser.userId, hospitalId: hospital.id } },
+    update: { status: 'ACTIVE', role: 'doctor' },
+    create: { userId: nUser.userId, hospitalId: hospital.id, role: 'doctor' },
+  });
+  const dietitian = await prisma.doctor.upsert({
+    where: { userId: nUser.userId },
+    update: { hospitalId: hospital.id, specialization: 'Clinical Nutrition', professionType: 'DIETITIAN', status: 'approved', isApproved: true },
+    create: {
+      userId: nUser.userId, fullName: 'E2E Dietitian', email: 'e2e.dietitian@test.mv', degree: 'MSc Clinical Nutrition',
+      specialization: 'Clinical Nutrition', professionType: 'DIETITIAN', status: 'approved', isApproved: true, hospitalId: hospital.id,
+      languagesSpoken: ['hindi', 'english'],
+    },
   });
 
   let doctor = await prisma.doctor.findFirst({ where: { userId: dUser.userId } });
@@ -99,7 +116,7 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
 
   console.log(JSON.stringify({
     patientUserId: pUser.userId, patientId: patient.id,
-    doctorUserId: dUser.userId, doctorId: doctor.id,
+    doctorUserId: dUser.userId, doctorId: doctor.id, dietitianUserId: nUser.userId, dietitianId: dietitian.id,
     adminUserId: aUser.userId, hospitalAdminUserId: hUser.userId, hospitalId: hospital.id, appointmentId: appt.id,
   }));
   await prisma.$disconnect();

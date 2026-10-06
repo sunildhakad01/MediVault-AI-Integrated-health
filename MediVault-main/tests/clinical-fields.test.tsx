@@ -72,7 +72,7 @@ describe('clinical field building blocks', () => {
         <CarriedValue carried={{ value: 61, unit: 'kg', effectiveAt: '2026-05-01T04:00:00Z', stale: true }} />
       </>,
     );
-    expect(screen.getByText('Needs height and weight')).toBeTruthy();
+    expect(screen.getByText('Not enough information to calculate yet')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByText(/Last recorded 61 kg on 01\/05\/2026/)).toBeTruthy();
     expect(screen.getByText(/out of date, measure again/)).toBeTruthy();
