@@ -113,7 +113,7 @@ model Hospital {
   emergencyPhone         String?                 @db.VarChar(20)
   email                  String                  @unique @db.VarChar(254)
   website                String?                 @db.VarChar(300)
-  registrationNumber     String                  @unique @db.VarChar(64)
+  registrationNumber     String?                 @unique @db.VarChar(64)
   licenseNumber          String?                 @db.VarChar(64)
   gstin                  String?                 @db.VarChar(15)
   yearEstablished        Int?
@@ -143,6 +143,9 @@ model Hospital {
   deletedBy              String?
   deleteReason           String?                 @db.VarChar(500)
   version                Int                     @default(1)
+  kind                   HospitalKind            @default(HOSPITAL)
+  ownerDoctorId          String?                 @unique
+  ownerDoctor            Doctor?                 @relation("PracticeOwner", fields: [ownerDoctorId], references: [id], onDelete: Restrict)
   appointments           Appointment[]
   authSessions           AuthSession[]
   bedAdmissions          BedAdmission[]
@@ -252,6 +255,7 @@ model Doctor {
   leaves                   DoctorLeave[]
   hospital                 Hospital?                  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   user                     User?                      @relation(fields: [userId], references: [userId], onDelete: Restrict)
+  ownedPractice            Hospital?                  @relation("PracticeOwner")
   invoices                 Invoice[]
   labOrders                LabOrder[]
   prescriptions            Prescription[]
@@ -1627,6 +1631,11 @@ enum DoctorStatus {
   rejected
   inactive
   suspended
+}
+
+enum HospitalKind {
+  HOSPITAL
+  INDEPENDENT_PRACTICE
 }
 
 enum HospitalStatus {
