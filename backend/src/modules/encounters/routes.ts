@@ -28,6 +28,7 @@ import { buildContent, contentHash, versionValues, type VersionContent } from '.
 import { DAY, patientReported, platformMedications } from '../prescriptions/facts.ts';
 import { AllergyReviewBody, AllergyReviewOut, recordAllergyReview } from './allergies.ts';
 import { syncPrecautions } from '../physio/precautions.ts';
+import { psychSignCheck } from '../psych/routes.ts';
 import { queueRender } from '../documents/render.ts';
 
 export const encountersRouter = guardedRouter('backend/src/modules/encounters/routes.ts');
@@ -116,18 +117,31 @@ async function patientFacts(db: Db, patientId: string): Promise<ComputeFacts> {
 /** Facts the rules read besides the form's own fields. */
 async function ruleContext(
   db: Db,
-  e: Pick<Row, 'id' | 'patientId' | 'type'>,
+  e: Pick<Row, 'id' | 'patientId' | 'type' | 'workspace'>,
   values: Record<string, unknown>,
   actor: ActorContext | null,
 ): Promise<RuleContext> {
-  const [facts, weightBased] = await Promise.all([
+  const [facts, weightBased, given] = await Promise.all([
     patientFacts(db, e.patientId),
     db.prescriptionItem.count({
       where: { prescription: { encounterId: e.id, status: { not: 'CANCELLED' } }, doseUnit: { endsWith: '/kg' } },
     }),
+    // Psychology: administered instruments drive the deterministic risk workflow (§7.4).
+    e.workspace === 'PSYCHOLOGY'
+      ? db.instrumentAdministration.findMany({
+          where: { encounterId: e.id, voidedAt: null },
+          select: { riskEscalation: true },
+        })
+      : Promise.resolve([]),
   ]);
   return {
-    fields: { ...values, 'rx.weightBasedDrug': weightBased > 0, 'encounter.type': e.type },
+    fields: {
+      ...values,
+      'rx.weightBasedDrug': weightBased > 0,
+      'encounter.type': e.type,
+      'psych.riskTriggered': given.some((a) => a.riskEscalation),
+      'psych.instrumentsAdministered': given.length > 0,
+    },
     actor: { ...(actor && { role: actor.role, canPrescribeMedicines: actor.canPrescribe }) },
     patient: { sex: facts.sex, ageYears: facts.ageYears },
   };
@@ -557,6 +571,8 @@ async function signVersion(db: Db, e: Row, actor: ActorContext, amendmentReason:
     throw new AppError(422, 'MEDICATION_REVIEW_REQUIRED', 'Confirm the current medications before signing');
   const pendingRx = await db.prescription.count({ where: { encounterId: e.id, status: 'DRAFT' } });
   if (pendingRx) throw conflict('PRESCRIPTION_PENDING', 'Issue or cancel the draft prescription before signing');
+  // Psychology: a risk trigger needs a safety plan created or reviewed in this session (§7.4).
+  if (e.workspace === 'PSYCHOLOGY') await psychSignCheck(db, e);
 
   const content: VersionContent = buildContent(form, check.values, await patientFacts(db, e.patientId));
   const unknown = await unknownCodes(db, content.diagnoses);
@@ -684,6 +700,12 @@ async function signVersion(db: Db, e: Row, actor: ActorContext, amendmentReason:
 
   // Physiotherapy: the signed precautions checklist becomes the patient's current set (§7.5).
   if (e.workspace === 'PHYSIOTHERAPY') await syncPrecautions(db, e, check.values, actor.userId, signedAt);
+  // Psychology: the author's process notes for this session lock with it.
+  if (e.workspace === 'PSYCHOLOGY')
+    await db.psychProcessNote.updateMany({
+      where: { encounterId: e.id, authorUserId: actor.userId, lockedAt: null },
+      data: { lockedAt: signedAt },
+    });
 
   const { count } = await db.encounter.updateMany({
     where: { id: e.id, version: e.version },

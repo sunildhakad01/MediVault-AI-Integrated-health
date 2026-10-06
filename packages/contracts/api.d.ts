@@ -7340,6 +7340,828 @@ export interface paths {
       response: unknown;
     };
   };
+  "/api/v1/psych/encounters/{encounterId}/administrations": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          administrations: Array<{
+            id: string;
+            instrumentId: string;
+            instrumentName: string;
+            mode: "ITEMS" | "SUBSCALES" | "EXTERNAL";
+            responses: (unknown | null);
+            rawScore: number | null;
+            derivedScores: {
+              [key: string]: number;
+            };
+            percentile: number | null;
+            ciLow: number | null;
+            ciHigh: number | null;
+            severityBand: string | null;
+            riskEscalation: boolean;
+            interpretation: string | null;
+            clinicianNotes: string | null;
+            testDate: string;
+            ageAtTest: string | null;
+            voided: boolean;
+            voidReason: string | null;
+            createdAt: unknown;
+          }>;
+          triggers: Array<{
+            source: string;
+            detail: string;
+          }>;
+        };
+      };
+    };
+    post: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: ({
+        mode: "ITEMS";
+        instrumentId: string;
+        items: Array<number>;
+        clinicianNotes?: string;
+        testDate?: string;
+      } | {
+        mode: "SUBSCALES";
+        instrumentId: string;
+        subscales: {
+          [key: string]: number;
+        };
+        clinicianNotes?: string;
+        testDate?: string;
+      } | {
+        mode: "EXTERNAL";
+        instrumentId: string;
+        rawScore?: number;
+        derivedScores?: {
+          [key: string]: number;
+        };
+        percentile?: number;
+        ciLow?: number;
+        ciHigh?: number;
+        interpretation: string;
+        clinicianNotes?: string;
+        testDate?: string;
+      });
+      response: {
+        success: true;
+        data: {
+          administrations: Array<{
+            id: string;
+            instrumentId: string;
+            instrumentName: string;
+            mode: "ITEMS" | "SUBSCALES" | "EXTERNAL";
+            responses: (unknown | null);
+            rawScore: number | null;
+            derivedScores: {
+              [key: string]: number;
+            };
+            percentile: number | null;
+            ciLow: number | null;
+            ciHigh: number | null;
+            severityBand: string | null;
+            riskEscalation: boolean;
+            interpretation: string | null;
+            clinicianNotes: string | null;
+            testDate: string;
+            ageAtTest: string | null;
+            voided: boolean;
+            voidReason: string | null;
+            createdAt: unknown;
+          }>;
+          triggers: Array<{
+            source: string;
+            detail: string;
+          }>;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/encounters/{encounterId}/administrations/{id}/void": {
+    post: {
+      path: {
+        encounterId: string;
+        id: string;
+      };
+      query: never;
+      body: {
+        reason: string;
+      };
+      response: {
+        success: true;
+        data: {
+          administrations: Array<{
+            id: string;
+            instrumentId: string;
+            instrumentName: string;
+            mode: "ITEMS" | "SUBSCALES" | "EXTERNAL";
+            responses: (unknown | null);
+            rawScore: number | null;
+            derivedScores: {
+              [key: string]: number;
+            };
+            percentile: number | null;
+            ciLow: number | null;
+            ciHigh: number | null;
+            severityBand: string | null;
+            riskEscalation: boolean;
+            interpretation: string | null;
+            clinicianNotes: string | null;
+            testDate: string;
+            ageAtTest: string | null;
+            voided: boolean;
+            voidReason: string | null;
+            createdAt: unknown;
+          }>;
+          triggers: Array<{
+            source: string;
+            detail: string;
+          }>;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/encounters/{encounterId}/process-note": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          text: string;
+          version: (number | null);
+          locked: boolean;
+          updatedAt?: (unknown | null);
+        };
+      };
+    };
+    put: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version?: number;
+        text: string;
+      };
+      response: {
+        success: true;
+        data: {
+          text: string;
+          version: (number | null);
+          locked: boolean;
+          updatedAt?: (unknown | null);
+        };
+      };
+    };
+  };
+  "/api/v1/psych/encounters/{encounterId}/safety-plan": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          problems: Array<string>;
+          reviewedHere: boolean;
+        };
+      };
+    };
+    put: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version?: number;
+        content: {
+          warningSigns: Array<string>;
+          copingStrategies: Array<string>;
+          distractions: Array<string>;
+          supportContacts: Array<{
+            name: string;
+            phone?: string;
+          }>;
+          professionals: Array<{
+            name: string;
+            phone?: string;
+          }>;
+          meansSafety: Array<string>;
+        };
+      };
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          problems: Array<string>;
+          reviewedHere: boolean;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/encounters/{encounterId}/safety-plan/publish": {
+    post: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        reasonForChange?: string;
+      };
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          problems: Array<string>;
+          reviewedHere: boolean;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/encounters/{encounterId}/safety-plan/review": {
+    post: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          problems: Array<string>;
+          reviewedHere: boolean;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/encounters/{encounterId}/treatment-plan": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          problems: Array<string>;
+          reviewedHere: boolean;
+        };
+      };
+    };
+    put: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version?: number;
+        content: {
+          modality: "CBT" | "CBT_I" | "DBT" | "ACT" | "IPT" | "EMDR" | "PSYCHODYNAMIC" | "SCHEMA_THERAPY" | "MI" | "ERP" | "BEHAVIOURAL_ACTIVATION" | "SYSTEMIC_FAMILY" | "GROUP" | "PARENT_MANAGEMENT_TRAINING" | "OTHER";
+          problems: Array<string>;
+          goals: Array<string>;
+          sessionFrequency: string;
+          sessionCount?: number;
+          interventions: string;
+          homeworkApproach?: string;
+          recommendations?: string;
+          referrals: Array<{
+            to: "PSYCHIATRY" | "GP" | "OCCUPATIONAL_THERAPY" | "SOCIAL_WORK" | "OTHER";
+            reason: string;
+          }>;
+          riskPlan?: string;
+          reviewDate?: string;
+        };
+      };
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          problems: Array<string>;
+          reviewedHere: boolean;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/encounters/{encounterId}/treatment-plan/publish": {
+    post: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        reasonForChange?: string;
+      };
+      response: {
+        success: true;
+        data: {
+          planId: string | null;
+          draft: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          current: ({
+            id: string;
+            planId: string;
+            versionNo: number;
+            status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+            encounterId: string | null;
+            authorName: string;
+            reasonForChange: string | null;
+            content: unknown;
+            publishedAt?: (unknown | null);
+            version: number;
+          } | null);
+          problems: Array<string>;
+          reviewedHere: boolean;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/instruments": {
+    get: {
+      path: never;
+      query: {
+        workspace?: string;
+      };
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          name: string;
+          workspace: string;
+          version: string;
+          licenceStatus: string;
+          enabled: boolean;
+          renderable: boolean;
+          citation: string;
+          attributionText: string | null;
+          hasItemText: boolean;
+          scoring: ({
+            mode: "ITEMS" | "SUBSCALES";
+            itemCount: (number | null);
+            itemMin: (number | null);
+            itemMax: (number | null);
+            subscales: (Array<string> | null);
+            riskItem: (number | null);
+          } | null);
+          rciConfigured: boolean;
+        }>;
+      };
+    };
+  };
+  "/api/v1/psych/instruments/{id}": {
+    put: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        enabled?: boolean;
+        customerLicenceRef?: (string | null);
+        permittedUse?: (string | null);
+        attributionText?: (string | null);
+        reliabilityData?: ({
+          sd: number;
+          reliability: number;
+          source: string;
+        } | null);
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          name: string;
+          workspace: string;
+          version: string;
+          licenceStatus: string;
+          enabled: boolean;
+          renderable: boolean;
+          citation: string;
+          attributionText: string | null;
+          hasItemText: boolean;
+          scoring: ({
+            mode: "ITEMS" | "SUBSCALES";
+            itemCount: (number | null);
+            itemMin: (number | null);
+            itemMax: (number | null);
+            subscales: (Array<string> | null);
+            riskItem: (number | null);
+          } | null);
+          rciConfigured: boolean;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/me": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          goals: Array<string>;
+          modality: string | null;
+          sessionFrequency: string | null;
+          homework: ({
+            text: string;
+            setOn?: (unknown | null);
+            checkIn: ("NOT_SET" | "NOT_DONE" | "PARTLY_DONE" | "DONE" | null);
+          } | null);
+          outcomes: Array<{
+            instrumentId: string;
+            name: string;
+            points: Array<{
+              date: string;
+              raw: number | null;
+              derived: {
+                [key: string]: number;
+              };
+              band: string | null;
+              external: boolean;
+            }>;
+            reliableChange: ({
+              rci: number;
+              reliable: boolean;
+              direction: "improved" | "worsened" | "no_reliable_change";
+            } | null);
+          }>;
+          safetyPlan: ({
+            versionNo: number;
+            publishedAt?: (unknown | null);
+            content: {
+              warningSigns: Array<string>;
+              copingStrategies: Array<string>;
+              distractions: Array<string>;
+              supportContacts: Array<{
+                name: string;
+                phone?: string;
+              }>;
+              professionals: Array<{
+                name: string;
+                phone?: string;
+              }>;
+              meansSafety: Array<string>;
+            };
+          } | null);
+          crisisLines: Array<{
+            name: string;
+            number: string;
+          }>;
+          nextSession: string | null;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/me/homework": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        status: "NOT_DONE" | "PARTLY_DONE" | "DONE";
+      };
+      response: {
+        success: true;
+        data: {
+          recorded: true;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/patients/{patientId}/process-notes": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          encounterId: string;
+          authorUserId: string;
+          own: boolean;
+          text: string;
+          updatedAt: unknown;
+        }>;
+      };
+    };
+  };
+  "/api/v1/psych/patients/{patientId}/summary": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          sessions: number;
+          outcomes: Array<{
+            instrumentId: string;
+            name: string;
+            points: Array<{
+              date: string;
+              raw: number | null;
+              derived: {
+                [key: string]: number;
+              };
+              band: string | null;
+              external: boolean;
+            }>;
+            reliableChange: ({
+              rci: number;
+              reliable: boolean;
+              direction: "improved" | "worsened" | "no_reliable_change";
+            } | null);
+          }>;
+          treatmentPlan: ({
+            planId: string;
+            versionNo: number;
+            publishedAt?: (unknown | null);
+            content: unknown;
+          } | null);
+          safetyPlan: ({
+            planId: string;
+            versionNo: number;
+            publishedAt?: (unknown | null);
+            content: unknown;
+          } | null);
+          lastDisposition: string | null;
+          nextFollowUp: string | null;
+          dropoutRisk: boolean;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/safety-plans/{planId}/versions/{versionNo}": {
+    get: {
+      path: {
+        planId: string;
+        versionNo: number;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          planId: string;
+          versionNo: number;
+          status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+          encounterId: string | null;
+          authorName: string;
+          reasonForChange: string | null;
+          content: unknown;
+          publishedAt?: (unknown | null);
+          version: number;
+          changes: Array<{
+            path: string;
+            kind: "added" | "removed" | "changed";
+            before: unknown;
+            after: unknown;
+          }>;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/supervisions": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        supervisorUserId: string;
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/supervisions/{id}/revoke": {
+    post: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          revoked: true;
+        };
+      };
+    };
+  };
+  "/api/v1/psych/treatment-plans/{planId}/versions/{versionNo}": {
+    get: {
+      path: {
+        planId: string;
+        versionNo: number;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          planId: string;
+          versionNo: number;
+          status: "DRAFT" | "PUBLISHED" | "SUPERSEDED";
+          encounterId: string | null;
+          authorName: string;
+          reasonForChange: string | null;
+          content: unknown;
+          publishedAt?: (unknown | null);
+          version: number;
+          changes: Array<{
+            path: string;
+            kind: "added" | "removed" | "changed";
+            before: unknown;
+            after: unknown;
+          }>;
+        };
+      };
+    };
+  };
   "/api/v1/ratings": {
     post: {
       path: never;

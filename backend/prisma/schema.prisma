@@ -194,6 +194,14 @@ model Hospital {
   physioExercises     PhysioExercise[]
   physioPrecautions   PhysioPrecaution[]
 
+  instrumentAdministrations InstrumentAdministration[]
+  psychTreatmentPlans      PsychTreatmentPlan[]
+  psychTreatmentVersions   PsychTreatmentPlanVersion[]
+  psychSafetyPlans         PsychSafetyPlan[]
+  psychSafetyVersions      PsychSafetyPlanVersion[]
+  psychSafetyReviews       PsychSafetyPlanReview[]
+  psychProcessNotes        PsychProcessNote[]
+  psychNoteSupervisions    PsychNoteSupervision[]
   @@map("hospitals")
 }
 
@@ -268,6 +276,8 @@ model Doctor {
   dietPlanVersions         NutritionDietPlanVersion[]
   rehabPlanVersions        PhysioRehabPlanVersion[]
 
+  psychTreatmentVersions   PsychTreatmentPlanVersion[]
+  psychSafetyVersions      PsychSafetyPlanVersion[]
   @@index([hospitalId, status, specialization, clinicCity])
   @@map("doctors")
 }
@@ -343,6 +353,13 @@ model Patient {
   rehabPlanVersions   PhysioRehabPlanVersion[]
   physioPrecautions   PhysioPrecaution[]
 
+  instrumentAdministrations InstrumentAdministration[]
+  psychTreatmentPlans      PsychTreatmentPlan[]
+  psychTreatmentVersions   PsychTreatmentPlanVersion[]
+  psychSafetyPlans         PsychSafetyPlan[]
+  psychSafetyVersions      PsychSafetyPlanVersion[]
+  psychSafetyReviews       PsychSafetyPlanReview[]
+  psychProcessNotes        PsychProcessNote[]
   @@index([email])
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([phone])
@@ -1434,6 +1451,15 @@ model InstrumentRegistryEntry {
   reviewedBy           String?
   reviewedAt           DateTime?         @db.Timestamptz(3)
   updatedAt            DateTime          @updatedAt @db.Timestamptz(3)
+  /// Workspace the instrument belongs to (Phase 10c).
+  workspace            String            @db.VarChar(20)
+  /// Instrument SD and test-retest reliability for the RCI, with their source (§8.2).
+  sd                   Decimal?          @db.Decimal(10, 4)
+  reliability          Decimal?          @db.Decimal(6, 5)
+  normsSource          String?           @db.VarChar(300)
+  /// Verbatim item text with attribution, imported by a reviewer (never typed from memory).
+  itemText             Json?
+  administrations      InstrumentAdministration[]
 
   @@map("instrument_registry")
 }
@@ -2156,6 +2182,11 @@ model Encounter {
   rehabPlanVersions     PhysioRehabPlanVersion[]
   physioPrecautions     PhysioPrecaution[]
 
+  instrumentAdministrations InstrumentAdministration[]
+  psychTreatmentVersions   PsychTreatmentPlanVersion[]
+  psychSafetyVersions      PsychSafetyPlanVersion[]
+  psychSafetyReviews       PsychSafetyPlanReview[]
+  psychProcessNotes        PsychProcessNote[]
   @@index([patientId, createdAt])
   @@index([clinicianId, status])
   @@index([hospitalId])
@@ -2565,4 +2596,202 @@ model PhysioPrecaution {
 
   @@index([patientId, endedAt], map: "physio_precautions_patientId_idx")
   @@map("physio_precautions")
+}
+
+// ── Phase 10c: clinical psychology / counselling ─────────────────────────────
+
+enum PsychPlanStatus {
+  DRAFT
+  PUBLISHED
+  SUPERSEDED
+}
+
+
+model InstrumentAdministration {
+  id                String             @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId        String
+  patientId         String
+  encounterId       String             @db.Uuid
+  instrumentId      String             @db.VarChar(40)
+  instrumentVersion String             @db.VarChar(20)
+  mode              String             @db.VarChar(10)
+  responses         Json?
+  rawScore          Decimal?           @db.Decimal(10, 3)
+  derivedScores     Json               @default("{}")
+  percentile        Decimal?           @db.Decimal(6, 2)
+  ciLow             Decimal?           @db.Decimal(10, 3)
+  ciHigh            Decimal?           @db.Decimal(10, 3)
+  severityBand      String?            @db.VarChar(40)
+  riskEscalation    Boolean            @default(false)
+  interpretation    String?            @db.VarChar(1000)
+  clinicianNotes    String?            @db.VarChar(2000)
+  testDate          DateTime           @db.Date
+  ageAtTest         String?            @db.VarChar(10)
+  administeredBy    String
+  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
+  voidedAt          DateTime?          @db.Timestamptz(3)
+  voidedBy          String?
+  voidReason        String?            @db.VarChar(300)
+  hospital          Hospital           @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient           Patient            @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter         Encounter          @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  instrument        InstrumentRegistryEntry @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, instrumentId, testDate], map: "instrument_administrations_patient_idx")
+  @@index([encounterId])
+  @@map("instrument_administrations")
+}
+
+model PsychTreatmentPlan {
+  id               String                  @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId       String
+  patientId        String
+  currentVersionId String?                 @db.Uuid
+  createdBy        String
+  createdAt        DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                @updatedAt @db.Timestamptz(3)
+  version          Int                     @default(1)
+  hospital         Hospital                @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient          Patient                 @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  currentVersion   PsychTreatmentPlanVersion?  @relation("psych_treatment_current", fields: [currentVersionId], references: [id], onDelete: Restrict)
+  versions         PsychTreatmentPlanVersion[] @relation("psych_treatment_versions")
+
+  @@unique([hospitalId, patientId])
+  @@index([patientId])
+  @@map("psych_treatment_plans")
+}
+
+model PsychTreatmentPlanVersion {
+  id                String                  @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  planId            String                  @db.Uuid
+  hospitalId        String
+  patientId         String
+  versionNo         Int
+  status            PsychPlanStatus         @default(DRAFT)
+  encounterId       String?                 @db.Uuid
+  authorDoctorId    String
+  authorUserId      String
+  previousVersionId String?                 @db.Uuid
+  reasonForChange   String?                 @db.VarChar(1000)
+  content           Json
+  contentHash       String?                 @db.Char(64)
+  publishedAt       DateTime?               @db.Timestamptz(3)
+  createdAt         DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @db.Timestamptz(3)
+  version           Int                     @default(1)
+  plan              PsychTreatmentPlan          @relation("psych_treatment_versions", fields: [planId], references: [id], onDelete: Restrict)
+  currentOf         PsychTreatmentPlan[]        @relation("psych_treatment_current")
+  hospital          Hospital                @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient           Patient                 @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter         Encounter?              @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  author            Doctor                  @relation(fields: [authorDoctorId], references: [id], onDelete: Restrict)
+  previous          PsychTreatmentPlanVersion?  @relation("psych_treatment_chain", fields: [previousVersionId], references: [id], onDelete: Restrict)
+  next              PsychTreatmentPlanVersion[] @relation("psych_treatment_chain")
+
+  @@unique([planId, versionNo])
+  @@index([patientId])
+  @@map("psych_treatment_plan_versions")
+}
+
+model PsychSafetyPlan {
+  id               String                  @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId       String
+  patientId        String
+  currentVersionId String?                 @db.Uuid
+  createdBy        String
+  createdAt        DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                @updatedAt @db.Timestamptz(3)
+  version          Int                     @default(1)
+  hospital         Hospital                @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient          Patient                 @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  currentVersion   PsychSafetyPlanVersion?  @relation("psych_safety_current", fields: [currentVersionId], references: [id], onDelete: Restrict)
+  versions         PsychSafetyPlanVersion[] @relation("psych_safety_versions")
+
+  @@unique([hospitalId, patientId])
+  @@index([patientId])
+  @@map("psych_safety_plans")
+}
+
+model PsychSafetyPlanVersion {
+  id                String                  @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  planId            String                  @db.Uuid
+  hospitalId        String
+  patientId         String
+  versionNo         Int
+  status            PsychPlanStatus         @default(DRAFT)
+  encounterId       String?                 @db.Uuid
+  authorDoctorId    String
+  authorUserId      String
+  previousVersionId String?                 @db.Uuid
+  reasonForChange   String?                 @db.VarChar(1000)
+  content           Json
+  contentHash       String?                 @db.Char(64)
+  publishedAt       DateTime?               @db.Timestamptz(3)
+  createdAt         DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                @updatedAt @db.Timestamptz(3)
+  version           Int                     @default(1)
+  plan              PsychSafetyPlan          @relation("psych_safety_versions", fields: [planId], references: [id], onDelete: Restrict)
+  currentOf         PsychSafetyPlan[]        @relation("psych_safety_current")
+  hospital          Hospital                @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient           Patient                 @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter         Encounter?              @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  author            Doctor                  @relation(fields: [authorDoctorId], references: [id], onDelete: Restrict)
+  previous          PsychSafetyPlanVersion?  @relation("psych_safety_chain", fields: [previousVersionId], references: [id], onDelete: Restrict)
+  next              PsychSafetyPlanVersion[] @relation("psych_safety_chain")
+  reviews           PsychSafetyPlanReview[]
+
+  @@unique([planId, versionNo])
+  @@index([patientId])
+  @@map("psych_safety_plan_versions")
+}
+
+model PsychSafetyPlanReview {
+  id            String                 @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId    String
+  patientId     String
+  encounterId   String                 @db.Uuid
+  planVersionId String                 @db.Uuid
+  reviewedBy    String
+  reviewedAt    DateTime               @default(now()) @db.Timestamptz(3)
+  hospital      Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient       Patient                @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter     Encounter              @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  planVersion   PsychSafetyPlanVersion @relation(fields: [planVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([encounterId, planVersionId], map: "psych_safety_plan_reviews_encounter_key")
+  @@map("psych_safety_plan_reviews")
+}
+
+model PsychNoteSupervision {
+  id               String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  authorUserId     String
+  supervisorUserId String
+  hospitalId       String
+  grantedAt        DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt        DateTime? @db.Timestamptz(3)
+  hospital         Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+
+  @@index([authorUserId, supervisorUserId], map: "psych_note_supervisions_author_idx")
+  @@map("psych_note_supervisions")
+}
+
+model PsychProcessNote {
+  id           String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId   String
+  patientId    String
+  encounterId  String    @db.Uuid
+  authorUserId String
+  ciphertext   Bytes
+  keyId        String    @db.VarChar(40)
+  lockedAt     DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  version      Int       @default(1)
+  hospital     Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient      Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter    Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+
+  @@unique([encounterId, authorUserId], map: "psych_process_notes_encounter_author_key")
+  @@index([authorUserId, patientId], map: "psych_process_notes_author_patient_idx")
+  @@map("psych_process_notes")
 }

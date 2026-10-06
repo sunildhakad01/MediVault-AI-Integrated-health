@@ -76,6 +76,19 @@ export const ACTIONS = {
   'physio.plan.write': a({ capability: 'encounter.write', op: 'write', phi: 'PHYSIOTHERAPY', roles: ['doctor'] }),
   'physio.read': a({ capability: 'encounter.read', op: 'read', phi: 'PHYSIOTHERAPY', roles: ['doctor', 'patient'] }),
   'physio.exercises': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'] }),
+  // Psychology (§7.4): records under PSYCHOLOGY_SUMMARY consent; process notes need the separate
+  // PSYCHOTHERAPY_NOTES grant (never part of default grants) and row-level author-only access.
+  'psych.write': a({ capability: 'encounter.write', op: 'write', phi: 'PSYCHOLOGY_SUMMARY', roles: ['doctor'] }),
+  'psych.read': a({
+    capability: 'encounter.read',
+    op: 'read',
+    phi: 'PSYCHOLOGY_SUMMARY',
+    roles: ['doctor', 'patient'],
+  }),
+  'psych.notes.read': a({ capability: 'encounter.read', op: 'read', phi: 'PSYCHOTHERAPY_NOTES', roles: ['doctor'] }),
+  'psych.notes.write': a({ capability: 'encounter.write', op: 'write', phi: 'PSYCHOTHERAPY_NOTES', roles: ['doctor'] }),
+  'psych.supervision': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'] }),
+  'psych.instruments': a({ capability: 'encounter.read', op: 'read', roles: ['doctor'] }),
   'patient.timeline': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
   'prescription.read': a({ capability: 'encounter.read', op: 'read', phi: 'PRESCRIPTIONS' }),
   'prescription.issue': a({

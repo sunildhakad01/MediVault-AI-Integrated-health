@@ -11,6 +11,7 @@ import type { DiagnosisEntry, FieldDefinition, FollowUpEntry, RecallEntry } from
 import { MEAL_SLOTS, orderedMeals, type DietPlanContent } from '@medivault/clinical-core/nutrition';
 import { dosageText, homeProgramme, type RehabPlanContent } from '@medivault/clinical-core/physio';
 import { BODY_CHART, siteLabel, type Annotation } from '@medivault/clinical-core/diagrams';
+import { CRISIS_LINES, MODALITY_LABELS, type TreatmentPlanContent } from '@medivault/clinical-core/psych';
 import { DIET_LABELS } from './diet-labels.ts';
 import { canonicalJSON } from '../../platform/audit/chain.ts';
 import { uuidv7 } from '../../platform/http/errors.ts';
@@ -21,7 +22,7 @@ import { istDate, renderPdf, type DocModel, type DocSection } from './pdf.ts';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-export type DocumentKind = 'ENCOUNTER_SUMMARY' | 'GENERAL_RX' | 'DIET_PLAN' | 'REHAB_PLAN';
+export type DocumentKind = 'ENCOUNTER_SUMMARY' | 'GENERAL_RX' | 'DIET_PLAN' | 'REHAB_PLAN' | 'TREATMENT_PLAN';
 export interface RenderEvent {
   kind: DocumentKind;
   sourceId: string;
@@ -33,6 +34,7 @@ const TITLES: Record<DocumentKind, string> = {
   GENERAL_RX: 'Prescription',
   DIET_PLAN: 'Diet plan',
   REHAB_PLAN: 'Exercise plan',
+  TREATMENT_PLAN: 'Therapy plan',
 };
 
 /** Queues a render inside the caller's transaction (delivered by the worker after commit). */
@@ -90,7 +92,7 @@ interface Prepared {
   listTitle: string;
   filePrefix: string;
   category: 'prescription' | 'other';
-  sourceType: 'encounter' | 'prescription' | 'diet_plan' | 'rehab_plan';
+  sourceType: 'encounter' | 'prescription' | 'diet_plan' | 'rehab_plan' | 'treatment_plan';
 }
 
 const SECTION_TITLES: Record<string, string> = {
@@ -116,6 +118,14 @@ const PHYSIO_SECTION_TITLES: Record<string, string> = {
   outcomes: 'Outcome measures',
   session: 'Session',
 };
+const PSYCH_SECTION_TITLES: Record<string, string> = {
+  intake: 'Intake',
+  assessment: 'Assessment',
+  formulation: 'Formulation',
+  session: 'Session',
+};
+/** Psychology sections never printed in the summary the patient receives (§7.4: no raw risk notes). */
+const PSYCH_PRIVATE_SECTIONS = new Set(['risk', 'trauma']);
 
 /** "NON_VEGETARIAN" / "very_active" → "Non vegetarian" / "Very active". */
 export const human = (code: string) => {
@@ -247,7 +257,9 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
   });
   const sections: DocSection[] = [];
   // Every section of the form in its own order, with the values that were recorded.
+  const psych = form.workspace === 'PSYCHOLOGY';
   for (const key of [...new Set(form.fields.map((f) => f.section))]) {
+    if (psych && PSYCH_PRIVATE_SECTIONS.has(key)) continue;
     const rows: Array<[string, string]> = [];
     const tables: DocSection[] = [];
     for (const f of form.fields.filter((x) => x.section === key)) {
@@ -271,10 +283,19 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
       rows.push([`${f.label}${c ? ' (computed)' : ''}`, display(raw, f)]);
     }
     const titles =
-      form.workspace === 'PHYSIOTHERAPY' ? { ...SECTION_TITLES, ...PHYSIO_SECTION_TITLES } : SECTION_TITLES;
+      form.workspace === 'PHYSIOTHERAPY'
+        ? { ...SECTION_TITLES, ...PHYSIO_SECTION_TITLES }
+        : psych
+          ? { ...SECTION_TITLES, ...PSYCH_SECTION_TITLES }
+          : SECTION_TITLES;
     if (rows.length) sections.push({ heading: titles[key] ?? key, rows });
     sections.push(...tables);
   }
+  if (psych)
+    sections.push({
+      heading: 'If you need help now',
+      paragraphs: CRISIS_LINES.map((c) => `${c.name}: ${c.number} (free, 24 hours)`),
+    });
   const dx = [...v.diagnoses].sort((a, b) => a.position - b.position);
   if (dx.length)
     sections.push({
@@ -623,11 +644,77 @@ async function rehabPlan(db: Db, e: RenderEvent): Promise<Prepared> {
   };
 }
 
+/** The Clinical Treatment Plan (§7.4, replaces a prescription for psychology). */
+async function treatmentPlan(db: Db, e: RenderEvent): Promise<Prepared> {
+  const v = await db.psychTreatmentPlanVersion.findFirstOrThrow({
+    where: { planId: e.sourceId, versionNo: e.sourceVersion, status: { in: ['PUBLISHED', 'SUPERSEDED'] } },
+    select: {
+      versionNo: true,
+      publishedAt: true,
+      reasonForChange: true,
+      content: true,
+      authorUserId: true,
+      author: { select: doctorSelect },
+      patient: { select: patientSelect },
+      hospital: { select: hospitalSelect },
+    },
+  });
+  const c = v.content as unknown as TreatmentPlanContent;
+  const publishedAt = v.publishedAt ?? new Date();
+  const sections: DocSection[] = [
+    {
+      heading: 'Approach',
+      rows: [
+        ['Modality', MODALITY_LABELS[c.modality] ?? c.modality],
+        ['Sessions', [c.sessionFrequency, c.sessionCount && `${c.sessionCount} planned`].filter(Boolean).join(', ')],
+      ],
+    },
+    { heading: 'What we are working on', paragraphs: c.problems },
+    { heading: 'Goals', paragraphs: c.goals },
+    { heading: 'Interventions', paragraphs: [c.interventions] },
+  ];
+  if (c.homeworkApproach) sections.push({ heading: 'Between sessions', paragraphs: [c.homeworkApproach] });
+  if (c.recommendations) sections.push({ heading: 'Recommendations', paragraphs: [c.recommendations] });
+  if (c.referrals.length)
+    sections.push({ heading: 'Referrals', rows: c.referrals.map((r): [string, string] => [human(r.to), r.reason]) });
+  if (c.reviewDate) sections.push({ heading: 'Review', paragraphs: [c.reviewDate] });
+  sections.push({
+    heading: 'If you need help now',
+    paragraphs: CRISIS_LINES.map((x) => `${x.name}: ${x.number} (free, 24 hours)`),
+  });
+  return {
+    model: {
+      title: `Therapy plan — version ${v.versionNo}`,
+      documentVersion: v.versionNo,
+      date: publishedAt,
+      hospital: { name: v.hospital.name, address: addressOf(v.hospital), phone: v.hospital.phone || null },
+      clinician: clinicianOf(v.author),
+      patient: {
+        name: v.patient.fullName,
+        mrn: v.patient.uniquePatientId,
+        ageSex: ageSex(v.patient.dob, v.patient.gender, publishedAt),
+      },
+      notice: v.reasonForChange ? `Changed: ${v.reasonForChange}` : null,
+      sections,
+      signature: signatureBytes(v.author.digitalSignatureUrl),
+    },
+    patientId: v.patient.id,
+    hospitalId: v.hospital.id,
+    createdBy: v.authorUserId,
+    documentDate: publishedAt,
+    listTitle: `${TITLES.TREATMENT_PLAN}, ${istDate(publishedAt)} (v${v.versionNo})`,
+    filePrefix: 'Therapy-plan',
+    category: 'other',
+    sourceType: 'treatment_plan',
+  };
+}
+
 const PREPARE: Record<DocumentKind, (db: Db, e: RenderEvent) => Promise<Prepared>> = {
   ENCOUNTER_SUMMARY: encounterSummary,
   GENERAL_RX: generalRx,
   DIET_PLAN: dietPlan,
   REHAB_PLAN: rehabPlan,
+  TREATMENT_PLAN: treatmentPlan,
 };
 
 /** Renders and stores one document; returns its id (existing or new). */

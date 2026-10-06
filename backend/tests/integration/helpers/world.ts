@@ -110,6 +110,7 @@ export async function buildTenant(su: PrismaClient, tag: string): Promise<Tenant
   });
   ids.doctor = doctor.id;
   ids.otherDoctor = otherDoctor.id;
+  ids.otherDoctorUser = otherDocUser.userId;
   ids.doctorUser = users.doctor.userId;
 
   const pu = await su.user.create({
@@ -358,6 +359,16 @@ export async function buildTenant(su: PrismaClient, tag: string): Promise<Tenant
   ).id;
   ids.rehab_plan = (
     await su.physioRehabPlan.create({
+      data: { hospitalId: hospital.id, patientId: patient.id, createdBy: users.doctor.userId },
+    })
+  ).id;
+  ids.psych_treatment_plan = (
+    await su.psychTreatmentPlan.create({
+      data: { hospitalId: hospital.id, patientId: patient.id, createdBy: users.doctor.userId },
+    })
+  ).id;
+  ids.psych_safety_plan = (
+    await su.psychSafetyPlan.create({
       data: { hospitalId: hospital.id, patientId: patient.id, createdBy: users.doctor.userId },
     })
   ).id;

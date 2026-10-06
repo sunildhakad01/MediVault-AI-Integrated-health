@@ -42674,6 +42674,4893 @@
         }
       }
     },
+    "/api/v1/psych/encounters/{encounterId}/administrations": {
+      "get": {
+        "operationId": "get_api_v1_psych_encounters_encounterId_administrations",
+        "summary": "Instruments administered in my psychology encounter, and its risk triggers",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "administrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "instrumentId": {
+                                "type": "string"
+                              },
+                              "instrumentName": {
+                                "type": "string"
+                              },
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "ITEMS",
+                                  "SUBSCALES",
+                                  "EXTERNAL"
+                                ]
+                              },
+                              "responses": {
+                                "anyOf": [
+                                  {},
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "rawScore": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "derivedScores": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              },
+                              "percentile": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "ciLow": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "ciHigh": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "severityBand": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "riskEscalation": {
+                                "type": "boolean"
+                              },
+                              "interpretation": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "clinicianNotes": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "testDate": {
+                                "type": "string"
+                              },
+                              "ageAtTest": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "voided": {
+                                "type": "boolean"
+                              },
+                              "voidReason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "createdAt": {}
+                            },
+                            "required": [
+                              "id",
+                              "instrumentId",
+                              "instrumentName",
+                              "mode",
+                              "responses",
+                              "rawScore",
+                              "derivedScores",
+                              "percentile",
+                              "ciLow",
+                              "ciHigh",
+                              "severityBand",
+                              "riskEscalation",
+                              "interpretation",
+                              "clinicianNotes",
+                              "testDate",
+                              "ageAtTest",
+                              "voided",
+                              "voidReason",
+                              "createdAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "triggers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "detail"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "administrations",
+                        "triggers"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_psych_encounters_encounterId_administrations",
+        "summary": "Record an administration: responses by item position (or subscale sums) scored on the server; licensed instruments only as external results",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "ITEMS"
+                      },
+                      "instrumentId": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10
+                        }
+                      },
+                      "clinicianNotes": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      "testDate": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "instrumentId",
+                      "items"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "SUBSCALES"
+                      },
+                      "instrumentId": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "subscales": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "maxLength": 30
+                        },
+                        "additionalProperties": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000
+                        }
+                      },
+                      "clinicianNotes": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      "testDate": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "instrumentId",
+                      "subscales"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "mode": {
+                        "type": "string",
+                        "const": "EXTERNAL"
+                      },
+                      "instrumentId": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "rawScore": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      },
+                      "derivedScores": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "additionalProperties": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        }
+                      },
+                      "percentile": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "ciLow": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      },
+                      "ciHigh": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      },
+                      "interpretation": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 1000
+                      },
+                      "clinicianNotes": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      "testDate": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      }
+                    },
+                    "required": [
+                      "mode",
+                      "instrumentId",
+                      "interpretation"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "administrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "instrumentId": {
+                                "type": "string"
+                              },
+                              "instrumentName": {
+                                "type": "string"
+                              },
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "ITEMS",
+                                  "SUBSCALES",
+                                  "EXTERNAL"
+                                ]
+                              },
+                              "responses": {
+                                "anyOf": [
+                                  {},
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "rawScore": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "derivedScores": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              },
+                              "percentile": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "ciLow": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "ciHigh": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "severityBand": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "riskEscalation": {
+                                "type": "boolean"
+                              },
+                              "interpretation": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "clinicianNotes": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "testDate": {
+                                "type": "string"
+                              },
+                              "ageAtTest": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "voided": {
+                                "type": "boolean"
+                              },
+                              "voidReason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "createdAt": {}
+                            },
+                            "required": [
+                              "id",
+                              "instrumentId",
+                              "instrumentName",
+                              "mode",
+                              "responses",
+                              "rawScore",
+                              "derivedScores",
+                              "percentile",
+                              "ciLow",
+                              "ciHigh",
+                              "severityBand",
+                              "riskEscalation",
+                              "interpretation",
+                              "clinicianNotes",
+                              "testDate",
+                              "ageAtTest",
+                              "voided",
+                              "voidReason",
+                              "createdAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "triggers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "detail"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "administrations",
+                        "triggers"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/encounters/{encounterId}/administrations/{id}/void": {
+      "post": {
+        "operationId": "post_api_v1_psych_encounters_encounterId_administrations_id_void",
+        "summary": "Void an administration entered in error (before signing; kept with the reason)",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "administrations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "instrumentId": {
+                                "type": "string"
+                              },
+                              "instrumentName": {
+                                "type": "string"
+                              },
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "ITEMS",
+                                  "SUBSCALES",
+                                  "EXTERNAL"
+                                ]
+                              },
+                              "responses": {
+                                "anyOf": [
+                                  {},
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "rawScore": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "derivedScores": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              },
+                              "percentile": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "ciLow": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "ciHigh": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "severityBand": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "riskEscalation": {
+                                "type": "boolean"
+                              },
+                              "interpretation": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "clinicianNotes": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "testDate": {
+                                "type": "string"
+                              },
+                              "ageAtTest": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "voided": {
+                                "type": "boolean"
+                              },
+                              "voidReason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "createdAt": {}
+                            },
+                            "required": [
+                              "id",
+                              "instrumentId",
+                              "instrumentName",
+                              "mode",
+                              "responses",
+                              "rawScore",
+                              "derivedScores",
+                              "percentile",
+                              "ciLow",
+                              "ciHigh",
+                              "severityBand",
+                              "riskEscalation",
+                              "interpretation",
+                              "clinicianNotes",
+                              "testDate",
+                              "ageAtTest",
+                              "voided",
+                              "voidReason",
+                              "createdAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "triggers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "detail"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "administrations",
+                        "triggers"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/encounters/{encounterId}/process-note": {
+      "get": {
+        "operationId": "get_api_v1_psych_encounters_encounterId_process_note",
+        "summary": "My process notes for this session (only the author; never in the record, timeline, exports or portal)",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.notes.read",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOTHERAPY_NOTES"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "locked": {
+                          "type": "boolean"
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "version",
+                        "locked"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_v1_psych_encounters_encounterId_process_note",
+        "summary": "Save my process notes for this session (encrypted; editable until the session is signed)",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.notes.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOTHERAPY_NOTES"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 20000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "locked": {
+                          "type": "boolean"
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "version",
+                        "locked"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/encounters/{encounterId}/safety-plan": {
+      "get": {
+        "operationId": "get_api_v1_psych_encounters_encounterId_safety_plan",
+        "summary": "The safety plan being written in my psychology encounter, and the current one",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "planId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "draft": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "current": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reviewedHere": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "planId",
+                        "draft",
+                        "current",
+                        "problems",
+                        "reviewedHere"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_v1_psych_encounters_encounterId_safety_plan",
+        "summary": "Save the safety plan draft",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "content": {
+                    "type": "object",
+                    "properties": {
+                      "warningSigns": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      },
+                      "copingStrategies": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      },
+                      "distractions": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      },
+                      "supportContacts": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 20
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "professionals": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 120
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 20
+                            }
+                          },
+                          "required": [
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "meansSafety": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      }
+                    },
+                    "required": [
+                      "warningSigns",
+                      "copingStrategies",
+                      "distractions",
+                      "supportContacts",
+                      "professionals",
+                      "meansSafety"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "content"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "planId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "draft": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "current": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reviewedHere": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "planId",
+                        "draft",
+                        "current",
+                        "problems",
+                        "reviewedHere"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/encounters/{encounterId}/safety-plan/publish": {
+      "post": {
+        "operationId": "post_api_v1_psych_encounters_encounterId_safety_plan_publish",
+        "summary": "Publish the safety plan draft (a reason for every version after the first)",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "reasonForChange": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "planId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "draft": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "current": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reviewedHere": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "planId",
+                        "draft",
+                        "current",
+                        "problems",
+                        "reviewedHere"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/encounters/{encounterId}/safety-plan/review": {
+      "post": {
+        "operationId": "post_api_v1_psych_encounters_encounterId_safety_plan_review",
+        "summary": "Record that the current safety plan was reviewed with the client in this session (unchanged)",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "planId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "draft": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "current": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reviewedHere": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "planId",
+                        "draft",
+                        "current",
+                        "problems",
+                        "reviewedHere"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/encounters/{encounterId}/treatment-plan": {
+      "get": {
+        "operationId": "get_api_v1_psych_encounters_encounterId_treatment_plan",
+        "summary": "The treatment plan being written in my psychology encounter, and the current one",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "planId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "draft": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "current": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reviewedHere": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "planId",
+                        "draft",
+                        "current",
+                        "problems",
+                        "reviewedHere"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_v1_psych_encounters_encounterId_treatment_plan",
+        "summary": "Save the treatment plan draft",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "content": {
+                    "type": "object",
+                    "properties": {
+                      "modality": {
+                        "type": "string",
+                        "enum": [
+                          "CBT",
+                          "CBT_I",
+                          "DBT",
+                          "ACT",
+                          "IPT",
+                          "EMDR",
+                          "PSYCHODYNAMIC",
+                          "SCHEMA_THERAPY",
+                          "MI",
+                          "ERP",
+                          "BEHAVIOURAL_ACTIVATION",
+                          "SYSTEMIC_FAMILY",
+                          "GROUP",
+                          "PARENT_MANAGEMENT_TRAINING",
+                          "OTHER"
+                        ]
+                      },
+                      "problems": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "goals": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "sessionFrequency": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "sessionCount": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200
+                      },
+                      "interventions": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "homeworkApproach": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      "recommendations": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      "referrals": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "to": {
+                              "type": "string",
+                              "enum": [
+                                "PSYCHIATRY",
+                                "GP",
+                                "OCCUPATIONAL_THERAPY",
+                                "SOCIAL_WORK",
+                                "OTHER"
+                              ]
+                            },
+                            "reason": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "required": [
+                            "to",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "riskPlan": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      },
+                      "reviewDate": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      }
+                    },
+                    "required": [
+                      "modality",
+                      "problems",
+                      "goals",
+                      "sessionFrequency",
+                      "interventions",
+                      "referrals"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "content"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "planId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "draft": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "current": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reviewedHere": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "planId",
+                        "draft",
+                        "current",
+                        "problems",
+                        "reviewedHere"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/encounters/{encounterId}/treatment-plan/publish": {
+      "post": {
+        "operationId": "post_api_v1_psych_encounters_encounterId_treatment_plan_publish",
+        "summary": "Publish the treatment plan draft (a reason for every version after the first)",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.write",
+          "resource": [
+            "encounter",
+            "params.encounterId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "encounterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "reasonForChange": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "planId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "draft": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "current": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "PUBLISHED",
+                                    "SUPERSEDED"
+                                  ]
+                                },
+                                "encounterId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "authorName": {
+                                  "type": "string"
+                                },
+                                "reasonForChange": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "content": {},
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "planId",
+                                "versionNo",
+                                "status",
+                                "encounterId",
+                                "authorName",
+                                "reasonForChange",
+                                "content",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "problems": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reviewedHere": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "planId",
+                        "draft",
+                        "current",
+                        "problems",
+                        "reviewedHere"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/instruments": {
+      "get": {
+        "operationId": "get_api_v1_psych_instruments",
+        "summary": "The instrument registry: licence status, whether each can be administered here, scoring layout",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.instruments",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "workspace": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "licenceStatus": {
+                            "type": "string"
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "renderable": {
+                            "type": "boolean"
+                          },
+                          "citation": {
+                            "type": "string"
+                          },
+                          "attributionText": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "hasItemText": {
+                            "type": "boolean"
+                          },
+                          "scoring": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ITEMS",
+                                      "SUBSCALES"
+                                    ]
+                                  },
+                                  "itemCount": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "itemMin": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "itemMax": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "subscales": {
+                                    "anyOf": [
+                                      {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "riskItem": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "mode",
+                                  "itemCount",
+                                  "itemMin",
+                                  "itemMax",
+                                  "subscales",
+                                  "riskItem"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rciConfigured": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "workspace",
+                          "version",
+                          "licenceStatus",
+                          "enabled",
+                          "renderable",
+                          "citation",
+                          "attributionText",
+                          "hasItemText",
+                          "scoring",
+                          "rciConfigured"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/instruments/{id}": {
+      "put": {
+        "operationId": "put_api_v1_psych_instruments_id",
+        "summary": "Record an instrument’s licence, attribution or reliability data (platform administrators; enabling a non-free instrument needs a customer licence reference)",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "platform.registries",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "customerLicenceRef": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "permittedUse": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "attributionText": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reliabilityData": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "sd": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 1000000
+                          },
+                          "reliability": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 0.99999
+                          },
+                          "source": {
+                            "type": "string",
+                            "minLength": 5,
+                            "maxLength": 300
+                          }
+                        },
+                        "required": [
+                          "sd",
+                          "reliability",
+                          "source"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "workspace": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "licenceStatus": {
+                          "type": "string"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "renderable": {
+                          "type": "boolean"
+                        },
+                        "citation": {
+                          "type": "string"
+                        },
+                        "attributionText": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "hasItemText": {
+                          "type": "boolean"
+                        },
+                        "scoring": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "mode": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ITEMS",
+                                    "SUBSCALES"
+                                  ]
+                                },
+                                "itemCount": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "itemMin": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "itemMax": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "subscales": {
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "riskItem": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "mode",
+                                "itemCount",
+                                "itemMin",
+                                "itemMax",
+                                "subscales",
+                                "riskItem"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rciConfigured": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "workspace",
+                        "version",
+                        "licenceStatus",
+                        "enabled",
+                        "renderable",
+                        "citation",
+                        "attributionText",
+                        "hasItemText",
+                        "scoring",
+                        "rciConfigured"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/me": {
+      "get": {
+        "operationId": "get_api_v1_psych_me",
+        "summary": "My therapy: goals, homework (with my check-ins), progress measures, safety plan with crisis lines, next session",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "self.read",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "goals": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "modality": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "sessionFrequency": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "homework": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "text": {
+                                  "type": "string"
+                                },
+                                "setOn": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "checkIn": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "NOT_SET",
+                                        "NOT_DONE",
+                                        "PARTLY_DONE",
+                                        "DONE"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "text",
+                                "checkIn"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outcomes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "instrumentId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "points": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "raw": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "derived": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "band": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "external": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "raw",
+                                    "derived",
+                                    "band",
+                                    "external"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "reliableChange": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "rci": {
+                                        "type": "number"
+                                      },
+                                      "reliable": {
+                                        "type": "boolean"
+                                      },
+                                      "direction": {
+                                        "type": "string",
+                                        "enum": [
+                                          "improved",
+                                          "worsened",
+                                          "no_reliable_change"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "rci",
+                                      "reliable",
+                                      "direction"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "instrumentId",
+                              "name",
+                              "points",
+                              "reliableChange"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "safetyPlan": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "content": {
+                                  "type": "object",
+                                  "properties": {
+                                    "warningSigns": {
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      }
+                                    },
+                                    "copingStrategies": {
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      }
+                                    },
+                                    "distractions": {
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      }
+                                    },
+                                    "supportContacts": {
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "name": {
+                                            "type": "string",
+                                            "maxLength": 120
+                                          },
+                                          "phone": {
+                                            "type": "string",
+                                            "maxLength": 20
+                                          }
+                                        },
+                                        "required": [
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "professionals": {
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "name": {
+                                            "type": "string",
+                                            "maxLength": 120
+                                          },
+                                          "phone": {
+                                            "type": "string",
+                                            "maxLength": 20
+                                          }
+                                        },
+                                        "required": [
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "meansSafety": {
+                                      "maxItems": 10,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "warningSigns",
+                                    "copingStrategies",
+                                    "distractions",
+                                    "supportContacts",
+                                    "professionals",
+                                    "meansSafety"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "versionNo",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "crisisLines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "number": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "number"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "nextSession": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "goals",
+                        "modality",
+                        "sessionFrequency",
+                        "homework",
+                        "outcomes",
+                        "safetyPlan",
+                        "crisisLines",
+                        "nextSession"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/me/homework": {
+      "post": {
+        "operationId": "post_api_v1_psych_me_homework",
+        "summary": "Check in my homework — shown to my therapist as patient-reported",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "self.write",
+          "resource": "self"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "NOT_DONE",
+                      "PARTLY_DONE",
+                      "DONE"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "recorded": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "recorded"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/patients/{patientId}/process-notes": {
+      "get": {
+        "operationId": "get_api_v1_psych_patients_patientId_process_notes",
+        "summary": "Process notes I may read for a patient: my own, and those of clinicians who granted me supervision",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.notes.read",
+          "resource": [
+            "patient",
+            "params.patientId"
+          ],
+          "phi": "PSYCHOTHERAPY_NOTES"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "encounterId": {
+                            "type": "string"
+                          },
+                          "authorUserId": {
+                            "type": "string"
+                          },
+                          "own": {
+                            "type": "boolean"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "updatedAt": {}
+                        },
+                        "required": [
+                          "encounterId",
+                          "authorUserId",
+                          "own",
+                          "text",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/patients/{patientId}/summary": {
+      "get": {
+        "operationId": "get_api_v1_psych_patients_patientId_summary",
+        "summary": "Psychology summary: outcome measures with reliable change, current treatment and safety plans, last disposition, next session, dropout risk",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.read",
+          "resource": [
+            "patient",
+            "params.patientId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "patientId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "sessions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "outcomes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "instrumentId": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "points": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "date": {
+                                      "type": "string"
+                                    },
+                                    "raw": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "derived": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "band": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "external": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "date",
+                                    "raw",
+                                    "derived",
+                                    "band",
+                                    "external"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "reliableChange": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "rci": {
+                                        "type": "number"
+                                      },
+                                      "reliable": {
+                                        "type": "boolean"
+                                      },
+                                      "direction": {
+                                        "type": "string",
+                                        "enum": [
+                                          "improved",
+                                          "worsened",
+                                          "no_reliable_change"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "rci",
+                                      "reliable",
+                                      "direction"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "instrumentId",
+                              "name",
+                              "points",
+                              "reliableChange"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "treatmentPlan": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "content": {}
+                              },
+                              "required": [
+                                "planId",
+                                "versionNo",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "safetyPlan": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "planId": {
+                                  "type": "string"
+                                },
+                                "versionNo": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "publishedAt": {
+                                  "anyOf": [
+                                    {},
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "content": {}
+                              },
+                              "required": [
+                                "planId",
+                                "versionNo",
+                                "content"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "lastDisposition": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "nextFollowUp": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "dropoutRisk": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "sessions",
+                        "outcomes",
+                        "treatmentPlan",
+                        "safetyPlan",
+                        "lastDisposition",
+                        "nextFollowUp",
+                        "dropoutRisk"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/safety-plans/{planId}/versions/{versionNo}": {
+      "get": {
+        "operationId": "get_api_v1_psych_safety_plans_planId_versions_versionNo",
+        "summary": "One published version of a safety plan, with its changes from the version before",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.read",
+          "resource": [
+            "psych_safety_plan",
+            "params.planId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "versionNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "planId": {
+                          "type": "string"
+                        },
+                        "versionNo": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "PUBLISHED",
+                            "SUPERSEDED"
+                          ]
+                        },
+                        "encounterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "authorName": {
+                          "type": "string"
+                        },
+                        "reasonForChange": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "content": {},
+                        "publishedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "changes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "added",
+                                  "removed",
+                                  "changed"
+                                ]
+                              },
+                              "before": {},
+                              "after": {}
+                            },
+                            "required": [
+                              "path",
+                              "kind",
+                              "before",
+                              "after"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "planId",
+                        "versionNo",
+                        "status",
+                        "encounterId",
+                        "authorName",
+                        "reasonForChange",
+                        "content",
+                        "version",
+                        "changes"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/supervisions": {
+      "post": {
+        "operationId": "post_api_v1_psych_supervisions",
+        "summary": "Let a supervising clinician at this hospital read my process notes",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.supervision",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supervisorUserId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "supervisorUserId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/supervisions/{id}/revoke": {
+      "post": {
+        "operationId": "post_api_v1_psych_supervisions_id_revoke",
+        "summary": "Withdraw a supervisor’s access to my process notes",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.supervision",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "revoked": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "revoked"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/psych/treatment-plans/{planId}/versions/{versionNo}": {
+      "get": {
+        "operationId": "get_api_v1_psych_treatment_plans_planId_versions_versionNo",
+        "summary": "One published version of a treatment plan, with its changes from the version before",
+        "tags": [
+          "psych"
+        ],
+        "x-policy": {
+          "action": "psych.read",
+          "resource": [
+            "psych_treatment_plan",
+            "params.planId"
+          ],
+          "phi": "PSYCHOLOGY_SUMMARY"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "versionNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "planId": {
+                          "type": "string"
+                        },
+                        "versionNo": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "PUBLISHED",
+                            "SUPERSEDED"
+                          ]
+                        },
+                        "encounterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "authorName": {
+                          "type": "string"
+                        },
+                        "reasonForChange": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "content": {},
+                        "publishedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "changes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "added",
+                                  "removed",
+                                  "changed"
+                                ]
+                              },
+                              "before": {},
+                              "after": {}
+                            },
+                            "required": [
+                              "path",
+                              "kind",
+                              "before",
+                              "after"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "planId",
+                        "versionNo",
+                        "status",
+                        "encounterId",
+                        "authorName",
+                        "reasonForChange",
+                        "content",
+                        "version",
+                        "changes"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ratings": {
       "post": {
         "operationId": "post_api_v1_ratings",

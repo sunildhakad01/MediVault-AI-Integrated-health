@@ -212,6 +212,8 @@ describe('tenant swap → 404', () => {
       'encounter',
       'diet_plan',
       'rehab_plan',
+      'psych_treatment_plan',
+      'psych_safety_plan',
     ]);
     const offenders: string[] = [];
     let checked = 0;
