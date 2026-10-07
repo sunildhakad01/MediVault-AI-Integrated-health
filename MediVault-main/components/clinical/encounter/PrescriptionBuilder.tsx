@@ -186,10 +186,13 @@ export function PrescriptionBuilder({
   encounterId,
   patientName,
   dermatology = false,
+  title,
 }: {
   encounterId: string;
   patientName: string;
   dermatology?: boolean;
+  /** Heading for a workspace's prescription (e.g. "Dental prescription"). */
+  title?: string;
 }) {
   const list = useApiQuery('/v1/prescriptions/encounter/{encounterId}', { path: { encounterId } });
   const [rows, setRows] = React.useState<Row[]>([{ ...EMPTY }]);
@@ -308,7 +311,7 @@ export function PrescriptionBuilder({
   return (
     <section aria-labelledby="rx-title" className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4">
       <h3 id="rx-title" className="text-base font-semibold text-gray-900">
-        {dermatology ? 'Dermatology prescription' : 'Prescription'} for {patientName}
+        {title ?? (dermatology ? 'Dermatology prescription' : 'Prescription')} for {patientName}
       </h3>
       {issued.length > 0 && (
         <ul className="space-y-1 text-sm text-gray-900">

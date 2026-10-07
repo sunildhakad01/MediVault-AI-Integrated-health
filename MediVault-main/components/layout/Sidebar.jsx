@@ -42,6 +42,7 @@ import {
   FaAppleAlt,
   FaMicroscope,
   FaHandHoldingMedical,
+  FaTooth,
 } from "react-icons/fa";
 
 const Sidebar = ({ isOpen, onClose, userType }) => {
@@ -362,6 +363,13 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         key: "skin",
         href: "/patient/skin",
         icon: FaHandHoldingMedical,
+        color: "teal",
+      },
+      {
+        name: "My Dental Care",
+        key: "dental",
+        href: "/patient/dental",
+        icon: FaTooth,
         color: "teal",
       },
       {

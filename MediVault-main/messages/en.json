@@ -20,6 +20,7 @@
       "exercisePlan": "My Exercise Plan",
       "therapy": "My Therapy",
       "skin": "My Skin Care",
+      "dental": "My Dental Care",
       "invoices": "Invoices & Bills",
       "reminders": "Med Reminders",
       "notifications": "Notifications",
@@ -294,5 +295,26 @@
     "diarySave": "Save this day",
     "diarySaved": "Saved — {n} of 7 days logged. Your dermatologist will see it.",
     "diarySavedScore": "Saved — your 7-day score is {score} out of 42. Your dermatologist will see it."
+  },
+  "dental": {
+    "title": "My dental care",
+    "failed": "Could not load. Please try again.",
+    "plan": "My treatment plan",
+    "noPlan": "No treatment is planned at the moment.",
+    "tooth": "Tooth {n} ({name})",
+    "chart": "My teeth chart ({date})",
+    "chartHelp": "Each box is one tooth, numbered the way your dentist records it. Upper teeth are above the line.",
+    "marks": "{planned, plural, =0 {} one {# treatment planned, } other {# treatments planned, }}{completed, plural, =0 {} one {# done, } other {# done, }}{existing, plural, =0 {no other findings} one {# finding} other {# findings}}",
+    "nothing": "nothing recorded",
+    "legend": "● treatment planned · ○ findings or past treatment recorded",
+    "noRx": "Your dental prescription will appear here after your dentist issues it.",
+    "rx": "My dental prescription ({date})",
+    "done": "Done",
+    "postOp": "After the procedure",
+    "diet": "Food and drink",
+    "oralHygiene": "Cleaning your teeth",
+    "pdf": "A printable copy of the prescription is in your records.",
+    "nextVisit": "Next visit",
+    "noVisit": "No visit planned yet."
   }
 }

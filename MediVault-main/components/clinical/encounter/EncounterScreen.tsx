@@ -71,6 +71,18 @@ const PhotoPanel = dynamic(() => import('./DermPanels').then((m) => m.PhotoPanel
   loading: () => <Skeleton lines={6} />,
 });
 const DermSummaryCard = dynamic(() => import('./DermPanels').then((m) => m.DermSummaryCard), { ssr: false });
+const loading8 = () => <Skeleton lines={8} />;
+const OdontogramPanel = dynamic(() => import('./DentalPanels').then((m) => m.OdontogramPanel), {
+  ssr: false,
+  loading: loading8,
+});
+const PerioPanel = dynamic(() => import('./DentalPanels').then((m) => m.PerioPanel), { ssr: false, loading: loading8 });
+const ProceduresPanel = dynamic(() => import('./DentalPanels').then((m) => m.ProceduresPanel), {
+  ssr: false,
+  loading: loading8,
+});
+const DentalBanners = dynamic(() => import('./DentalPanels').then((m) => m.DentalBanners), { ssr: false });
+const DentalSummaryCard = dynamic(() => import('./DentalPanels').then((m) => m.DentalSummaryCard), { ssr: false });
 
 // The encounter screen (brief §7.0.16): Review → Record → Decide → Sign, not type → submit.
 // Left: the patient summary (carried facts with dates). Centre: the current step. The same
@@ -94,6 +106,9 @@ interface StepDef {
     | 'treatment-plan'
     | 'lesions'
     | 'photos'
+    | 'odontogram'
+    | 'perio'
+    | 'procedures'
     | 'sign';
 }
 
@@ -153,10 +168,30 @@ const STEPS: Record<string, readonly StepDef[]> = {
     { id: 'follow-up', label: 'Follow-up', sections: ['plan'] },
     { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
   ],
+  // §7.3: history (complaint, pain, trauma) → habits and the mucosal screen → medical flags →
+  // odontogram (the record) → periodontal chart → diagnosis and plan → procedures → Dental Rx →
+  // follow-up → sign.
+  DENTISTRY: [
+    { id: 'review', label: 'Review', sections: [], extra: 'carry-forward' },
+    { id: 'history', label: 'Dental history', sections: ['history', 'trauma'] },
+    { id: 'habits', label: 'Habits & mucosa', sections: ['habits', 'mucosa'] },
+    { id: 'medical', label: 'Medical history', sections: ['medical'] },
+    { id: 'odontogram', label: 'Odontogram', sections: [], extra: 'odontogram' },
+    { id: 'perio', label: 'Periodontal chart', sections: ['perio'], extra: 'perio' },
+    { id: 'diagnosis', label: 'Diagnosis & plan', sections: ['assessment', 'plan'] },
+    { id: 'procedures', label: 'Procedures', sections: [], extra: 'procedures' },
+    { id: 'rx', label: 'Dental Rx', sections: ['advice'], extra: 'prescription' },
+    { id: 'follow-up', label: 'Follow-up', sections: ['followup'] },
+    { id: 'sign', label: 'Sign', sections: [], extra: 'sign' },
+  ],
 };
 const COLLAPSED: Record<string, string> = {
   vitals: 'Vitals (optional unless marked)',
   trauma: 'Trauma and adversity (sensitive — open only when needed)',
+};
+/** Collapsed sections that mean something else in another workspace. */
+const COLLAPSED_BY_WORKSPACE: Record<string, Record<string, string | null>> = {
+  DENTISTRY: { trauma: 'Dental trauma' },
 };
 
 function Summary({ ctx }: { ctx: EncounterContext }) {
@@ -317,7 +352,7 @@ function Editor({
 
   const section = (s: string) => {
     const fields = form.fields.filter((f) => f.section === s);
-    const title = COLLAPSED[s];
+    const title = COLLAPSED_BY_WORKSPACE[encounter.workspace]?.[s] ?? COLLAPSED[s];
     if (!title)
       return (
         <div key={s} className="space-y-4">
@@ -345,9 +380,17 @@ function Editor({
     setNavError(null);
     if (
       target &&
-      ['diet-plan', 'rehab-plan', 'treatment-plan', 'safety-plan', 'instruments', 'prescription', 'sign'].includes(
-        target.extra ?? '',
-      ) &&
+      [
+        'diet-plan',
+        'rehab-plan',
+        'treatment-plan',
+        'safety-plan',
+        'instruments',
+        'prescription',
+        'perio',
+        'procedures',
+        'sign',
+      ].includes(target.extra ?? '') &&
       autosave.dirty
     ) {
       try {
@@ -381,10 +424,12 @@ function Editor({
         {encounter.workspace === 'PHYSIOTHERAPY' && <PhysioProgressCard patientId={encounter.patientId} />}
         {encounter.workspace === 'PSYCHOLOGY' && <PsychSummaryCard patientId={encounter.patientId} />}
         {encounter.workspace === 'DERMATOLOGY' && <DermSummaryCard patientId={encounter.patientId} />}
+        {encounter.workspace === 'DENTISTRY' && <DentalSummaryCard patientId={encounter.patientId} />}
       </div>
       <div className="space-y-4">
         {encounter.workspace === 'PHYSIOTHERAPY' && <PhysioBanners patientId={encounter.patientId} values={values} />}
         {encounter.workspace === 'PSYCHOLOGY' && <PsychRiskBanner encounterId={encounter.id} values={values} />}
+        {encounter.workspace === 'DENTISTRY' && <DentalBanners values={values} />}
         <nav aria-label="Encounter steps">
           <ol className="flex flex-wrap gap-2">
             {steps.map((s, i) => (
@@ -463,7 +508,15 @@ function Editor({
             encounterId={encounter.id}
             patientName={ctx.patient.fullName}
             dermatology={encounter.workspace === 'DERMATOLOGY'}
+            {...(encounter.workspace === 'DENTISTRY' && { title: 'Dental prescription' })}
           />
+        )}
+        {current.extra === 'odontogram' && (
+          <OdontogramPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />
+        )}
+        {current.extra === 'perio' && <PerioPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />}
+        {current.extra === 'procedures' && (
+          <ProceduresPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />
         )}
         {current.extra === 'lesions' && (
           <LesionsPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />

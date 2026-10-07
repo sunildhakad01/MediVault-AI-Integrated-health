@@ -96,3 +96,29 @@ export function parse(code: string, notation: Notation): number | null {
   }
   return notation === 'Universal' ? fromUniversal(code) : fromPalmer(code);
 }
+
+const QUADRANT_WORDS: Record<Quadrant, string> = {
+  UR: 'upper right',
+  UL: 'upper left',
+  LL: 'lower left',
+  LR: 'lower right',
+};
+const PERMANENT_NAMES = [
+  'central incisor',
+  'lateral incisor',
+  'canine',
+  'first premolar',
+  'second premolar',
+  'first molar',
+  'second molar',
+  'third molar',
+];
+const PRIMARY_NAMES = ['central incisor', 'lateral incisor', 'canine', 'first molar', 'second molar'];
+
+/** The tooth in words, e.g. 16 → "upper right first molar", 75 → "lower left primary second molar". */
+export function toothName(fdi: number): string | null {
+  const d = describe(fdi);
+  if (!d) return null;
+  const names = d.dentition === 'primary' ? PRIMARY_NAMES : PERMANENT_NAMES;
+  return `${QUADRANT_WORDS[d.quadrant]} ${d.dentition === 'primary' ? 'primary ' : ''}${names[d.position - 1]}`;
+}

@@ -4,6 +4,7 @@ import { valueProblem } from '../src/fields/values.ts';
 import { currentForm } from '../src/forms/registry.ts';
 import { DENTAL_ENCOUNTER, dentalFacts } from '../src/forms/dentistry.ts';
 import { workspaceForSpecialty } from '../src/workspace/map.ts';
+import { FDI_TEETH, toothName } from '../src/dental/notation.ts';
 import { dentalAlerts } from '../src/dental/history.ts';
 import {
   carryForward,
@@ -401,5 +402,18 @@ describe('procedures', () => {
       'Cartridge volume is 0.5–5 mL (as printed on the cartridge)',
       'Adrenaline ratio is written like 1:100,000',
     ]);
+  });
+});
+
+describe('tooth names', () => {
+  it('names every tooth in words (for screen readers and Palmer glyphs)', () => {
+    expect([toothName(16), toothName(21), toothName(38), toothName(75), toothName(19)]).toEqual([
+      'upper right first molar',
+      'upper left central incisor',
+      'lower left third molar',
+      'lower left primary second molar',
+      null,
+    ]);
+    expect(new Set(FDI_TEETH.map(toothName)).size).toBe(52);
   });
 });
