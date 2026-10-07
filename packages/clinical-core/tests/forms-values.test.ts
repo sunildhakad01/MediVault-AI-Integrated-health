@@ -101,7 +101,7 @@ describe('GENERAL encounter form', () => {
   it('is a well-formed definition and is the GENERAL workspace form', () => {
     expect(definitionProblems(GENERAL_ENCOUNTER)).toEqual([]);
     expect(currentForm('GENERAL')).toBe(GENERAL_ENCOUNTER);
-    expect(currentForm('DENTISTRY')).toBeNull();
+    expect(currentForm('CORE')).toBeNull();
     expect(formById('general.encounter', 1)).toBe(GENERAL_ENCOUNTER);
     expect(formById('general.encounter', 99)).toBeNull();
     expect(formById('nope', 1)).toBeNull();
