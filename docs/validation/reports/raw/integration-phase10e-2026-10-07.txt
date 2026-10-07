@@ -1,0 +1,7 @@
+> cd backend && npx vitest run -c vitest.integration.config.mjs   # 2026-10-07, HEAD 8f339a9 (+ uncommitted web/e2e only). An earlier run the same day failed runtime.test.ts once (test-container Valkey reported down while the web suite ran in parallel); that file passed alone and this full run passed.
+ RUN  v5.0.3 C:/Users/Sunil Dhakad/Desktop/MediVault-main/backend
+ Test Files  20 passed (20)
+      Tests  217 passed (217)
+   Start at  09:07:35
+   Duration  283.38s (tests 94%, import 6%)
+exit 0

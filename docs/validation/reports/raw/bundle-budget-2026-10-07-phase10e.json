@@ -1,0 +1,396 @@
+{
+  "budgetKb": 250,
+  "sharedKb": 213.3,
+  "rows": [
+    {
+      "route": "/",
+      "kb": 223.2,
+      "over": false
+    },
+    {
+      "route": "/admin/analytics",
+      "kb": 219.2,
+      "over": false
+    },
+    {
+      "route": "/admin/announcements",
+      "kb": 218.4,
+      "over": false
+    },
+    {
+      "route": "/admin/appointments",
+      "kb": 220.9,
+      "over": false
+    },
+    {
+      "route": "/admin/audit-logs",
+      "kb": 218.8,
+      "over": false
+    },
+    {
+      "route": "/admin/config",
+      "kb": 218.8,
+      "over": false
+    },
+    {
+      "route": "/admin/dashboard",
+      "kb": 220.9,
+      "over": false
+    },
+    {
+      "route": "/admin/doctors",
+      "kb": 221.3,
+      "over": false
+    },
+    {
+      "route": "/admin/hospitals",
+      "kb": 221.8,
+      "over": false
+    },
+    {
+      "route": "/admin/login",
+      "kb": 219.1,
+      "over": false
+    },
+    {
+      "route": "/admin/patients",
+      "kb": 217.6,
+      "over": false
+    },
+    {
+      "route": "/admin/profile",
+      "kb": 218.6,
+      "over": false
+    },
+    {
+      "route": "/admin/revenue",
+      "kb": 219.9,
+      "over": false
+    },
+    {
+      "route": "/admin/team",
+      "kb": 218.8,
+      "over": false
+    },
+    {
+      "route": "/ai-vaidya",
+      "kb": 220.2,
+      "over": false
+    },
+    {
+      "route": "/consult/[appointmentId]",
+      "kb": 219.5,
+      "over": false
+    },
+    {
+      "route": "/doctor/appointments",
+      "kb": 221,
+      "over": false
+    },
+    {
+      "route": "/doctor/availability",
+      "kb": 217,
+      "over": false
+    },
+    {
+      "route": "/doctor/consultation",
+      "kb": 224.2,
+      "over": false
+    },
+    {
+      "route": "/doctor/dashboard",
+      "kb": 223,
+      "over": false
+    },
+    {
+      "route": "/doctor/first-login",
+      "kb": 216.1,
+      "over": false
+    },
+    {
+      "route": "/doctor/imaging",
+      "kb": 214.1,
+      "over": false
+    },
+    {
+      "route": "/doctor/lab-orders",
+      "kb": 218.9,
+      "over": false
+    },
+    {
+      "route": "/doctor/patients",
+      "kb": 217.3,
+      "over": false
+    },
+    {
+      "route": "/doctor/patients/[patientId]",
+      "kb": 219.6,
+      "over": false
+    },
+    {
+      "route": "/doctor/patients/[patientId]/encounters/[encounterId]",
+      "kb": 242.3,
+      "over": false
+    },
+    {
+      "route": "/doctor/practice",
+      "kb": 216.2,
+      "over": false
+    },
+    {
+      "route": "/doctor/profile",
+      "kb": 220.4,
+      "over": false
+    },
+    {
+      "route": "/doctor/records",
+      "kb": 220.5,
+      "over": false
+    },
+    {
+      "route": "/doctor/register",
+      "kb": 222.6,
+      "over": false
+    },
+    {
+      "route": "/forgot-password",
+      "kb": 217.9,
+      "over": false
+    },
+    {
+      "route": "/forgot-pin",
+      "kb": 217.9,
+      "over": false
+    },
+    {
+      "route": "/hospital/beds",
+      "kb": 236.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/billing",
+      "kb": 236.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/break-glass",
+      "kb": 215.7,
+      "over": false
+    },
+    {
+      "route": "/hospital/claims",
+      "kb": 216.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/compliance",
+      "kb": 214.6,
+      "over": false
+    },
+    {
+      "route": "/hospital/dashboard",
+      "kb": 236.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/departments",
+      "kb": 236.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/doctors",
+      "kb": 236.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/doctors/[id]",
+      "kb": 220.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/erasure",
+      "kb": 235,
+      "over": false
+    },
+    {
+      "route": "/hospital/lab",
+      "kb": 236,
+      "over": false
+    },
+    {
+      "route": "/hospital/login",
+      "kb": 219.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/notifications",
+      "kb": 236.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/pharmacy",
+      "kb": 217,
+      "over": false
+    },
+    {
+      "route": "/hospital/profile",
+      "kb": 236.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/register",
+      "kb": 223.2,
+      "over": false
+    },
+    {
+      "route": "/hospital/resubmit/[id]",
+      "kb": 222.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/staff",
+      "kb": 236.1,
+      "over": false
+    },
+    {
+      "route": "/hospital/status",
+      "kb": 218.3,
+      "over": false
+    },
+    {
+      "route": "/invite/accept",
+      "kb": 220,
+      "over": false
+    },
+    {
+      "route": "/login",
+      "kb": 219.3,
+      "over": false
+    },
+    {
+      "route": "/patient/access-log",
+      "kb": 217.1,
+      "over": false
+    },
+    {
+      "route": "/patient/appointment",
+      "kb": 221.9,
+      "over": false
+    },
+    {
+      "route": "/patient/appointments",
+      "kb": 218.2,
+      "over": false
+    },
+    {
+      "route": "/patient/consents",
+      "kb": 219.8,
+      "over": false
+    },
+    {
+      "route": "/patient/dashboard",
+      "kb": 220.2,
+      "over": false
+    },
+    {
+      "route": "/patient/dental",
+      "kb": 216.2,
+      "over": false
+    },
+    {
+      "route": "/patient/devices",
+      "kb": 214.1,
+      "over": false
+    },
+    {
+      "route": "/patient/diet-plan",
+      "kb": 218.2,
+      "over": false
+    },
+    {
+      "route": "/patient/erasure",
+      "kb": 216.2,
+      "over": false
+    },
+    {
+      "route": "/patient/exercise-plan",
+      "kb": 225,
+      "over": false
+    },
+    {
+      "route": "/patient/history",
+      "kb": 218.2,
+      "over": false
+    },
+    {
+      "route": "/patient/invoices",
+      "kb": 218.9,
+      "over": false
+    },
+    {
+      "route": "/patient/lab-reports",
+      "kb": 217.4,
+      "over": false
+    },
+    {
+      "route": "/patient/medication-reminders",
+      "kb": 218.3,
+      "over": false
+    },
+    {
+      "route": "/patient/notifications",
+      "kb": 218.4,
+      "over": false
+    },
+    {
+      "route": "/patient/prescriptions",
+      "kb": 217.3,
+      "over": false
+    },
+    {
+      "route": "/patient/profile",
+      "kb": 220,
+      "over": false
+    },
+    {
+      "route": "/patient/records",
+      "kb": 217.9,
+      "over": false
+    },
+    {
+      "route": "/patient/register",
+      "kb": 218.5,
+      "over": false
+    },
+    {
+      "route": "/patient/skin",
+      "kb": 229.2,
+      "over": false
+    },
+    {
+      "route": "/patient/therapy",
+      "kb": 228.7,
+      "over": false
+    },
+    {
+      "route": "/register",
+      "kb": 218.1,
+      "over": false
+    },
+    {
+      "route": "/register/doctor",
+      "kb": 217.2,
+      "over": false
+    },
+    {
+      "route": "/register/practice",
+      "kb": 216.7,
+      "over": false
+    },
+    {
+      "route": "/register/role-select",
+      "kb": 217.2,
+      "over": false
+    }
+  ]
+}

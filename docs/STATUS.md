@@ -25,7 +25,8 @@ Phase tracking: [status/PROGRESS.md](status/PROGRESS.md) · findings: [status/FI
 | Physiotherapy & Rehabilitation workspace: body chart (diagram engine), ROM/MMT tables, precautions carried to every session, red-flag publish block, precaution-vs-exercise checks, versioned exercise plans + PDF, progress trends, patient home programme with adherence | ✅ (see 10b deviations) | Phase 10b — [gate](validation/reports/phase10b-gate.md) |
 | Clinical Psychology / Counselling workspace: licence-gated instrument registry, server-scored measures, deterministic risk workflow (safety plan before sign-off), encrypted author-only process notes, versioned therapy and safety plans, outcomes with reliable change, client page with Tele-MANAS | ✅ (see 10c deviations) | Phase 10c — [gate](validation/reports/phase10c-gate.md) |
 | Dermatology workspace: body map with insets (genital view opened deliberately), lesion records stable across visits, scores by diagnosis context, per-lesion photographs with two-date comparison and genital media consent, Dermatology Rx (application sites, isotretinoin gate, PDF), patient skin page with application map and hives diary | ✅ (see 10d deviations) | Phase 10d — [gate](validation/reports/phase10d-gate.md) |
-| Other specialty workspaces (dentistry), workspace onboarding | ❌ not started | Phases 10e–10f |
+| Dentistry workspace: odontogram as the versioned record (compare versions, FDI / Universal / Palmer, radiographs per tooth), periodontal chart with fast entry and suggested stage / grade, procedures with the local-anaesthetic hard stop, space-infection and medical-risk banners, habit-driven oral cancer / OSMF screen, Dental Rx, patient dental page | ✅ (see 10e deviations) | Phase 10e — [gate](validation/reports/phase10e-gate.md) |
+| Workspace onboarding (specialty → workspace map, application documents) | ❌ not started | Phase 10f |
 | AI-Vaidya hardening | ❌ | Phase 11 |
 
 ## Validation summary
