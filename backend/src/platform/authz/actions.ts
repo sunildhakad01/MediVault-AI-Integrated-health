@@ -93,6 +93,10 @@ export const ACTIONS = {
   // scores, the patient's plan) need DERMATOLOGY consent; photographs stay under CLINICAL_PHOTOS.
   'derm.write': a({ capability: 'encounter.write', op: 'write', phi: 'DERMATOLOGY', roles: ['doctor'] }),
   'derm.read': a({ capability: 'encounter.read', op: 'read', phi: 'DERMATOLOGY', roles: ['doctor', 'patient'] }),
+  // Dentistry (§7.3): odontogram, periodontal chart and procedures are written inside the
+  // author's encounter; reads (versions, summary) need DENTAL consent.
+  'dental.write': a({ capability: 'encounter.write', op: 'write', phi: 'DENTAL', roles: ['doctor'] }),
+  'dental.read': a({ capability: 'encounter.read', op: 'read', phi: 'DENTAL', roles: ['doctor', 'patient'] }),
   'patient.timeline': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
   'prescription.read': a({ capability: 'encounter.read', op: 'read', phi: 'PRESCRIPTIONS' }),
   'prescription.issue': a({

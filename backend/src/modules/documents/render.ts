@@ -6,13 +6,21 @@
 import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { formById } from '@medivault/clinical-core/forms';
-import { age } from '@medivault/clinical-core/calc';
+import { age, LA_LIMITS } from '@medivault/clinical-core/calc';
 import type { DiagnosisEntry, FieldDefinition, FollowUpEntry, RecallEntry } from '@medivault/clinical-core/fields';
 import { MEAL_SLOTS, orderedMeals, type DietPlanContent } from '@medivault/clinical-core/nutrition';
 import { dosageText, homeProgramme, type RehabPlanContent } from '@medivault/clinical-core/physio';
 import { BODY_CHART, siteLabel, type Annotation } from '@medivault/clinical-core/diagrams';
 import { CRISIS_LINES, MODALITY_LABELS, type TreatmentPlanContent } from '@medivault/clinical-core/psych';
 import { ADVICE_SECTIONS, applicationSiteLabel, type ApplicationSite } from '@medivault/clinical-core/derm';
+import {
+  itemText,
+  procedureText,
+  SEXTANT_LABELS,
+  type OdontogramContent,
+  type PerioSummary,
+  type ProcedureRecord,
+} from '@medivault/clinical-core/dental';
 import { DIET_LABELS } from './diet-labels.ts';
 import { canonicalJSON } from '../../platform/audit/chain.ts';
 import { uuidv7 } from '../../platform/http/errors.ts';
@@ -125,6 +133,30 @@ const PSYCH_SECTION_TITLES: Record<string, string> = {
   formulation: 'Formulation',
   session: 'Session',
 };
+const DERM_SECTION_TITLES: Record<string, string> = {
+  intake: 'Intake',
+  examination: 'Examination',
+  scores: 'Scores',
+  procedure: 'Procedures',
+  systemic: 'Systemic treatment',
+  advice: 'Advice',
+};
+const DENTAL_SECTION_TITLES: Record<string, string> = {
+  history: 'Dental history',
+  trauma: 'Trauma',
+  habits: 'Habits',
+  mucosa: 'Oral mucosa (cancer / OSMF screen)',
+  medical: 'Medical history',
+  perio: 'Periodontal diagnosis',
+  advice: 'Instructions',
+  followup: 'Follow-up',
+};
+const TITLES_BY_WORKSPACE: Record<string, Record<string, string>> = {
+  PHYSIOTHERAPY: PHYSIO_SECTION_TITLES,
+  PSYCHOLOGY: PSYCH_SECTION_TITLES,
+  DERMATOLOGY: DERM_SECTION_TITLES,
+  DENTISTRY: DENTAL_SECTION_TITLES,
+};
 /** Psychology sections never printed in the summary the patient receives (§7.4: no raw risk notes). */
 const PSYCH_PRIVATE_SECTIONS = new Set(['risk', 'trauma']);
 
@@ -200,6 +232,77 @@ function recallTable(r: Record<string, RecallEntry>): NonNullable<DocSection['ta
       ]);
   }
   return { columns: ['Meal', 'Time', 'Food', 'Amount'], widths: [0.2, 0.12, 0.43, 0.25], rows };
+}
+
+/** The dental record of the visit: odontogram (this version), procedures, periodontal summary. */
+async function dentalSections(db: Db, encounterId: string): Promise<DocSection[]> {
+  const [chart, procs, perio] = await Promise.all([
+    db.dentalOdontogramVersion.findUnique({ where: { encounterId }, select: { versionNo: true, content: true } }),
+    db.dentalProcedure.findMany({
+      where: { encounterId, voidedAt: null },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        type: true,
+        teeth: true,
+        surfaces: true,
+        laAgent: true,
+        laCartridges: true,
+        laCartridgeVolumeMl: true,
+        laTotalMg: true,
+        consentReference: true,
+      },
+    }),
+    db.dentalPerioChart.findUnique({ where: { encounterId }, select: { summary: true } }),
+  ]);
+  const out: DocSection[] = [];
+  const content = (chart?.content ?? null) as unknown as OdontogramContent | null;
+  const rows = (content?.teeth ?? []).flatMap((t) =>
+    t.items
+      .map((i) => [String(t.tooth), itemText(i)])
+      .concat(t.mobility ? [[String(t.tooth), `Mobility ${t.mobility}`]] : []),
+  );
+  if (chart && rows.length)
+    out.push({
+      heading: `Odontogram (version ${chart.versionNo}, FDI)`,
+      table: { columns: ['Tooth', 'Finding / treatment'], widths: [0.15, 0.85], rows },
+    });
+  if (procs.length)
+    out.push({
+      heading: 'Procedures',
+      table: {
+        columns: ['Procedure', 'Local anaesthetic', 'Consent'],
+        widths: [0.5, 0.32, 0.18],
+        rows: procs.map((p) => [
+          procedureText({
+            type: p.type as ProcedureRecord['type'],
+            teeth: p.teeth,
+            surfaces: p.surfaces as ProcedureRecord['surfaces'],
+          }),
+          p.laAgent
+            ? `${LA_LIMITS.agents.find((x) => x.id === p.laAgent)?.label ?? p.laAgent}: ${p.laCartridges} × ${Number(p.laCartridgeVolumeMl)} mL = ${Number(p.laTotalMg)} mg`
+            : '—',
+          p.consentReference,
+        ]),
+      },
+    });
+  const s = perio?.summary as unknown as PerioSummary | undefined;
+  if (s)
+    out.push({
+      heading: 'Periodontal chart',
+      rows: [
+        ['Bleeding on probing', s.bopPct === null ? '—' : `${s.bopPct} %`],
+        ['Plaque', s.plaquePct === null ? '—' : `${s.plaquePct} %`],
+        ['Sites ≥ 4 mm / ≥ 6 mm', `${s.sitesPd4Plus} / ${s.sitesPd6Plus}`],
+        ['Worst interdental CAL', s.worstInterdentalCalMm === null ? '—' : `${s.worstInterdentalCalMm} mm`],
+        ...s.sextants
+          .filter((x) => x.teeth)
+          .map((x): [string, string] => [
+            SEXTANT_LABELS[x.sextant],
+            `worst PD ${x.worstPdMm ?? '—'} mm${x.bleeding ? ', bleeding' : ''}${x.furcation ? ', furcation' : ''}`,
+          ]),
+      ],
+    });
+  return out;
 }
 
 async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
@@ -283,15 +386,11 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
       }
       rows.push([`${f.label}${c ? ' (computed)' : ''}`, display(raw, f)]);
     }
-    const titles =
-      form.workspace === 'PHYSIOTHERAPY'
-        ? { ...SECTION_TITLES, ...PHYSIO_SECTION_TITLES }
-        : psych
-          ? { ...SECTION_TITLES, ...PSYCH_SECTION_TITLES }
-          : SECTION_TITLES;
+    const titles = { ...SECTION_TITLES, ...(TITLES_BY_WORKSPACE[form.workspace] ?? {}) };
     if (rows.length) sections.push({ heading: titles[key] ?? key, rows });
     sections.push(...tables);
   }
+  if (form.workspace === 'DENTISTRY') sections.push(...(await dentalSections(db, enc.id)));
   if (psych)
     sections.push({
       heading: 'If you need help now',
@@ -411,6 +510,7 @@ const medicineOf = (it: RxItemRow) => [it.drugText, it.strength, it.form, it.rou
 /** What a prescription prints (pure — snapshot-tested): the general layout or the dermatology one. */
 export function rxSections(rx: RxPrintable): DocSection[] {
   if (rx.template === 'DERMATOLOGY' && rx.items.length) return dermRxSections(rx);
+  if (rx.template === 'DENTAL') return dentalRxSections(rx);
   const rows = rx.items.length
     ? rx.items.map((it, i) => [
         String(i + 1),
@@ -441,6 +541,45 @@ export function rxSections(rx: RxPrintable): DocSection[] {
   if (rx.specialInstructions) sections.push({ heading: 'Advice', paragraphs: [rx.specialInstructions] });
   if (rx.followUpDate)
     sections.push({ heading: 'Follow-up', rows: [['Due', rx.followUpDate.toISOString().slice(0, 10)]] });
+  return sections;
+}
+
+interface DentalTemplateData {
+  diagnoses?: Array<{ rank: string; display: string; icd10Code: string | null }>;
+  teeth?: number[];
+  procedures?: string[];
+  postOp?: string | null;
+  diet?: string | null;
+  oralHygiene?: string | null;
+  reviewDate?: string | null;
+}
+
+/** Dental Rx (§7.3): diagnosis, teeth, procedures, medicines, instructions, review date. */
+function dentalRxSections(rx: RxPrintable): DocSection[] {
+  const data = (rx.templateData ?? {}) as DentalTemplateData;
+  const sections: DocSection[] = [];
+  if (data.diagnoses?.length)
+    sections.push({
+      heading: 'Diagnosis',
+      table: {
+        columns: ['Rank', 'Diagnosis', 'ICD-10'],
+        widths: [0.2, 0.6, 0.2],
+        rows: data.diagnoses.map((d) => [human(d.rank), d.display, d.icd10Code ?? '—']),
+      },
+    });
+  const about: Array<[string, string]> = [];
+  if (data.teeth?.length) about.push(['Teeth (FDI)', data.teeth.join(', ')]);
+  if (data.procedures?.length) about.push(['Procedures', data.procedures.join('; ')]);
+  if (about.length) sections.push({ heading: 'Treatment', rows: about });
+  const general = rxSections({ ...rx, template: 'GENERAL', followUpDate: null });
+  sections.push(...general.filter((x) => x.heading !== 'Follow-up'));
+  const instructions: Array<[string, string]> = [];
+  if (data.postOp) instructions.push(['After the procedure', data.postOp]);
+  if (data.diet) instructions.push(['Food and drink', data.diet]);
+  if (data.oralHygiene) instructions.push(['Cleaning your teeth', data.oralHygiene]);
+  if (instructions.length) sections.push({ heading: 'Instructions for you', rows: instructions });
+  const review = data.reviewDate ?? (rx.followUpDate ? rx.followUpDate.toISOString().slice(0, 10) : null);
+  if (review) sections.push({ heading: 'Review', rows: [['Due', review]] });
   return sections;
 }
 

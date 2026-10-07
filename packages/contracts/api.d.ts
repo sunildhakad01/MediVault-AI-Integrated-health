@@ -1082,10 +1082,11 @@ export interface paths {
           appointmentId: string | null;
           region: string;
           laterality: "LEFT" | "RIGHT" | "BILATERAL" | "MIDLINE" | "NOT_APPLICABLE";
-          imageType: "OVERVIEW" | "REGIONAL" | "CLOSE_UP" | "DERMOSCOPY";
+          imageType: "OVERVIEW" | "REGIONAL" | "CLOSE_UP" | "DERMOSCOPY" | "INTRAORAL" | "RADIOGRAPH";
           sequence: number;
           lesionId: string | null;
           encounterId: string | null;
+          toothFdi: (number | null);
           capturedAt: unknown;
           showToPatient: boolean;
           mediaConsentAt?: (unknown | null);
@@ -1102,6 +1103,7 @@ export interface paths {
       };
       query: {
         lesionId?: string;
+        toothFdi?: number;
         cursor?: string;
         limit?: number;
       };
@@ -1114,10 +1116,11 @@ export interface paths {
           appointmentId: string | null;
           region: string;
           laterality: "LEFT" | "RIGHT" | "BILATERAL" | "MIDLINE" | "NOT_APPLICABLE";
-          imageType: "OVERVIEW" | "REGIONAL" | "CLOSE_UP" | "DERMOSCOPY";
+          imageType: "OVERVIEW" | "REGIONAL" | "CLOSE_UP" | "DERMOSCOPY" | "INTRAORAL" | "RADIOGRAPH";
           sequence: number;
           lesionId: string | null;
           encounterId: string | null;
+          toothFdi: (number | null);
           capturedAt: unknown;
           showToPatient: boolean;
           mediaConsentAt?: (unknown | null);
@@ -1773,6 +1776,788 @@ export interface paths {
           referral: string | null;
           version: number;
           updatedAt: unknown;
+        };
+      };
+    };
+  };
+  "/api/v1/dental/encounters/{encounterId}/odontogram": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          draft: ({
+            id: string;
+            versionNo: number;
+            encounterId: string;
+            at: unknown;
+            signed: boolean;
+            content: {
+              dentition: "PERMANENT" | "PRIMARY" | "MIXED";
+              teeth: Array<{
+                tooth: number;
+                mobility?: number;
+                notes?: string;
+                items: Array<{
+                  surface?: "M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT";
+                  code: string;
+                  state: "EXISTING" | "PLANNED" | "COMPLETED";
+                  icdas?: number;
+                  depth?: string;
+                  material?: string;
+                  condition?: string;
+                  reason?: string;
+                  quality?: string;
+                  wear?: string;
+                  note?: string;
+                }>;
+              }>;
+            };
+            version: number;
+          } | null);
+          previous: ({
+            id: string;
+            versionNo: number;
+            encounterId: string;
+            at: unknown;
+            signed: boolean;
+            content: {
+              dentition: "PERMANENT" | "PRIMARY" | "MIXED";
+              teeth: Array<{
+                tooth: number;
+                mobility?: number;
+                notes?: string;
+                items: Array<{
+                  surface?: "M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT";
+                  code: string;
+                  state: "EXISTING" | "PLANNED" | "COMPLETED";
+                  icdas?: number;
+                  depth?: string;
+                  material?: string;
+                  condition?: string;
+                  reason?: string;
+                  quality?: string;
+                  wear?: string;
+                  note?: string;
+                }>;
+              }>;
+            };
+            version: number;
+          } | null);
+          suggested: ({
+            dentition: "PERMANENT" | "PRIMARY" | "MIXED";
+            teeth: Array<{
+              tooth: number;
+              mobility?: number;
+              notes?: string;
+              items: Array<{
+                surface?: "M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT";
+                code: string;
+                state: "EXISTING" | "PLANNED" | "COMPLETED";
+                icdas?: number;
+                depth?: string;
+                material?: string;
+                condition?: string;
+                reason?: string;
+                quality?: string;
+                wear?: string;
+                note?: string;
+              }>;
+            }>;
+          } | null);
+          diff: Array<{
+            tooth: number;
+            surface: string | null;
+            code: string;
+            kind: "added" | "removed" | "changed";
+            before: string | null;
+            after: string | null;
+          }>;
+          problems: Array<string>;
+        };
+      };
+    };
+    put: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version?: number;
+        content: {
+          dentition: "PERMANENT" | "PRIMARY" | "MIXED";
+          teeth: Array<{
+            tooth: number;
+            mobility?: number;
+            notes?: string;
+            items: Array<{
+              surface?: "M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT";
+              code: string;
+              state: "EXISTING" | "PLANNED" | "COMPLETED";
+              icdas?: number;
+              depth?: string;
+              material?: string;
+              condition?: string;
+              reason?: string;
+              quality?: string;
+              wear?: string;
+              note?: string;
+            }>;
+          }>;
+        };
+      };
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          draft: ({
+            id: string;
+            versionNo: number;
+            encounterId: string;
+            at: unknown;
+            signed: boolean;
+            content: {
+              dentition: "PERMANENT" | "PRIMARY" | "MIXED";
+              teeth: Array<{
+                tooth: number;
+                mobility?: number;
+                notes?: string;
+                items: Array<{
+                  surface?: "M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT";
+                  code: string;
+                  state: "EXISTING" | "PLANNED" | "COMPLETED";
+                  icdas?: number;
+                  depth?: string;
+                  material?: string;
+                  condition?: string;
+                  reason?: string;
+                  quality?: string;
+                  wear?: string;
+                  note?: string;
+                }>;
+              }>;
+            };
+            version: number;
+          } | null);
+          previous: ({
+            id: string;
+            versionNo: number;
+            encounterId: string;
+            at: unknown;
+            signed: boolean;
+            content: {
+              dentition: "PERMANENT" | "PRIMARY" | "MIXED";
+              teeth: Array<{
+                tooth: number;
+                mobility?: number;
+                notes?: string;
+                items: Array<{
+                  surface?: "M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT";
+                  code: string;
+                  state: "EXISTING" | "PLANNED" | "COMPLETED";
+                  icdas?: number;
+                  depth?: string;
+                  material?: string;
+                  condition?: string;
+                  reason?: string;
+                  quality?: string;
+                  wear?: string;
+                  note?: string;
+                }>;
+              }>;
+            };
+            version: number;
+          } | null);
+          suggested: ({
+            dentition: "PERMANENT" | "PRIMARY" | "MIXED";
+            teeth: Array<{
+              tooth: number;
+              mobility?: number;
+              notes?: string;
+              items: Array<{
+                surface?: "M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT";
+                code: string;
+                state: "EXISTING" | "PLANNED" | "COMPLETED";
+                icdas?: number;
+                depth?: string;
+                material?: string;
+                condition?: string;
+                reason?: string;
+                quality?: string;
+                wear?: string;
+                note?: string;
+              }>;
+            }>;
+          } | null);
+          diff: Array<{
+            tooth: number;
+            surface: string | null;
+            code: string;
+            kind: "added" | "removed" | "changed";
+            before: string | null;
+            after: string | null;
+          }>;
+          problems: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/dental/encounters/{encounterId}/perio": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          chart: ({
+            teeth: Array<{
+              tooth: number;
+              missing?: boolean;
+              sites: {
+                [key: string]: {
+                  pd?: number;
+                  rec?: number;
+                  bop?: boolean;
+                  supp?: boolean;
+                  plaque?: boolean;
+                };
+              };
+              mobility?: number;
+              furcation?: {
+                [key: string]: number;
+              };
+              keratinisedMm?: number;
+              phenotype?: string;
+            }>;
+          } | null);
+          version: (number | null);
+          summary: ({
+            [key: string]: unknown;
+          } | null);
+          previous: ({
+            at: unknown;
+            summary: {
+              [key: string]: unknown;
+            };
+          } | null);
+          suggestion: {
+            stage: {
+              value: string | null;
+              reason: string;
+              calc: string;
+            };
+            grade: {
+              value: string | null;
+              reason: string;
+              calc: string;
+            };
+          };
+          problems: Array<string>;
+        };
+      };
+    };
+    put: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        version?: number;
+        chart: {
+          teeth: Array<{
+            tooth: number;
+            missing?: boolean;
+            sites: {
+              [key: string]: {
+                pd?: number;
+                rec?: number;
+                bop?: boolean;
+                supp?: boolean;
+                plaque?: boolean;
+              };
+            };
+            mobility?: number;
+            furcation?: {
+              [key: string]: number;
+            };
+            keratinisedMm?: number;
+            phenotype?: string;
+          }>;
+        };
+      };
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          chart: ({
+            teeth: Array<{
+              tooth: number;
+              missing?: boolean;
+              sites: {
+                [key: string]: {
+                  pd?: number;
+                  rec?: number;
+                  bop?: boolean;
+                  supp?: boolean;
+                  plaque?: boolean;
+                };
+              };
+              mobility?: number;
+              furcation?: {
+                [key: string]: number;
+              };
+              keratinisedMm?: number;
+              phenotype?: string;
+            }>;
+          } | null);
+          version: (number | null);
+          summary: ({
+            [key: string]: unknown;
+          } | null);
+          previous: ({
+            at: unknown;
+            summary: {
+              [key: string]: unknown;
+            };
+          } | null);
+          suggestion: {
+            stage: {
+              value: string | null;
+              reason: string;
+              calc: string;
+            };
+            grade: {
+              value: string | null;
+              reason: string;
+              calc: string;
+            };
+          };
+          problems: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/dental/encounters/{encounterId}/procedures": {
+    get: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          procedures: Array<{
+            type: "EXTRACTION" | "RESTORATION" | "ROOT_CANAL" | "CROWN" | "BRIDGE" | "IMPLANT" | "SCALING_ROOT_PLANING" | "PERIO_SURGERY" | "ORTHODONTIC_VISIT" | "PROSTHODONTIC_STAGE" | "ORAL_SURGERY";
+            teeth: Array<number>;
+            surfaces?: Array<"M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT">;
+            la?: {
+              agentId: "lidocaine_2_plain" | "lidocaine_2_adrenaline" | "articaine_4_adrenaline" | "mepivacaine_3_plain" | "mepivacaine_2_vasoconstrictor" | "prilocaine_4" | "bupivacaine_0_5_adrenaline";
+              adrenalineRatio?: string;
+              cartridges: number;
+              cartridgeVolumeMl: number;
+              technique: "INFILTRATION" | "NERVE_BLOCK" | "INTRALIGAMENTARY" | "INTRAOSSEOUS" | "OTHER";
+            };
+            rubberDam?: boolean;
+            operator: string;
+            consentReference: string;
+            detail: {
+              [key: string]: unknown;
+            };
+            notes?: string;
+            id: string;
+            text: string;
+            laTotalMg: number | null;
+            voidedAt?: (unknown | null);
+            voidReason: string | null;
+            version: number;
+            createdAt: unknown;
+          }>;
+          la: ({
+            status: "ok" | "warning" | "hard_stop";
+            agents: Array<{
+              agentId: string;
+              label: string;
+              totalMg: number;
+              maxMg: number;
+              percentOfMax: number;
+            }>;
+            combinedPercent: number;
+            pendingClinicalReview: boolean;
+            message: string;
+          } | null);
+          weight: ({
+            kg: number;
+            source: string;
+          } | null);
+        };
+      };
+    };
+    post: {
+      path: {
+        encounterId: string;
+      };
+      query: never;
+      body: {
+        type: "EXTRACTION" | "RESTORATION" | "ROOT_CANAL" | "CROWN" | "BRIDGE" | "IMPLANT" | "SCALING_ROOT_PLANING" | "PERIO_SURGERY" | "ORTHODONTIC_VISIT" | "PROSTHODONTIC_STAGE" | "ORAL_SURGERY";
+        teeth: Array<number>;
+        surfaces?: Array<"M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT">;
+        la?: {
+          agentId: "lidocaine_2_plain" | "lidocaine_2_adrenaline" | "articaine_4_adrenaline" | "mepivacaine_3_plain" | "mepivacaine_2_vasoconstrictor" | "prilocaine_4" | "bupivacaine_0_5_adrenaline";
+          adrenalineRatio?: string;
+          cartridges: number;
+          cartridgeVolumeMl: number;
+          technique: "INFILTRATION" | "NERVE_BLOCK" | "INTRALIGAMENTARY" | "INTRAOSSEOUS" | "OTHER";
+        };
+        rubberDam?: boolean;
+        operator?: string;
+        consentReference: string;
+        detail: {
+          [key: string]: unknown;
+        };
+        notes?: string;
+      };
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          procedures: Array<{
+            type: "EXTRACTION" | "RESTORATION" | "ROOT_CANAL" | "CROWN" | "BRIDGE" | "IMPLANT" | "SCALING_ROOT_PLANING" | "PERIO_SURGERY" | "ORTHODONTIC_VISIT" | "PROSTHODONTIC_STAGE" | "ORAL_SURGERY";
+            teeth: Array<number>;
+            surfaces?: Array<"M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT">;
+            la?: {
+              agentId: "lidocaine_2_plain" | "lidocaine_2_adrenaline" | "articaine_4_adrenaline" | "mepivacaine_3_plain" | "mepivacaine_2_vasoconstrictor" | "prilocaine_4" | "bupivacaine_0_5_adrenaline";
+              adrenalineRatio?: string;
+              cartridges: number;
+              cartridgeVolumeMl: number;
+              technique: "INFILTRATION" | "NERVE_BLOCK" | "INTRALIGAMENTARY" | "INTRAOSSEOUS" | "OTHER";
+            };
+            rubberDam?: boolean;
+            operator: string;
+            consentReference: string;
+            detail: {
+              [key: string]: unknown;
+            };
+            notes?: string;
+            id: string;
+            text: string;
+            laTotalMg: number | null;
+            voidedAt?: (unknown | null);
+            voidReason: string | null;
+            version: number;
+            createdAt: unknown;
+          }>;
+          la: ({
+            status: "ok" | "warning" | "hard_stop";
+            agents: Array<{
+              agentId: string;
+              label: string;
+              totalMg: number;
+              maxMg: number;
+              percentOfMax: number;
+            }>;
+            combinedPercent: number;
+            pendingClinicalReview: boolean;
+            message: string;
+          } | null);
+          weight: ({
+            kg: number;
+            source: string;
+          } | null);
+        };
+      };
+    };
+  };
+  "/api/v1/dental/encounters/{encounterId}/procedures/{procedureId}": {
+    put: {
+      path: {
+        encounterId: string;
+        procedureId: string;
+      };
+      query: never;
+      body: {
+        type: "EXTRACTION" | "RESTORATION" | "ROOT_CANAL" | "CROWN" | "BRIDGE" | "IMPLANT" | "SCALING_ROOT_PLANING" | "PERIO_SURGERY" | "ORTHODONTIC_VISIT" | "PROSTHODONTIC_STAGE" | "ORAL_SURGERY";
+        teeth: Array<number>;
+        surfaces?: Array<"M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT">;
+        la?: {
+          agentId: "lidocaine_2_plain" | "lidocaine_2_adrenaline" | "articaine_4_adrenaline" | "mepivacaine_3_plain" | "mepivacaine_2_vasoconstrictor" | "prilocaine_4" | "bupivacaine_0_5_adrenaline";
+          adrenalineRatio?: string;
+          cartridges: number;
+          cartridgeVolumeMl: number;
+          technique: "INFILTRATION" | "NERVE_BLOCK" | "INTRALIGAMENTARY" | "INTRAOSSEOUS" | "OTHER";
+        };
+        rubberDam?: boolean;
+        operator?: string;
+        consentReference: string;
+        detail: {
+          [key: string]: unknown;
+        };
+        notes?: string;
+        version: number;
+      };
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          procedures: Array<{
+            type: "EXTRACTION" | "RESTORATION" | "ROOT_CANAL" | "CROWN" | "BRIDGE" | "IMPLANT" | "SCALING_ROOT_PLANING" | "PERIO_SURGERY" | "ORTHODONTIC_VISIT" | "PROSTHODONTIC_STAGE" | "ORAL_SURGERY";
+            teeth: Array<number>;
+            surfaces?: Array<"M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT">;
+            la?: {
+              agentId: "lidocaine_2_plain" | "lidocaine_2_adrenaline" | "articaine_4_adrenaline" | "mepivacaine_3_plain" | "mepivacaine_2_vasoconstrictor" | "prilocaine_4" | "bupivacaine_0_5_adrenaline";
+              adrenalineRatio?: string;
+              cartridges: number;
+              cartridgeVolumeMl: number;
+              technique: "INFILTRATION" | "NERVE_BLOCK" | "INTRALIGAMENTARY" | "INTRAOSSEOUS" | "OTHER";
+            };
+            rubberDam?: boolean;
+            operator: string;
+            consentReference: string;
+            detail: {
+              [key: string]: unknown;
+            };
+            notes?: string;
+            id: string;
+            text: string;
+            laTotalMg: number | null;
+            voidedAt?: (unknown | null);
+            voidReason: string | null;
+            version: number;
+            createdAt: unknown;
+          }>;
+          la: ({
+            status: "ok" | "warning" | "hard_stop";
+            agents: Array<{
+              agentId: string;
+              label: string;
+              totalMg: number;
+              maxMg: number;
+              percentOfMax: number;
+            }>;
+            combinedPercent: number;
+            pendingClinicalReview: boolean;
+            message: string;
+          } | null);
+          weight: ({
+            kg: number;
+            source: string;
+          } | null);
+        };
+      };
+    };
+  };
+  "/api/v1/dental/encounters/{encounterId}/procedures/{procedureId}/void": {
+    post: {
+      path: {
+        encounterId: string;
+        procedureId: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        reason: string;
+      };
+      response: {
+        success: true;
+        data: {
+          editable: boolean;
+          procedures: Array<{
+            type: "EXTRACTION" | "RESTORATION" | "ROOT_CANAL" | "CROWN" | "BRIDGE" | "IMPLANT" | "SCALING_ROOT_PLANING" | "PERIO_SURGERY" | "ORTHODONTIC_VISIT" | "PROSTHODONTIC_STAGE" | "ORAL_SURGERY";
+            teeth: Array<number>;
+            surfaces?: Array<"M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT">;
+            la?: {
+              agentId: "lidocaine_2_plain" | "lidocaine_2_adrenaline" | "articaine_4_adrenaline" | "mepivacaine_3_plain" | "mepivacaine_2_vasoconstrictor" | "prilocaine_4" | "bupivacaine_0_5_adrenaline";
+              adrenalineRatio?: string;
+              cartridges: number;
+              cartridgeVolumeMl: number;
+              technique: "INFILTRATION" | "NERVE_BLOCK" | "INTRALIGAMENTARY" | "INTRAOSSEOUS" | "OTHER";
+            };
+            rubberDam?: boolean;
+            operator: string;
+            consentReference: string;
+            detail: {
+              [key: string]: unknown;
+            };
+            notes?: string;
+            id: string;
+            text: string;
+            laTotalMg: number | null;
+            voidedAt?: (unknown | null);
+            voidReason: string | null;
+            version: number;
+            createdAt: unknown;
+          }>;
+          la: ({
+            status: "ok" | "warning" | "hard_stop";
+            agents: Array<{
+              agentId: string;
+              label: string;
+              totalMg: number;
+              maxMg: number;
+              percentOfMax: number;
+            }>;
+            combinedPercent: number;
+            pendingClinicalReview: boolean;
+            message: string;
+          } | null);
+          weight: ({
+            kg: number;
+            source: string;
+          } | null);
+        };
+      };
+    };
+  };
+  "/api/v1/dental/me": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          plan: Array<{
+            tooth: number;
+            text: string;
+            code: string;
+            surface: string | null;
+          }>;
+          chart: ({
+            at: unknown;
+            dentition: string;
+            teeth: Array<{
+              tooth: number;
+              existing: number;
+              planned: number;
+              completed: number;
+            }>;
+          } | null);
+          prescription: ({
+            id: string;
+            issuedAt?: (unknown | null);
+            medicines: Array<{
+              medicine: string;
+              how: string;
+              duration: string | null;
+              instructions: string | null;
+            }>;
+            procedures: Array<string>;
+            postOp: string | null;
+            diet: string | null;
+            oralHygiene: string | null;
+            reviewDate: string | null;
+          } | null);
+          nextFollowUp: ({
+            dueDate: string;
+            purpose: string;
+          } | null);
+        };
+      };
+    };
+  };
+  "/api/v1/dental/patients/{patientId}/odontogram": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: {
+        from?: number;
+        to?: number;
+      };
+      body: never;
+      response: {
+        success: true;
+        data: {
+          versions: Array<{
+            id: string;
+            versionNo: number;
+            encounterId: string;
+            at: unknown;
+            signed: boolean;
+          }>;
+          compare: ({
+            from: (number | null);
+            to: number;
+            changes: Array<{
+              tooth: number;
+              surface: string | null;
+              code: string;
+              kind: "added" | "removed" | "changed";
+              before: string | null;
+              after: string | null;
+            }>;
+          } | null);
+        };
+      };
+    };
+  };
+  "/api/v1/dental/patients/{patientId}/summary": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          odontogram: ({
+            versionNo: number;
+            at: unknown;
+            content: {
+              dentition: "PERMANENT" | "PRIMARY" | "MIXED";
+              teeth: Array<{
+                tooth: number;
+                mobility?: number;
+                notes?: string;
+                items: Array<{
+                  surface?: "M" | "D" | "O_I" | "B_L" | "L_P" | "CERVICAL" | "ROOT";
+                  code: string;
+                  state: "EXISTING" | "PLANNED" | "COMPLETED";
+                  icdas?: number;
+                  depth?: string;
+                  material?: string;
+                  condition?: string;
+                  reason?: string;
+                  quality?: string;
+                  wear?: string;
+                  note?: string;
+                }>;
+              }>;
+            };
+          } | null);
+          plan: Array<{
+            tooth: number;
+            text: string;
+            code: string;
+            surface: string | null;
+          }>;
+          perio: Array<{
+            at: unknown;
+            bopPct: number | null;
+            plaquePct: number | null;
+            sitesPd4Plus: number;
+            worstInterdentalCalMm: number | null;
+          }>;
+          procedures: Array<{
+            at: unknown;
+            text: string;
+          }>;
+          nextFollowUp: ({
+            dueDate: string;
+            purpose: string;
+          } | null);
+          visits: number;
         };
       };
     };
@@ -7590,7 +8375,7 @@ export interface paths {
             encounterId: string | null;
             patientId: string;
             status: "DRAFT" | "ISSUED" | "CANCELLED";
-            template: "GENERAL" | "DERMATOLOGY";
+            template: "GENERAL" | "DERMATOLOGY" | "DENTAL";
             templateData: ({
               [key: string]: unknown;
             } | null);
@@ -7657,7 +8442,7 @@ export interface paths {
           encounterId: string | null;
           patientId: string;
           status: "DRAFT" | "ISSUED" | "CANCELLED";
-          template: "GENERAL" | "DERMATOLOGY";
+          template: "GENERAL" | "DERMATOLOGY" | "DENTAL";
           templateData: ({
             [key: string]: unknown;
           } | null);
@@ -7782,7 +8567,7 @@ export interface paths {
           encounterId: string | null;
           patientId: string;
           status: "DRAFT" | "ISSUED" | "CANCELLED";
-          template: "GENERAL" | "DERMATOLOGY";
+          template: "GENERAL" | "DERMATOLOGY" | "DENTAL";
           templateData: ({
             [key: string]: unknown;
           } | null);
@@ -7886,7 +8671,7 @@ export interface paths {
             encounterId: string | null;
             patientId: string;
             status: "DRAFT" | "ISSUED" | "CANCELLED";
-            template: "GENERAL" | "DERMATOLOGY";
+            template: "GENERAL" | "DERMATOLOGY" | "DENTAL";
             templateData: ({
               [key: string]: unknown;
             } | null);
@@ -7958,7 +8743,7 @@ export interface paths {
           encounterId: string | null;
           patientId: string;
           status: "DRAFT" | "ISSUED" | "CANCELLED";
-          template: "GENERAL" | "DERMATOLOGY";
+          template: "GENERAL" | "DERMATOLOGY" | "DENTAL";
           templateData: ({
             [key: string]: unknown;
           } | null);

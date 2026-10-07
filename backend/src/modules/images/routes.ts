@@ -13,11 +13,12 @@ import { cursorArgs, Id, Iso, IsoOpt, page, route } from '../../platform/http/ro
 import { badRequest, conflict, notFound } from '../../platform/http/errors.ts';
 import { MAX_UPLOAD_BYTES, sendFile, storeUpload } from '../../platform/files/store.ts';
 import { MEDIA_CONSENT_REGIONS } from '@medivault/clinical-core/diagrams';
+import { isFdi } from '@medivault/clinical-core/dental';
 
 export const imagesRouter = guardedRouter('backend/src/modules/images/routes.ts');
 
 const LATERALITY = ['LEFT', 'RIGHT', 'BILATERAL', 'MIDLINE', 'NOT_APPLICABLE'] as const;
-const IMAGE_TYPES = ['OVERVIEW', 'REGIONAL', 'CLOSE_UP', 'DERMOSCOPY'] as const;
+const IMAGE_TYPES = ['OVERVIEW', 'REGIONAL', 'CLOSE_UP', 'DERMOSCOPY', 'INTRAORAL', 'RADIOGRAPH'] as const;
 
 const Image = z.object({
   id: z.string(),
@@ -29,6 +30,7 @@ const Image = z.object({
   sequence: z.number().int(),
   lesionId: z.string().nullable(),
   encounterId: z.string().nullable(),
+  toothFdi: z.number().int().nullable(),
   capturedAt: Iso,
   showToPatient: z.boolean(),
   mediaConsentAt: IsoOpt,
@@ -45,6 +47,7 @@ const select = {
   sequence: true,
   lesionId: true,
   encounterId: true,
+  toothFdi: true,
   capturedAt: true,
   showToPatient: true,
   mediaConsentAt: true,
@@ -71,6 +74,12 @@ route(imagesRouter, {
     sequence: z.coerce.number().int().min(1).max(999).default(1),
     lesionId: z.uuid().optional(),
     encounterId: z.uuid().optional(),
+    /** The tooth photographed or radiographed (FDI). */
+    toothFdi: z.coerce
+      .number()
+      .int()
+      .refine((t) => isFdi(t), 'Not a tooth number (FDI)')
+      .optional(),
     capturedAt: z.iso.datetime({ offset: true }).optional(),
     showToPatient: Flag.default(true),
     /** Explicit media consent, required for regions such as the genital region. */
@@ -129,6 +138,7 @@ route(imagesRouter, {
         sequence: body.sequence,
         lesionId: body.lesionId ?? null,
         encounterId: body.encounterId ?? null,
+        toothFdi: body.toothFdi ?? null,
         capturedAt,
         photographerUserId: actor?.userId as string,
         showToPatient: body.showToPatient,
@@ -147,7 +157,7 @@ route(imagesRouter, {
   action: 'photos.read',
   resource: ['patient', 'params.patientId'],
   params: z.strictObject({ patientId: Id }),
-  query: z.strictObject({ lesionId: z.uuid().optional() }),
+  query: z.strictObject({ lesionId: z.uuid().optional(), toothFdi: z.coerce.number().int().optional() }),
   paginated: true,
   response: z.array(Image),
   handler: async ({ db, actor, resource, query, page: p }) => {
@@ -157,6 +167,7 @@ route(imagesRouter, {
         deletedAt: null,
         ...(actor?.role === 'patient' && { showToPatient: true }),
         ...(query.lesionId && { lesionId: query.lesionId }),
+        ...(query.toothFdi !== undefined && { toothFdi: query.toothFdi }),
       },
       orderBy: [{ capturedAt: 'desc' }, { id: 'desc' }],
       select,

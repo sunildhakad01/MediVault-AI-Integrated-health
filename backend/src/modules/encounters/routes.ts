@@ -29,6 +29,7 @@ import { DAY, patientReported, platformMedications } from '../prescriptions/fact
 import { AllergyReviewBody, AllergyReviewOut, recordAllergyReview } from './allergies.ts';
 import { syncPrecautions } from '../physio/precautions.ts';
 import { psychSignCheck } from '../psych/routes.ts';
+import { dentalSignCheck, laRecorded } from '../dental/routes.ts';
 import { dermContexts } from '@medivault/clinical-core/derm';
 import { dermFacts } from '@medivault/clinical-core/forms/dermatology';
 import { queueRender } from '../documents/render.ts';
@@ -123,7 +124,7 @@ async function ruleContext(
   values: Record<string, unknown>,
   actor: ActorContext | null,
 ): Promise<RuleContext> {
-  const [facts, weightBased, given] = await Promise.all([
+  const [facts, weightBased, given, la] = await Promise.all([
     patientFacts(db, e.patientId),
     db.prescriptionItem.count({
       where: { prescription: { encounterId: e.id, status: { not: 'CANCELLED' } }, doseUnit: { endsWith: '/kg' } },
@@ -135,6 +136,8 @@ async function ruleContext(
           select: { riskEscalation: true },
         })
       : Promise.resolve([]),
+    // Dentistry: local anaesthetic in the visit makes a current weight required (§7.3).
+    e.workspace === 'DENTISTRY' ? laRecorded(db, e.id) : Promise.resolve(false),
   ]);
   return {
     fields: {
@@ -145,6 +148,7 @@ async function ruleContext(
       'psych.instrumentsAdministered': given.length > 0,
       // Dermatology: scores are offered by the visit's diagnosis context (§7.2).
       ...(e.workspace === 'DERMATOLOGY' && dermFacts(dermContexts(values['core.diagnoses']))),
+      ...(e.workspace === 'DENTISTRY' && { 'dental.laRecorded': la }),
     },
     actor: { ...(actor && { role: actor.role, canPrescribeMedicines: actor.canPrescribe }) },
     patient: { sex: facts.sex, ageYears: facts.ageYears },
@@ -577,6 +581,8 @@ async function signVersion(db: Db, e: Row, actor: ActorContext, amendmentReason:
   if (pendingRx) throw conflict('PRESCRIPTION_PENDING', 'Issue or cancel the draft prescription before signing');
   // Psychology: a risk trigger needs a safety plan created or reviewed in this session (§7.4).
   if (e.workspace === 'PSYCHOLOGY') await psychSignCheck(db, e);
+  // Dentistry: a valid odontogram, and local anaesthetic within the limit for the weight (§7.3).
+  if (e.workspace === 'DENTISTRY') await dentalSignCheck(db, { id: e.id, patientId: e.patientId, draft: check.values });
 
   const content: VersionContent = buildContent(form, check.values, await patientFacts(db, e.patientId));
   const unknown = await unknownCodes(db, content.diagnoses);

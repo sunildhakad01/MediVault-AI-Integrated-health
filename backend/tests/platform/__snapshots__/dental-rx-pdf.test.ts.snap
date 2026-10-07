@@ -1,0 +1,106 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Dental Rx PDF > sections snapshot: diagnosis, treatment (teeth, procedures), medicines, instructions, review 1`] = `
+[
+  {
+    "heading": "Diagnosis",
+    "table": {
+      "columns": [
+        "Rank",
+        "Diagnosis",
+        "ICD-10",
+      ],
+      "rows": [
+        [
+          "Primary",
+          "Fixture concept",
+          "K02.1",
+        ],
+      ],
+      "widths": [
+        0.2,
+        0.6,
+        0.2,
+      ],
+    },
+  },
+  {
+    "heading": "Treatment",
+    "rows": [
+      [
+        "Teeth (FDI)",
+        "16, 36",
+      ],
+      [
+        "Procedures",
+        "Restoration 16 (O_I); Crown 36",
+      ],
+    ],
+  },
+  {
+    "heading": "Rx",
+    "table": {
+      "columns": [
+        "#",
+        "Medicine",
+        "Dose",
+        "Frequency",
+        "Duration",
+        "Instructions",
+      ],
+      "rows": [
+        [
+          "1",
+          "Synthetic analgesic 400 mg tablet",
+          "400 mg",
+          "3× daily",
+          "3 d",
+          "after food",
+        ],
+        [
+          "2",
+          "Synthetic mouthwash 0.2% mouthwash",
+          "",
+          "2× daily",
+          "7 d",
+          "Rinse 10 mL for 1 minute",
+        ],
+      ],
+      "widths": [
+        0.05,
+        0.33,
+        0.12,
+        0.14,
+        0.1,
+        0.26,
+      ],
+    },
+  },
+  {
+    "heading": "Instructions for you",
+    "rows": [
+      [
+        "After the procedure",
+        "Do not eat for one hour.",
+      ],
+      [
+        "Food and drink",
+        "Soft food today.",
+      ],
+      [
+        "Cleaning your teeth",
+        "Brush twice a day with a soft brush.",
+      ],
+    ],
+  },
+  {
+    "heading": "Review",
+    "rows": [
+      [
+        "Due",
+        "2026-11-04",
+      ],
+    ],
+  },
+]
+`;

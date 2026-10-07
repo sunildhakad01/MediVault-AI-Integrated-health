@@ -205,6 +205,10 @@ model Hospital {
   dermLesions               DermLesion[]
   dermObservations          DermLesionObservation[]
 
+  dentalOdontograms DentalOdontogramVersion[]
+  dentalPerioCharts DentalPerioChart[]
+  dentalProcedures  DentalProcedure[]
+
   @@map("hospitals")
 }
 
@@ -366,6 +370,10 @@ model Patient {
   psychProcessNotes         PsychProcessNote[]
   dermLesions               DermLesion[]
   dermObservations          DermLesionObservation[]
+
+  dentalOdontograms DentalOdontogramVersion[]
+  dentalPerioCharts DentalPerioChart[]
+  dentalProcedures  DentalProcedure[]
 
   @@index([email])
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin)
@@ -1393,10 +1401,14 @@ model ClinicalImage {
   mediaConsentAt DateTime?  @db.Timestamptz(3)
   encounter      Encounter? @relation(fields: [encounterId], references: [id], onDelete: Restrict)
 
+  /// The tooth photographed or radiographed (FDI), for dental images.
+  toothFdi Int? @db.SmallInt
+
   @@index([patientId, capturedAt])
   @@index([hospitalId])
   @@index([appointmentId])
   @@index([lesionId])
+  @@index([patientId, toothFdi])
   @@map("clinical_images")
 }
 
@@ -1855,6 +1867,8 @@ enum ClinicalImageType {
   REGIONAL
   CLOSE_UP
   DERMOSCOPY
+  INTRAORAL
+  RADIOGRAPH
 }
 
 enum Laterality {
@@ -2207,6 +2221,10 @@ model Encounter {
   dermLesionsFirstSeen      DermLesion[]
   dermObservations          DermLesionObservation[]
   clinicalImages            ClinicalImage[]
+
+  dentalOdontogram DentalOdontogramVersion?
+  dentalPerioChart DentalPerioChart?
+  dentalProcedures DentalProcedure[]
 
   @@index([patientId, createdAt])
   @@index([clinicianId, status])
@@ -2884,4 +2902,86 @@ model DermLesionObservation {
   @@unique([lesionId, encounterId])
   @@index([encounterId])
   @@map("derm_lesion_observations")
+}
+
+// ── Phase 10e: dentistry ─────────────────────────────────────────────────────
+
+/// The odontogram (the dental record): one version per encounter, immutable once signed.
+model DentalOdontogramVersion {
+  id                String                    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId        String
+  patientId         String
+  encounterId       String                    @unique @db.Uuid
+  versionNo         Int
+  previousVersionId String?                   @db.Uuid
+  dentition         String                    @db.VarChar(10)
+  content           Json
+  createdBy         String
+  createdAt         DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                  @updatedAt @db.Timestamptz(3)
+  version           Int                       @default(1)
+  hospital          Hospital                  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient           Patient                   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter         Encounter                 @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  previous          DentalOdontogramVersion?  @relation("OdontogramHistory", fields: [previousVersionId], references: [id], onDelete: Restrict)
+  next              DentalOdontogramVersion[] @relation("OdontogramHistory")
+
+  @@unique([hospitalId, patientId, versionNo])
+  @@map("dental_odontogram_versions")
+}
+
+/// The periodontal chart of an encounter (six sites per tooth) and its computed summary.
+model DentalPerioChart {
+  id          String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId  String
+  patientId   String
+  encounterId String    @unique @db.Uuid
+  content     Json
+  summary     Json
+  createdBy   String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  version     Int       @default(1)
+  hospital    Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient     Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+
+  @@index([patientId])
+  @@map("dental_perio_charts")
+}
+
+/// A procedure done in a dental encounter (voided with a reason, never deleted).
+model DentalProcedure {
+  id                  String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId          String
+  patientId           String
+  encounterId         String    @db.Uuid
+  type                String    @db.VarChar(30)
+  teeth               Int[]     @default([]) @db.SmallInt
+  surfaces            String[]  @default([])
+  detail              Json
+  laAgent             String?   @db.VarChar(40)
+  laAdrenalineRatio   String?   @db.VarChar(20)
+  laCartridges        Int?
+  laCartridgeVolumeMl Decimal?  @db.Decimal(4, 2)
+  laTechnique         String?   @db.VarChar(20)
+  laTotalMg           Decimal?  @db.Decimal(7, 1)
+  rubberDam           Boolean?
+  operator            String    @db.VarChar(120)
+  consentReference    String    @db.VarChar(120)
+  notes               String?   @db.VarChar(1000)
+  voidedAt            DateTime? @db.Timestamptz(3)
+  voidedBy            String?
+  voidReason          String?   @db.VarChar(300)
+  createdBy           String
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+  version             Int       @default(1)
+  hospital            Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient             Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  encounter           Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+
+  @@index([encounterId])
+  @@index([patientId])
+  @@map("dental_procedures")
 }

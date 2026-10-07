@@ -28,6 +28,7 @@ import { queueRender } from '../documents/render.ts';
 import type { ActorContext } from '../../platform/authz/engine.ts';
 import { toDateOnly } from '../../platform/time/zoned.ts';
 import { adviceOf, isotretinoinFacts } from '@medivault/clinical-core/derm';
+import { procedureText, type ProcedureRecord } from '@medivault/clinical-core/dental';
 
 const require = createRequire(import.meta.url);
 const { generatePrescriptionPDF } = require('../../services/pdf.service.js') as {
@@ -314,7 +315,7 @@ const DraftOut = z.object({
   patientId: z.string(),
   status: z.enum(['DRAFT', 'ISSUED', 'CANCELLED']),
   /** GENERAL | DERMATOLOGY — the layout it prints with (from the encounter's workspace). */
-  template: z.enum(['GENERAL', 'DERMATOLOGY']),
+  template: z.enum(['GENERAL', 'DERMATOLOGY', 'DENTAL']),
   /** What the template prints besides the items, snapshotted at issue. */
   templateData: z.record(z.string(), z.unknown()).nullable(),
   items: z.array(RxItemBody),
@@ -397,7 +398,7 @@ const draftView = (r: DraftRow) => ({
   encounterId: r.encounterId,
   patientId: r.patientId,
   status: r.status,
-  template: r.template as 'GENERAL' | 'DERMATOLOGY',
+  template: r.template as 'GENERAL' | 'DERMATOLOGY' | 'DENTAL',
   templateData: (r.templateData ?? null) as Record<string, unknown> | null,
   items: itemsOf(r),
   specialInstructions: r.specialInstructions,
@@ -446,6 +447,51 @@ async function dermTemplateData(db: PrismaClient, encounterId: string | null) {
       photographs: v['derm.followUpPhotos'] === true,
       investigations: str(v['derm.followUpInvestigations']),
     },
+  };
+}
+
+/** What a Dental Rx prints besides the medicines (§7.3), from the encounter at issue. */
+async function dentalTemplateData(db: PrismaClient, encounterId: string | null) {
+  const e = encounterId
+    ? await db.encounter.findUnique({
+        where: { id: encounterId },
+        select: {
+          draft: true,
+          dentalProcedures: { where: { voidedAt: null }, select: { type: true, teeth: true, surfaces: true } },
+        },
+      })
+    : null;
+  const v = (e?.draft ?? {}) as Record<string, unknown>;
+  const diagnoses = (Array.isArray(v['core.diagnoses']) ? v['core.diagnoses'] : []) as Array<Record<string, unknown>>;
+  const complaintTeeth = (Array.isArray(v['dental.complaintTeeth']) ? v['dental.complaintTeeth'] : []) as Array<{
+    tooth?: string;
+  }>;
+  const procs = e?.dentalProcedures ?? [];
+  const teeth = [
+    ...new Set([
+      ...complaintTeeth.map((t) => Number(t.tooth)).filter(Number.isInteger),
+      ...procs.flatMap((p) => p.teeth),
+    ]),
+  ].sort((a, b) => a - b);
+  const fu = (v['core.followUp'] ?? null) as { dueDate?: string } | null;
+  return {
+    diagnoses: diagnoses.map((d) => ({
+      rank: String(d.rank ?? ''),
+      display: String(d.display ?? d.freeText ?? ''),
+      icd10Code: (d.icd10Code as string | undefined) ?? null,
+    })),
+    teeth,
+    procedures: procs.map((p) =>
+      procedureText({
+        type: p.type as ProcedureRecord['type'],
+        teeth: p.teeth,
+        surfaces: p.surfaces as ProcedureRecord['surfaces'],
+      }),
+    ),
+    postOp: str(v['dental.postOp']),
+    diet: str(v['dental.diet']),
+    oralHygiene: str(v['dental.oralHygiene']),
+    reviewDate: fu?.dueDate ?? null,
   };
 }
 
@@ -519,7 +565,7 @@ route(prescriptionsRouter, {
         doctorId: actor.doctorId,
         hospitalId: e.hospitalId,
         status: 'DRAFT',
-        template: e.workspace === 'DERMATOLOGY' ? 'DERMATOLOGY' : 'GENERAL',
+        template: e.workspace === 'DERMATOLOGY' ? 'DERMATOLOGY' : e.workspace === 'DENTISTRY' ? 'DENTAL' : 'GENERAL',
         medicines: body.items as Prisma.InputJsonValue,
         specialInstructions: body.specialInstructions ?? null,
       },
@@ -630,6 +676,9 @@ route(prescriptionsRouter, {
         registrationSnapshot: await registrationSnapshot(db, r.doctorId, r.hospitalId),
         ...(derm && {
           templateData: (await dermTemplateData(db, r.encounterId)) as unknown as Prisma.InputJsonValue,
+        }),
+        ...(r.template === 'DENTAL' && {
+          templateData: (await dentalTemplateData(db, r.encounterId)) as unknown as Prisma.InputJsonValue,
         }),
         version: { increment: 1 },
       },
