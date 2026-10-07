@@ -57,7 +57,14 @@ export default function PatientDental() {
             {t('chart', { date: formatDateDMY(String(me.chart.at)) })}
           </h2>
           <p className="text-gray-700">{t('chartHelp')}</p>
-          <div className="space-y-1 overflow-x-auto">
+          {/* Focusable so the chart can be scrolled sideways with the keyboard on a small screen. */}
+          <div
+            className="space-y-1 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-reachable
+            tabIndex={0}
+            role="region"
+            aria-label={t('chartRegion')}
+          >
             {rows.map((row, r) => (
               <ol key={r} className={`flex gap-0.5 ${r === rows.length / 2 ? 'border-t-2 border-gray-400 pt-1' : ''}`}>
                 {row.map((fdi) => {

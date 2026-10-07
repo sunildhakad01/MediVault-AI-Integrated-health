@@ -187,12 +187,18 @@ export function PrescriptionBuilder({
   patientName,
   dermatology = false,
   title,
+  saveEncounter,
 }: {
   encounterId: string;
   patientName: string;
   dermatology?: boolean;
   /** Heading for a workspace's prescription (e.g. "Dental prescription"). */
   title?: string;
+  /**
+   * Saves the encounter's working copy first: the checks read facts recorded in it (weight,
+   * isotretinoin facts) and issue snapshots its instructions, so both see what is on screen.
+   */
+  saveEncounter?: () => Promise<unknown>;
 }) {
   const list = useApiQuery('/v1/prescriptions/encounter/{encounterId}', { path: { encounterId } });
   const [rows, setRows] = React.useState<Row[]>([{ ...EMPTY }]);
@@ -235,6 +241,7 @@ export function PrescriptionBuilder({
     setBusy(true);
     setError(null);
     try {
+      await saveEncounter?.();
       const res = draft
         ? await apiSend('put', '/v1/prescriptions/{id}/draft', {
             path: { id: draft.id },
@@ -259,6 +266,7 @@ export function PrescriptionBuilder({
     setError(null);
     try {
       const overrides = Object.fromEntries(Object.entries(reasons).filter(([, v]) => v.trim()));
+      await saveEncounter?.();
       await apiSend(
         'post',
         '/v1/prescriptions/{id}/issue',

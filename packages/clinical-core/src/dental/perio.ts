@@ -1,5 +1,11 @@
 import { describe, isFdi } from './notation.ts';
-import { clinicalAttachmentLoss } from '../calc/dentistry.ts';
+import {
+  clinicalAttachmentLoss,
+  perioGradeSuggestion,
+  perioStageSuggestion,
+  PERIO_GRADE_SUGGESTION,
+  PERIO_STAGE_SUGGESTION,
+} from '../calc/dentistry.ts';
 
 // Periodontal chart (brief §7.3): six sites per tooth — probing depth, recession (+ recession,
 // − overgrowth), bleeding, suppuration, plaque — and per tooth Miller mobility, Glickman
@@ -201,4 +207,72 @@ export function perioSummary(c: PerioChart): PerioSummary {
     sextants: [...sx.values()],
     cal,
   };
+}
+
+export interface PerioSuggestion {
+  value: string | null;
+  reason: string;
+  calc: string;
+}
+
+/**
+ * Suggested 2017 AAP/EFP stage and grade (P2) from the chart's summary and the visit's values
+ * (radiographic bone loss, teeth lost, current cigarettes, HbA1c when diabetic) — the same in the
+ * browser and the API. Suggestions only: the clinician records the diagnosis.
+ */
+export function perioSuggestions(
+  summary: Pick<PerioSummary, 'worstInterdentalCalMm'> | null,
+  v: Readonly<Record<string, unknown>>,
+  ageYears: number | null,
+): { stage: PerioSuggestion; grade: PerioSuggestion } {
+  const bone = typeof v['dental.boneLossPercent'] === 'number' ? (v['dental.boneLossPercent'] as number) : null;
+  const lost = typeof v['dental.teethLostPerio'] === 'number' ? (v['dental.teethLostPerio'] as number) : null;
+  const stageCalc = `calc:${PERIO_STAGE_SUGGESTION.id}@${PERIO_STAGE_SUGGESTION.version}`;
+  const gradeCalc = `calc:${PERIO_GRADE_SUGGESTION.id}@${PERIO_GRADE_SUGGESTION.version}`;
+  let stage: PerioSuggestion = {
+    value: null,
+    reason: 'Needs the chart, radiographic bone loss and teeth lost to periodontitis',
+    calc: stageCalc,
+  };
+  if (summary?.worstInterdentalCalMm != null && bone !== null && lost !== null) {
+    const r = perioStageSuggestion({
+      worstInterdentalCalMm: summary.worstInterdentalCalMm,
+      boneLossPercent: bone,
+      teethLostToPeriodontitis: lost,
+    });
+    stage = r.ok
+      ? {
+          value: r.value,
+          reason: `Worst interdental CAL ${summary.worstInterdentalCalMm} mm, bone loss ${bone} %, ${lost} teeth lost (complexity factors are yours to add)`,
+          calc: stageCalc,
+        }
+      : { value: null, reason: r.reason, calc: stageCalc };
+  }
+  let grade: PerioSuggestion = {
+    value: null,
+    reason: 'Needs radiographic bone loss and the patient’s age',
+    calc: gradeCalc,
+  };
+  if (bone !== null && ageYears !== null) {
+    const habits = (Array.isArray(v['dental.habits']) ? v['dental.habits'] : []) as Array<Record<string, unknown>>;
+    const cigarettes = habits
+      .filter((h) => h.product === 'CIGARETTES' && h.status === 'CURRENT')
+      .reduce((n, h) => n + (typeof h.perDay === 'number' ? h.perDay : 0), 0);
+    const hba1c =
+      v['dental.diabetes'] === 'YES' && typeof v['dental.hba1c'] === 'number' ? (v['dental.hba1c'] as number) : null;
+    const r = perioGradeSuggestion({
+      boneLossPercent: bone,
+      ageYears,
+      cigarettesPerDay: cigarettes,
+      diabeticHbA1cPercent: hba1c,
+    });
+    grade = r.ok
+      ? {
+          value: r.value,
+          reason: `Bone loss ${bone} % at ${ageYears} years; ${cigarettes} cigarettes a day${hba1c !== null ? `; HbA1c ${hba1c} %` : ''} (bidi and smokeless tobacco are not graded by this rule)`,
+          calc: gradeCalc,
+        }
+      : { value: null, reason: r.reason, calc: gradeCalc };
+  }
+  return { stage, grade };
 }

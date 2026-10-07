@@ -509,12 +509,20 @@ function Editor({
             patientName={ctx.patient.fullName}
             dermatology={encounter.workspace === 'DERMATOLOGY'}
             {...(encounter.workspace === 'DENTISTRY' && { title: 'Dental prescription' })}
+            saveEncounter={saveDraft}
           />
         )}
         {current.extra === 'odontogram' && (
           <OdontogramPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />
         )}
-        {current.extra === 'perio' && <PerioPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />}
+        {current.extra === 'perio' && (
+          <PerioPanel
+            encounterId={encounter.id}
+            signed={encounter.status === 'SIGNED'}
+            values={values}
+            ageYears={ctx.patient.ageYears}
+          />
+        )}
         {current.extra === 'procedures' && (
           <ProceduresPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />
         )}

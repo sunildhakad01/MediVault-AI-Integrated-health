@@ -17,6 +17,7 @@ import {
   laVisitCheck,
   odontogramProblems,
   perioProblems,
+  perioSuggestions,
   perioSummary,
   plannedItems,
   procedureProblems,
@@ -29,14 +30,7 @@ import {
   type PerioChart,
   type ProcedureRecord,
 } from '@medivault/clinical-core/dental';
-import {
-  age,
-  LA_LIMITS,
-  perioGradeSuggestion,
-  perioStageSuggestion,
-  PERIO_GRADE_SUGGESTION,
-  PERIO_STAGE_SUGGESTION,
-} from '@medivault/clinical-core/calc';
+import { age, LA_LIMITS } from '@medivault/clinical-core/calc';
 import { guardedRouter } from '../../platform/http/policy.ts';
 import { Id, Iso, IsoOpt, route } from '../../platform/http/route.ts';
 import { AppError, badRequest, conflict, notFound } from '../../platform/http/errors.ts';
@@ -458,59 +452,9 @@ const PerioOut = z.object({
 
 /** Stage / grade suggestions (P2) from the chart and the visit's history; the clinician decides. */
 async function suggestions(db: Db, e: Enc, summary: ReturnType<typeof perioSummary> | null) {
-  const v = valuesOf(e);
-  const bone = typeof v['dental.boneLossPercent'] === 'number' ? (v['dental.boneLossPercent'] as number) : null;
-  const lost = typeof v['dental.teethLostPerio'] === 'number' ? (v['dental.teethLostPerio'] as number) : null;
-  const stageCalc = `calc:${PERIO_STAGE_SUGGESTION.id}@${PERIO_STAGE_SUGGESTION.version}`;
-  const gradeCalc = `calc:${PERIO_GRADE_SUGGESTION.id}@${PERIO_GRADE_SUGGESTION.version}`;
-  let stage: z.infer<typeof Suggestion> = {
-    value: null,
-    reason: 'Needs the chart, radiographic bone loss and teeth lost to periodontitis',
-    calc: stageCalc,
-  };
-  if (summary?.worstInterdentalCalMm != null && bone !== null && lost !== null) {
-    const r = perioStageSuggestion({
-      worstInterdentalCalMm: summary.worstInterdentalCalMm,
-      boneLossPercent: bone,
-      teethLostToPeriodontitis: lost,
-    });
-    stage = r.ok
-      ? {
-          value: r.value,
-          reason: `Worst interdental CAL ${summary.worstInterdentalCalMm} mm, bone loss ${bone} %, ${lost} teeth lost (complexity factors are yours to add)`,
-          calc: stageCalc,
-        }
-      : { value: null, reason: r.reason, calc: stageCalc };
-  }
-  let grade: z.infer<typeof Suggestion> = {
-    value: null,
-    reason: 'Needs radiographic bone loss and the patient’s age',
-    calc: gradeCalc,
-  };
   const p = await db.patient.findUniqueOrThrow({ where: { id: e.patientId }, select: { dob: true } });
   const years = p.dob ? age(p.dob.toISOString().slice(0, 10), new Date().toISOString().slice(0, 10)) : null;
-  if (bone !== null && years?.ok) {
-    const habits = (Array.isArray(v['dental.habits']) ? v['dental.habits'] : []) as Array<Record<string, unknown>>;
-    const cigarettes = habits
-      .filter((h) => h.product === 'CIGARETTES' && h.status === 'CURRENT')
-      .reduce((s, h) => s + (typeof h.perDay === 'number' ? h.perDay : 0), 0);
-    const hba1c =
-      v['dental.diabetes'] === 'YES' && typeof v['dental.hba1c'] === 'number' ? (v['dental.hba1c'] as number) : null;
-    const r = perioGradeSuggestion({
-      boneLossPercent: bone,
-      ageYears: years.value.years,
-      cigarettesPerDay: cigarettes,
-      diabeticHbA1cPercent: hba1c,
-    });
-    grade = r.ok
-      ? {
-          value: r.value,
-          reason: `Bone loss ${bone} % at ${years.value.years} years; ${cigarettes} cigarettes a day${hba1c !== null ? `; HbA1c ${hba1c} %` : ''} (bidi and smokeless tobacco are not graded by this rule)`,
-          calc: gradeCalc,
-        }
-      : { value: null, reason: r.reason, calc: gradeCalc };
-  }
-  return { stage, grade };
+  return perioSuggestions(summary, valuesOf(e), years?.ok ? years.value.years : null);
 }
 
 async function perioView(db: Db, e: Enc) {

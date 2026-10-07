@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe('periodontal chart fast entry', () => {
-  it('a digit sets the probing depth and moves to the next site; B marks bleeding', async () => {
+  it('a digit sets the probing depth and moves to the next site; B marks bleeding at the site just typed', async () => {
     answer({
       '/v1/dental/encounters/e1/perio': {
         editable: true,
@@ -49,20 +49,30 @@ describe('periodontal chart fast entry', () => {
       },
     });
     const user = userEvent.setup();
-    mount(<PerioPanel encounterId="e1" signed={false} />);
+    mount(
+      <PerioPanel
+        encounterId="e1"
+        signed={false}
+        values={{ 'dental.boneLossPercent': 40, 'dental.teethLostPerio': 0 }}
+        ageYears={46}
+      />,
+    );
     const mb = await screen.findByLabelText('Tooth 18 MB probing depth (mm)');
     await user.click(mb);
     await user.keyboard('5');
     expect((mb as HTMLInputElement).value).toBe('5');
     const b = screen.getByLabelText('Tooth 18 B probing depth (mm)');
     expect(document.activeElement).toBe(b);
+    // B marks bleeding at the site just typed (18 MB), not where the cursor moved to.
     await user.keyboard('b');
-    expect(screen.getByRole('button', { name: 'Tooth 18 B bleeding on probing' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    expect(pressed('Tooth 18 MB bleeding on probing')).toBe('true');
+    expect(pressed('Tooth 18 B bleeding on probing')).toBe('false');
     await user.keyboard('3');
     expect((b as HTMLInputElement).value).toBe('3');
     expect(document.activeElement).toBe(screen.getByLabelText('Tooth 18 DB probing depth (mm)'));
+    // The summary and the suggestion follow the chart as it is typed.
+    expect(screen.getByText(/Bleeding on probing 50 %/)).toBeTruthy();
     // Depths of 4 mm or more stand out.
     expect(mb.className).toContain('border-red-700');
     expect(screen.getByRole('button', { name: 'Save periodontal chart' })).toBeTruthy();

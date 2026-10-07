@@ -14,6 +14,8 @@ import {
   MISSING_REASONS,
   OBTURATION_QUALITY,
   parse,
+  perioSuggestions,
+  perioSummary,
   PROCEDURE_DETAILS,
   PROCEDURE_LABELS,
   PROCEDURE_TYPES,
@@ -654,7 +656,18 @@ function MarginCurves({ teeth, chart }: { teeth: number[]; chart: PerioChart }) 
   );
 }
 
-export function PerioPanel({ encounterId, signed }: { encounterId: string; signed: boolean }) {
+export function PerioPanel({
+  encounterId,
+  signed,
+  values,
+  ageYears,
+}: {
+  encounterId: string;
+  signed: boolean;
+  /** The encounter's working copy (bone loss, teeth lost, habits, HbA1c) for live suggestions. */
+  values: Record<string, unknown>;
+  ageYears: number | null;
+}) {
   const q = useApiQuery('/v1/dental/encounters/{encounterId}/perio', { path: { encounterId } });
   const [notation] = useNotation();
   const [quadrant, setQuadrant] = React.useState('UR');
@@ -662,6 +675,9 @@ export function PerioPanel({ encounterId, signed }: { encounterId: string; signe
   const [busy, setBusy] = React.useState(false);
   const [status, setStatus] = React.useState<Status>(null);
   const refs = React.useRef<Map<string, HTMLInputElement>>(new Map());
+  // Fast entry: B applies to the site whose depth was just typed (focus has already moved on).
+  const lastEntered = React.useRef<{ fdi: number; s: Site } | null>(null);
+  const autoAdvanced = React.useRef(false);
 
   if (q.isPending) return <Skeleton lines={8} />;
   if (q.isError)
@@ -678,29 +694,37 @@ export function PerioPanel({ encounterId, signed }: { encounterId: string; signe
   const teeth = QUADRANTS.find((x) => x.id === quadrant)?.teeth ?? [];
   const order = teeth.flatMap((t) => SITES.map((s) => `${t}-${s}`));
 
-  const setTooth = (fdi: number, f: (t: PerioTooth) => PerioTooth) => {
-    const cur = chart.teeth.find((t) => t.tooth === fdi) ?? { tooth: fdi, sites: {} };
-    setWork({ teeth: [...chart.teeth.filter((t) => t.tooth !== fdi), f(cur)].sort((a, b) => a.tooth - b.tooth) });
-  };
+  const base: PerioChart = (v.chart as PerioChart | null) ?? { teeth: [] };
+  // Functional updates: keystrokes in quick succession never work from a stale chart.
+  const setTooth = (fdi: number, f: (t: PerioTooth) => PerioTooth) =>
+    setWork((w) => {
+      const c = w ?? base;
+      const cur = c.teeth.find((t) => t.tooth === fdi) ?? { tooth: fdi, sites: {} };
+      return { teeth: [...c.teeth.filter((t) => t.tooth !== fdi), f(cur)].sort((a, b) => a.tooth - b.tooth) };
+    });
   const setSite = (fdi: number, site: Site, patch: Record<string, unknown>) =>
     setTooth(fdi, (t) => {
-      const cur = Object.fromEntries(
-        Object.entries({ ...(t.sites[site] ?? {}), ...patch }).filter(([, x]) => x !== undefined),
-      );
+      const prev = t.sites[site] ?? {};
+      const { toggleBop, ...rest } = patch;
+      const next = { ...prev, ...rest, ...(toggleBop === true && { bop: !prev.bop }) };
+      const cur = Object.fromEntries(Object.entries(next).filter(([, x]) => x !== undefined));
       return { ...t, sites: { ...t.sites, [site]: cur } };
     });
   const site = (fdi: number, s: Site) => chart.teeth.find((t) => t.tooth === fdi)?.sites?.[s];
   const focusNext = (key: string) => refs.current.get(order[order.indexOf(key) + 1] ?? '')?.focus();
 
-  /** Fast entry: a digit sets the depth and moves on; B marks bleeding; Backspace clears. */
+  /** Fast entry: a digit sets the depth and moves on; B marks bleeding at the site just typed; Backspace clears. */
   const onPdKey = (fdi: number, s: Site) => (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
       setSite(fdi, s, { pd: Number(e.key) });
+      lastEntered.current = { fdi, s };
+      autoAdvanced.current = true;
       focusNext(`${fdi}-${s}`);
     } else if (e.key === 'b' || e.key === 'B') {
       e.preventDefault();
-      setSite(fdi, s, { bop: !site(fdi, s)?.bop });
+      const target = lastEntered.current ?? { fdi, s };
+      setSite(target.fdi, target.s, { toggleBop: true });
     } else if (e.key === 'Backspace' || e.key === 'Delete') {
       e.preventDefault();
       setSite(fdi, s, { pd: undefined });
@@ -725,20 +749,10 @@ export function PerioPanel({ encounterId, signed }: { encounterId: string; signe
     }
   }
 
-  const s = v.summary as {
-    bopPct: number | null;
-    plaquePct: number | null;
-    sitesPd4Plus: number;
-    sitesPd6Plus: number;
-    worstInterdentalCalMm: number | null;
-    sextants: Array<{
-      sextant: keyof typeof SEXTANT_LABELS;
-      teeth: number;
-      worstPdMm: number | null;
-      bleeding: boolean;
-      furcation: boolean;
-    }>;
-  } | null;
+  // Live: the summary and suggestions follow the chart and the history as they are typed (the
+  // same clinical-core functions the API stores at save).
+  const s = chart.teeth.length ? perioSummary(chart) : null;
+  const suggestion = perioSuggestions(s, values, ageYears);
 
   return (
     <section aria-labelledby="perio-title" className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4">
@@ -827,6 +841,10 @@ export function PerioPanel({ encounterId, signed }: { encounterId: string; signe
                             disabled={!editable || !!t?.missing}
                             value={v2?.pd ?? ''}
                             onKeyDown={onPdKey(fdi, st)}
+                            onFocus={() => {
+                              if (autoAdvanced.current) autoAdvanced.current = false;
+                              else lastEntered.current = null;
+                            }}
                             onChange={(e) => {
                               const n = e.target.value.replace(/\D/g, '');
                               setSite(fdi, st, { pd: n === '' ? undefined : Math.min(15, Number(n)) });
@@ -910,7 +928,7 @@ export function PerioPanel({ encounterId, signed }: { encounterId: string; signe
       {v.problems.length > 0 && <p className="text-sm text-amber-900">{v.problems.join(' · ')}</p>}
       {s && (
         <div className="space-y-2 text-sm">
-          <h4 className="font-semibold text-gray-900">Summary (computed)</h4>
+          <h4 className="font-semibold text-gray-900">Summary (computed as you chart)</h4>
           <p>
             Bleeding on probing {s.bopPct ?? '—'} % · plaque {s.plaquePct ?? '—'} % · sites ≥ 4 mm: {s.sitesPd4Plus} · ≥
             6 mm: {s.sitesPd6Plus} · worst interdental CAL {s.worstInterdentalCalMm ?? '—'} mm
@@ -958,10 +976,10 @@ export function PerioPanel({ encounterId, signed }: { encounterId: string; signe
       <div className="rounded-xl border border-dashed border-gray-400 bg-gray-50 p-3 text-sm">
         <p className="font-medium text-gray-900">Suggested (2017 AAP/EFP) — you record the diagnosis below</p>
         <p>
-          Stage: {v.suggestion.stage.value ?? 'not available'} — {v.suggestion.stage.reason}
+          Stage: {suggestion.stage.value ?? 'not available'} — {suggestion.stage.reason}
         </p>
         <p>
-          Grade: {v.suggestion.grade.value ?? 'not available'} — {v.suggestion.grade.reason}
+          Grade: {suggestion.grade.value ?? 'not available'} — {suggestion.grade.reason}
         </p>
       </div>
     </section>

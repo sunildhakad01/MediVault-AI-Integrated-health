@@ -315,6 +315,7 @@
     "oralHygiene": "Cleaning your teeth",
     "pdf": "A printable copy of the prescription is in your records.",
     "nextVisit": "Next visit",
-    "noVisit": "No visit planned yet."
+    "noVisit": "No visit planned yet.",
+    "chartRegion": "Teeth chart (scroll sideways)"
   }
 }
