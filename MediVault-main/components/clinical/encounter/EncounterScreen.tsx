@@ -513,7 +513,12 @@ function Editor({
           />
         )}
         {current.extra === 'odontogram' && (
-          <OdontogramPanel encounterId={encounter.id} signed={encounter.status === 'SIGNED'} />
+          <OdontogramPanel
+            encounterId={encounter.id}
+            signed={encounter.status === 'SIGNED'}
+            patientId={encounter.patientId}
+            appointmentId={encounter.appointmentId}
+          />
         )}
         {current.extra === 'perio' && (
           <PerioPanel

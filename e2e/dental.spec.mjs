@@ -15,6 +15,7 @@ const require = createRequire(import.meta.url);
 require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import.meta.url)), quiet: true });
 const backendRequire = createRequire(new URL('../backend/package.json', import.meta.url));
 const { PrismaClient } = backendRequire('@prisma/client');
+const sharp = backendRequire('sharp');
 const { generateSync } = require('otplib');
 
 const MAIL = process.env.E2E_MAIL || process.env.E2E_MAILPIT || 'http://127.0.0.1:8025';
@@ -190,6 +191,13 @@ test('Gate 10e: odontogram (found and planned, two notations) and periodontal ch
   await chart.getByLabel('State').selectOption('PLANNED');
   await chart.getByLabel('Material').selectOption('COMPOSITE');
   await chart.getByRole('button', { name: 'Add to tooth' }).click();
+  // Every tooth links to its radiographs and photographs.
+  const xray = await sharp({ create: { width: 600, height: 400, channels: 3, background: '#7a7a7a' } }).jpeg().toBuffer();
+  await chart.getByLabel('File', { exact: true }).setInputFiles({ name: 'iopa-16.jpg', mimeType: 'image/jpeg', buffer: xray });
+  await chart.getByRole('button', { name: 'Save image of tooth 16' }).click();
+  await expect(chart.getByText('Radiograph saved for tooth 16.')).toBeVisible();
+  await expect(chart.getByRole('img', { name: /^Radiograph, tooth 16, / })).toBeVisible();
+  expect(await db.clinicalImage.count({ where: { encounterId, toothFdi: 16, imageType: 'RADIOGRAPH' } })).toBe(1);
   await chart.getByRole('button', { name: 'Save odontogram' }).click();
   await expect(chart.getByText('Odontogram saved.')).toBeVisible();
   await expect(chart.getByRole('button', { name: /^Tooth 16, .*Caries ICDAS 5 — occlusal \/ incisal; Restoration composite — occlusal \/ incisal \(planned\)/ })).toBeVisible();

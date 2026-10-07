@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
 import {
   BORDER,
   COLOUR,
@@ -20,7 +19,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../ui/states';
 import { requestIdOf, useApiQuery, usePatientQuery } from '../../../lib/api/query';
 import { apiSend, type Output } from '../../../lib/api/typed';
 import apiClient, { errorMessage, idempotencyKey } from '../../../utils/api';
-import { imageBlob } from '../../../utils/files';
+import { SecureImage } from '../SecureImage';
 import { formatDateDMY } from '../../../utils/helpers';
 import { human } from '../RecallEditor';
 import { ARTWORK, centre, type HitRegion } from '../../diagrams/artwork';
@@ -45,31 +44,7 @@ const optionsOf = (list: readonly string[]) =>
     </option>
   ));
 
-// ── an image fetched with the session (consent-checked, audited) ─────────────
-
-export function SecureImage({
-  id,
-  alt,
-  variant = 'thumbnail',
-  className,
-}: {
-  id: string;
-  alt: string;
-  variant?: 'thumbnail' | 'original';
-  className?: string;
-}) {
-  const q = useQuery({
-    queryKey: ['clinical-image', id, variant],
-    queryFn: () => imageBlob(`/v1/clinical-images/${id}/file?variant=${variant}`) as Promise<Blob>,
-    staleTime: Infinity,
-  });
-  const url = React.useMemo(() => (q.data ? URL.createObjectURL(q.data) : null), [q.data]);
-  React.useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url]);
-  if (q.isError) return <p className="text-sm text-red-700">The photograph could not be loaded.</p>;
-  if (!url) return <Skeleton lines={3} />;
-  // eslint-disable-next-line @next/next/no-img-element -- an in-memory object URL of a consent-checked image; next/image cannot optimise it
-  return <img src={url} alt={alt} className={className} />;
-}
+export { SecureImage };
 
 // ── the body map with lesions ─────────────────────────────────────────────────
 

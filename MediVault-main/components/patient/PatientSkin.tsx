@@ -10,7 +10,7 @@ import { errorMessage } from '../../utils/api';
 import { formatDateDMY } from '../../utils/helpers';
 import { ARTWORK } from '../diagrams/artwork';
 import { Trend } from '../clinical/encounter/PhysioSummary';
-import { SecureImage } from '../clinical/encounter/DermPanels';
+import { SecureImage } from '../clinical/SecureImage';
 
 // The patient's own skin-care page (brief §7.2 "Patient portal"): the current treatment with
 // where to apply each medicine (in words and shaded on the body map), the advice printed on the

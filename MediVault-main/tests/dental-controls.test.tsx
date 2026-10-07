@@ -82,6 +82,7 @@ describe('periodontal chart fast entry', () => {
 describe('odontogram', () => {
   it('names each tooth in words, whatever the notation, and lists what is recorded', async () => {
     answer({
+      '/v1/clinical-images/patient/p1': [],
       '/v1/dental/encounters/e1/odontogram': {
         editable: true,
         draft: {
@@ -103,7 +104,7 @@ describe('odontogram', () => {
       },
     });
     const user = userEvent.setup();
-    mount(<OdontogramPanel encounterId="e1" signed={false} />);
+    mount(<OdontogramPanel encounterId="e1" signed={false} patientId="p1" appointmentId="a1" />);
     const t16 = await screen.findByRole('button', {
       name: /^Tooth 16, upper right first molar \(FDI 16\): Caries ICDAS 5/,
     });

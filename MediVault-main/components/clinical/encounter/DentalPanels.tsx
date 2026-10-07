@@ -50,7 +50,8 @@ import { SegmentedControl, ToggleChip } from '../../ui/choice';
 import { EmptyState, ErrorState, Skeleton } from '../../ui/states';
 import { requestIdOf, useApiQuery, usePatientQuery } from '../../../lib/api/query';
 import { apiSend, type Output } from '../../../lib/api/typed';
-import { errorMessage, idempotencyKey } from '../../../utils/api';
+import apiClient, { errorMessage, idempotencyKey } from '../../../utils/api';
+import { SecureImage } from '../SecureImage';
 import { formatDateDMY } from '../../../utils/helpers';
 import { human } from '../RecallEditor';
 import { Trend } from './PhysioSummary';
@@ -419,9 +420,127 @@ function ItemForm({ onAdd }: { onAdd: (i: ChartItem) => void }) {
   );
 }
 
+// ── radiographs and photographs of one tooth ─────────────────────────────────
+
+function ToothImages({
+  patientId,
+  encounterId,
+  appointmentId,
+  tooth,
+  editable,
+}: {
+  patientId: string;
+  encounterId: string;
+  appointmentId: string | null;
+  tooth: number;
+  editable: boolean;
+}) {
+  const q = usePatientQuery(patientId, '/v1/clinical-images/patient/{patientId}', {
+    path: { patientId },
+    query: { toothFdi: tooth },
+  });
+  const [kind, setKind] = React.useState<'RADIOGRAPH' | 'INTRAORAL'>('RADIOGRAPH');
+  const [file, setFile] = React.useState<File | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [status, setStatus] = React.useState<Status>(null);
+  const fileRef = React.useRef<HTMLInputElement>(null);
+  const images = q.data?.data ?? [];
+  const quadrant = Math.floor(tooth / 10);
+
+  async function upload() {
+    if (!appointmentId)
+      return setStatus({ kind: 'error', text: 'This encounter has no appointment to file images under' });
+    if (!file) return setStatus({ kind: 'error', text: 'Choose the image first' });
+    const form = new FormData();
+    form.append('file', file);
+    form.append('region', `Tooth ${tooth} (${toothName(tooth) ?? ''})`);
+    form.append('laterality', [1, 4, 5, 8].includes(quadrant) ? 'RIGHT' : 'LEFT');
+    form.append('imageType', kind);
+    form.append('toothFdi', String(tooth));
+    form.append('encounterId', encounterId);
+    setBusy(true);
+    setStatus(null);
+    try {
+      await apiClient.post(`/v1/clinical-images/appointments/${appointmentId}`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setStatus({
+        kind: 'ok',
+        text: `${kind === 'RADIOGRAPH' ? 'Radiograph' : 'Photograph'} saved for tooth ${tooth}.`,
+      });
+      setFile(null);
+      if (fileRef.current) fileRef.current.value = '';
+      await q.refetch();
+    } catch (err) {
+      setStatus({ kind: 'error', text: errorMessage(err) || 'The image could not be saved' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium text-gray-900">Radiographs and photographs of this tooth</p>
+      {images.length === 0 ? (
+        <p className="text-sm text-gray-700">None yet.</p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {images.map((i) => {
+            const alt = `${human(i.imageType)}, tooth ${tooth}, ${formatDateDMY(String(i.capturedAt))}`;
+            return (
+              <li key={i.id}>
+                <SecureImage id={i.id} alt={alt} className="w-full rounded-lg border border-gray-200" />
+                <p className="text-xs text-gray-700">{alt}</p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {editable && (
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Image">
+            {(p) => (
+              <Select {...p} className="w-auto" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+                <option value="RADIOGRAPH">Radiograph</option>
+                <option value="INTRAORAL">Intra-oral photograph</option>
+              </Select>
+            )}
+          </Field>
+          <Field label="File">
+            {(p) => (
+              <input
+                {...p}
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="block text-sm"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+            )}
+          </Field>
+          <Button size="sm" variant="secondary" onClick={upload} loading={busy}>
+            Save image of tooth {tooth}
+          </Button>
+        </div>
+      )}
+      <StatusLine status={status} />
+    </div>
+  );
+}
+
 // ── the odontogram editor ─────────────────────────────────────────────────────
 
-export function OdontogramPanel({ encounterId, signed }: { encounterId: string; signed: boolean }) {
+export function OdontogramPanel({
+  encounterId,
+  signed,
+  patientId,
+  appointmentId,
+}: {
+  encounterId: string;
+  signed: boolean;
+  patientId: string;
+  appointmentId: string | null;
+}) {
   const q = useApiQuery('/v1/dental/encounters/{encounterId}/odontogram', { path: { encounterId } });
   const [notation, setNotation] = useNotation();
   const [work, setWork] = React.useState<OdontogramContent | null>(null);
@@ -532,6 +651,13 @@ export function OdontogramPanel({ encounterId, signed }: { encounterId: string; 
                 <p className="text-sm text-gray-700">Nothing recorded on this tooth.</p>
               )}
               <ItemForm onAdd={(i) => update(selected, (t) => ({ ...t, items: [...t.items, i] }))} />
+              <ToothImages
+                patientId={patientId}
+                encounterId={encounterId}
+                appointmentId={appointmentId}
+                tooth={selected}
+                editable={editable}
+              />
               <Field label="Mobility (Miller)">
                 {(p) => (
                   <Select
