@@ -21,6 +21,8 @@ const { staffRouter } = require('./modules/staff/routes.ts');
 const { invoicesRouter, paymentsRouter } = require('./modules/billing/routes.ts');
 const { platformRouter } = require('./modules/platform/routes.ts');
 require('./modules/platform/administration.ts'); // adds the administration routes to platformRouter
+require('./modules/platform/specialties.ts'); // the specialty → workspace map (§7.0.1)
+require('./modules/platform/applications.ts'); // application documents for review (N-32)
 const { prescriptionsRouter } = require('./modules/prescriptions/routes.ts');
 const { labRouter } = require('./modules/lab/routes.ts');
 const { recordsRouter } = require('./modules/records/routes.ts');
@@ -41,6 +43,7 @@ const { pharmacyRouter } = require('./modules/pharmacy/routes.ts');
 const { claimsRouter } = require('./modules/claims/routes.ts');
 const { appointmentsRouter } = require('./modules/appointments/routes.ts');
 const { doctorsRouter } = require('./modules/doctors/routes.ts');
+require('./modules/doctors/onboarding.ts'); // the clinician's first-login wizard (§7.0.1)
 const { patientsRouter } = require('./modules/patients/routes.ts');
 const { notificationsRouter } = require('./modules/notifications/routes.ts');
 const { hospitalsRouter } = require('./modules/hospitals/routes.ts');

@@ -1,4 +1,5 @@
 // /api/v1/auth — the single authentication system (brief §3.3, Phase 3).
+import { resolveWorkspace } from '../../platform/authz/workspace.ts';
 import { isPrescriber } from '../../platform/authz/engine.ts';
 import { randomBytes, randomInt } from 'node:crypto';
 import type { Request, Response } from 'express';
@@ -409,12 +410,21 @@ authRouter.get(
         lastName: true,
         sessionPinHash: true,
         patient: { select: { id: true } },
-        doctor: { select: { id: true, professionType: true, ownedPractice: { select: { id: true } } } },
+        doctor: {
+          select: {
+            id: true,
+            professionType: true,
+            specialization: true,
+            status: true,
+            ownedPractice: { select: { id: true } },
+          },
+        },
       },
     });
-    const [memberships, enrolled] = await Promise.all([
+    const [memberships, enrolled, ws] = await Promise.all([
       activeMemberships(actor.userId),
       hasConfirmedTotp(db, actor.userId),
+      user.doctor ? resolveWorkspace(db, user.doctor.specialization) : Promise.resolve(null),
     ]);
     const t = timeoutsFor(actor.role);
     const locked = t.lockMs !== null && view.stage === 'ACTIVE' && Date.now() - view.lastSeenAt >= t.lockMs;
@@ -433,6 +443,10 @@ authRouter.get(
         ownedPracticeId: user.doctor?.ownedPractice?.id ?? null,
         /** Prescribing follows the registered profession (§3.7); psychologists, dietitians … do not. */
         canPrescribe: isPrescriber(user.doctor?.professionType),
+        /** The doctor's workspace (§7.0.1): /doctor screens render this workspace only. */
+        workspace: ws?.workspace ?? null,
+        /** Credentials verified by the hospital (or the platform for an independent practice). */
+        clinicianVerified: user.doctor ? user.doctor.status === 'approved' : null,
       },
       session: {
         stage: view.stage,

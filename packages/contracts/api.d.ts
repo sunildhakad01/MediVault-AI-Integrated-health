@@ -3337,6 +3337,60 @@ export interface paths {
       };
     };
   };
+  "/api/v1/doctors/me/documents": {
+    post: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          kind: string;
+          label: string;
+          filename: string;
+          mimeType: string;
+          createdAt: unknown;
+          withdrawnAt?: (unknown | null);
+          version: number;
+        };
+      };
+    };
+  };
+  "/api/v1/doctors/me/documents/{id}/file": {
+    get: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: never;
+      response: unknown;
+    };
+  };
+  "/api/v1/doctors/me/documents/{id}/withdraw": {
+    post: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        version: number;
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          kind: string;
+          label: string;
+          filename: string;
+          mimeType: string;
+          createdAt: unknown;
+          withdrawnAt?: (unknown | null);
+          version: number;
+        };
+      };
+    };
+  };
   "/api/v1/doctors/me/first-login-complete": {
     post: {
       path: never;
@@ -3346,6 +3400,217 @@ export interface paths {
         success: true;
         data: {
           ok: true;
+        };
+      };
+    };
+  };
+  "/api/v1/doctors/me/onboarding": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          version: number;
+          status: string;
+          rejectionReason: string | null;
+          submittedAt?: (unknown | null);
+          editable: boolean;
+          hospital: ({
+            id: string;
+            name: string;
+            independent: boolean;
+          } | null);
+          profile: {
+            fullName: string;
+            professionType: string | null;
+            degree: string | null;
+            medicalCouncil: string | null;
+            medicalCouncilRegNo: string | null;
+            hprId: string | null;
+            department: string | null;
+            specialization: string | null;
+            subspecialty: string | null;
+            experienceYears: number;
+            languagesSpoken: Array<string>;
+            consultationModes: Array<string>;
+            consultationFeePaise: number;
+            bio: string | null;
+          };
+          workspace: {
+            workspace: "GENERAL" | "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY";
+            label: string;
+            mapped: boolean;
+            problem: string | null;
+          };
+          hasSignature: boolean;
+          documents: Array<{
+            id: string;
+            kind: string;
+            label: string;
+            filename: string;
+            mimeType: string;
+            createdAt: unknown;
+            withdrawnAt?: (unknown | null);
+            version: number;
+          }>;
+          specialties: Array<string>;
+          departments: Array<string>;
+          missing: Array<string>;
+        };
+      };
+    };
+    put: {
+      path: never;
+      query: never;
+      body: {
+        version: number;
+        fullName: string;
+        degree: string;
+        medicalCouncil: string;
+        medicalCouncilRegNo: string;
+        hprId?: (string | null);
+        department?: (string | null);
+        specialization: string;
+        subspecialty?: (string | null);
+        experienceYears: number;
+        languagesSpoken: Array<string>;
+        consultationModes: Array<"IN_PERSON" | "TELE">;
+        consultationFeePaise: number;
+        bio?: (string | null);
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          version: number;
+          status: string;
+          rejectionReason: string | null;
+          submittedAt?: (unknown | null);
+          editable: boolean;
+          hospital: ({
+            id: string;
+            name: string;
+            independent: boolean;
+          } | null);
+          profile: {
+            fullName: string;
+            professionType: string | null;
+            degree: string | null;
+            medicalCouncil: string | null;
+            medicalCouncilRegNo: string | null;
+            hprId: string | null;
+            department: string | null;
+            specialization: string | null;
+            subspecialty: string | null;
+            experienceYears: number;
+            languagesSpoken: Array<string>;
+            consultationModes: Array<string>;
+            consultationFeePaise: number;
+            bio: string | null;
+          };
+          workspace: {
+            workspace: "GENERAL" | "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY";
+            label: string;
+            mapped: boolean;
+            problem: string | null;
+          };
+          hasSignature: boolean;
+          documents: Array<{
+            id: string;
+            kind: string;
+            label: string;
+            filename: string;
+            mimeType: string;
+            createdAt: unknown;
+            withdrawnAt?: (unknown | null);
+            version: number;
+          }>;
+          specialties: Array<string>;
+          departments: Array<string>;
+          missing: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/doctors/me/onboarding/submit": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        version: number;
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          version: number;
+          status: string;
+          rejectionReason: string | null;
+          submittedAt?: (unknown | null);
+          editable: boolean;
+          hospital: ({
+            id: string;
+            name: string;
+            independent: boolean;
+          } | null);
+          profile: {
+            fullName: string;
+            professionType: string | null;
+            degree: string | null;
+            medicalCouncil: string | null;
+            medicalCouncilRegNo: string | null;
+            hprId: string | null;
+            department: string | null;
+            specialization: string | null;
+            subspecialty: string | null;
+            experienceYears: number;
+            languagesSpoken: Array<string>;
+            consultationModes: Array<string>;
+            consultationFeePaise: number;
+            bio: string | null;
+          };
+          workspace: {
+            workspace: "GENERAL" | "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY";
+            label: string;
+            mapped: boolean;
+            problem: string | null;
+          };
+          hasSignature: boolean;
+          documents: Array<{
+            id: string;
+            kind: string;
+            label: string;
+            filename: string;
+            mimeType: string;
+            createdAt: unknown;
+            withdrawnAt?: (unknown | null);
+            version: number;
+          }>;
+          specialties: Array<string>;
+          departments: Array<string>;
+          missing: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/doctors/me/signature": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: unknown;
+    };
+    post: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          hasSignature: true;
         };
       };
     };
@@ -4787,6 +5052,68 @@ export interface paths {
       };
     };
   };
+  "/api/v1/hospitals/me/doctors/{doctorId}/documents/{documentId}/file": {
+    get: {
+      path: {
+        doctorId: string;
+        documentId: string;
+      };
+      query: never;
+      body: never;
+      response: unknown;
+    };
+  };
+  "/api/v1/hospitals/me/doctors/{doctorId}/onboarding": {
+    get: {
+      path: {
+        doctorId: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          status: string;
+          submittedAt?: (unknown | null);
+          rejectionReason: string | null;
+          profile: {
+            fullName: string;
+            professionType: string | null;
+            degree: string | null;
+            medicalCouncil: string | null;
+            medicalCouncilRegNo: string | null;
+            hprId: string | null;
+            department: string | null;
+            specialization: string | null;
+            subspecialty: string | null;
+            experienceYears: number;
+            languagesSpoken: Array<string>;
+            consultationModes: Array<string>;
+            consultationFeePaise: number;
+            bio: string | null;
+          };
+          workspace: {
+            workspace: string;
+            label: string;
+            mapped: boolean;
+            problem: string | null;
+          };
+          hasSignature: boolean;
+          documents: Array<{
+            id: string;
+            kind: string;
+            label: string;
+            filename: string;
+            mimeType: string;
+            createdAt: unknown;
+            withdrawnAt?: (unknown | null);
+            version: number;
+          }>;
+        };
+      };
+    };
+  };
   "/api/v1/hospitals/me/doctors/{doctorId}/resend-invite": {
     post: {
       path: {
@@ -4899,6 +5226,78 @@ export interface paths {
           rejectionReason: string | null;
           hasAccount: boolean;
           createdAt: unknown;
+          version: number;
+        };
+      };
+    };
+  };
+  "/api/v1/hospitals/me/documents": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          kind: string;
+          label: string;
+          filename: string;
+          mimeType: string;
+          createdAt: unknown;
+          withdrawnAt?: (unknown | null);
+          version: number;
+        }>;
+      };
+    };
+    post: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          id: string;
+          kind: string;
+          label: string;
+          filename: string;
+          mimeType: string;
+          createdAt: unknown;
+          withdrawnAt?: (unknown | null);
+          version: number;
+        };
+      };
+    };
+  };
+  "/api/v1/hospitals/me/documents/{documentId}/file": {
+    get: {
+      path: {
+        documentId: string;
+      };
+      query: never;
+      body: never;
+      response: unknown;
+    };
+  };
+  "/api/v1/hospitals/me/documents/{documentId}/withdraw": {
+    post: {
+      path: {
+        documentId: string;
+      };
+      query: never;
+      body: {
+        version: number;
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          kind: string;
+          label: string;
+          filename: string;
+          mimeType: string;
+          createdAt: unknown;
+          withdrawnAt?: (unknown | null);
           version: number;
         };
       };
@@ -7998,6 +8397,40 @@ export interface paths {
       };
     };
   };
+  "/api/v1/platform/hospitals/{id}/documents": {
+    get: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          kind: string;
+          label: string;
+          filename: string;
+          mimeType: string;
+          createdAt: unknown;
+          withdrawnAt?: (unknown | null);
+          version: number;
+          owner: "HOSPITAL" | "DOCTOR";
+        }>;
+      };
+    };
+  };
+  "/api/v1/platform/hospitals/{id}/documents/{documentId}/file": {
+    get: {
+      path: {
+        id: string;
+        documentId: string;
+      };
+      query: never;
+      body: never;
+      response: unknown;
+    };
+  };
   "/api/v1/platform/me": {
     get: {
       path: never;
@@ -8141,6 +8574,77 @@ export interface paths {
               invoices: number;
             }>;
           };
+        };
+      };
+    };
+  };
+  "/api/v1/platform/specialties": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          mappings: Array<{
+            id: string;
+            specialty: string;
+            workspace: "GENERAL" | "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY";
+            seeded: boolean;
+            doctors: number;
+            updatedAt: unknown;
+            version: number;
+          }>;
+          unmapped: Array<{
+            specialty: string;
+            doctors: number;
+            suggested: "GENERAL" | "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY";
+          }>;
+        };
+      };
+    };
+    post: {
+      path: never;
+      query: never;
+      body: {
+        specialty: string;
+        workspace: "GENERAL" | "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY";
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          specialty: string;
+          workspace: "GENERAL" | "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY";
+          seeded: boolean;
+          doctors: number;
+          updatedAt: unknown;
+          version: number;
+        };
+      };
+    };
+  };
+  "/api/v1/platform/specialties/{id}": {
+    put: {
+      path: {
+        id: string;
+      };
+      query: never;
+      body: {
+        version: number;
+        workspace: "GENERAL" | "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY";
+        reason: string;
+      };
+      response: {
+        success: true;
+        data: {
+          id: string;
+          specialty: string;
+          workspace: "GENERAL" | "NUTRITION" | "DERMATOLOGY" | "DENTISTRY" | "PSYCHOLOGY" | "PHYSIOTHERAPY";
+          seeded: boolean;
+          doctors: number;
+          updatedAt: unknown;
+          version: number;
         };
       };
     };

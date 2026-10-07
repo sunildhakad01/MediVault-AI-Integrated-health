@@ -209,6 +209,8 @@ model Hospital {
   dentalPerioCharts DentalPerioChart[]
   dentalProcedures  DentalProcedure[]
 
+  applicationDocuments ApplicationDocument[]
+
   @@map("hospitals")
 }
 
@@ -285,6 +287,18 @@ model Doctor {
 
   psychTreatmentVersions PsychTreatmentPlanVersion[]
   psychSafetyVersions    PsychSafetyPlanVersion[]
+
+  /// Ayushman Bharat Healthcare Professionals Registry ID (optional).
+  hprId                 String?               @db.VarChar(30)
+  subspecialty          String?               @db.VarChar(200)
+  /// IN_PERSON and / or TELE.
+  consultationModes     String[]              @default(["IN_PERSON"])
+  /// The signature image in the encrypted file store (PNG).
+  signatureFileId       String?               @unique @db.Uuid
+  /// When the first-login wizard was submitted for the hospital's verification.
+  onboardingSubmittedAt DateTime?             @db.Timestamptz(3)
+  signatureFile         FileObject?           @relation("DoctorSignature", fields: [signatureFileId], references: [id], onDelete: Restrict)
+  applicationDocuments  ApplicationDocument[]
 
   @@index([hospitalId, status, specialization, clinicCity])
   @@map("doctors")
@@ -1323,6 +1337,9 @@ model FileObject {
   imageThumb    ClinicalImage?    @relation("ClinicalImageThumbnail")
   hospital      Hospital?         @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   patient       Patient?          @relation(fields: [patientId], references: [id], onDelete: Restrict)
+
+  doctorSignature     Doctor?              @relation("DoctorSignature")
+  applicationDocument ApplicationDocument?
 
   @@index([hospitalId])
   @@index([patientId])
@@ -2984,4 +3001,45 @@ model DentalProcedure {
   @@index([encounterId])
   @@index([patientId])
   @@map("dental_procedures")
+}
+
+// ── Phase 10f: onboarding ────────────────────────────────────────────────────
+
+/// Controlled specialty → workspace map (§7.0.1); platform administrators edit it (audited).
+model SpecialtyWorkspaceMap {
+  id           String    @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  specialty    String    @db.VarChar(200)
+  /// lower(trim(specialty)), unique: lookups are case-insensitive.
+  specialtyKey String    @unique @db.VarChar(200)
+  workspace    Workspace
+  seeded       Boolean   @default(false)
+  updatedBy    String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  version      Int       @default(1)
+
+  @@map("specialty_workspace_map")
+}
+
+/// A document uploaded with a doctor's onboarding or a hospital / practice application (N-32).
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model ApplicationDocument {
+  id          String     @id @default(dbgenerated("mv_uuidv7()")) @db.Uuid
+  hospitalId  String
+  doctorId    String?
+  ownerType   String     @db.VarChar(10)
+  kind        String     @db.VarChar(40)
+  fileId      String     @unique @db.Uuid
+  uploadedBy  String
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  withdrawnAt DateTime?  @db.Timestamptz(3)
+  withdrawnBy String?
+  version     Int        @default(1)
+  hospital    Hospital   @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  doctor      Doctor?    @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  file        FileObject @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([hospitalId])
+  @@index([doctorId])
+  @@map("application_documents")
 }

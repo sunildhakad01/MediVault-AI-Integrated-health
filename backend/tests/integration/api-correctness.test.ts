@@ -1357,7 +1357,8 @@ describe('hospitals (5.12, 5.13)', () => {
         department: 'Nutrition',
       });
     expect(reg.status).toBe(201);
-    expect(reg.body.data).toMatchObject({ professionType: 'DIETITIAN', status: 'approved', hasAccount: false });
+    // Pending until the doctor completes onboarding and the hospital verifies it (§7.0.1).
+    expect(reg.body.data).toMatchObject({ professionType: 'DIETITIAN', status: 'pending_hospital', hasAccount: false });
 
     // Suspend the fixture doctor: reason required; sessions revoked.
     expect(

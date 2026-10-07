@@ -20223,6 +20223,300 @@
         }
       }
     },
+    "/api/v1/doctors/me/documents": {
+      "post": {
+        "operationId": "post_api_v1_doctors_me_documents",
+        "summary": "Upload a credential document for verification (PDF or image; stored encrypted)",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "upload",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "REGISTRATION_CERTIFICATE",
+                      "DEGREE_CERTIFICATE",
+                      "IDENTITY_PROOF",
+                      "OTHER"
+                    ]
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "filename": {
+                          "type": "string"
+                        },
+                        "mimeType": {
+                          "type": "string"
+                        },
+                        "createdAt": {},
+                        "withdrawnAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "label",
+                        "filename",
+                        "mimeType",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/me/documents/{id}/file": {
+      "get": {
+        "operationId": "get_api_v1_doctors_me_documents_id_file",
+        "summary": "One of my uploaded documents",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File or stream"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/me/documents/{id}/withdraw": {
+      "post": {
+        "operationId": "post_api_v1_doctors_me_documents_id_withdraw",
+        "summary": "Withdraw a document uploaded in error (kept, marked withdrawn; before verification only)",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "filename": {
+                          "type": "string"
+                        },
+                        "mimeType": {
+                          "type": "string"
+                        },
+                        "createdAt": {},
+                        "withdrawnAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "label",
+                        "filename",
+                        "mimeType",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/doctors/me/first-login-complete": {
       "post": {
         "operationId": "post_api_v1_doctors_me_first_login_complete",
@@ -20266,6 +20560,1275 @@
                       },
                       "required": [
                         "ok"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/me/onboarding": {
+      "get": {
+        "operationId": "get_api_v1_doctors_me_onboarding",
+        "summary": "My onboarding: profile, the workspace my specialty opens, documents and what is still missing",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "rejectionReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "editable": {
+                          "type": "boolean"
+                        },
+                        "hospital": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "independent": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "independent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "fullName": {
+                              "type": "string"
+                            },
+                            "professionType": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "degree": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "medicalCouncil": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "medicalCouncilRegNo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "hprId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "department": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "specialization": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "subspecialty": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "experienceYears": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "languagesSpoken": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "consultationModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "consultationFeePaise": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "bio": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "fullName",
+                            "professionType",
+                            "degree",
+                            "medicalCouncil",
+                            "medicalCouncilRegNo",
+                            "hprId",
+                            "department",
+                            "specialization",
+                            "subspecialty",
+                            "experienceYears",
+                            "languagesSpoken",
+                            "consultationModes",
+                            "consultationFeePaise",
+                            "bio"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "workspace": {
+                          "type": "object",
+                          "properties": {
+                            "workspace": {
+                              "type": "string",
+                              "enum": [
+                                "GENERAL",
+                                "NUTRITION",
+                                "DERMATOLOGY",
+                                "DENTISTRY",
+                                "PSYCHOLOGY",
+                                "PHYSIOTHERAPY"
+                              ]
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "mapped": {
+                              "type": "boolean"
+                            },
+                            "problem": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "workspace",
+                            "label",
+                            "mapped",
+                            "problem"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hasSignature": {
+                          "type": "boolean"
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "filename": {
+                                "type": "string"
+                              },
+                              "mimeType": {
+                                "type": "string"
+                              },
+                              "createdAt": {},
+                              "withdrawnAt": {
+                                "anyOf": [
+                                  {},
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "label",
+                              "filename",
+                              "mimeType",
+                              "createdAt",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "specialties": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "departments": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "missing": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "status",
+                        "rejectionReason",
+                        "editable",
+                        "hospital",
+                        "profile",
+                        "workspace",
+                        "hasSignature",
+                        "documents",
+                        "specialties",
+                        "departments",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_api_v1_doctors_me_onboarding",
+        "summary": "Save my onboarding details (before verification; the hospital and the profession are not editable here)",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "degree": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "medicalCouncil": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "medicalCouncilRegNo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 50
+                  },
+                  "hprId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9-]{6,30}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "department": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "specialization": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "subspecialty": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "experienceYears": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 70
+                  },
+                  "languagesSpoken": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 40
+                    }
+                  },
+                  "consultationModes": {
+                    "minItems": 1,
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "IN_PERSON",
+                        "TELE"
+                      ]
+                    }
+                  },
+                  "consultationFeePaise": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "bio": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "version",
+                  "fullName",
+                  "degree",
+                  "medicalCouncil",
+                  "medicalCouncilRegNo",
+                  "specialization",
+                  "experienceYears",
+                  "languagesSpoken",
+                  "consultationModes",
+                  "consultationFeePaise"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "rejectionReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "editable": {
+                          "type": "boolean"
+                        },
+                        "hospital": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "independent": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "independent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "fullName": {
+                              "type": "string"
+                            },
+                            "professionType": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "degree": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "medicalCouncil": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "medicalCouncilRegNo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "hprId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "department": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "specialization": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "subspecialty": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "experienceYears": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "languagesSpoken": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "consultationModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "consultationFeePaise": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "bio": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "fullName",
+                            "professionType",
+                            "degree",
+                            "medicalCouncil",
+                            "medicalCouncilRegNo",
+                            "hprId",
+                            "department",
+                            "specialization",
+                            "subspecialty",
+                            "experienceYears",
+                            "languagesSpoken",
+                            "consultationModes",
+                            "consultationFeePaise",
+                            "bio"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "workspace": {
+                          "type": "object",
+                          "properties": {
+                            "workspace": {
+                              "type": "string",
+                              "enum": [
+                                "GENERAL",
+                                "NUTRITION",
+                                "DERMATOLOGY",
+                                "DENTISTRY",
+                                "PSYCHOLOGY",
+                                "PHYSIOTHERAPY"
+                              ]
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "mapped": {
+                              "type": "boolean"
+                            },
+                            "problem": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "workspace",
+                            "label",
+                            "mapped",
+                            "problem"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hasSignature": {
+                          "type": "boolean"
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "filename": {
+                                "type": "string"
+                              },
+                              "mimeType": {
+                                "type": "string"
+                              },
+                              "createdAt": {},
+                              "withdrawnAt": {
+                                "anyOf": [
+                                  {},
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "label",
+                              "filename",
+                              "mimeType",
+                              "createdAt",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "specialties": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "departments": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "missing": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "status",
+                        "rejectionReason",
+                        "editable",
+                        "hospital",
+                        "profile",
+                        "workspace",
+                        "hasSignature",
+                        "documents",
+                        "specialties",
+                        "departments",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/me/onboarding/submit": {
+      "post": {
+        "operationId": "post_api_v1_doctors_me_onboarding_submit",
+        "summary": "Submit my onboarding for verification by my hospital (everything required must be in place)",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "rejectionReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "editable": {
+                          "type": "boolean"
+                        },
+                        "hospital": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "independent": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "independent"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "fullName": {
+                              "type": "string"
+                            },
+                            "professionType": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "degree": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "medicalCouncil": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "medicalCouncilRegNo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "hprId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "department": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "specialization": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "subspecialty": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "experienceYears": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "languagesSpoken": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "consultationModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "consultationFeePaise": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "bio": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "fullName",
+                            "professionType",
+                            "degree",
+                            "medicalCouncil",
+                            "medicalCouncilRegNo",
+                            "hprId",
+                            "department",
+                            "specialization",
+                            "subspecialty",
+                            "experienceYears",
+                            "languagesSpoken",
+                            "consultationModes",
+                            "consultationFeePaise",
+                            "bio"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "workspace": {
+                          "type": "object",
+                          "properties": {
+                            "workspace": {
+                              "type": "string",
+                              "enum": [
+                                "GENERAL",
+                                "NUTRITION",
+                                "DERMATOLOGY",
+                                "DENTISTRY",
+                                "PSYCHOLOGY",
+                                "PHYSIOTHERAPY"
+                              ]
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "mapped": {
+                              "type": "boolean"
+                            },
+                            "problem": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "workspace",
+                            "label",
+                            "mapped",
+                            "problem"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hasSignature": {
+                          "type": "boolean"
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "filename": {
+                                "type": "string"
+                              },
+                              "mimeType": {
+                                "type": "string"
+                              },
+                              "createdAt": {},
+                              "withdrawnAt": {
+                                "anyOf": [
+                                  {},
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "label",
+                              "filename",
+                              "mimeType",
+                              "createdAt",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "specialties": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "departments": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "missing": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "version",
+                        "status",
+                        "rejectionReason",
+                        "editable",
+                        "hospital",
+                        "profile",
+                        "workspace",
+                        "hasSignature",
+                        "documents",
+                        "specialties",
+                        "departments",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/doctors/me/signature": {
+      "get": {
+        "operationId": "get_api_v1_doctors_me_signature",
+        "summary": "My signature image as stored",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "File or stream"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_doctors_me_signature",
+        "summary": "Upload my signature image (PNG or JPEG; stored encrypted; printed on my documents)",
+        "tags": [
+          "doctors"
+        ],
+        "x-policy": {
+          "action": "clinician.profile",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "upload",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "hasSignature": {
+                          "type": "boolean",
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "hasSignature"
                       ],
                       "additionalProperties": false
                     }
@@ -27492,7 +29055,7 @@
       },
       "post": {
         "operationId": "post_api_v1_hospitals_me_doctors",
-        "summary": "Register a doctor at my hospital and send their sign-in invitation",
+        "summary": "Register a doctor at my hospital and send their sign-in invitation (pending until they complete onboarding and you verify it)",
         "tags": [
           "hospitals"
         ],
@@ -27970,6 +29533,345 @@
                         "createdAt",
                         "version",
                         "stats"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospitals/me/doctors/{doctorId}/documents/{documentId}/file": {
+      "get": {
+        "operationId": "get_api_v1_hospitals_me_doctors_doctorId_documents_documentId_file",
+        "summary": "A document a doctor uploaded for verification (download audited)",
+        "tags": [
+          "hospitals"
+        ],
+        "x-policy": {
+          "action": "clinician.review",
+          "resource": [
+            "doctor",
+            "params.doctorId"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doctorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File or stream"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospitals/me/doctors/{doctorId}/onboarding": {
+      "get": {
+        "operationId": "get_api_v1_hospitals_me_doctors_doctorId_onboarding",
+        "summary": "A doctor’s submitted onboarding for verification: profile, the workspace their specialty opens, documents",
+        "tags": [
+          "hospitals"
+        ],
+        "x-policy": {
+          "action": "clinician.review",
+          "resource": [
+            "doctor",
+            "params.doctorId"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doctorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "submittedAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "rejectionReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "profile": {
+                          "type": "object",
+                          "properties": {
+                            "fullName": {
+                              "type": "string"
+                            },
+                            "professionType": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "degree": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "medicalCouncil": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "medicalCouncilRegNo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "hprId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "department": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "specialization": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "subspecialty": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "experienceYears": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "languagesSpoken": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "consultationModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "consultationFeePaise": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "bio": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "fullName",
+                            "professionType",
+                            "degree",
+                            "medicalCouncil",
+                            "medicalCouncilRegNo",
+                            "hprId",
+                            "department",
+                            "specialization",
+                            "subspecialty",
+                            "experienceYears",
+                            "languagesSpoken",
+                            "consultationModes",
+                            "consultationFeePaise",
+                            "bio"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "workspace": {
+                          "type": "object",
+                          "properties": {
+                            "workspace": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "mapped": {
+                              "type": "boolean"
+                            },
+                            "problem": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "workspace",
+                            "label",
+                            "mapped",
+                            "problem"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hasSignature": {
+                          "type": "boolean"
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "filename": {
+                                "type": "string"
+                              },
+                              "mimeType": {
+                                "type": "string"
+                              },
+                              "createdAt": {},
+                              "withdrawnAt": {
+                                "anyOf": [
+                                  {},
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "kind",
+                              "label",
+                              "filename",
+                              "mimeType",
+                              "createdAt",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "rejectionReason",
+                        "profile",
+                        "workspace",
+                        "hasSignature",
+                        "documents"
                       ],
                       "additionalProperties": false
                     }
@@ -28683,6 +30585,396 @@
                         "status",
                         "rejectionReason",
                         "hasAccount",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospitals/me/documents": {
+      "get": {
+        "operationId": "get_api_v1_hospitals_me_documents",
+        "summary": "Documents filed with my hospital’s application (also while it is pending)",
+        "tags": [
+          "hospitals"
+        ],
+        "x-policy": {
+          "action": "hospital.read",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "filename": {
+                            "type": "string"
+                          },
+                          "mimeType": {
+                            "type": "string"
+                          },
+                          "createdAt": {},
+                          "withdrawnAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "label",
+                          "filename",
+                          "mimeType",
+                          "createdAt",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_hospitals_me_documents",
+        "summary": "File a document with my hospital’s application (PDF or image; stored encrypted; reviewed by the platform)",
+        "tags": [
+          "hospitals"
+        ],
+        "x-policy": {
+          "action": "hospital.resubmit",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "x-rate-limit-tier": "upload",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "ESTABLISHMENT_REGISTRATION",
+                      "OWNERSHIP_PROOF",
+                      "IDENTITY_PROOF",
+                      "OTHER"
+                    ]
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "filename": {
+                          "type": "string"
+                        },
+                        "mimeType": {
+                          "type": "string"
+                        },
+                        "createdAt": {},
+                        "withdrawnAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "label",
+                        "filename",
+                        "mimeType",
+                        "createdAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospitals/me/documents/{documentId}/file": {
+      "get": {
+        "operationId": "get_api_v1_hospitals_me_documents_documentId_file",
+        "summary": "A document filed with my hospital’s application",
+        "tags": [
+          "hospitals"
+        ],
+        "x-policy": {
+          "action": "hospital.read",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File or stream"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hospitals/me/documents/{documentId}/withdraw": {
+      "post": {
+        "operationId": "post_api_v1_hospitals_me_documents_documentId_withdraw",
+        "summary": "Withdraw a document filed in error (kept, marked withdrawn)",
+        "tags": [
+          "hospitals"
+        ],
+        "x-policy": {
+          "action": "hospital.resubmit",
+          "resource": "tenant"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "filename": {
+                          "type": "string"
+                        },
+                        "mimeType": {
+                          "type": "string"
+                        },
+                        "createdAt": {},
+                        "withdrawnAt": {
+                          "anyOf": [
+                            {},
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "label",
+                        "filename",
+                        "mimeType",
                         "createdAt",
                         "version"
                       ],
@@ -47287,6 +49579,187 @@
         }
       }
     },
+    "/api/v1/platform/hospitals/{id}/documents": {
+      "get": {
+        "operationId": "get_api_v1_platform_hospitals_id_documents",
+        "summary": "Documents filed with a hospital or practice application (the practice owner’s credentials included)",
+        "tags": [
+          "platform"
+        ],
+        "x-policy": {
+          "action": "platform.read",
+          "resource": [
+            "hospital",
+            "params.id"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "filename": {
+                            "type": "string"
+                          },
+                          "mimeType": {
+                            "type": "string"
+                          },
+                          "createdAt": {},
+                          "withdrawnAt": {
+                            "anyOf": [
+                              {},
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "owner": {
+                            "type": "string",
+                            "enum": [
+                              "HOSPITAL",
+                              "DOCTOR"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "label",
+                          "filename",
+                          "mimeType",
+                          "createdAt",
+                          "version",
+                          "owner"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/hospitals/{id}/documents/{documentId}/file": {
+      "get": {
+        "operationId": "get_api_v1_platform_hospitals_id_documents_documentId_file",
+        "summary": "One application document (download audited)",
+        "tags": [
+          "platform"
+        ],
+        "x-policy": {
+          "action": "platform.read",
+          "resource": [
+            "hospital",
+            "params.id"
+          ]
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.:-]+$"
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File or stream"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/platform/me": {
       "get": {
         "operationId": "get_api_v1_platform_me",
@@ -48066,6 +50539,424 @@
                         "last7DaysPaise",
                         "monthPaise",
                         "range"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/specialties": {
+      "get": {
+        "operationId": "get_api_v1_platform_specialties",
+        "summary": "The specialty → workspace map with the doctors using each, and specialties in use that are not mapped",
+        "tags": [
+          "platform"
+        ],
+        "x-policy": {
+          "action": "platform.read",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "mappings": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "specialty": {
+                                "type": "string"
+                              },
+                              "workspace": {
+                                "type": "string",
+                                "enum": [
+                                  "GENERAL",
+                                  "NUTRITION",
+                                  "DERMATOLOGY",
+                                  "DENTISTRY",
+                                  "PSYCHOLOGY",
+                                  "PHYSIOTHERAPY"
+                                ]
+                              },
+                              "seeded": {
+                                "type": "boolean"
+                              },
+                              "doctors": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "updatedAt": {},
+                              "version": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "specialty",
+                              "workspace",
+                              "seeded",
+                              "doctors",
+                              "updatedAt",
+                              "version"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "unmapped": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "specialty": {
+                                "type": "string"
+                              },
+                              "doctors": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "suggested": {
+                                "type": "string",
+                                "enum": [
+                                  "GENERAL",
+                                  "NUTRITION",
+                                  "DERMATOLOGY",
+                                  "DENTISTRY",
+                                  "PSYCHOLOGY",
+                                  "PHYSIOTHERAPY"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "specialty",
+                              "doctors",
+                              "suggested"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "mappings",
+                        "unmapped"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_api_v1_platform_specialties",
+        "summary": "Add a specialty to the controlled list with its workspace (fresh step-up; audited)",
+        "tags": [
+          "platform"
+        ],
+        "x-policy": {
+          "action": "platform.tenants",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "specialty": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "workspace": {
+                    "type": "string",
+                    "enum": [
+                      "GENERAL",
+                      "NUTRITION",
+                      "DERMATOLOGY",
+                      "DENTISTRY",
+                      "PSYCHOLOGY",
+                      "PHYSIOTHERAPY"
+                    ]
+                  }
+                },
+                "required": [
+                  "specialty",
+                  "workspace"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "specialty": {
+                          "type": "string"
+                        },
+                        "workspace": {
+                          "type": "string",
+                          "enum": [
+                            "GENERAL",
+                            "NUTRITION",
+                            "DERMATOLOGY",
+                            "DENTISTRY",
+                            "PSYCHOLOGY",
+                            "PHYSIOTHERAPY"
+                          ]
+                        },
+                        "seeded": {
+                          "type": "boolean"
+                        },
+                        "doctors": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "specialty",
+                        "workspace",
+                        "seeded",
+                        "doctors",
+                        "updatedAt",
+                        "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/platform/specialties/{id}": {
+      "put": {
+        "operationId": "put_api_v1_platform_specialties_id",
+        "summary": "Change the workspace a specialty opens (fresh step-up; audited; affects that specialty’s doctors at once)",
+        "tags": [
+          "platform"
+        ],
+        "x-policy": {
+          "action": "platform.tenants",
+          "resource": "none"
+        },
+        "x-validated": true,
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "workspace": {
+                    "type": "string",
+                    "enum": [
+                      "GENERAL",
+                      "NUTRITION",
+                      "DERMATOLOGY",
+                      "DENTISTRY",
+                      "PSYCHOLOGY",
+                      "PHYSIOTHERAPY"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "version",
+                  "workspace",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "specialty": {
+                          "type": "string"
+                        },
+                        "workspace": {
+                          "type": "string",
+                          "enum": [
+                            "GENERAL",
+                            "NUTRITION",
+                            "DERMATOLOGY",
+                            "DENTISTRY",
+                            "PSYCHOLOGY",
+                            "PHYSIOTHERAPY"
+                          ]
+                        },
+                        "seeded": {
+                          "type": "boolean"
+                        },
+                        "doctors": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "specialty",
+                        "workspace",
+                        "seeded",
+                        "doctors",
+                        "updatedAt",
+                        "version"
                       ],
                       "additionalProperties": false
                     }

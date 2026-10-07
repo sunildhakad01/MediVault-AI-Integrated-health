@@ -1,11 +1,12 @@
 // Central authorization (brief §3.4): authenticate → load actor → resolve
 // resource → owning tenant + patient from the DB (never client input) → role
 // permission (§8.1) → tenant → consent (clinical PHI) → decision + RLS context.
-import type { ConsentCategory, ConsentPurpose, PrismaClient, Role } from '@prisma/client';
+import type { ConsentCategory, ConsentPurpose, PrismaClient, Role, Workspace } from '@prisma/client';
 import type { DbContext } from '../db/rls.ts';
 import { PLATFORM_ROLES } from '../auth/policy.ts';
 import { CAPABILITIES, type Level } from './permissions.ts';
 import { ACTIONS, CLINICAL_ROLES, type Action } from './actions.ts';
+import { resolveWorkspace } from './workspace.ts';
 
 // ── actor ────────────────────────────────────────────────────────────────────
 
@@ -22,6 +23,10 @@ export interface ActorContext {
   ownedPracticeId: string | null;
   /** Re-authenticated within the step-up window (§3.3). */
   stepUpFresh: boolean;
+  /** A doctor's workspace from their specialty (§7.0.1); null for other roles. */
+  workspace: Workspace | null;
+  /** A doctor whose credentials were verified (status approved): clinical work is allowed. */
+  clinicianVerified: boolean;
 }
 
 const PRESCRIBERS = new Set(['MEDICAL_PRACTITIONER', 'DENTAL_SURGEON']);
@@ -37,11 +42,19 @@ export async function loadActor(
     db.patient.findUnique({ where: { userId: s.userId }, select: { id: true } }),
     db.doctor.findUnique({
       where: { userId: s.userId },
-      select: { id: true, professionType: true, ownedPractice: { select: { id: true } } },
+      select: {
+        id: true,
+        professionType: true,
+        specialization: true,
+        status: true,
+        ownedPractice: { select: { id: true } },
+      },
     }),
     db.hospitalMembership.findMany({ where: { userId: s.userId, status: 'ACTIVE' }, select: { hospitalId: true } }),
   ]);
   const hospitalIds = memberships.map((m) => m.hospitalId);
+  const workspace =
+    s.role === 'doctor' && doctor ? (await resolveWorkspace(db, doctor.specialization)).workspace : null;
   const active = s.activeHospitalId ?? (hospitalIds.length === 1 ? (hospitalIds[0] ?? null) : null);
   return {
     userId: s.userId,
@@ -54,6 +67,8 @@ export async function loadActor(
     canPrescribe: !!doctor?.professionType && PRESCRIBERS.has(doctor.professionType),
     ownedPracticeId: s.role === 'doctor' ? (doctor?.ownedPractice?.id ?? null) : null,
     stepUpFresh: s.stepUpFresh === true,
+    workspace,
+    clinicianVerified: doctor?.status === 'approved',
   };
 }
 
@@ -251,6 +266,17 @@ async function relatedToHospital(db: PrismaClient, patientId: string, hospitalId
   return rows[0]?.ok === true;
 }
 
+/** Capabilities that are clinical work even without PHI in the action (writes, prescribing). */
+const CLINICAL_CAPABILITIES = new Set(['encounter.write', 'prescription.issue', 'lab.manage']);
+const WORKSPACE_NAMES: Record<Workspace, string> = {
+  GENERAL: 'General',
+  NUTRITION: 'Nutrition & Dietetics',
+  DERMATOLOGY: 'Dermatology',
+  DENTISTRY: 'Dentistry',
+  PSYCHOLOGY: 'Psychology',
+  PHYSIOTHERAPY: 'Physiotherapy',
+};
+
 export async function authorize(
   db: PrismaClient,
   actor: ActorContext,
@@ -307,6 +333,14 @@ export async function authorize(
     if (resource.hospitalStatus !== 'approved' && !def.allowPendingHospital) {
       return deny(403, 'HOSPITAL_NOT_APPROVED', 'The hospital is not approved yet');
     }
+  }
+  // Clinicians: verified credentials before clinical work, and only their own workspace (§7.0.1).
+  if (actor.role === 'doctor') {
+    const clinical = !!def.phi || CLINICAL_CAPABILITIES.has(def.capability ?? '');
+    if (clinical && !actor.clinicianVerified)
+      return deny(403, 'DOCTOR_NOT_VERIFIED', 'Your credentials are awaiting verification by your hospital');
+    if (def.workspace && actor.workspace !== def.workspace)
+      return deny(403, 'WORKSPACE_MISMATCH', `This is done in the ${WORKSPACE_NAMES[def.workspace]} workspace`);
   }
   const hospitalCtx: DbContext = { ...base, hospitalId: actor.activeHospitalId };
 

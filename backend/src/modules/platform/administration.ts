@@ -13,6 +13,7 @@ import { createInvite, normaliseEmail } from '../../platform/auth/invites.ts';
 import { PLATFORM_ROLES } from '../../platform/auth/policy.ts';
 import { revokeAllForUser } from '../../platform/auth/sessions.ts';
 import { notifyUser, queueInviteEmail } from '../../platform/outbox/outbox.ts';
+import { workspaceOf } from '../doctors/onboarding.ts';
 
 const read = { action: 'platform.read', resource: 'none' } as const;
 const admins = { action: 'platform.admins', resource: 'none' } as const;
@@ -397,6 +398,17 @@ route(platformRouter, {
   handler: async ({ db, actor, req, params, body }) => {
     const rule = HOSPITAL_DECISIONS[body.decision];
     if (rule.reason && !body.reason) throw badRequest('Give the reason');
+    // An independent practice's approval verifies its doctor: the §7.0.1 consistency check applies.
+    if (body.decision === 'approve') {
+      const owner = await db.hospital.findUnique({
+        where: { id: params.id },
+        select: { ownerDoctor: { select: { specialization: true, professionType: true } } },
+      });
+      if (owner?.ownerDoctor) {
+        const ws = await workspaceOf(db, owner.ownerDoctor);
+        if (ws.problem) throw conflict('PROFESSION_WORKSPACE_MISMATCH', ws.problem, { workspace: ws.workspace });
+      }
+    }
     const data: Prisma.HospitalUpdateManyMutationInput = {
       status: rule.to,
       verifiedByAdminId: actor?.userId as string,
@@ -530,6 +542,14 @@ route(platformRouter, {
   handler: async ({ db, actor, req, params, body }) => {
     const rule = DOCTOR_DECISIONS[body.decision];
     if (rule.reason && !body.reason) throw badRequest('Give the reason');
+    if (body.decision === 'approve') {
+      const pending = await db.doctor.findUnique({
+        where: { id: params.id },
+        select: { specialization: true, professionType: true },
+      });
+      const ws = pending ? await workspaceOf(db, pending) : null;
+      if (ws?.problem) throw conflict('PROFESSION_WORKSPACE_MISMATCH', ws.problem, { workspace: ws.workspace });
+    }
     if (
       (body.decision === 'approve' || body.decision === 'reject') &&
       (await db.hospital.count({ where: { ownerDoctorId: params.id } }))

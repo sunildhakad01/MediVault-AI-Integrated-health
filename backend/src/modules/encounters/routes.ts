@@ -19,7 +19,6 @@ import {
 } from '@medivault/clinical-core/fields';
 import { currentForm, formById } from '@medivault/clinical-core/forms';
 import { age } from '@medivault/clinical-core/calc';
-import { workspaceForSpecialty } from '@medivault/clinical-core/workspace';
 import { guardedRouter } from '../../platform/http/policy.ts';
 import { DateOnly, Id, Iso, page, cursorArgs, route } from '../../platform/http/route.ts';
 import { AppError, conflict, notFound } from '../../platform/http/errors.ts';
@@ -33,6 +32,7 @@ import { dentalSignCheck, laRecorded } from '../dental/routes.ts';
 import { dermContexts } from '@medivault/clinical-core/derm';
 import { dermFacts } from '@medivault/clinical-core/forms/dermatology';
 import { queueRender } from '../documents/render.ts';
+import { resolveWorkspace } from '../../platform/authz/workspace.ts';
 
 export const encountersRouter = guardedRouter('backend/src/modules/encounters/routes.ts');
 
@@ -307,7 +307,8 @@ route(encountersRouter, {
       where: { id: appt.doctorId },
       select: { specialization: true },
     });
-    const mapped = workspaceForSpecialty(doctor.specialization);
+    // The controlled specialty → workspace map (§7.0.1); unmapped specialties are GENERAL.
+    const { workspace: mapped } = await resolveWorkspace(db, doctor.specialization);
     const form = currentForm(mapped) ?? (currentForm('GENERAL') as FormDefinition);
     const seenBefore = await db.encounter.count({
       where: { patientId: appt.patientId, clinicianId: appt.doctorId, status: 'SIGNED' },

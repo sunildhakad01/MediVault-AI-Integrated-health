@@ -3,7 +3,7 @@
 // whether it touches clinical PHI (→ consent + access audit), which consent
 // purposes cover it, and role narrowing where one matrix row covers several
 // different operations (e.g. lab orders vs. lab results).
-import type { ConsentCategory, ConsentPurpose, Role } from '@prisma/client';
+import type { ConsentCategory, ConsentPurpose, Role, Workspace } from '@prisma/client';
 
 export type Op = 'read' | 'write';
 
@@ -23,6 +23,8 @@ export interface ActionDef {
   allowPendingHospital?: boolean;
   /** Extra fact the actor must have. */
   requires?: 'canPrescribe';
+  /** A doctor must work in this workspace (§7.0.1: specialty endpoints check the workspace). */
+  workspace?: Workspace;
   /**
    * The doctor who owns an independent practice may do this for that practice only, with a
    * fresh step-up for changes (decision 2026-10-06). Never set on clinician management.
@@ -69,33 +71,75 @@ export const ACTIONS = {
   // by its own consent.
   // Nutrition workspace (§7.1): plans are written inside the author's encounter; reading a
   // patient's plans and trends needs NUTRITION consent; templates stay in the hospital.
-  'nutrition.plan.write': a({ capability: 'encounter.write', op: 'write', phi: 'NUTRITION', roles: ['doctor'] }),
+  'nutrition.plan.write': a({
+    capability: 'encounter.write',
+    op: 'write',
+    phi: 'NUTRITION',
+    roles: ['doctor'],
+    workspace: 'NUTRITION',
+  }),
   'nutrition.read': a({ capability: 'encounter.read', op: 'read', phi: 'NUTRITION', roles: ['doctor', 'patient'] }),
-  'nutrition.templates': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'] }),
+  'nutrition.templates': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'], workspace: 'NUTRITION' }),
   // Physiotherapy (§7.5): plans inside the author's encounter; reads with PHYSIOTHERAPY consent.
-  'physio.plan.write': a({ capability: 'encounter.write', op: 'write', phi: 'PHYSIOTHERAPY', roles: ['doctor'] }),
+  'physio.plan.write': a({
+    capability: 'encounter.write',
+    op: 'write',
+    phi: 'PHYSIOTHERAPY',
+    roles: ['doctor'],
+    workspace: 'PHYSIOTHERAPY',
+  }),
   'physio.read': a({ capability: 'encounter.read', op: 'read', phi: 'PHYSIOTHERAPY', roles: ['doctor', 'patient'] }),
-  'physio.exercises': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'] }),
+  'physio.exercises': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'], workspace: 'PHYSIOTHERAPY' }),
   // Psychology (§7.4): records under PSYCHOLOGY_SUMMARY consent; process notes need the separate
   // PSYCHOTHERAPY_NOTES grant (never part of default grants) and row-level author-only access.
-  'psych.write': a({ capability: 'encounter.write', op: 'write', phi: 'PSYCHOLOGY_SUMMARY', roles: ['doctor'] }),
+  'psych.write': a({
+    capability: 'encounter.write',
+    op: 'write',
+    phi: 'PSYCHOLOGY_SUMMARY',
+    roles: ['doctor'],
+    workspace: 'PSYCHOLOGY',
+  }),
   'psych.read': a({
     capability: 'encounter.read',
     op: 'read',
     phi: 'PSYCHOLOGY_SUMMARY',
     roles: ['doctor', 'patient'],
   }),
-  'psych.notes.read': a({ capability: 'encounter.read', op: 'read', phi: 'PSYCHOTHERAPY_NOTES', roles: ['doctor'] }),
-  'psych.notes.write': a({ capability: 'encounter.write', op: 'write', phi: 'PSYCHOTHERAPY_NOTES', roles: ['doctor'] }),
-  'psych.supervision': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'] }),
-  'psych.instruments': a({ capability: 'encounter.read', op: 'read', roles: ['doctor'] }),
+  'psych.notes.read': a({
+    capability: 'encounter.read',
+    op: 'read',
+    phi: 'PSYCHOTHERAPY_NOTES',
+    roles: ['doctor'],
+    workspace: 'PSYCHOLOGY',
+  }),
+  'psych.notes.write': a({
+    capability: 'encounter.write',
+    op: 'write',
+    phi: 'PSYCHOTHERAPY_NOTES',
+    roles: ['doctor'],
+    workspace: 'PSYCHOLOGY',
+  }),
+  'psych.supervision': a({ capability: 'encounter.write', op: 'write', roles: ['doctor'], workspace: 'PSYCHOLOGY' }),
+  'psych.instruments': a({ capability: 'encounter.read', op: 'read', roles: ['doctor'], workspace: 'PSYCHOLOGY' }),
   // Dermatology (§7.2): lesions are written inside the author's encounter; reads (lesion history,
   // scores, the patient's plan) need DERMATOLOGY consent; photographs stay under CLINICAL_PHOTOS.
-  'derm.write': a({ capability: 'encounter.write', op: 'write', phi: 'DERMATOLOGY', roles: ['doctor'] }),
+  'derm.write': a({
+    capability: 'encounter.write',
+    op: 'write',
+    phi: 'DERMATOLOGY',
+    roles: ['doctor'],
+    workspace: 'DERMATOLOGY',
+  }),
   'derm.read': a({ capability: 'encounter.read', op: 'read', phi: 'DERMATOLOGY', roles: ['doctor', 'patient'] }),
   // Dentistry (§7.3): odontogram, periodontal chart and procedures are written inside the
   // author's encounter; reads (versions, summary) need DENTAL consent.
-  'dental.write': a({ capability: 'encounter.write', op: 'write', phi: 'DENTAL', roles: ['doctor'] }),
+  'dental.write': a({
+    capability: 'encounter.write',
+    op: 'write',
+    phi: 'DENTAL',
+    roles: ['doctor'],
+    workspace: 'DENTISTRY',
+  }),
   'dental.read': a({ capability: 'encounter.read', op: 'read', phi: 'DENTAL', roles: ['doctor', 'patient'] }),
   'patient.timeline': a({ capability: 'encounter.read', op: 'read', phi: 'ENCOUNTERS', roles: ['doctor', 'patient'] }),
   'prescription.read': a({ capability: 'encounter.read', op: 'read', phi: 'PRESCRIPTIONS' }),
@@ -156,6 +200,8 @@ export const ACTIONS = {
   // change their own profession type.
   'clinician.manage': a({ capability: 'staff.manage', op: 'write' }),
   'clinician.verify': a({ capability: 'clinician.verify', op: 'write' }),
+  // Reading a clinician's onboarding (profile, documents) before verifying it.
+  'clinician.review': a({ capability: 'clinician.verify', op: 'read', audit: true }),
   'audit.report': a({ capability: 'audit.report', op: 'read' }),
 
   // Clinicians' own practice

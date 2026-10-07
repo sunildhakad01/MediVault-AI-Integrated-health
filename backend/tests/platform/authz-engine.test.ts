@@ -33,6 +33,8 @@ const actor = (role: Role, over: Partial<ActorContext> = {}): ActorContext => ({
   canPrescribe: role === 'doctor',
   ownedPracticeId: null,
   stepUpFresh: false,
+  workspace: role === 'doctor' ? 'GENERAL' : null,
+  clinicianVerified: role === 'doctor',
   ...over,
 });
 
@@ -252,5 +254,43 @@ describe('independent practice owner (decision 2026-10-06)', () => {
     expect(
       await authorize(dbWith(), owner({ stepUpFresh: true, memberships: [] }), 'staff.manage', practice),
     ).toMatchObject({ allow: false, status: 404 });
+  });
+});
+
+describe('clinician verification and workspace (§7.0.1)', () => {
+  const consented = () => dbWith({ consent: 'G1' });
+  test('a doctor awaiting verification does no clinical work, but keeps their own account', async () => {
+    const pending = actor('doctor', { clinicianVerified: false });
+    expect(await authorize(consented(), pending, 'encounter.write', res({ kind: 'encounter' }))).toMatchObject({
+      allow: false,
+      status: 403,
+      code: 'DOCTOR_NOT_VERIFIED',
+    });
+    expect(await authorize(consented(), pending, 'prescription.issue', res({ kind: 'prescription' }))).toMatchObject({
+      code: 'DOCTOR_NOT_VERIFIED',
+    });
+    expect(
+      await authorize(dbWith(), pending, 'clinician.profile', res({ kind: 'none', hospitalId: null, patientId: null })),
+    ).toMatchObject({ allow: true });
+  });
+  test('specialty actions need the doctor’s own workspace; another tenant is still "not found"', async () => {
+    const general = actor('doctor');
+    const derm = actor('doctor', { workspace: 'DERMATOLOGY' });
+    const enc = res({ kind: 'encounter' });
+    expect(await authorize(consented(), general, 'derm.write', enc)).toMatchObject({
+      allow: false,
+      status: 403,
+      code: 'WORKSPACE_MISMATCH',
+      message: 'This is done in the Dermatology workspace',
+    });
+    expect(await authorize(consented(), derm, 'derm.write', enc)).toMatchObject({ allow: true });
+    expect(await authorize(consented(), derm, 'dental.write', enc)).toMatchObject({ code: 'WORKSPACE_MISMATCH' });
+    // Reads that patients and other clinicians share are not workspace-bound.
+    expect(await authorize(consented(), general, 'derm.read', res({ kind: 'patient' }))).toMatchObject({ allow: true });
+    expect(
+      await authorize(consented(), general, 'derm.write', res({ kind: 'encounter', hospitalId: 'H9' })),
+    ).toMatchObject({
+      status: 404,
+    });
   });
 });

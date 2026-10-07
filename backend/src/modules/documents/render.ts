@@ -25,7 +25,7 @@ import { DIET_LABELS } from './diet-labels.ts';
 import { canonicalJSON } from '../../platform/audit/chain.ts';
 import { uuidv7 } from '../../platform/http/errors.ts';
 import { enqueue } from '../../platform/outbox/outbox.ts';
-import { storeGenerated } from '../../platform/files/store.ts';
+import { decryptFile, storeGenerated } from '../../platform/files/store.ts';
 import { versionValues } from '../encounters/content.ts';
 import { istDate, renderPdf, type DocModel, type DocSection } from './pdf.ts';
 
@@ -65,6 +65,19 @@ function signatureBytes(url: string | null): Buffer | null {
   return m?.[2] ? Buffer.from(m[2], 'base64') : null;
 }
 
+/** The clinician's signature: the file in the encrypted store (Phase 10f), else a legacy data URL. */
+async function signatureOf(
+  db: Db,
+  d: { signatureFileId?: string | null; digitalSignatureUrl: string | null },
+): Promise<Buffer | null> {
+  if (d.signatureFileId) {
+    const parts: Buffer[] = [];
+    for await (const piece of decryptFile(db, d.signatureFileId)) parts.push(piece);
+    return Buffer.concat(parts);
+  }
+  return signatureBytes(d.digitalSignatureUrl);
+}
+
 const clinicianOf = (d: {
   fullName: string;
   degree: string | null;
@@ -85,6 +98,7 @@ const doctorSelect = {
   medicalCouncil: true,
   medicalCouncilRegNo: true,
   digitalSignatureUrl: true,
+  signatureFileId: true,
 } as const;
 const patientSelect = { id: true, fullName: true, uniquePatientId: true, dob: true, gender: true } as const;
 const hospitalSelect = { id: true, name: true, addressLine1: true, city: true, phone: true } as const;
@@ -442,7 +456,7 @@ async function encounterSummary(db: Db, e: RenderEvent): Promise<Prepared> {
       },
       notice: v.amendmentReason ? `Amended record (version ${e.sourceVersion}): ${v.amendmentReason}` : null,
       sections,
-      signature: signatureBytes(enc.clinician.digitalSignatureUrl),
+      signature: await signatureOf(db, enc.clinician),
     },
     patientId: enc.patient.id,
     hospitalId: enc.hospital.id,
@@ -732,7 +746,7 @@ async function generalRx(db: Db, e: RenderEvent): Promise<Prepared> {
       },
       notice: null,
       sections,
-      signature: signatureBytes(rx.doctor.digitalSignatureUrl),
+      signature: await signatureOf(db, rx.doctor),
     },
     patientId: rx.patient.id,
     hospitalId: rx.hospital.id,
@@ -813,7 +827,7 @@ async function dietPlan(db: Db, e: RenderEvent): Promise<Prepared> {
       },
       notice: v.reasonForChange ? `${L.reason}: ${v.reasonForChange}` : null,
       sections,
-      signature: signatureBytes(v.author.digitalSignatureUrl),
+      signature: await signatureOf(db, v.author),
     },
     patientId: v.patient.id,
     hospitalId: v.hospital.id,
@@ -906,7 +920,7 @@ async function rehabPlan(db: Db, e: RenderEvent): Promise<Prepared> {
       },
       notice: v.reasonForChange ? `Changed: ${v.reasonForChange}` : null,
       sections,
-      signature: signatureBytes(v.author.digitalSignatureUrl),
+      signature: await signatureOf(db, v.author),
     },
     patientId: v.patient.id,
     hospitalId: v.hospital.id,
@@ -971,7 +985,7 @@ async function treatmentPlan(db: Db, e: RenderEvent): Promise<Prepared> {
       },
       notice: v.reasonForChange ? `Changed: ${v.reasonForChange}` : null,
       sections,
-      signature: signatureBytes(v.author.digitalSignatureUrl),
+      signature: await signatureOf(db, v.author),
     },
     patientId: v.patient.id,
     hospitalId: v.hospital.id,

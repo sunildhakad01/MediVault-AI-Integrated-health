@@ -20,6 +20,15 @@ import {
   zonedToInstant,
 } from '../../platform/time/zoned.ts';
 import { appointmentSelect, appointmentView, Appointment } from '../appointments/routes.ts';
+import { onboardingSelect, OnboardingProfile, profileOf, workspaceOf } from '../doctors/onboarding.ts';
+import {
+  DocumentOut,
+  documentSelect,
+  documentView,
+  HOSPITAL_DOCUMENT_KINDS,
+  uploadDocument,
+} from '../onboarding/documents.ts';
+import { MAX_UPLOAD_BYTES, sendFile } from '../../platform/files/store.ts';
 
 export const hospitalsRouter = guardedRouter('backend/src/modules/hospitals/routes.ts');
 
@@ -502,7 +511,7 @@ const doctorView = ({ userId, ...d }: Prisma.DoctorGetPayload<{ select: typeof d
   hasAccount: !!userId,
 });
 const DoctorParams = z.strictObject({ doctorId: Id });
-const onDoctor = (action: 'hospital.read' | 'clinician.manage' | 'clinician.verify') =>
+const onDoctor = (action: 'hospital.read' | 'clinician.manage' | 'clinician.verify' | 'clinician.review') =>
   ({ action, resource: ['doctor', 'params.doctorId'] }) as { action: typeof action; resource: ['doctor', string] };
 
 async function ownDoctor(db: Prisma.TransactionClient, doctorId: string, hospitalId: string) {
@@ -569,7 +578,8 @@ route(hospitalsRouter, {
 route(hospitalsRouter, {
   method: 'POST',
   path: '/me/doctors',
-  summary: 'Register a doctor at my hospital and send their sign-in invitation',
+  summary:
+    'Register a doctor at my hospital and send their sign-in invitation (pending until they complete onboarding and you verify it)',
   action: 'clinician.manage',
   resource: 'tenant',
   idempotent: true,
@@ -621,10 +631,8 @@ route(hospitalsRouter, {
         userId: null,
         doctorType: 'hospital',
         hospitalId,
-        status: 'approved',
-        verifiedBy: 'hospital',
-        verifiedById: hospitalId,
-        verifiedAt: new Date(),
+        // Pending until the doctor completes onboarding and the hospital verifies it (§7.0.1).
+        status: 'pending_hospital',
         accountCreatedBy: 'hospital_direct',
       },
       select: doctorSelect,
@@ -696,6 +704,18 @@ route(hospitalsRouter, {
   handler: async ({ db, actor, req, params, body }) => {
     if (body.decision === 'reject' && !body.reason) throw badRequest('Give the reason for rejecting');
     const status = body.decision === 'approve' ? 'approved' : 'rejected';
+    if (body.decision === 'approve') {
+      const pending = await db.doctor.findFirst({
+        where: { id: params.doctorId, hospitalId: tenant(actor) },
+        select: { onboardingSubmittedAt: true, specialization: true, professionType: true },
+      });
+      if (!pending) throw notFound('Doctor');
+      if (!pending.onboardingSubmittedAt)
+        throw conflict('ONBOARDING_INCOMPLETE', 'The doctor has not submitted their onboarding yet');
+      // §7.0.1 consistency: the specialty's workspace must accept the registered profession.
+      const ws = await workspaceOf(db, pending);
+      if (ws.problem) throw conflict('PROFESSION_WORKSPACE_MISMATCH', ws.problem, { workspace: ws.workspace });
+    }
     const { count } = await db.doctor.updateMany({
       where: { id: params.doctorId, hospitalId: tenant(actor), status: 'pending_hospital' },
       data: {
@@ -729,6 +749,156 @@ route(hospitalsRouter, {
       reason: body.reason ?? null,
     });
     return doctorView(d);
+  },
+});
+
+const ReviewOut = z.object({
+  id: z.string(),
+  status: z.string(),
+  submittedAt: IsoOpt,
+  rejectionReason: z.string().nullable(),
+  profile: OnboardingProfile,
+  workspace: z.object({
+    workspace: z.string(),
+    label: z.string(),
+    mapped: z.boolean(),
+    problem: z.string().nullable(),
+  }),
+  hasSignature: z.boolean(),
+  documents: z.array(DocumentOut),
+});
+
+route(hospitalsRouter, {
+  method: 'GET',
+  path: '/me/doctors/:doctorId/onboarding',
+  summary: 'A doctor’s submitted onboarding for verification: profile, the workspace their specialty opens, documents',
+  ...onDoctor('clinician.review'),
+  params: DoctorParams,
+  response: ReviewOut,
+  handler: async ({ db, actor, params }) => {
+    const d = await db.doctor.findFirst({
+      where: { id: params.doctorId, hospitalId: tenant(actor) },
+      select: onboardingSelect,
+    });
+    if (!d) throw notFound('Doctor');
+    return {
+      id: d.id,
+      status: d.status,
+      submittedAt: d.onboardingSubmittedAt,
+      rejectionReason: d.rejectionReason,
+      profile: profileOf(d),
+      workspace: await workspaceOf(db, d),
+      hasSignature: !!(d.signatureFileId || d.digitalSignatureUrl),
+      documents: d.applicationDocuments.map(documentView),
+    };
+  },
+});
+
+route(hospitalsRouter, {
+  method: 'GET',
+  path: '/me/doctors/:doctorId/documents/:documentId/file',
+  summary: 'A document a doctor uploaded for verification (download audited)',
+  ...onDoctor('clinician.review'),
+  params: DoctorParams.extend({ documentId: z.uuid() }),
+  audit: 'DOWNLOAD',
+  raw: true,
+  response: z.unknown(),
+  handler: async ({ db, res, actor, params }) => {
+    const doc = await db.applicationDocument.findFirst({
+      where: { id: params.documentId, doctorId: params.doctorId, hospitalId: tenant(actor) },
+      select: { fileId: true },
+    });
+    if (!doc) throw notFound('Document');
+    await sendFile(res, db, doc.fileId, { disposition: 'attachment' });
+  },
+});
+
+// ── the hospital's own application documents (N-32) ─────────────────────────
+
+route(hospitalsRouter, {
+  method: 'GET',
+  path: '/me/documents',
+  summary: 'Documents filed with my hospital’s application (also while it is pending)',
+  action: 'hospital.read',
+  resource: 'tenant',
+  response: z.array(DocumentOut),
+  handler: async ({ db, actor }) =>
+    (
+      await db.applicationDocument.findMany({
+        where: { hospitalId: tenant(actor), ownerType: 'HOSPITAL', withdrawnAt: null },
+        orderBy: { createdAt: 'asc' },
+        select: documentSelect,
+      })
+    ).map(documentView),
+});
+
+route(hospitalsRouter, {
+  method: 'POST',
+  path: '/me/documents',
+  summary: 'File a document with my hospital’s application (PDF or image; stored encrypted; reviewed by the platform)',
+  action: 'hospital.resubmit',
+  resource: 'tenant',
+  upload: { field: 'file', maxBytes: MAX_UPLOAD_BYTES },
+  rateLimit: 'upload',
+  body: z.strictObject({ kind: z.enum(HOSPITAL_DOCUMENT_KINDS) }),
+  response: DocumentOut,
+  handler: async ({ db, actor, body, file }) => {
+    if (!file) throw badRequest('Attach the document as the "file" field');
+    const doc = await uploadDocument(db, {
+      hospitalId: tenant(actor),
+      doctorId: null,
+      kind: body.kind,
+      file,
+      uploadedBy: actor?.userId as string,
+    });
+    return documentView(doc);
+  },
+});
+
+route(hospitalsRouter, {
+  method: 'POST',
+  path: '/me/documents/:documentId/withdraw',
+  summary: 'Withdraw a document filed in error (kept, marked withdrawn)',
+  action: 'hospital.resubmit',
+  resource: 'tenant',
+  params: z.strictObject({ documentId: z.uuid() }),
+  body: z.strictObject({ version: z.number().int().min(1) }),
+  status: 200,
+  response: DocumentOut,
+  handler: async ({ db, actor, params, body }) => {
+    const { count } = await db.applicationDocument.updateMany({
+      where: {
+        id: params.documentId,
+        hospitalId: tenant(actor),
+        ownerType: 'HOSPITAL',
+        version: body.version,
+        withdrawnAt: null,
+      },
+      data: { withdrawnAt: new Date(), withdrawnBy: actor?.userId as string, version: { increment: 1 } },
+    });
+    if (!count) throw conflict('STALE_VERSION', 'This document changed or was withdrawn. Reload and try again.');
+    return documentView(
+      await db.applicationDocument.findUniqueOrThrow({ where: { id: params.documentId }, select: documentSelect }),
+    );
+  },
+});
+
+route(hospitalsRouter, {
+  method: 'GET',
+  path: '/me/documents/:documentId/file',
+  summary: 'A document filed with my hospital’s application',
+  action: 'hospital.read',
+  resource: 'tenant',
+  params: z.strictObject({ documentId: z.uuid() }),
+  raw: true,
+  response: z.unknown(),
+  handler: async ({ db, res, actor, params }) => {
+    const doc = await db.applicationDocument.findFirst({
+      where: { id: params.documentId, hospitalId: tenant(actor), ownerType: 'HOSPITAL' },
+      select: { fileId: true },
+    });
+    if (!doc) throw notFound('Document');
+    await sendFile(res, db, doc.fileId, { disposition: 'inline' });
   },
 });
 
@@ -997,7 +1167,12 @@ async function withCounts(
 ) {
   const counts = await db.doctor.groupBy({
     by: ['department'],
-    where: { hospitalId, status: 'approved', department: { in: depts.map((d) => d.name) } },
+    // Doctors awaiting verification already belong to the department.
+    where: {
+      hospitalId,
+      status: { in: ['approved', 'pending_hospital', 'suspended'] },
+      department: { in: depts.map((d) => d.name) },
+    },
     _count: { _all: true },
   });
   return depts.map((d) => ({ ...d, doctorCount: counts.find((c) => c.department === d.name)?._count._all ?? 0 }));
@@ -1098,7 +1273,9 @@ route(hospitalsRouter, {
       select: { id: true, name: true },
     });
     if (!dept) throw notFound('Department');
-    const assigned = await db.doctor.count({ where: { hospitalId, department: dept.name, status: 'approved' } });
+    const assigned = await db.doctor.count({
+      where: { hospitalId, department: dept.name, status: { in: ['approved', 'pending_hospital', 'suspended'] } },
+    });
     if (assigned) throw conflict('DEPARTMENT_IN_USE', `Move the ${assigned} doctor(s) in this department first`);
     await db.hospitalDepartment.update({
       where: { id: dept.id },
