@@ -1,4 +1,4 @@
-# Progress — current: Phase 11, Task 11.4 ▶
+# Progress — current: Phase 11, Task 11.5 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -13,7 +13,7 @@
 | 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
 | 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
 | 10 Specialty workspaces (a–f) | ✅ 2026-10-17 (10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ · 10e ✅ 2026-10-07 · 10f ✅ 2026-10-17) | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) · [10e](../validation/reports/phase10e-gate.md) · [10f](../validation/reports/phase10f-gate.md) |
-| 11 AI-Vaidya hardening | ⏳ 11.1 ✅ · 11.2 ✅ · 11.3 ✅ 2026-10-17 ▶ | — |
+| 11 AI-Vaidya hardening | ⏳ 11.1–11.4 ✅ 2026-10-17 ▶ | — |
 | 12 Observability, edge, CI/CD | ⏳ | — |
 | 13 TRL-4 validation | ⏳ | — |
 | 14 Docs & hand-over | ⏳ | — |
@@ -119,8 +119,8 @@
 - [x] 11.1 Move `ai_vaidya` → `services/ai-vaidya`; `POST /api/v1/ai/query` through the API (tier from the role, patient scope + per-category consent, context built under RLS, 60-s Ed25519 token bound to the body, `ai_audit` per request); Next.js AI routes removed; compose service — `ai-api.test.ts` (8), `internal_token.test.ts` (7), `e2e/ai-vaidya.spec.mjs`
 - [x] 11.2 De-identification at the service boundary (API-listed identifiers + patterns, dates relative, history per turn, re-identified answers); provider residency; no documents to `NON_IN` providers — `outbound_canary.test.ts` (4), `deidentify.test.ts` (4), `ai-api.test.ts`; untitled unknown names not detected (B-14 remainder)
 - [x] 11.3 Caches after consent, keyed by actor, never with patient context or anything personal (PHI check before every write), hit telemetry (B-16, D-6) — `caches.test.ts` (4)
-- [ ] 11.4 Text-to-SQL parsed and confined to `aikosh_*`, read-only role, aggregates only (B-15, F-AI-2, D-4) ▶
-- [ ] 11.5 Conversation history limits and sanitisation (F-AI-3)
+- [x] 11.4 Text-to-SQL parsed (libpg-query) and confined to `aikosh_*`, allow-listed nodes / functions, aggregate-only with small-cell suppression, mv_ai_ro READ ONLY 3 s (B-15, D-4) — `sql_guard.test.ts` (attack corpus 42), `aikosh-sql.test.ts` (3)
+- [ ] 11.5 Conversation history limits and sanitisation (F-AI-3) ▶
 - [ ] 11.6 Emergency detection + `redflags.jsonl` (≥ 200 cases, sensitivity ≥ 0.95) (F-AI-4, B-44)
 - [ ] 11.7 Safety filter blocks, never rewrites (F-AI-5, B-45)
 - [ ] 11.8 Degraded mode and embedding fallback (B-47, B-48)
@@ -139,12 +139,13 @@
 - Accessibility lint backlog (95) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 11 (task 4 onwards) and B-15 / D-4 in FINDINGS. 11.4: `services/ai-vaidya/rag/structured/
-text_to_sql.js` (reached through `POST /api/v1/ai/analytics`, hospital / platform admins) must parse with `libpg-query`, accept only
-`aikosh_*` relations (no CTE / subquery / function escapes, no `pg_catalog` / `information_schema`), run as `mv_ai_ro` in a READ ONLY
-transaction with `statement_timeout=3s`, aggregate-only with a minimum cell count of 5, and send only aggregate counts to an external
-model; the gate needs an attack corpus of ≥ 30 queries. Dev stack: restart the service after edits (`docker restart medivault-ai-vaidya-1`).
-`npm run verify:quick`, `npm run test:integration -w backend` (22 suites), `node backend/scripts/e2e-seed.js && npm run test:e2e`.
+Read AGENTS.md, this file, brief §6 Phase 11 (task 5 onwards). 11.5: history turns are already limited by the API (20 entries,
+roles user / assistant, 2,000 characters each) and de-identified per turn in the service; what remains is injection detection on
+every turn (`services/ai-vaidya/api/query_handler.js` checks only the question) and the 10-turn limit in the service itself.
+11.6 needs `services/ai-vaidya/tests/redflags.jsonl` (≥ 200 labelled cases) — clinical phrase lists must be marked
+`needsClinicalReview`, never invented as validated. Dev stack: restart the service after edits (`docker restart medivault-ai-vaidya-1`;
+after dependency changes `docker compose -f compose.yml -f compose.dev.yml up -d --build -V ai-vaidya`).
+`npm run verify:quick`, `npm run test:integration -w backend` (23 suites), `node backend/scripts/e2e-seed.js && npm run test:e2e`.
 Encounter page is 244.8 kB of 250.
 
 ## Blockers needing a human
