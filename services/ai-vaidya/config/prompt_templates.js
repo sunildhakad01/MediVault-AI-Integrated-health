@@ -301,7 +301,11 @@ const buildSessionContext = (portalContext) => {
   lines.push(`session_id: "${portalContext.session_id}"`);
   lines.push(`timestamp: "${new Date().toISOString()}"`);
 
-  return `<session_context>\n  ${lines.join('\n  ')}\n</session_context>`;
+  const ctx = `<session_context>\n  ${lines.join('\n  ')}\n</session_context>`;
+  // A previous draft of this answer broke a safety rule (Phase 11.7): state the rules plainly.
+  const rules = portalContext.safety_constraints;
+  if (!Array.isArray(rules) || rules.length === 0) return ctx;
+  return `${ctx}\n<strict_safety_rules>\nA previous draft of this answer broke these rules. Follow every one:\n${rules.map((r) => `- ${r}`).join('\n')}\n</strict_safety_rules>`;
 };
 
 const PORTAL_PROMPTS = {

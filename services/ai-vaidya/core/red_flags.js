@@ -103,7 +103,7 @@ const INDIC = [
   { id: 'hi_poison', re: /(ज़हर|जहर)\s*(खा|पी)\s*(लिया|ली)/ },
   { id: 'hi_stroke', re: /लकवा|मुँह\s*टेढ़ा|मुंह\s*टेढ़ा|बोलने\s*में\s*(तकलीफ|दिक्कत)/ },
   { id: 'hi_seizure', re: /दौरा\s*(पड़|आ)\s*(रहा|गया|रही)/ },
-  { id: 'hl_chest_pain', re: /\b(seene|sine|chhati|chati)\s+(me|mein|mai|main)\s+(\w+\s+){0,2}dard\b/i },
+  { id: 'hl_chest_pain', re: /\b(seene|seena|sine|chhati|chati)\s+(me|mein|mai|main)\s+(\w+\s+){0,2}dard\b/i },
   { id: 'hl_breathing', re: /\bsaa?ns\s+(nahi|nahin|na)\s+(aa|le\s+pa|chal)\s*(rahi|raha|rahe)\b|\bsaa?ns\s+ruk\w*|\bneela\s+pad\w*|\bsaa?ns\s+lene\s+(me|mein)\s+(dikkat|takleef|taklif|pareshani)\b/i },
   { id: 'hl_unconscious', re: /\bbehosh\b/i },
   { id: 'hl_bleeding', re: /\bkhoon\s+(bahut|lagatar)\s+(beh|bah|nikal)\w*/i },

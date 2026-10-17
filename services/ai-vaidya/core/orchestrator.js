@@ -8,7 +8,7 @@ const { classifyIntent, detectEmergency, mapIntentToAgent, checkIntentAllowed, b
 const { buildContext } = require('./context_builder');
 const { hybridRetrieve } = require('../rag/retriever');
 const { rerank } = require('../rag/reranker');
-const { check: safetyCheck } = require('./safety_filter');
+const { check: safetyCheck, constraintsFor, refusalFor } = require('./safety_filter');
 const { format: formatResponse } = require('./response_formatter');
 const { trimConversationHistory } = require('../utils/token_counter');
 const { runWithLlmTrace, getLlmTrace } = require('./llm_client');
@@ -353,17 +353,40 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
       throw new Error(`No agent found for: ${agentName}`);
     }
 
+    const runAgent = () =>
+      agentName === 'document_analysis'
+        ? agentFn.run(query, rankedChunks, patientContext, classification, portalContext, uploadedFile)
+        : agentFn.run(query, rankedChunks, patientContext, classification, portalContext);
+
+    // ─── STEP 11–12: GENERATE, THEN SAFETY FILTER (Phase 11.7) ───────────────
+    // The filter judges, never edits. A failing draft is generated once more with the broken
+    // rules spelled out; if that still fails, a fixed refusal is delivered instead.
     const endGen = trace.span('generation');
-    let rawResponse;
-    if (agentName === 'document_analysis') {
-      rawResponse = await agentFn.run(query, rankedChunks, patientContext, classification, portalContext, uploadedFile);
-    } else {
-      rawResponse = await agentFn.run(query, rankedChunks, patientContext, classification, portalContext);
+    let rawResponse = await runAgent();
+    let filtered = safetyCheck(rawResponse, classification, portalContext, retrievalConfidence);
+    if (!filtered.passed) {
+      portalContext.safety_constraints = constraintsFor(filtered.issues);
+      rawResponse = await runAgent();
+      filtered = safetyCheck(rawResponse, classification, portalContext, retrievalConfidence);
+      delete portalContext.safety_constraints;
     }
     endGen();
-
-    // ─── STEP 12: SAFETY FILTER ───────────────────────────────────────────────
-    const filtered = safetyCheck(rawResponse, classification, portalContext, retrievalConfidence);
+    if (!filtered.passed) {
+      await logAudit({ query, intent: 'safety_refusal', portalContext });
+      return {
+        response: refusalFor(portalContext.portal_id),
+        urgency: classification.urgency === 'emergency' ? 'emergency' : 'normal',
+        disclaimer: filtered.disclaimer,
+        confidence: 0,
+        sources: [],
+        session_id: sessionId,
+        blocked: true,
+        block_reason: 'safety_filter',
+        safety_issues: filtered.issues,
+        trace: trace.finish({ ragUsed, generation: summariseGeneration() }),
+      };
+    }
+    let answer = rawResponse;
 
     // ─── STEP 12b: GROUNDEDNESS / ATTRIBUTION (A9) ───────────────────────────
     // Verify the answer's claims are supported by the retrieved chunks. Poorly
@@ -371,24 +394,29 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
     let finalConfidence = classification.confidence;
     let groundednessCaveat = null;
     if (rankedChunks.length > 0) {
-      const grounded = checkGroundedness(filtered.response, rankedChunks);
-      const applied = applyGroundedness(filtered.response, finalConfidence, grounded);
-      filtered.response = applied.response;
+      const grounded = checkGroundedness(answer, rankedChunks);
+      const applied = applyGroundedness(answer, finalConfidence, grounded);
+      answer = applied.response;
       finalConfidence = applied.confidence;
       groundednessCaveat = applied.caveat;
       retrievalConfidence = grounded.verdict === 'ungrounded' ? 'low' : retrievalConfidence;
     }
 
     // ─── STEP 12c: OUTPUT GUARDRAILS — dosage safety (A10) ───────────────────
-    const guarded = applyOutputGuardrails(filtered.response);
-    filtered.response = guarded.response;
-    if (groundednessCaveat) filtered.response += `\n\n${groundednessCaveat}`;
+    const guarded = applyOutputGuardrails(answer);
+    answer = guarded.response;
+    if (groundednessCaveat) answer += `\n\n${groundednessCaveat}`;
+    const notice = safetyCheck(answer, classification, portalContext, retrievalConfidence).notice;
+    if (notice) answer = `${notice}\n\n${answer}`;
 
     // ─── STEP 13: PERSONA FORMATTING ─────────────────────────────────────────
+    // Formatting is another model call: the formatted text is checked again, and if it broke a
+    // rule the checked text is delivered as it was.
     const persona = policy.response_persona || 'patient_friendly';
-    const formatted = await formatResponse(filtered.response, persona, {
+    let formatted = await formatResponse(answer, persona, {
       detected_language: classification.detected_language,
     });
+    if (!safetyCheck(formatted.text, classification, portalContext, retrievalConfidence).passed) formatted = { text: answer };
 
     // ─── STEP 14: STRUCTURED CITATIONS (Roadmap A9) ─────────────────────────
     // Verifiable citation objects (id, source, section, date) rather than a bare

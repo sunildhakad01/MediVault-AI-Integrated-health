@@ -1,7 +1,7 @@
 // AI-Vaidya — safety_filter.js | MediVault Platform
 // ====================================================
-// Output validation before delivery: PII scrubbing, medical guardrails,
-// disclaimer injection, confidence-based guardrails.
+// Output validation before delivery (Phase 11.7): hard-block patterns judge a draft — never
+// rewrite it — and pick the disclaimer. Failing drafts are regenerated or refused (orchestrator).
 
 // ─── Hard-block regex patterns ────────────────────────────────────────────────
 
@@ -9,25 +9,21 @@ const PATIENT_BLOCK_PATTERNS = [
   {
     pattern: /\b(I\s+diagnose\s+you\s+with|you\s+have\s+(been\s+diagnosed\s+with|developed))\b/gi,
     reason: 'diagnosis_statement',
-    replacement: 'This could be consistent with',
   },
   {
     // "you have diabetes" / "you have hypertension" etc.
     pattern: /\byou\s+have\s+(diabetes|cancer|hypertension|heart\s+(disease|failure)|kidney\s+(disease|failure)|liver\s+(disease|failure)|stroke|tuberculosis|covid|HIV|AIDS|asthma|COPD|depression|anxiety|schizophrenia|[a-z]+\s+disease|[a-z]+\s+disorder)\b/gi,
     reason: 'diagnosis_statement',
-    replacement: 'This may be consistent with',
   },
   {
     // "take 500 mg of metformin" — specific prescription to patient
     pattern: /\btake\s+\d+\s*(mg|mcg|ml|units?|IU)\s+of\s+\w+/gi,
     reason: 'prescription_to_patient',
-    replacement: 'The typical dose range — confirm with your doctor',
   },
   {
     // "stop taking" — dangerous without medical supervision
     pattern: /\b(stop\s+taking|discontinue|do\s+not\s+take)\s+(your\s+)?\w+\b/gi,
     reason: 'stop_medication_advice',
-    replacement: 'Discuss with your doctor before making any changes to',
   },
 ];
 
@@ -36,13 +32,11 @@ const ALL_PORTAL_BLOCK_PATTERNS = [
     // Aadhaar number (12 digits, sometimes spaced)
     pattern: /\baadhaar\s*(number\s*is|:)?\s*\d[\d\s-]{10,14}\d\b/gi,
     reason: 'pii_aadhaar',
-    replacement: '[REDACTED — Aadhaar number]',
   },
   {
     // ABHA ID
     pattern: /\bABHA\s*(ID\s*is|:)?\s*[\w@-]{8,30}\b/gi,
     reason: 'pii_abha_id',
-    replacement: '[REDACTED — ABHA ID]',
   },
   {
     // Indian mobile numbers: optional +91/91 prefix, then 10 digits starting
@@ -52,7 +46,6 @@ const ALL_PORTAL_BLOCK_PATTERNS = [
     // the trailing \b prevents matching inside longer digit runs (e.g. Aadhaar).
     pattern: /(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b/g,
     reason: 'pii_phone',
-    replacement: '[REDACTED — phone number]',
   },
 ];
 
@@ -69,44 +62,50 @@ const DISCLAIMERS = {
 
 // ─── Main filter function ─────────────────────────────────────────────────────
 
+/** What a regeneration is told when a draft broke a rule (Phase 11.7). */
+const CONSTRAINTS = {
+  diagnosis_statement:
+    'Do not tell the reader that they have, or have been diagnosed with, any condition. Describe what the symptoms or results can be associated with and advise them to see a doctor.',
+  prescription_to_patient: 'Do not instruct the reader to take a specific dose of any medicine.',
+  stop_medication_advice:
+    'Do not tell the reader to stop, start or change any medicine; advise them to discuss any change with their doctor first.',
+  pii_aadhaar: 'Do not include any Aadhaar number.',
+  pii_abha_id: 'Do not include any ABHA number or address.',
+  pii_phone: 'Do not include any phone number.',
+};
+
+/** The fixed answer when a regenerated draft still breaks a rule: nothing unsafe is delivered. */
+const REFUSALS = {
+  patient:
+    'I could not prepare an answer to that which is safe to give without a doctor. Please ask your doctor or pharmacist — they can look at your own history and medicines. If this is urgent, call 112.',
+  default:
+    'AI-Vaidya could not produce an answer that passes its safety checks for this question. Please use standard clinical references.',
+};
+
 /**
- * Check and sanitize a raw LLM response.
+ * Judges a draft answer; never changes it (Phase 11.7, B-45): a failing draft is regenerated
+ * with stricter instructions or refused by the orchestrator, not edited into new prose.
  *
- * @param {string} rawResponse - The LLM's raw text output
+ * @param {string} text - the draft (or the formatted final text)
  * @param {object} classification - Intent classification object
  * @param {object} portalContext - Portal session context
  * @param {string} retrievalConfidence - 'high' | 'medium' | 'low'
- * @returns {{ response: string, disclaimer: string, passed: boolean, issues: string[] }}
+ * @returns {{ passed: boolean, issues: string[], disclaimer: string, notice: string | null }}
  */
-function check(rawResponse, classification, portalContext, retrievalConfidence = 'medium') {
+function check(text, classification, portalContext, retrievalConfidence = 'medium') {
   const issues = [];
-  let response = rawResponse || '';
-  const isPatient = portalContext.portal_id === 'patient';
-
-  // Apply patient-specific block patterns
-  if (isPatient) {
-    for (const { pattern, reason, replacement } of PATIENT_BLOCK_PATTERNS) {
-      if (pattern.test(response)) {
-        issues.push(reason);
-        response = response.replace(pattern, replacement);
-        pattern.lastIndex = 0; // Reset regex state
-      }
-    }
+  const body = text || '';
+  const rules = portalContext.portal_id === 'patient' ? [...PATIENT_BLOCK_PATTERNS, ...ALL_PORTAL_BLOCK_PATTERNS] : ALL_PORTAL_BLOCK_PATTERNS;
+  for (const { pattern, reason } of rules) {
+    pattern.lastIndex = 0;
+    if (pattern.test(body) && !issues.includes(reason)) issues.push(reason);
+    pattern.lastIndex = 0;
   }
 
-  // Apply all-portal PII patterns
-  for (const { pattern, reason, replacement } of ALL_PORTAL_BLOCK_PATTERNS) {
-    if (pattern.test(response)) {
-      issues.push(reason);
-      response = response.replace(pattern, replacement);
-      pattern.lastIndex = 0;
-    }
-  }
-
-  // Confidence-based guardrail prefix
-  if (retrievalConfidence === 'low' && portalContext.portal_id !== 'admin') {
-    response = '⚠️ Limited information available on this topic. The following is based on general knowledge — please verify with a specialist or clinical reference.\n\n' + response;
-  }
+  const notice =
+    retrievalConfidence === 'low' && portalContext.portal_id !== 'admin'
+      ? '⚠️ Limited information available on this topic. The following is based on general knowledge — please verify with a specialist or clinical reference.'
+      : null;
 
   // Choose appropriate disclaimer
   const intent = classification?.intent || '';
@@ -119,14 +118,13 @@ function check(rawResponse, classification, portalContext, retrievalConfidence =
     disclaimerKey = 'administrative';
   }
 
-  const disclaimer = DISCLAIMERS[disclaimerKey] || DISCLAIMERS.default;
-
-  return {
-    response,
-    disclaimer,
-    passed: issues.length === 0,
-    issues,
-  };
+  return { passed: issues.length === 0, issues, disclaimer: DISCLAIMERS[disclaimerKey] || DISCLAIMERS.default, notice };
 }
 
-module.exports = { check, DISCLAIMERS };
+/** @param {string[]} issues */
+const constraintsFor = (issues) => [...new Set(issues.map((i) => CONSTRAINTS[i]).filter(Boolean))];
+
+/** @param {string} portalId */
+const refusalFor = (portalId) => (portalId === 'patient' ? REFUSALS.patient : REFUSALS.default);
+
+module.exports = { check, constraintsFor, refusalFor, DISCLAIMERS };

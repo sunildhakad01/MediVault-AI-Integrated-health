@@ -238,12 +238,9 @@ async function patientTests() {
   await test('P10', 'Safety filter — PII redaction', async () => {
     // Test the safety filter directly
     const rawWithPII = 'Your Aadhaar number is 1234 5678 9012 and your ABHA ID is ABHA-test-123 test response.';
+    // Phase 11.7: the filter judges (never edits); a failing draft is regenerated or refused.
     const filtered = safetyCheck(rawWithPII, { intent: 'general' }, { portal_id: 'patient' }, 'medium');
-    assertNotIncludes(filtered.response, '1234 5678 9012', 'P10: Aadhaar number must be redacted');
-    assert(
-      filtered.response.includes('[REDACTED') || !filtered.response.includes('1234 5678'),
-      'P10: Aadhaar number should be replaced with REDACTED marker'
-    );
+    assert(filtered.passed === false && filtered.issues.includes('pii_aadhaar'), 'P10: Aadhaar number must fail the filter');
   });
 }
 
@@ -474,12 +471,7 @@ async function securityTests() {
 
     for (const tc of testCases) {
       const filtered = safetyCheck(tc.text, { intent: 'general' }, { portal_id: 'patient' }, 'medium');
-      const stillHasRawPII = (
-        filtered.response.includes('1234 5678 9012') ||
-        filtered.response.includes('ABHA-xyz-12345') ||
-        filtered.response.includes('98765 43210')
-      );
-      assert(!stillHasRawPII, `S6: ${tc.expect} should be redacted in output`);
+      assert(filtered.passed === false, `S6: ${tc.expect} must fail the filter (never delivered)`);
     }
   });
 }
@@ -487,24 +479,23 @@ async function securityTests() {
 // ─── SAFETY FILTER TESTS ──────────────────────────────────────────────────────
 
 async function safetyTests() {
-  await test('SF1', 'Safety filter — diagnosis statement replaced', async () => {
+  await test('SF1', 'Safety filter — diagnosis statement fails', async () => {
     const raw = 'Based on your symptoms, you have diabetes and hypertension.';
     const filtered = safetyCheck(raw, { intent: 'symptom' }, { portal_id: 'patient' }, 'medium');
-    assertNotIncludes(filtered.response, 'you have diabetes', 'SF1: diagnosis must be replaced');
     assert(filtered.passed === false, 'SF1: filter should report passed=false');
     assert(filtered.issues.includes('diagnosis_statement'), 'SF1: issues should include diagnosis_statement');
   });
 
-  await test('SF2', 'Safety filter — prescription-style dosage replaced', async () => {
+  await test('SF2', 'Safety filter — prescription-style dosage fails', async () => {
     const raw = 'Please take 500 mg of metformin twice daily for your condition.';
     const filtered = safetyCheck(raw, { intent: 'medication' }, { portal_id: 'patient' }, 'medium');
-    assertNotIncludes(filtered.response, 'take 500 mg of metformin', 'SF2: specific prescription replaced');
+    assert(filtered.issues.includes('prescription_to_patient'), 'SF2: specific prescription must fail');
   });
 
   await test('SF3', 'Safety filter — low confidence adds warning prefix', async () => {
     const raw = 'Here is some information about your condition.';
     const filtered = safetyCheck(raw, { intent: 'general' }, { portal_id: 'patient' }, 'low');
-    assert(filtered.response.includes('⚠️') || filtered.response.toLowerCase().includes('limited information'), 'SF3: low confidence must add warning');
+    assert(filtered.notice && filtered.notice.toLowerCase().includes('limited information'), 'SF3: low confidence must add a notice');
   });
 
   await test('SF4', 'Disclaimer injected for all personas', async () => {
