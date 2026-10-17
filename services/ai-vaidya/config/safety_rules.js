@@ -44,7 +44,7 @@ If you can, tell someone you trust and stay with them. Talking to a trained coun
   },
   cardiac: {
     patterns: [/\b(chest pain (and|with) (sweating|breathless)|crushing chest|heart attack)\b/i],
-    // Cardiac/stroke already covered by EMERGENCY_KEYWORDS; kept here for completeness.
+    // Cardiac / stroke emergencies are detected by core/red_flags.js; kept here for completeness.
     response: null,
   },
 };

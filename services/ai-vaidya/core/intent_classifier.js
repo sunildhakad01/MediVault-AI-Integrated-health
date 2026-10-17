@@ -5,12 +5,12 @@
 
 const {
   PORTAL_POLICIES,
-  EMERGENCY_KEYWORDS,
   PATIENT_TIER,
   CLINICAL_TIER,
   OPS_TIER,
   ADMIN_TIER,
 } = require('../config/portal_policies');
+const { detectRedFlag } = require('./red_flags');
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
@@ -176,10 +176,11 @@ function detectClinicalEscalation(query, portalId) {
  * Synchronous emergency detection — runs before any API call.
  * Checks for emergency keywords in the query.
  */
+// Deterministic red-flag detection (core/red_flags.js, Phase 11.6): acute phrasing with word
+// boundaries, negation / history / idiom / general-question filters, symptom clusters and
+// concept pairs, Hindi and Hinglish phrases. The model's urgency can only add to it.
 function detectEmergency(query) {
-  if (!query) return false;
-  const lower = query.toLowerCase();
-  return EMERGENCY_KEYWORDS.some(kw => lower.includes(kw.toLowerCase()));
+  return detectRedFlag(query).emergency;
 }
 
 /** Full taxonomy — kept for telemetry even though the decision is constrained. */

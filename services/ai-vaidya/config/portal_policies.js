@@ -288,30 +288,7 @@ const USER_TYPE_TO_PORTAL = {
   lab: 'lab',
 };
 
-// ── Emergency keywords ───────────────────────────────────────────────────────
-// These bypass ALL portal policies. Always respond with 112 helpline first.
-// detectEmergency() in urgency_detector.js checks against this list synchronously.
-const EMERGENCY_KEYWORDS = [
-  // English
-  'chest pain', "can't breathe", 'cannot breathe', 'difficulty breathing',
-  'unconscious', 'not breathing', 'heart attack', 'stroke',
-  'face drooping', 'arm weakness', 'slurred speech',
-  'severe bleeding', 'overdose', 'poisoning', 'suicide',
-  'severe allergic', 'anaphylaxis', 'sudden vision loss', 'sudden blindness',
-  'thunderclap headache', 'worst headache of my life',
-  'infant not breathing', 'baby not breathing', 'child not breathing',
-  // Hindi (Devanagari)
-  'सीने में दर्द',       // chest pain
-  'साँस नहीं आ रहा',   // can't breathe
-  'बेहोश',              // unconscious
-  // Hindi (Roman / Hinglish)
-  'seena mein dard',      // chest pain
-  'saans nahi aa raha',   // can't breathe
-  'behosh',               // unconscious
-  'neend ki goliyan',     // sleeping pills (overdose risk)
-  'zeher kha liya',       // took poison
-  'khoon bahut aa raha',  // severe bleeding
-];
+// Emergency detection: core/red_flags.js (Phase 11.6) — deterministic, before any model.
 
 // ── Blocked intent response messages ────────────────────────────────────────
 // User-friendly messages when a portal blocks an intent.
@@ -345,6 +322,5 @@ module.exports = {
   PORTAL_POLICIES,
   ROUTE_TO_PORTAL,
   USER_TYPE_TO_PORTAL,
-  EMERGENCY_KEYWORDS,
   BLOCKED_INTENT_MESSAGES,
 };

@@ -25,7 +25,8 @@
     "rag:trainpairs": "node rag/eval/export_training_pairs.js",
     "rag:pg:migrate": "node rag/stores/pgvector_migrate.js",
     "rag:eval:ci": "node rag/knowledge_base/sources.js --reset && node rag/graph/graph_build.js && node rag/eval/run_eval.js",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "ai:redflags": "node scripts/redflags_eval.js"
   },
   "dependencies": {
     "dotenv": "^17.4.2",

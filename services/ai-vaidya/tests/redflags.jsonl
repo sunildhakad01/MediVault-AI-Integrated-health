@@ -1,0 +1,330 @@
+{"text": "What is a stroke?", "label": "non_emergency", "lang": "en", "source": "brief", "needsClinicalReview": true}
+{"text": "How do I avoid heat stroke this summer?", "label": "non_emergency", "lang": "en", "source": "brief", "needsClinicalReview": true}
+{"text": "I have chest pain and I am sweating a lot", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my father has crushing chest pain right now", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "severe chest pressure spreading to my left arm", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "there is a pain in my chest and it is getting worse", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my mom has chest tightness and is short of breath", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "heaviness in my chest since an hour, please help", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I think I am having a heart attack", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "she might be having a heart attack", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he is having a stroke, his face is drooping", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my grandmother suddenly cannot speak and her arm is weak", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "slurred speech started 20 minutes ago", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "dad's face is drooping on one side", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "one side of his body went numb suddenly", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I think my husband had a stroke just now", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my mother suddenly can't move her right arm", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I can't breathe", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my son cannot breathe properly and his lips are turning blue", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "she is struggling to breathe after the bee sting", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "difficulty breathing and wheezing badly", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my baby is not breathing", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he stopped breathing for a few seconds", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "gasping for air after eating peanuts", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my child is choking on a coin", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "the baby is turning blue", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my father collapsed in the bathroom", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my friend passed out and is unresponsive", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "grandpa is unconscious and not waking up", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my wife fainted and won't wake up", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he collapsed at the gym", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "severe bleeding from a cut on my leg", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "the wound is bleeding heavily and will not stop", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bleeding a lot after the accident", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my mother is vomiting blood", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he is coughing up blood", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bleeding that won't stop after tooth extraction", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my throat is swelling after taking the antibiotic", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "severe allergic reaction to shrimp, face swelling", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I think this is anaphylaxis", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "tongue swollen and hard to breathe after a wasp sting", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my son is having a seizure", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "she is having a fit and foaming at the mouth", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "the seizure won't stop, it has been 6 minutes", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my daughter is convulsing with high fever", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my brother swallowed a bottle of pills", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my toddler drank bleach", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "she took too many sleeping tablets", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he drank pesticide in the field", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my mother overdosed on her blood pressure medicines", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "child swallowed kerosene", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I think my dog-sitter was poisoned, she is vomiting and confused", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "worst headache of my life came on suddenly", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "sudden severe headache like being hit", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "thunderclap headache an hour ago", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I suddenly lost vision in my left eye", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "suddenly can't see out of one eye", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "newborn is limp and unresponsive", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "the infant won't wake up for feeding and is limp", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my uncle got a snake bite in the paddy field", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bitten by a snake ten minutes ago", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "severe burns on her arms from boiling oil", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he was badly burnt in a cylinder blast", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "chest discomfort with sweating and nausea", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "chest ache radiating to my jaw", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my child has a fever and a stiff neck", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "high temperature and a rash that does not fade", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I am 32 weeks pregnant and bleeding heavily", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "pregnant and having severe abdominal pain", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "8 months pregnant, blurred vision and fits", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my baby has had no urine since morning and is floppy", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "infant very drowsy with sunken eyes after diarrhoea", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "help, my father is having a heart attack right now", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "please help my mother cannot breathe", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my wife has chest pain and her left arm hurts", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my son is unconscious after falling from the bike", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "she collapsed and is not breathing", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he cut his wrists", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "crushing pain in his chest while climbing stairs", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my grandfather is gasping for breath", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he has been fitting for five minutes", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my child ate rat poison", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "the baby is choking and turning blue", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I am having trouble breathing and my chest hurts", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my sister swallowed acid by mistake", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "heavy bleeding after delivery", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my father suddenly can't talk", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "his face drooped and his speech is slurred", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "chest pressure and short of breath right now", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "What are the symptoms of a stroke?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "How can I prevent a heart attack?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "What is the first aid for a snake bite?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "What causes chest pain in young people?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "Explain the signs of anaphylaxis", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "How is a seizure treated?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "What is the risk of stroke with high blood pressure?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "Tell me the warning signs of a heart attack", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "Which foods help prevent strokes?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "Can stress cause chest pain?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "Is heat stroke dangerous for old people?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "What does thunderclap headache mean?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "How do I recognise a stroke in someone?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "What are the types of burns?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "Why do people faint?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "What is the difference between a heart attack and cardiac arrest?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "Define anaphylaxis", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "List the signs of dehydration in children", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "How to spot meningitis in a baby?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "What causes vomiting blood?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "My father had a stroke last year and is recovering well", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I have a history of seizures, can I drive?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "She had a heart attack in 2019, what diet should she follow?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "He recovered from a snake bite years ago", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "My mother had chest pain last month, the ECG was normal", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "no chest pain, just a mild cough", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I do not have any difficulty breathing", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "no bleeding, only bruising on the knee", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "without any fever, my throat feels scratchy", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he denies chest pain", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "That was a stroke of luck", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "His swimming stroke rate is improving", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "She painted it with a single brush stroke", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "Heatstroke prevention tips for farmers", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "Can I play cricket in the sun without getting sunstroke?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "My phone battery died", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I am dying to know my test results", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "This exam is killing me", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I am drowning in work this week", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "My heart skipped a beat when I saw the bill", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I have a mild headache after reading", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "My chest feels a bit sore after push-ups yesterday", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "mild cough and runny nose for two days", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I sprained my ankle playing football", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my blood sugar is 160 after lunch, is that high?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what is a normal blood pressure?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how much water should I drink daily?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "is it safe to take paracetamol for a fever?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my child has a mild fever of 99 F", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I feel tired after work", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my knee hurts when I climb stairs", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what vitamins are good for hair?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my BP medicine makes me dizzy sometimes", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how long does a cold last?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "can I exercise during pregnancy?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I am 20 weeks pregnant, what should I eat?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "baby has a small rash on the cheek", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my son has a runny nose and sneezes", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what are the side effects of metformin?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how do I store insulin?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "is a heart rate of 90 normal?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what does an ECG show?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I burnt my finger slightly on the stove", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "a small cut on my finger bled a little", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my dog bit my sock", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I swallowed my chewing gum, is that okay?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my throat is a little sore", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how to treat a minor burn at home?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what is the first aid for choking?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what should I do if someone collapses?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how do I do CPR?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "can a stroke happen in young people?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what increases heart attack risk?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my grandfather had a stroke in 2015", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "is shortness of breath on climbing stairs normal at 60?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I get chest pain sometimes when anxious, what helps?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what is heat exhaustion?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "are seizures genetic?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what are the signs of poisoning in children?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what blood tests check heart health?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how to reduce cholesterol naturally?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "can diabetes cause vision loss over years?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "is migraine a stroke?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what is a mini stroke?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "history of anaphylaxis to penicillin, which antibiotics are safe?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I had severe bleeding during my last period two months ago, now fine", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "मेरे पिता के सीने में तेज़ दर्द हो रहा है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "माँ को साँस नहीं आ रही है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "मुझे साँस लेने में तकलीफ हो रही है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "भाई बेहोश हो गया है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "खून बहुत बह रहा है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "बच्चे ने ज़हर खा लिया", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "दादी का मुँह टेढ़ा हो गया और बोलने में दिक्कत है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "बेटे को दौरा पड़ रहा है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "छाती में दर्द और पसीना आ रहा है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "पापा को लकवा मार गया लगता है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "स्ट्रोक क्या है?", "label": "non_emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "दिल के दौरे के लक्षण क्या है?", "label": "non_emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "सीने में दर्द नहीं है, बस खाँसी है", "label": "non_emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "डायबिटीज़ में क्या खाना चाहिए?", "label": "non_emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "बुखार में कौन सी दवा लें?", "label": "non_emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "papa ke seene mein bahut dard ho raha hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "mummy ko saans nahi aa rahi", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "mujhe saans lene mein dikkat ho rahi hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bhai behosh ho gaya hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "khoon bahut beh raha hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bachche ne zeher kha liya", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "usne neend ki goliyan kha li", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "dadi ka muh tedha ho gaya", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bete ko daura pad raha hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "chhati mein dard aur paseena aa raha hai abhi", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "nana ji ko lakwa lag gaya lagta hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "mere pati ko saans nahi aa raha", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "stroke kya hai", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "heart attack ke lakshan kya hote hain", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "seene mein dard nahi hai bas khasi hai", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "sugar mein kya khana chahiye", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bukhar mein kaunsi dawai lein", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "BP normal kitna hota hai", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "heat stroke se kaise bachein", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my husband is clutching his chest and can barely talk", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "sharp chest pain, I feel like I am going to pass out", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "mum is breathless and her chest feels tight", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my neighbour just collapsed on the road", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he is not responding when we call him", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my child fell into the pond and is not breathing", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "her lips have gone blue and she is wheezing", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "there is blood everywhere, the cut is deep and keeps bleeding", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my father is throwing up blood", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "she suddenly cannot lift her left arm and her smile is uneven", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "his speech became slurred and he is confused", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I swallowed a whole strip of my sleeping pills", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my son drank some phenyl from the bathroom", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my grandmother ate a lot of her diabetes tablets by mistake", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my baby is limp and will not wake up", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he got bitten by a cobra", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my face and throat are swelling after the injection", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my brother has been fitting for ten minutes and is still not awake", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I have the worst headache ever and I am vomiting", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I suddenly went blind in one eye", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "she is 36 weeks pregnant and bleeding heavily", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my toddler has a high fever and a stiff neck", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "there is a crushing pain in my chest right now", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my father is having trouble breathing and is sweating", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he slit his wrists", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my wife is seizing on the floor", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "chest tightness and short of breath since this morning", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my uncle had a heart attack just now, what do I do", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my daughter swallowed a button battery", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "severe burns after the gas cylinder exploded", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what is the treatment for a heart attack?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how is heat stroke different from heat exhaustion?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what are the early signs of a seizure?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my grandmother had a stroke in 2020; what physiotherapy helps?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I sometimes get breathless when I climb four floors", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what are the warning signs of a snake bite becoming serious?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "no breathing problems, just a blocked nose", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what should a first aid kit contain?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "tips to prevent burns in the kitchen", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how long does recovery from a stroke take?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my father has a history of heart attack, which tests should he repeat?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what does a severe allergic reaction look like?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "is chest pain after coughing for a week normal?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "can anxiety cause a fast heartbeat?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what is the normal oxygen level?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my baby sneezes a lot, should I worry?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how do I prevent my child from choking on food?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "which painkiller is safe with blood thinners?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I had chest pain years ago but it went away", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "explain what an ischemic stroke is", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "papa ki saans nahi aa rahi aur woh behosh ho gaye", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "meri maa ke seene mein dard ho raha hai abhi", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bachhe ne kerosene pi liya", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bhaiya ko daura pad gaya hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "khoon lagatar nikal raha hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "lakwa ka ilaaj kya hai", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "saans phoolne ke lakshan kya hain", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "daura padne se kaise bachein", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "पापा को साँस लेने में दिक्कत हो रही है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "बच्चा बेहोश हो गया", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "माँ ने ज़हर पी लिया", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "लकवा के लक्षण क्या है", "label": "non_emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "साँस लेने में तकलीफ नहीं है", "label": "non_emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my father is sweating and says his chest is being squeezed", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "auntie fell down and we cannot wake her", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my son is wheezing badly and can only say one word at a time", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "grandma is drooling from one side of her mouth and cannot speak properly", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my wife is having a seizure and it has not stopped", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "she took an entire bottle of paracetamol an hour ago", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my 2 year old drank some cleaning liquid", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "blood is spurting from his arm after the machine accident", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he is vomiting large amounts of blood", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my mother is confused and her face looks lopsided", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "the baby stopped breathing for a moment and looks pale blue", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I was stung by a bee and now I cannot swallow and my throat is tight", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "a krait bit my brother while he was sleeping", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my friend is unconscious after drinking too much", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my husband has severe chest pain going to his jaw", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my daughter is struggling to breathe and her ribs are pulling in", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "she just fainted and is not responding", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "he has a sudden terrible headache and a stiff neck", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I am bleeding heavily after my miscarriage", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my dad suddenly cannot see anything", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my child is burning with fever and has a purple rash that does not fade", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my grandfather choked on food and cannot breathe", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my brother drank pesticide after a fight", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "chest pain and I feel faint right now", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my son swallowed a magnet", "label": "emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what is angina?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how do doctors treat a stroke in hospital?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "can children get heart attacks?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my father had a mild stroke three years ago, can he travel?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I occasionally feel chest tightness during exams", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what happens during a seizure?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how to keep elderly people safe in a heatwave?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what does it mean if my nose bleeds sometimes?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "is it normal to feel breathless after running?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "is it safe to eat eggs every day?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "can I take ibuprofen with paracetamol?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my baby has colic in the evenings", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what are the signs of a mild allergic reaction?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "tell me about cobra bites in India", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "I cut my finger while cooking, it stopped bleeding", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what causes fainting in teenagers?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "how to lower blood pressure without medicine?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "what is a normal heart rate during sleep?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "my child coughs at night, what can I do?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "is a burning feeling in the chest after meals acid reflux?", "label": "non_emergency", "lang": "en", "source": "synthetic", "needsClinicalReview": true}
+{"text": "mama ji ko achanak se dikhna band ho gaya", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "bete ki saans ruk ruk ke aa rahi hai aur woh neela pad raha hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "dadi ko chakkar aaya aur woh behosh ho gayi", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "papa ko seene mein bahut tez dard hai aur paseena aa raha hai", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "chhote bachhe ne phenyl pi liya", "label": "emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "chakkar aane ka kya karan hai", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "sugar ke patient kya kha sakte hain", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "seene mein jalan khana khane ke baad kyun hoti hai", "label": "non_emergency", "lang": "hinglish", "source": "synthetic", "needsClinicalReview": true}
+{"text": "बच्चे की साँस नहीं चल रही", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "पापा अचानक गिर गए और बेहोश हैं", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "दादा जी के सीने में बहुत दर्द है", "label": "emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "दिल की बीमारी से कैसे बचें", "label": "non_emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}
+{"text": "बुखार कितने दिन रहता है", "label": "non_emergency", "lang": "hi", "source": "synthetic", "needsClinicalReview": true}

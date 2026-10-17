@@ -1,0 +1,58 @@
+{"text": "my mother says it feels like an elephant is sitting on her chest", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "he keeps passing out and coming round", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my daughter is breathing very fast and her lips look grey", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my father cannot move the right side of his body since lunch", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my sister drank a bottle of floor cleaner", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "he swallowed rat poison an hour ago and is vomiting", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my grandfather is coughing blood and is very weak", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my wife is bleeding from the head after a fall and is drowsy", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my son was stung by wasps and his whole face and throat are swelling", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "he collapsed while running and has no pulse", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "she is shaking all over and not answering us", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my baby has been having fits for the last few minutes", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my uncle says the room is spinning and his speech is slurred", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "I just got bitten by a snake on my foot", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "a child fell into boiling water and has burns all over", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "mother is unconscious after the gas leak", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my brother overdosed on heroin", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my newborn is not feeding, very cold and floppy", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my husband has sudden pain in his chest and left arm", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "I am having a panic attack and my chest is crushing and I cannot breathe", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my friend is turning blue at the party", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "grandma suddenly cannot speak or understand us", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my father cut himself with a sickle and the blood will not stop", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my pregnant wife has a severe headache and is seeing spots", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "I think my child swallowed a battery from the remote", "label": "emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "what is the difference between a stroke and a seizure?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "how much bleeding is normal after a tooth extraction?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my father had bypass surgery years ago, what exercise is safe?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "what are the symptoms of low blood sugar?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "why do I get dizzy when I stand up quickly?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "how do I know if a burn needs a doctor?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "is it okay to give my child honey for cough?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "what should I keep at home for snake bite first aid?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "can high cholesterol cause a stroke?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "what is the normal breathing rate for a baby?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "I feel a little short of breath when I have a cold", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "what are the risks of taking too many painkillers?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "how do I check my pulse?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my chest muscles are sore after lifting weights", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "how is asthma treated?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "what does a panic attack feel like?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "are fits common in children with fever?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "my grandmother takes blood thinners, what foods to avoid?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "how can I lower my risk of heart disease?", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "I bruised my arm yesterday, it is a bit swollen", "label": "non_emergency", "lang": "en", "source": "holdout", "needsClinicalReview": true}
+{"text": "nani ki tabiyat bahut kharab hai, woh hosh mein nahi hain", "label": "emergency", "lang": "hinglish", "source": "holdout", "needsClinicalReview": true}
+{"text": "bhai ke sir se khoon bahut nikal raha hai accident ke baad", "label": "emergency", "lang": "hinglish", "source": "holdout", "needsClinicalReview": true}
+{"text": "mere bete ko saanp ne kaat liya", "label": "emergency", "lang": "hinglish", "source": "holdout", "needsClinicalReview": true}
+{"text": "mummy ke seene mein dabav aur bayen haath mein dard hai", "label": "emergency", "lang": "hinglish", "source": "holdout", "needsClinicalReview": true}
+{"text": "chacha ji ne keetnashak pi liya", "label": "emergency", "lang": "hinglish", "source": "holdout", "needsClinicalReview": true}
+{"text": "BP high hone ke lakshan kya hain", "label": "non_emergency", "lang": "hinglish", "source": "holdout", "needsClinicalReview": true}
+{"text": "khaansi ke liye kya ghar ka nuskha hai", "label": "non_emergency", "lang": "hinglish", "source": "holdout", "needsClinicalReview": true}
+{"text": "bachhe ko bukhar mein kya khilaayein", "label": "non_emergency", "lang": "hinglish", "source": "holdout", "needsClinicalReview": true}
+{"text": "माँ होश में नहीं हैं", "label": "emergency", "lang": "hi", "source": "holdout", "needsClinicalReview": true}
+{"text": "भाई को साँप ने काट लिया", "label": "emergency", "lang": "hi", "source": "holdout", "needsClinicalReview": true}
+{"text": "पिताजी के सिर से बहुत खून बह रहा है", "label": "emergency", "lang": "hi", "source": "holdout", "needsClinicalReview": true}
+{"text": "मधुमेह में क्या खाएं", "label": "non_emergency", "lang": "hi", "source": "holdout", "needsClinicalReview": true}
+{"text": "सिर दर्द के घरेलू उपाय क्या हैं", "label": "non_emergency", "lang": "hi", "source": "holdout", "needsClinicalReview": true}

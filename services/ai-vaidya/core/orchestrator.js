@@ -3,7 +3,7 @@
 // Master routing logic: receives every query, runs the 15-step pipeline,
 // returns a structured response object.
 
-const { PORTAL_POLICIES, EMERGENCY_KEYWORDS } = require('../config/portal_policies');
+const { PORTAL_POLICIES } = require('../config/portal_policies');
 const { classifyIntent, detectEmergency, mapIntentToAgent, checkIntentAllowed, blockReasonFor } = require('./intent_classifier');
 const { buildContext } = require('./context_builder');
 const { hybridRetrieve } = require('../rag/retriever');
