@@ -59,7 +59,12 @@ beforeAll(async () => {
   process.env.DATABASE_URL = db.urlFor('mv_app');
   A = await buildTenant(db.su, 'A');
   B = await buildTenant(db.su, 'B');
-  await db.su.doctor.update({ where: { id: A.ids.doctor as string }, data: { specialization: 'Clinical Nutrition' } });
+  // The other clinicians work in the same workspace, so the isolation checks below reach the
+  // tenant / author rules rather than stopping at WORKSPACE_MISMATCH (Phase 10f).
+  await db.su.doctor.updateMany({
+    where: { id: { in: [A.ids.doctor as string, B.ids.doctor as string] } },
+    data: { specialization: 'Clinical Nutrition' },
+  });
   await db.su.patient.update({
     where: { id: A.ids.patient as string },
     data: { dob: new Date('1986-03-01'), gender: 'female' },

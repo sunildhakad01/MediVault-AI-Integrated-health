@@ -116,8 +116,10 @@ beforeAll(async () => {
   db = await startTestDb();
   process.env.DATABASE_URL = db.urlFor('mv_app');
   A = await buildTenant(db.su, 'A');
-  await db.su.doctor.update({
-    where: { id: A.ids.doctor as string },
+  // The other clinicians work in the same workspace, so the isolation checks below reach the
+  // tenant / author rules rather than stopping at WORKSPACE_MISMATCH (Phase 10f).
+  await db.su.doctor.updateMany({
+    where: { id: { in: [A.ids.doctor as string, A.ids.otherDoctor as string] } },
     data: { specialization: 'Clinical Psychology', professionType: 'CLINICAL_PSYCHOLOGIST' },
   });
   await db.su.patient.update({ where: { id: patientId() }, data: { dob: new Date('1990-04-20'), gender: 'female' } });

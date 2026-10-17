@@ -61,6 +61,11 @@ async function staffSignIn(p, email) {
   return secret;
 }
 
+/**
+ * Both decisions are step-up actions. A sign-in with the authenticator is itself a fresh step-up,
+ * so the dialog appears only once that window has passed; the refusal without a fresh step-up
+ * (STEP_UP_REQUIRED) is asserted in backend/tests/integration/onboarding-api.test.ts.
+ */
 async function stepUpIfAsked(p, secret) {
   const dialog = p.getByRole('dialog', { name: "Confirm it's you" });
   if (await dialog.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
