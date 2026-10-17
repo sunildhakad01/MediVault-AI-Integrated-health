@@ -316,6 +316,23 @@ describe('onboarding: register → wizard → verification', () => {
     const ok = await as(admin, 'post', `/api/v1/hospitals/me/doctors/${doctorId}/verify`).send({ decision: 'approve' });
     expect(ok.status, JSON.stringify(ok.body.error)).toBe(200);
     expect(ok.body.data.status).toBe('approved');
+    // Registration and both decisions are in the admin audit, by the hospital administrator, with the reason.
+    expect(
+      await db.su.adminAudit.findMany({
+        where: { targetType: 'doctor', targetId: doctorId },
+        orderBy: { seq: 'asc' },
+        select: { action: true, actorUserId: true, actingHospitalId: true, reason: true },
+      }),
+    ).toEqual([
+      { action: 'doctor.register', actorUserId: admin.userId, actingHospitalId: A.hospitalId, reason: null },
+      {
+        action: 'doctor.reject',
+        actorUserId: admin.userId,
+        actingHospitalId: A.hospitalId,
+        reason: 'Specialty does not match the registration — correct it',
+      },
+      { action: 'doctor.approve', actorUserId: admin.userId, actingHospitalId: A.hospitalId, reason: null },
+    ]);
     // Registration details are now changed by the hospital only.
     const late = (await as(doctor, 'get', '/api/v1/doctors/me/onboarding')).body.data;
     expect(late.editable).toBe(false);
@@ -344,6 +361,36 @@ describe('onboarding: register → wizard → verification', () => {
       code: 'WORKSPACE_MISMATCH',
       message: 'This is done in the Dentistry workspace',
     });
+  });
+});
+
+describe('platform approval', () => {
+  test('a platform administrator cannot approve a profession that does not fit the workspace', async () => {
+    const user = await db.su.user.create({
+      data: { email: `solo.${randomUUID()}@test.mv`, role: 'doctor', isEmailVerified: true },
+    });
+    const solo = await db.su.doctor.create({
+      data: {
+        userId: user.userId,
+        fullName: 'Synthetic Solo Dentist',
+        email: user.email as string,
+        specialization: 'Dentistry',
+        professionType: 'MEDICAL_PRACTITIONER',
+        status: 'pending_admin',
+      },
+    });
+    const path = `/api/v1/platform/doctors/${solo.id}/decision`;
+    const refused = await as(A.users.platform_admin, 'post', path).send({ decision: 'approve' });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toMatchObject({
+      code: 'PROFESSION_WORKSPACE_MISMATCH',
+      message: 'The Dentistry workspace needs a dental surgeon; this clinician is registered as a medical practitioner',
+    });
+    expect((await db.su.doctor.findUniqueOrThrow({ where: { id: solo.id } })).status).toBe('pending_admin');
+    await db.su.doctor.update({ where: { id: solo.id }, data: { professionType: 'DENTAL_SURGEON' } });
+    const ok = await as(A.users.platform_admin, 'post', path).send({ decision: 'approve' });
+    expect(ok.status, JSON.stringify(ok.body.error)).toBe(200);
+    expect(ok.body.data.status).toBe('approved');
   });
 });
 

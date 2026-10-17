@@ -1,0 +1,103 @@
+
+> test:e2e
+> playwright test -c e2e/playwright.config.mjs
+
+
+Running 50 tests using 1 worker
+
+  ok  1 [chromium] › e2e\a11y.spec.mjs:187:1 › public screens (2.2m)
+  ok  2 [chromium] › e2e\a11y.spec.mjs:191:1 › patient screens (3.7m)
+  ok  3 [chromium] › e2e\a11y.spec.mjs:196:1 › doctor screens (incl. patient chart, consultation, teleconsult) (2.4m)
+  ok  4 [chromium] › e2e\a11y.spec.mjs:204:1 › hospital admin screens (2.6m)
+  ok  5 [chromium] › e2e\a11y.spec.mjs:210:1 › platform admin screens (2.3m)
+axe: 76 screens, 0 serious/critical rule violations
+  ok  6 [chromium] › e2e\a11y.spec.mjs:215:1 › 0 serious/critical violations on every screen (Gate 8) (4ms)
+  ok  7 [chromium] › e2e\auth.spec.mjs:63:1 › patient: PIN + new-device OTP; cookie flags; nothing in web storage; legacy keys purged (944ms)
+  ok  8 [chromium] › e2e\auth.spec.mjs:95:1 › expired session is renewed in place without leaving the page (31.9s)
+  ok  9 [chromium] › e2e\auth.spec.mjs:123:1 › doctor: password + mandatory TOTP enrolment + recovery codes + session PIN (1.4s)
+  ok 10 [chromium] › e2e\auth.spec.mjs:151:1 › break-glass: doctor opens emergency access, red banner, patient sees it in the access log (2.1s)
+  ok 11 [chromium] › e2e\clinical-shell.spec.mjs:112:1 › doctor chart: banner only with consent; Rx drawer in-page and pinned to the patient (931ms)
+  ok 12 [chromium] › e2e\clinical-shell.spec.mjs:147:1 › consultation draft survives a forced reload and a dropped connection (Gate 8) (12.6s)
+  ok 13 [chromium] › e2e\dental.spec.mjs:136:1 › Gate 10e: history keyed to a tooth, space-infection escalation, habits make the OSMF screen mandatory, medical flags (5.3s)
+  x  14 [chromium] › e2e\dental.spec.mjs:182:1 › Gate 10e: odontogram (found and planned, two notations) and periodontal chart by fast entry (1.2s)
+  -  15 [chromium] › e2e\dental.spec.mjs:230:1 › Gate 10e: diagnosis, procedure with the LA preview and hard stop, Dental Rx, follow-up, sign
+  -  16 [chromium] › e2e\dental.spec.mjs:292:1 › Gate 10e: the patient sees the plan by tooth, the instructions and the next visit
+  -  17 [chromium] › e2e\dental.spec.mjs:317:1 › Gate 10e: the new dentistry screens have 0 serious/critical axe violations
+  ok 18 [chromium] › e2e\derm.spec.mjs:200:1 › Gate 10d: intake on the body map, bedside signs, a lesion recorded with its label (4.1s)
+  ok 19 [chromium] › e2e\derm.spec.mjs:260:1 › Gate 10d: photographs against the lesion; genital needs explicit consent; two dated images compared (2.6s)
+  ok 20 [chromium] › e2e\derm.spec.mjs:329:1 › Gate 10d: diagnosis opens PASI; Dermatology Rx with sites; isotretinoin blocked until its facts; sign (8.7s)
+  ok 21 [chromium] › e2e\derm.spec.mjs:442:1 › Gate 10d: the patient sees where to apply each medicine, their photographs, and keeps the hives diary (2.8s)
+  ok 22 [chromium] › e2e\derm.spec.mjs:485:1 › Gate 10d: the new dermatology screens have 0 serious/critical axe violations (2ms)
+  ok 23 [chromium] › e2e\encounter.spec.mjs:137:1 › Gate 9: doctor completes, prescribes with an allergy override and signs a General encounter (7.0s)
+  ok 24 [chromium] › e2e\encounter.spec.mjs:203:1 › Gate 9: an amendment creates version 2 with a reason; version 1 stays viewable (3.0s)
+  ok 25 [chromium] › e2e\encounter.spec.mjs:228:1 › Gate 9: the patient sees the generated documents (1.4s)
+  ok 26 [chromium] › e2e\encounter.spec.mjs:260:1 › Gate 9: the new clinical screens have 0 serious/critical axe violations (2ms)
+  ok 27 [chromium] › e2e\nutrition.spec.mjs:122:1 › Gate 10a: intake, anthropometry and screening in the NUTRITION workspace (5.2s)
+  ok 28 [chromium] › e2e\nutrition.spec.mjs:173:1 › Gate 10a: guards and lockout, publish v n, change with a reason to v n+1 (3.3s)
+  ok 29 [chromium] › e2e\nutrition.spec.mjs:224:1 › Gate 10a: sign the encounter; the Hindi plan PDF embeds Devanagari (2.0s)
+  ok 30 [chromium] › e2e\nutrition.spec.mjs:236:1 › Gate 10a: the patient sees the plan, logs weight (patient-reported) and has the Hindi PDF (2.4s)
+  ok 31 [chromium] › e2e\nutrition.spec.mjs:274:1 › Gate 10a: the new nutrition screens have 0 serious/critical axe violations (2ms)
+  ok 32 [chromium] › e2e\onboarding.spec.mjs:114:1 › an unverified doctor completes onboarding: mismatch refused, specialty corrected, documents uploaded, submitted (5.0s)
+  ok 33 [chromium] › e2e\onboarding.spec.mjs:166:1 › the hospital administrator reviews the credentials and verifies the doctor (8.1s)
+  ok 34 [chromium] › e2e\onboarding.spec.mjs:181:1 › the verified doctor works in the workspace their specialty opens (973ms)
+  ok 35 [chromium] › e2e\onboarding.spec.mjs:188:1 › a platform administrator maps a specialty in use that is not in the list (step-up) (8.7s)
+  ok 36 [chromium] › e2e\physio.spec.mjs:146:1 › Gate 10b: assessment — goals, precautions, red flag, body chart, ROM and MMT (7.3s)
+  ok 37 [chromium] › e2e\physio.spec.mjs:208:1 › Gate 10b: red flag and precaution conflict block the plan; publish v n, progress to v n+1 with a reason (3.9s)
+  ok 38 [chromium] › e2e\physio.spec.mjs:261:1 › Gate 10b: sign the assessment; the next session carries the precaution and shows ROM/strength trends (5.3s)
+  ok 39 [chromium] › e2e\physio.spec.mjs:319:1 › Gate 10b: the patient ticks the home programme; the clinician sees it as patient-reported (2.8s)
+  ok 40 [chromium] › e2e\physio.spec.mjs:358:1 › Gate 10b: the new physiotherapy screens have 0 serious/critical axe violations (3ms)
+  ok 41 [chromium] › e2e\practice.spec.mjs:102:1 › a solo doctor registers their practice from the public doctor page (2.7s)
+  ok 42 [chromium] › e2e\practice.spec.mjs:143:1 › the invitation sets up the account; My Practice shows the application under review (4.3s)
+  ok 43 [chromium] › e2e\practice.spec.mjs:163:1 › a platform administrator approves the practice, which verifies its doctor (3.6s)
+  ok 44 [chromium] › e2e\practice.spec.mjs:193:1 › the verified owner adds a receptionist to their practice (step-up) (1.2s)
+  ok 45 [chromium] › e2e\psych.spec.mjs:123:1 › Gate 10c: intake and measures — PHQ-9 item 9 raises the risk banner; licensed tests are external-only (3.8s)
+  ok 46 [chromium] › e2e\psych.spec.mjs:163:1 › Gate 10c: risk assessment — signing waits for a safety plan; process notes; therapy plan; sign (5.6s)
+  ok 47 [chromium] › e2e\psych.spec.mjs:245:1 › Gate 10c: the client sees the crisis line, goals, safety plan and homework — never the process notes (2.2s)
+  ok 48 [chromium] › e2e\psych.spec.mjs:275:1 › Gate 10c: the new psychology screens have 0 serious/critical axe violations (1ms)
+  ok 49 [chromium] › e2e\registration.spec.mjs:7:1 › the home page Doctor card explains invitation-based accounts, not patient sign-up (1.0s)
+  ok 50 [chromium] › e2e\registration.spec.mjs:20:1 › an old /register?role=doctor link lands on the explanation (476ms)
+
+
+  1) [chromium] › e2e\dental.spec.mjs:182:1 › Gate 10e: odontogram (found and planned, two notations) and periodontal chart by fast entry 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('region', { name: /^Odontogram/ }).getByRole('img', { name: /^Radiograph, tooth 16, / })
+    Expected: visible
+    Error: strict mode violation: getByRole('region', { name: /^Odontogram/ }).getByRole('img', { name: /^Radiograph, tooth 16, / }) resolved to 3 elements:
+        1) <img alt="Radiograph, tooth 16, 17/10/2026" class="w-full rounded-lg border border-gray-200" src="blob:http://localhost:3100/693aa196-5980-4dc4-9970-459ec5c0e416"/> aka getByRole('img', { name: 'Radiograph, tooth 16, 17/10/' })
+        2) <img alt="Radiograph, tooth 16, 07/10/2026" class="w-full rounded-lg border border-gray-200" src="blob:http://localhost:3100/fe5578ce-07ea-4577-92ce-87234cb8f569"/> aka getByRole('img', { name: 'Radiograph, tooth 16, 07/10/' }).first()
+        3) <img alt="Radiograph, tooth 16, 07/10/2026" class="w-full rounded-lg border border-gray-200" src="blob:http://localhost:3100/81f9d077-8561-442f-9bbf-3a381d576fb7"/> aka getByRole('img', { name: 'Radiograph, tooth 16, 07/10/' }).nth(1)
+
+    Call log:
+      - Expect "toBeVisible" getByRole('region', { name: /^Odontogram/ }).getByRole('img', { name: /^Radiograph, tooth 16, / }) with timeout 5000ms
+      - waiting for getByRole('region', { name: /^Odontogram/ }).getByRole('img', { name: /^Radiograph, tooth 16, / })
+
+
+      197 |   await chart.getByRole('button', { name: 'Save image of tooth 16' }).click();
+      198 |   await expect(chart.getByText('Radiograph saved for tooth 16.')).toBeVisible();
+    > 199 |   await expect(chart.getByRole('img', { name: /^Radiograph, tooth 16, / })).toBeVisible();
+          |                                                                             ^
+      200 |   expect(await db.clinicalImage.count({ where: { encounterId, toothFdi: 16, imageType: 'RADIOGRAPH' } })).toBe(1);
+      201 |   await chart.getByRole('button', { name: 'Save odontogram' }).click();
+      202 |   await expect(chart.getByText('Odontogram saved.')).toBeVisible();
+        at C:\Users\Sunil Dhakad\Desktop\MediVault-main\e2e\dental.spec.mjs:199:77
+
+    Error Context: test-results\e2e\dental-Gate-10e-odontogram-b5492-odontal-chart-by-fast-entry-chromium\error-context.md
+
+    Error Context: test-results\e2e\dental-Gate-10e-odontogram-b5492-odontal-chart-by-fast-entry-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\e2e\dental-Gate-10e-odontogram-b5492-odontal-chart-by-fast-entry-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\e2e\dental-Gate-10e-odontogram-b5492-odontal-chart-by-fast-entry-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  Slow test file: [chromium] › e2e\a11y.spec.mjs (13.2m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 failed
+    [chromium] › e2e\dental.spec.mjs:182:1 › Gate 10e: odontogram (found and planned, two notations) and periodontal chart by fast entry 
+  3 did not run
+  46 passed (16.3m)

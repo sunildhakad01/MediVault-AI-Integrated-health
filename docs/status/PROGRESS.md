@@ -1,4 +1,4 @@
-# Progress — current: Phase 10, Task 10f ▶
+# Progress — current: Phase 11, Task 11.1 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -12,8 +12,8 @@
 | 7 Runtime / scaling | ✅ 2026-10-04 | [phase7-gate.md](../validation/reports/phase7-gate.md) |
 | 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
 | 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
-| 10 Specialty workspaces (a–f) | ⏳ 10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ · 10e ✅ 2026-10-07 | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) · [10e](../validation/reports/phase10e-gate.md) |
-| 11 AI-Vaidya hardening | ⏳ | — |
+| 10 Specialty workspaces (a–f) | ✅ 2026-10-17 (10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ · 10e ✅ 2026-10-07 · 10f ✅ 2026-10-17) | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) · [10e](../validation/reports/phase10e-gate.md) · [10f](../validation/reports/phase10f-gate.md) |
+| 11 AI-Vaidya hardening | ⏳ ▶ | — |
 | 12 Observability, edge, CI/CD | ⏳ | — |
 | 13 TRL-4 validation | ⏳ | — |
 | 14 Docs & hand-over | ⏳ | — |
@@ -107,13 +107,29 @@
 - [x] 10c Clinical Psychology / Counselling (§7.4): instrument registry (licence-gated, no item wording), server-scored administrations, deterministic risk workflow with the safety-plan sign gate, isolated encrypted process notes, versioned therapy and safety plans, outcomes with reliable change, client page with crisis line (`psych*.test.ts`, `e2e/psych.spec.mjs`) — [gate](../validation/reports/phase10c-gate.md)
 - [x] 10d Dermatology (§7.2): body map with insets (genital view opened deliberately), lesion records stable across visits with history, score grids by diagnosis context (PASI / EASI / SCORAD / BSA / IHS4 / SALT / NAPSI / VASI / MASI), photographs per lesion with two-date comparison and genital media consent, Dermatology Rx template (application sites, taper, isotretinoin gate, snapshot, PDF), patient skin page with application map and UAS7 diary (`derm*.test.ts`, `e2e/derm.spec.mjs`) — [gate](../validation/reports/phase10d-gate.md)
 - [x] 10e Dentistry (§7.3): odontogram as the versioned record (N+1 never mutates N; diff; notation choice; radiographs per tooth), periodontal chart with fast entry and live P2 stage / grade suggestions, procedures with the visit LA hard stop, history banners and the habit-driven OSMF screen, Dental Rx template + PDF, patient dental page (`dental*.test.ts`, `e2e/dental.spec.mjs`) — [gate](../validation/reports/phase10e-gate.md)
-- [ ] 10f Doctor registration → workspace routing (§7.0.1), application documents (N-32) ▶
+- [x] 10f Doctor registration → workspace routing (§7.0.1): first-login onboarding wizard (controlled specialty and the workspace it opens, signature and documents through the file store), hospital verification (submitted onboarding, profession / workspace consistency, step-up, audited), unverified doctors refused clinical work (`DOCTOR_NOT_VERIFIED`), specialty actions bound to the workspace (`WORKSPACE_MISMATCH`), platform-edited `specialty_workspace_map` with unmapped specialties listed; application documents for doctors and hospitals (N-32) (`onboarding-api.test.ts`, `workspace.test.ts`, `onboarding-controls.test.tsx`, `e2e/onboarding.spec.mjs`) — [gate](../validation/reports/phase10f-gate.md)
 - [x] 10.P Independent (solo) practice registration — added 2026-10-06 at the user's request (decision 2026-10-06):
   - [x] public "Register my independent practice" form (from *Joining as a doctor*) → pending practice (tenant kind `INDEPENDENT_PRACTICE`, owned by the doctor) + pending doctor (council registration mandatory, profession from qualification) + doctor invitation; platform admins notified
   - [x] platform approval of the practice verifies and activates its doctor; rejection rejects both; resubmission returns both to review; the doctor's own approve/reject is refused (`DECIDE_PRACTICE`)
   - [x] practice-owner rights: profile, departments/lab catalogue, non-clinician staff and their invitations, resubmission — own practice only, fresh step-up; never clinician management (new `clinician.manage` action) or their own profession type
   - [x] doctor portal "My practice" (status, resubmit, staff); admin console marks practices
   - [x] evidence: `practice-api.test.ts` (7), engine unit tests (4), `e2e/practice.spec.mjs` (4) — [gate](../validation/reports/phase10p-gate.md)
+
+## Phase 11 tasks (brief §6 Phase 11)
+- [ ] 11.1 Move `ai_vaidya` → `services/ai-vaidya`; `POST /api/v1/ai/query` through the API (authz, consent, internal token) ▶
+- [ ] 11.2 De-identification at the boundary; provider residency; no files to `NON_IN` providers (B-14)
+- [ ] 11.3 Caches after consent, keyed by actor, never with patient context (B-16, F-AI-1, D-6)
+- [ ] 11.4 Text-to-SQL parsed and confined to `aikosh_*`, read-only role, aggregates only (B-15, F-AI-2, D-4)
+- [ ] 11.5 Conversation history limits and sanitisation (F-AI-3)
+- [ ] 11.6 Emergency detection + `redflags.jsonl` (≥ 200 cases, sensitivity ≥ 0.95) (F-AI-4, B-44)
+- [ ] 11.7 Safety filter blocks, never rewrites (F-AI-5, B-45)
+- [ ] 11.8 Degraded mode and embedding fallback (B-47, B-48)
+- [ ] 11.9 Intent policy, model probe, corpus cleanup, provenance tag (D-1, D-2, D-5, D-7)
+- [ ] 11.10 `ai_audit` for every request, fail closed (B-22, D-3)
+- [ ] 11.11 Clinical boundary: AI drafts panel, `P6-AI-assisted` insert, never process notes
+- [ ] 11.12 20 s deadline, cost caps, server-side disclaimer, retrieval off the event loop
+- [ ] 11.13 Alternate retrieval paths honour audience + patient filters
+- [ ] 11.14 Gate 11 (red-flag metrics, de-identification canaries, cross-patient cache probe, text-to-SQL attack corpus, AI burst k6)
 
 ## Carried into Phase 8+
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering — Phase 12 (STATUS open item 2)
@@ -124,11 +140,14 @@
 - Accessibility lint backlog (95) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 10 (10f) + §7.0.1 (specialty → workspace, onboarding), N-32 in FINDINGS. `npm run verify:quick`,
-`npm run test:integration -w backend` (15 suites, ~5 min; stop `web` on an 8 GB machine if Docker returns HTTP 500 or refuses connections),
-`node backend/scripts/e2e-seed.js && npm run test:e2e` (dev stack up; seeds e2e.dietitian for the NUTRITION journey).
-Web budget: `NEXT_DIST_DIR=.next-build npm run build -w MediVault-main && NEXT_DIST_DIR=.next-build npm run bundle:budget`.
-New web or workspace deps → `docker compose -f compose.yml -f compose.dev.yml up -d --build -V web api worker`. After a Prisma schema change, regenerate the client inside the dev containers (`MSYS_NO_PATHCONV=1 docker exec -w /repo/backend medivault-api-1 npx prisma generate`, same for `medivault-worker-1`) and restart them. Encounter page is 242.3 kB of 250 — keep new panels lazy. Start 10f.
+Read AGENTS.md, this file, brief §6 Phase 11 (AI-Vaidya hardening and relocation) and its gate, and the AI findings in FINDINGS
+(B-14, B-15, B-16, B-22, B-44, B-45, B-47, B-48, D-1 … D-7, F-AI-1 … F-AI-5, N-31). Start with 11.1 (move `MediVault-main/ai_vaidya`
+→ `services/ai-vaidya`; the browser calls `POST /api/v1/ai/query`; internal token from the API). `npm run verify:quick`,
+`npm run test:integration -w backend` (21 suites, ~3 min; stop `web` on an 8 GB machine if Docker returns HTTP 500 or refuses connections),
+`node backend/scripts/e2e-seed.js && npm run test:e2e` (dev stack up; reseed before every run — it resets staff MFA and the e2e.newdoc onboarding).
+Web budget: `NEXT_DIST_DIR=.next-build npm run build -w MediVault-main && NEXT_DIST_DIR=.next-build npm run bundle:budget`; stop any old
+`next start -p 3100` before a production E2E run. Encounter page is 244.8 kB of 250. Doctors now need `status = approved` for clinical work
+and a matching workspace for specialty actions: give new test clinicians both (see `helpers/world.ts` and the workspace suites).
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1
