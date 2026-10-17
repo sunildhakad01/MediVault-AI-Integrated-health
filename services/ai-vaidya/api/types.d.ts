@@ -40,6 +40,10 @@ export interface QueryBody {
   file?: { data: string; mimeType: string; name?: string } | null;
   sessionId?: string | null;
   patientContext?: PatientContextIn | null;
+  /** Identifiers the API knows for this request; replaced before anything leaves the service. */
+  identifiers?: Partial<
+    Record<'patient' | 'people' | 'hospitals' | 'phones' | 'emails' | 'ids' | 'addresses', string[]>
+  >;
 }
 
 export interface UploadedFile {
@@ -58,7 +62,7 @@ export interface PipelineResult {
   blocked_intent?: string;
   error?: boolean;
   degraded?: boolean;
-  trace?: { generation?: { model_used?: string | null } | null } | null;
+  trace?: { model_used?: string | null; residency?: string | null } | null;
   [key: string]: unknown;
 }
 
@@ -66,4 +70,6 @@ export interface AuditMeta {
   decision: string;
   intent: string | null;
   providers: string[];
+  /** Where the answering provider processes data (IN / NON_IN), null when none answered. */
+  residency: string | null;
 }

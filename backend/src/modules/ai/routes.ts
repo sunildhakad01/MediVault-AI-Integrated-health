@@ -15,6 +15,7 @@ import { authorize, consentedPatientIds, resolveResource, type ActorContext } fr
 import { recordAccess } from '../../platform/audit/access.ts';
 import type { DbContext } from '../../platform/db/rls.ts';
 import { CONTEXT_CATEGORIES, buildPatientContext, type ContextCategory } from './context.ts';
+import { collectIdentifiers, type Identifiers } from './identifiers.ts';
 import { bodyHash, signInternalToken, signingKey, type AiClaims } from './token.ts';
 
 export const aiRouter = guardedRouter('backend/src/modules/ai/routes.ts');
@@ -60,6 +61,7 @@ interface AuditInput {
   decision: AiDecision;
   intent?: string | null;
   providers?: string[];
+  residency?: string | null;
   prompt?: string;
   response?: string | null;
   startedAt: number;
@@ -81,6 +83,7 @@ async function writeAudit(a: AuditInput) {
           portal: a.portal,
           intent: a.intent?.slice(0, 60) ?? null,
           providers: (a.providers ?? []).map((p) => p.slice(0, 60)),
+          residency: a.residency === 'IN' || a.residency === 'NON_IN' ? a.residency : null,
           promptHash: a.prompt ? sha256(a.prompt) : null,
           responseHash: a.response ? sha256(a.response) : null,
           decision: a.decision,
@@ -288,13 +291,15 @@ route(aiRouter, {
     }
 
     let patientContext = null;
+    let identifiers: Identifiers;
     if (scope) {
       const s = scope;
       const allowed = await allowedCategories(a, s);
-      patientContext = await db.$withContext(
+      [patientContext, identifiers] = await db.$withContext(
         s.context,
         async (tx) => {
           const c = await buildPatientContext(tx, s.patientId, allowed);
+          const ids = await collectIdentifiers(tx, a, s.patientId);
           await recordAccess(tx, {
             requestId,
             actor: a,
@@ -311,8 +316,14 @@ route(aiRouter, {
             ip: req.ip ?? null,
             userAgent: req.get('user-agent') ?? null,
           });
-          return c;
+          return [c, ids] as const;
         },
+        { timeoutMs: 5_000 },
+      );
+    } else {
+      identifiers = await db.$withContext(
+        { userId: a.userId, role: a.role, hospitalId: a.activeHospitalId, patientId: a.patientId },
+        (tx) => collectIdentifiers(tx, a, null),
         { timeoutMs: 5_000 },
       );
     }
@@ -326,6 +337,7 @@ route(aiRouter, {
         file: body.file ?? null,
         sessionId: body.sessionId ?? null,
         patientContext,
+        identifiers,
       });
     } catch (err) {
       await writeAudit({ actor: a, requestId, portal, scope, decision: 'ERROR', prompt: body.query, startedAt });
@@ -343,6 +355,7 @@ route(aiRouter, {
       decision,
       intent: str(meta.intent),
       providers: strings(meta.providers),
+      residency: str(meta.residency),
       prompt: body.query,
       response,
       startedAt,

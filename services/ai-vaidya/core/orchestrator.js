@@ -500,6 +500,7 @@ function summariseGeneration() {
   const answered = calls.filter(c => c.model_used).pop() || null;
   return {
     model_used: answered?.model_used ?? null,
+    residency: answered?.residency ?? null,
     fallback_depth: answered?.fallback_depth ?? null,
     provider_errors: calls.flatMap(c => c.provider_errors || []),
   };

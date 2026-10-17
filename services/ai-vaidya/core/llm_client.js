@@ -49,9 +49,20 @@ const GROQ_API_URL   = 'https://api.groq.com/openai/v1/chat/completions';
 // ─── Per-model config ─────────────────────────────────────────────────────────
 
 const PROVIDERS = {
-  gemini: { call: (...a) => callGemini(...a), keyVar: 'GEMINI_API_KEY' },
-  groq:   { call: (...a) => callGroq(...a),   keyVar: 'GROQ_API_KEY' },
+  gemini: { call: (...a) => callGemini(...a), keyVar: 'GEMINI_API_KEY', residencyVar: 'AIVAIDYA_GEMINI_RESIDENCY' },
+  groq:   { call: (...a) => callGroq(...a),   keyVar: 'GROQ_API_KEY',   residencyVar: 'AIVAIDYA_GROQ_RESIDENCY' },
 };
+
+/**
+ * Where a provider processes data (brief Phase 11.2): 'NON_IN' unless the operator states
+ * that the configured endpoint is hosted in India (e.g. an India-region deployment) by
+ * setting AIVAIDYA_<PROVIDER>_RESIDENCY=IN. NON_IN providers receive de-identified text only
+ * (api/query_handler.js de-identifies before the pipeline) and never a file.
+ */
+function residencyOf(provider) {
+  const v = process.env[PROVIDERS[provider]?.residencyVar || ''];
+  return v === 'IN' ? 'IN' : 'NON_IN';
+}
 
 // Defaults are verified-callable as of 2026-08-19. The primary is deliberately a
 // PINNED EXPLICIT VERSION, never a *-latest alias: an alias silently changing
@@ -71,8 +82,14 @@ function getChain() {
     provider: t.provider,
     name: process.env[t.env] || t.fallback,
     call: PROVIDERS[t.provider].call,
+    residency: residencyOf(t.provider),
     available: () => Boolean(process.env[PROVIDERS[t.provider].keyVar]),
   }));
+}
+
+/** Whether any configured provider may receive a document (only providers hosted in India). */
+function canAnalyseFiles() {
+  return getChain().some((t) => t.residency === 'IN' && t.available());
 }
 
 // ─── Gemini implementation ────────────────────────────────────────────────────
@@ -356,6 +373,10 @@ async function callLLM(opts) {
       providerErrors.push({ tier: tier.id, model: modelName, error: `${PROVIDERS[tier.provider].keyVar} not configured` });
       continue;
     }
+    if (opts.fileAttachment && tier.residency !== 'IN') {
+      providerErrors.push({ tier: tier.id, model: modelName, error: 'documents are never sent to providers outside India' });
+      continue;
+    }
     if (_isCoolingDown(modelName)) {
       providerErrors.push({ tier: tier.id, model: modelName, error: _gone.has(modelName) ? 'model gone (404)' : 'circuit open (cooldown)' });
       continue;
@@ -384,12 +405,14 @@ async function callLLM(opts) {
         text,
         model_used: modelName,
         provider: tier.provider,
+        residency: tier.residency,
         fallback_depth: depth,
         provider_errors: providerErrors,
       };
       _recordCall({
         model_used: modelName,
         provider: tier.provider,
+        residency: tier.residency,
         tier: tier.id,
         fallback_depth: depth,
         provider_errors: providerErrors,
@@ -512,6 +535,8 @@ module.exports = {
   preflightModels,
   validateConfig,
   getChain,
+  canAnalyseFiles,
+  residencyOf,
   resetBreakers,
   AllProvidersFailedError,
 };

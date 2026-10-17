@@ -13,6 +13,36 @@
 
 const { orchestrate } = require('../core/orchestrator');
 const { PORTAL_POLICIES } = require('../config/portal_policies');
+const { createDeidentifier } = require('../core/deidentify');
+const { canAnalyseFiles } = require('../core/llm_client');
+
+/** @type {Record<string, import('../core/deidentify').Kind>} identifier list → kind */
+const IDENTIFIER_KINDS = {
+  patient: 'PATIENT',
+  people: 'PERSON',
+  hospitals: 'HOSPITAL',
+  phones: 'PHONE',
+  emails: 'EMAIL',
+  ids: 'ID',
+  addresses: 'ADDRESS',
+};
+
+/**
+ * The identifiers the API listed for this request, as de-identifier input.
+ * @param {Record<string, unknown> | null | undefined} lists
+ */
+function knownFrom(lists) {
+  /** @type {Array<{ kind: import('../core/deidentify').Kind, value: string }>} */
+  const out = [];
+  for (const [key, kind] of Object.entries(IDENTIFIER_KINDS)) {
+    const values = lists?.[key];
+    if (Array.isArray(values)) for (const v of values) if (typeof v === 'string' && v.trim()) out.push({ kind, value: v });
+  }
+  return out;
+}
+
+const DOCUMENTS_UNAVAILABLE =
+  'Documents cannot be analysed yet: MediVault sends documents only to AI providers hosted in India, and none is configured. Your document was not sent anywhere. You can still type your question.';
 
 // ─── Rate limit for documents (the API limits questions per user) ─────────────
 
@@ -102,10 +132,24 @@ async function handleQuery(claims, body) {
   if (uploadedFile && !fileAllowed(claims.actorId))
     throw new RequestError(429, 'FILE_RATE_LIMIT', 'Too many documents this hour. Please try again later.');
 
-  const query = sanitizeInput(body.query);
-  if (!query && !uploadedFile) throw new RequestError(400, 'EMPTY_QUERY', 'Query is required.');
+  const raw = sanitizeInput(body.query);
+  if (!raw && !uploadedFile) throw new RequestError(400, 'EMPTY_QUERY', 'Query is required.');
 
-  if (detectPromptInjection(query)) {
+  // Files never go to a provider outside India (11.2); none is configured in India yet.
+  if (uploadedFile && !canAnalyseFiles()) {
+    return {
+      response: DOCUMENTS_UNAVAILABLE,
+      urgency: 'normal',
+      disclaimer: null,
+      confidence: 1.0,
+      sources: [],
+      blocked: true,
+      block_reason: 'document_residency',
+      audit: { decision: 'REFUSED', intent: 'document_residency', providers: [], residency: null },
+    };
+  }
+
+  if (detectPromptInjection(raw)) {
     return {
       response: 'I can only help with health-related questions on MediVault.',
       urgency: 'normal',
@@ -114,13 +158,22 @@ async function handleQuery(claims, body) {
       sources: [],
       blocked: true,
       block_reason: 'prompt_injection',
-      audit: { decision: 'BLOCKED_INJECTION', intent: 'prompt_injection', providers: [] },
+      audit: { decision: 'BLOCKED_INJECTION', intent: 'prompt_injection', providers: [], residency: null },
     };
   }
 
+  // Everything the pipeline sees from here on is de-identified, so no outbound call (models,
+  // embeddings, reranking, literature search) can carry an identifier; the answer is
+  // re-identified below, on its way back to the API.
+  const deid = createDeidentifier({
+    known: [...knownFrom(/** @type {any} */ (body).identifiers), ...(ctx ? [{ kind: /** @type {const} */ ('ID'), value: ctx.patient_id }] : [])],
+  });
+  const query = deid.redact(raw);
   const history = (Array.isArray(body.conversationHistory) ? body.conversationHistory : [])
     .filter((t) => t && (t.role === 'user' || t.role === 'assistant') && typeof t.content === 'string')
-    .map((t) => ({ role: /** @type {string} */ (t.role), content: sanitizeInput(t.content) }));
+    .map((t) => ({ role: /** @type {string} */ (t.role), content: deid.redact(sanitizeInput(t.content)) }));
+  // The patient context has no names; its dates become relative and its id a placeholder.
+  const safeCtx = ctx ? { ...deid.redactDeep(ctx), patient_id: ctx.patient_id } : null;
 
   /** @type {Record<string, any>} */
   const portalContext = {
@@ -129,7 +182,7 @@ async function handleQuery(claims, body) {
     patient_id: claims.patientId || null,
     // Consent was decided by the API (claims.basis); the context it sent is all there is.
     consent_basis: claims.basis,
-    patient_context: ctx,
+    patient_context: safeCtx,
     hospital_id: claims.hospitalId || null,
     session_id: typeof body.sessionId === 'string' ? body.sessionId : null,
   };
@@ -138,10 +191,18 @@ async function handleQuery(claims, body) {
   const result = await orchestrate(query, portalContext, history, /** @type {any} */ (uploadedFile));
   /** @type {string | null} */
   const intent = portalContext.audit_intent || result.blocked_intent || null;
-  const model = result.trace?.generation?.model_used;
+  // The trace names the model that answered and where it processes data (core/telemetry.js).
+  const trace = /** @type {{ model_used?: string | null, residency?: string | null } | null | undefined} */ (result.trace);
+  const model = trace?.model_used;
   return {
     ...result,
-    audit: { decision: decisionOf(result, intent), intent, providers: model ? [model] : [] },
+    response: deid.reidentify(String(result.response ?? '')),
+    audit: {
+      decision: decisionOf(result, intent),
+      intent,
+      providers: model ? [model] : [],
+      residency: trace?.residency ?? null,
+    },
   };
 }
 

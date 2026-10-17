@@ -51,8 +51,8 @@ beforeAll(async () => {
         sources: ['MediVault KB'],
         citations: [{ chunk_id: 'c1', source: 'MediVault KB', section: 'Fever', date: null, audience: 'patient' }],
         session_id: 's1',
-        trace: { generation: { model_used: 'stub-model' } },
-        audit: { decision: 'ANSWERED', intent: 'general_health', providers: ['stub-model'] },
+        trace: { model_used: 'stub-model', residency: 'NON_IN' },
+        audit: { decision: 'ANSWERED', intent: 'general_health', providers: ['stub-model'], residency: 'NON_IN' },
       };
     },
     analytics: async (question: string) => {
@@ -122,6 +122,13 @@ describe('AI-Vaidya through the API', () => {
     expect(ctx.allergies).toContain('Penicillin — Urticaria — moderate');
     expect(JSON.stringify(ctx)).not.toContain('Synthetic Patient');
     expect(JSON.stringify(ctx)).not.toContain('+9198');
+    // What the service must strip before anything leaves it (11.2): this patient's identifiers.
+    const mrn = (await db.su.patient.findUniqueOrThrow({ where: { id: patientId() } })).uniquePatientId;
+    expect(body.identifiers).toMatchObject({
+      patient: ['Synthetic Patient A'],
+      phones: expect.arrayContaining(['+919800000000']),
+      ids: expect.arrayContaining([mrn]),
+    });
 
     // Naming someone else changes nothing for a patient: refused before the service.
     calls.length = 0;
@@ -173,6 +180,12 @@ describe('AI-Vaidya through the API', () => {
     });
     calls.length = 0;
     const wider = await ask(A.users.doctor, { query: 'Current medicines?', patientId: patientId() });
+    // A clinician's request also lists their hospital and its clinicians.
+    expect(calls[0]?.body.identifiers).toMatchObject({
+      patient: ['Synthetic Patient A'],
+      hospitals: ['Synthetic Hospital A'],
+      people: expect.arrayContaining(['Synthetic Doctor A', 'Other Doctor A']),
+    });
     expect(wider.body.data.contextIncluded).toEqual(['DEMOGRAPHICS', 'PRESCRIPTIONS']);
     expect((calls[0]?.body.patientContext as { current_medications: unknown[] }).current_medications).toEqual([
       expect.objectContaining({ name: 'Metformin', dose: '500 mg twice daily', status: 'EXTERNAL' }),
@@ -220,6 +233,7 @@ describe('AI-Vaidya through the API', () => {
       decision: 'ANSWERED',
       intent: 'general_health',
       providers: ['stub-model'],
+      residency: 'NON_IN',
       portal: 'patient',
       patientId: patientId(),
     });

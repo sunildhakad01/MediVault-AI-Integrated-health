@@ -92,6 +92,7 @@ function newTrace(meta = {}) {
         // and what every tier above it said on the way. Without this a silent
         // failover is indistinguishable from a healthy primary.
         model_used: generation?.model_used ?? null,
+        residency: generation?.residency ?? null,
         fallback_depth: generation?.fallback_depth ?? null,
         provider_errors: generation?.provider_errors ?? [],
       };
