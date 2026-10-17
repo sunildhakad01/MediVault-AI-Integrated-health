@@ -6,7 +6,8 @@ State: [docs/status/PROGRESS.md](docs/status/PROGRESS.md) · findings: [docs/sta
 
 ## Repo map
 - `backend/` — Express API (port 3002), Prisma schema + migrations, Vitest tests
-- `MediVault-main/` — Next.js app (port 3000) + `ai_vaidya/` (AI service, moves to `services/` in Phase 11)
+- `MediVault-main/` — Next.js app (port 3000); talks only to the API
+- `services/ai-vaidya/` — AI service (port 8010, internal only): answers only API-signed requests (`/api/v1/ai/*`)
 - `archive/` — read-only history: retired ledger chaincode/config, legacy-data export manifests (never built)
 - `scripts/` — `docs/route-diff.mjs`, `security/` (intrusion check, purge runbook)
 - `docs/` — brief, status, audit baseline, runbooks, validation reports
@@ -14,6 +15,7 @@ State: [docs/status/PROGRESS.md](docs/status/PROGRESS.md) · findings: [docs/sta
 ## Run
 ```
 cp .env.example .env              # POSTGRES_PASSWORD, VALKEY_PASSWORD; backend/.env needs MV_KEK (32 random bytes, base64)
+npm run ai:keys -w services/ai-vaidya -- --write   # API → AI token keys; provider keys: services/ai-vaidya/.env.example
 docker compose -f compose.yml -f compose.dev.yml up -d   # postgres 17, valkey 8, mailpit, api, web
 #   + --profile ai for the embedding service (add -f compose.gpu.yml for CUDA)
 npm run verify:quick              # lint + typecheck + tests (all workspaces)

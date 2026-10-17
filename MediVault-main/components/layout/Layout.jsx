@@ -12,7 +12,7 @@ import {
   FaHospitalUser,
 } from "react-icons/fa";
 import VerificationBanner from "../doctor/VerificationBanner";
-import AiVaidyaButton from "../../ai_vaidya/ui/components/AiVaidyaButton";
+import AiVaidyaButton from "../ai-vaidya/AiVaidyaButton";
 
 const Layout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);

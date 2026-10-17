@@ -1,2 +1,3 @@
-npx lint-staged
+# Chunk the staged-file list so Windows command lines stay under their limit on large commits.
+npx lint-staged --max-arg-length 6000
 sh scripts/security/gitleaks-staged.sh

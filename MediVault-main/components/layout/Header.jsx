@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
 import { useAuth } from "../../context/AuthContext";
 import apiClient from "../../utils/api";
-import AiVaidyaAvatar from "../../ai_vaidya/ui/components/AiVaidyaAvatar";
+import AiVaidyaAvatar from "../ai-vaidya/AiVaidyaAvatar";
 import {
   FiMenu,
   FiUser,

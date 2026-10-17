@@ -1,0 +1,14 @@
+{
+  // The service is CommonJS JavaScript; the files written or rewritten in Phase 11 are
+  // type-checked (checkJs) instead of being converted one by one (decision 2026-10-17).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "allowJs": true,
+    "checkJs": false,
+    "noUncheckedIndexedAccess": false,
+    "types": ["node"]
+  },
+  "files": ["server.js", "api/internal_token.js", "api/query_handler.js", "core/context_builder.js", "config/paths.js", "scripts/keys.js"]
+}

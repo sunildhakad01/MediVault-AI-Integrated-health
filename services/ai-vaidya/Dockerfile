@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+# Build from the repository root:  docker build -f services/ai-vaidya/Dockerfile .
+# Base pinned by digest (brief Phase 7.7); bump deliberately.
+FROM node:24-bookworm-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6 AS base
+WORKDIR /repo
+
+FROM base AS deps
+COPY package.json package-lock.json ./
+COPY services/ai-vaidya/package.json services/ai-vaidya/package.json
+RUN npm ci --workspace services/ai-vaidya --omit=dev --ignore-scripts --no-audit --no-fund
+
+# Dev: the source (and the local vector store) is bind-mounted.
+FROM deps AS dev
+WORKDIR /repo/services/ai-vaidya
+CMD ["node", "server.js"]
+
+FROM deps AS prod
+ENV NODE_ENV=production
+COPY --chown=node:node services/ai-vaidya services/ai-vaidya
+WORKDIR /repo/services/ai-vaidya
+USER node
+EXPOSE 8010
+CMD ["node", "server.js"]

@@ -25,20 +25,28 @@
     },
     "MediVault-main": {
       "entry": [
-        "pages/**/*.{js,jsx,ts,tsx}",
-        "ai_vaidya/scripts/**/*.js",
-        "ai_vaidya/rag/**/*.js",
-        "ai_vaidya/tests/**/*.js",
-        "ai_vaidya/services/finetune/**/*.js"
+        "pages/**/*.{js,jsx,ts,tsx}"
       ],
       "project": [
         "**/*.{js,jsx,ts,tsx}"
       ],
-      "ignore": [
-        "ai_vaidya/vector_store/**"
-      ],
       "ignoreDependencies": [
         "socket.io-client"
+      ]
+    },
+    "services/ai-vaidya": {
+      "entry": [
+        "server.js",
+        "scripts/**/*.js",
+        "rag/**/*.js",
+        "tests/**/*.{js,ts}",
+        "services/finetune/**/*.js"
+      ],
+      "project": [
+        "**/*.{js,ts}"
+      ],
+      "ignore": [
+        "vector_store/**"
       ]
     }
   }

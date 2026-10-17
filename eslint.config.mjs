@@ -8,7 +8,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import next from '@next/eslint-plugin-next';
 
-const FRONTEND = 'MediVault-main/{pages,components,context,hooks,utils,lib,config,src,ai_vaidya/ui}/**/*.{js,jsx,ts,tsx}';
+const FRONTEND = 'MediVault-main/{pages,components,context,hooks,utils,lib,config,src}/**/*.{js,jsx,ts,tsx}';
 
 // .catch handlers that drop the error, and success toasts inside a catch block.
 const SWALLOW = "CallExpression[callee.property.name='catch'] > ArrowFunctionExpression";
@@ -23,8 +23,8 @@ export default tseslint.config(
   {
     ignores: [
       '**/node_modules/**', '**/.next/**', '**/.next-build/**', '**/coverage/**', 'archive/**', 'docs/**',
-      'MediVault-main/public/**', 'MediVault-main/ai_vaidya/vector_store/**',
-      'MediVault-main/ai_vaidya/rag/knowledge_base/**/*.json', 'MediVault-main/ai_vaidya/services/**',
+      'MediVault-main/public/**', 'services/ai-vaidya/vector_store/**',
+      'services/ai-vaidya/rag/knowledge_base/**/*.json', 'services/ai-vaidya/services/**',
       'backend/prisma/migrations/**', '**/*.min.js', '**/next-env.d.ts',
     ],
   },
@@ -40,7 +40,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['backend/**/*.js', 'backend/scripts/**/*.mjs', 'MediVault-main/ai_vaidya/**/*.js', 'scripts/**/*.{js,mjs}', '*.{js,mjs,cjs}', 'MediVault-main/*.js'],
+    files: ['backend/**/*.js', 'backend/scripts/**/*.mjs', 'services/ai-vaidya/**/*.js', 'scripts/**/*.{js,mjs}', '*.{js,mjs,cjs}', 'MediVault-main/*.js'],
     languageOptions: { globals: { ...globals.node }, sourceType: 'commonjs' },
   },
   { files: ['**/*.mjs'], languageOptions: { sourceType: 'module' } },

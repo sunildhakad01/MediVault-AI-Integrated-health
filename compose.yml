@@ -168,6 +168,8 @@ services:
       TURN_SECRET: ${TURN_SECRET:-}
       TURN_URLS: ${TURN_URLS:-}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      # AI-Vaidya (internal network only); the API signs every request it sends there.
+      AI_SERVICE_URL: http://ai-vaidya:8010
       # Owner / sealer connections never reach the API process.
       MIGRATION_DATABASE_URL: ""
       AUDIT_SEALER_DATABASE_URL: ""
@@ -216,8 +218,6 @@ services:
     restart: unless-stopped
     environment:
       BACKEND_URL: http://api:3002
-      AIVAIDYA_ST_URL: http://embedding:8001
-      REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
     depends_on:
       api:
         condition: service_healthy
@@ -225,17 +225,40 @@ services:
       <<: *healthcheck
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
 
+  # AI-Vaidya (brief Phase 11): reachable only from the API on the internal network, and
+  # answers only requests carrying the API's 60-second signed token (AI_SERVICE_VERIFY_KEY
+  # is the API's public key; `npm run ai:keys -w services/ai-vaidya`). Provider keys live in
+  # services/ai-vaidya/.env.
+  ai-vaidya:
+    build:
+      context: .
+      dockerfile: services/ai-vaidya/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: ./services/ai-vaidya/.env
+        required: false
+    environment:
+      AI_PORT: 8010
+      AIVAIDYA_ST_URL: http://embedding:8001
+      REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
+    depends_on:
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8010/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
   # AI-Vaidya embedding model server. Opt-in: `--profile ai`. CPU by default;
   # add compose.gpu.yml for CUDA. Mounts the fine-tuned checkpoint read-only.
   embedding:
     profiles: ["ai"]
     build:
-      context: MediVault-main/ai_vaidya/services/embedding_service
+      context: services/ai-vaidya/services/embedding_service
     restart: unless-stopped
     environment:
       AIVAIDYA_ST_MODEL: /models/bge-small-medivault
     volumes:
-      - ./MediVault-main/ai_vaidya/services/finetune/models:/models:ro
+      - ./services/ai-vaidya/services/finetune/models:/models:ro
     healthcheck:
       <<: *healthcheck
       start_period: 120s

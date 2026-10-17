@@ -39,15 +39,12 @@ const nextConfig = {
     ];
   },
 
-  // Proxy /api/* requests to the Express backend — runs before pages/api/
-  // resolution. EXCEPTION: /api/ai-vaidya/* is served by Next.js itself
-  // (pages/api/ai-vaidya/*); the Express backend has no AI-Vaidya endpoints,
-  // so it must NOT be proxied or every assistant query would 404. The negative
-  // lookahead keeps everything else (auth, patient, doctor, …) proxied.
+  // Proxy /api/* to the Express API — runs before pages/api/ resolution. AI-Vaidya is an API
+  // route too (/api/v1/ai/*, Phase 11); the web app serves no API of its own.
   async rewrites() {
     return {
       beforeFiles: [
-        { source: '/api/:path((?!ai-vaidya/).*)', destination: `${BACKEND_URL}/api/:path` },
+        { source: '/api/:path(.*)', destination: `${BACKEND_URL}/api/:path` },
         // Liveness ping for the online/offline banner (brief §6 Phase 8.7).
         { source: '/health/live', destination: `${BACKEND_URL}/health/live` },
       ],

@@ -16,6 +16,79 @@ export interface Schemas {
 
 /** Every API operation: path params, query, JSON body and the success response body. */
 export interface paths {
+  "/api/v1/ai/analytics": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        question: string;
+      };
+      response: {
+        success: true;
+        data: {
+          answer: string;
+          sql: string | null;
+          rows: Array<{
+            [key: string]: unknown;
+          }>;
+        };
+      };
+    };
+  };
+  "/api/v1/ai/query": {
+    post: {
+      path: never;
+      query: never;
+      body: {
+        query?: string;
+        patientId?: string;
+        conversationHistory?: Array<{
+          role: "user" | "assistant";
+          content: string;
+        }>;
+        file?: {
+          data: string;
+          mimeType: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+          name: string;
+        };
+        sessionId?: string;
+      };
+      response: {
+        success: true;
+        data: {
+          response: string;
+          urgency: string;
+          disclaimer: string | null;
+          confidence: number | null;
+          sources: Array<string>;
+          citations: Array<{
+            source: string;
+            section?: string | null;
+            date?: string | null;
+          }>;
+          sessionId: string | null;
+          blocked: boolean;
+          blockReason: string | null;
+          canAsk: Array<string>;
+          degraded: boolean;
+          contextIncluded: Array<string>;
+        };
+      };
+    };
+  };
+  "/api/v1/ai/stats": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: {
+          [key: string]: unknown;
+        };
+      };
+    };
+  };
   "/api/v1/announcements": {
     get: {
       path: never;

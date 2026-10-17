@@ -14,5 +14,5 @@
     "paths": { "@/*": ["./*"] }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"],
-  "exclude": ["node_modules", ".next", ".next-build", "ai_vaidya/vector_store", "ai_vaidya/services", "public"]
+  "exclude": ["node_modules", ".next", ".next-build", "public"]
 }

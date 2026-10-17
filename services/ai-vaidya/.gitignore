@@ -1,0 +1,10 @@
+# Generated eval artifacts
+rag/eval/synthetic_set.json
+rag/eval/training_pairs.jsonl
+# The local knowledge store (rebuilt by `npm run rag:ingest`)
+vector_store/
+# Python services — generated artifacts (the fine-tuned checkpoint is not versioned)
+services/finetune/models/
+services/**/__pycache__/
+services/**/*.log
+services/ingestion_service/*.pdf

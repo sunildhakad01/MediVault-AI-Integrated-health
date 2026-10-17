@@ -64,3 +64,14 @@ services:
     deploy:
       resources:
         limits: { cpus: "1.0", memory: 1g }
+
+  ai-vaidya:
+    image: medivault-ai:prod
+    build:
+      target: prod
+    environment:
+      NODE_ENV: production
+    # Not read-only yet: the embedding disk cache and the vector store are written in place.
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1g }

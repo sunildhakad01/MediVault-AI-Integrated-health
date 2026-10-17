@@ -73,6 +73,12 @@ export interface RouteSpec<P extends AnyObject, Q extends AnyObject, B extends z
   raw?: boolean;
   /** Access-audit action override (e.g. DOWNLOAD for file streams). */
   audit?: AuditAction;
+  /**
+   * false: no request transaction. For handlers that wait on a slow outside call (the AI
+   * service) and must not hold a pooled connection meanwhile; they open their own short
+   * `$withContext` transactions and write their own audit rows.
+   */
+  tx?: false;
   handler: (ctx: Ctx<z.infer<P>, z.infer<Q>, z.infer<B>>) => Promise<unknown>;
 }
 
@@ -171,6 +177,7 @@ export function route<P extends AnyObject, Q extends AnyObject, B extends z.ZodT
     ...(spec.public !== undefined && { public: spec.public }),
     ...(spec.stepUp && { stepUp: true }),
     ...(spec.audit && { audit: spec.audit }),
+    ...(spec.tx === false && { tx: false }),
     meta: {
       summary: spec.summary,
       tags: spec.tags ?? [],

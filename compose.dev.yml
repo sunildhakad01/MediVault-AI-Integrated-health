@@ -73,5 +73,14 @@ services:
       - /repo/MediVault-main/node_modules
       - /repo/MediVault-main/.next
 
+  ai-vaidya:
+    build:
+      target: dev
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ./services/ai-vaidya:/repo/services/ai-vaidya
+      - /repo/services/ai-vaidya/node_modules
+
   embedding:
     ports: ["127.0.0.1:8001:8001"]

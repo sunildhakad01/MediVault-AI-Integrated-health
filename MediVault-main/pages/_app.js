@@ -1,5 +1,5 @@
 import "../styles/globals.css";
-import "../ai_vaidya/ui/styles/ai_vaidya.css";
+import "../styles/ai-vaidya.css";
 import App from "next/app";
 import Head from "next/head";
 import { useEffect, useRef, useState } from "react";

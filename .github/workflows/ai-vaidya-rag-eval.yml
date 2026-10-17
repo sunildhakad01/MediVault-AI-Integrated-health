@@ -9,11 +9,11 @@ name: ai-vaidya-rag-eval
 on:
   push:
     paths:
-      - 'MediVault-main/ai_vaidya/**'
+      - 'services/ai-vaidya/**'
       - '.github/workflows/ai-vaidya-rag-eval.yml'
   pull_request:
     paths:
-      - 'MediVault-main/ai_vaidya/**'
+      - 'services/ai-vaidya/**'
       - '.github/workflows/ai-vaidya-rag-eval.yml'
 
 jobs:
@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: MediVault-main
+        working-directory: services/ai-vaidya
     env:
       # Deterministic, offline embeddings so the gate needs no secrets.
       AIVAIDYA_EMBED_PROVIDER: local
@@ -37,10 +37,10 @@ jobs:
       # The eval + ingest use only Node built-ins (native fetch, fs). No install
       # needed; dotenv is optional and its absence is tolerated by load_env.js.
       - name: Build index (local embeddings)
-        run: node ai_vaidya/rag/knowledge_base/sources.js --reset
+        run: node rag/knowledge_base/sources.js --reset
 
       - name: Build knowledge graph (GraphRAG)
-        run: node ai_vaidya/rag/graph/graph_build.js
+        run: node rag/graph/graph_build.js
 
       - name: Run RAG eval + audience-leak gate
-        run: node ai_vaidya/rag/eval/run_eval.js
+        run: node rag/eval/run_eval.js

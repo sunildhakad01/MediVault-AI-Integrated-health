@@ -9,5 +9,6 @@ archive
 docs
 wallet
 **/*.tar.gz
-MediVault-main/ai_vaidya/services/finetune
+services/ai-vaidya/services/finetune
+services/ai-vaidya/tests
 **/__pycache__

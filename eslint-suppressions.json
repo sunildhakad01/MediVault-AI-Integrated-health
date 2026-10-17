@@ -1,126 +1,4 @@
 {
-  "MediVault-main/ai_vaidya/agents/research_agent.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "MediVault-main/ai_vaidya/api/query_handler.js": {
-    "no-unused-vars": {
-      "count": 1
-    },
-    "security/detect-unsafe-regex": {
-      "count": 3
-    }
-  },
-  "MediVault-main/ai_vaidya/core/context_builder.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "MediVault-main/ai_vaidya/core/orchestrator.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "MediVault-main/ai_vaidya/core/output_guardrails.js": {
-    "security/detect-non-literal-regexp": {
-      "count": 1
-    }
-  },
-  "MediVault-main/ai_vaidya/core/safety_filter.js": {
-    "security/detect-unsafe-regex": {
-      "count": 4
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/embeddings.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 4
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/graph/graph_build.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 2
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/graph/graph_retriever.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/graph/graph_store.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 2
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/knowledge_base/fetchers/aikosh.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 2
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/knowledge_base/ingest.js": {
-    "no-useless-escape": {
-      "count": 4
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/raptor/build_raptor.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 2
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/raptor/raptor_store.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 2
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/reembed.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 3
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/structured/load_csv.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 1
-    }
-  },
-  "MediVault-main/ai_vaidya/rag/vector_store.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 4
-    }
-  },
-  "MediVault-main/ai_vaidya/scripts/preflight.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "MediVault-main/ai_vaidya/tests/e2e_test.js": {
-    "no-unused-vars": {
-      "count": 5
-    },
-    "security/detect-unsafe-regex": {
-      "count": 2
-    }
-  },
-  "MediVault-main/ai_vaidya/ui/components/AiVaidyaChat.jsx": {
-    "jsx-a11y/click-events-have-key-events": {
-      "count": 1
-    },
-    "jsx-a11y/no-static-element-interactions": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "MediVault-main/ai_vaidya/ui/components/MessageBubble.jsx": {
-    "no-useless-escape": {
-      "count": 2
-    }
-  },
-  "MediVault-main/ai_vaidya/utils/medical_ner.js": {
-    "security/detect-non-literal-regexp": {
-      "count": 1
-    }
-  },
   "MediVault-main/components/admin/AdminAnalytics.jsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -239,6 +117,22 @@
       "count": 1
     },
     "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "MediVault-main/components/ai-vaidya/AiVaidyaChat.jsx": {
+    "jsx-a11y/click-events-have-key-events": {
+      "count": 1
+    },
+    "jsx-a11y/no-static-element-interactions": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "MediVault-main/components/ai-vaidya/MessageBubble.jsx": {
+    "no-useless-escape": {
       "count": 2
     }
   },
@@ -507,11 +401,6 @@
       "count": 1
     }
   },
-  "MediVault-main/pages/api/ai-vaidya/audit.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
   "MediVault-main/pages/consult/[appointmentId].js": {
     "jsx-a11y/media-has-caption": {
       "count": 1
@@ -543,6 +432,104 @@
       "count": 1
     },
     "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "services/ai-vaidya/agents/research_agent.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/ai-vaidya/api/query_handler.js": {
+    "security/detect-unsafe-regex": {
+      "count": 3
+    }
+  },
+  "services/ai-vaidya/core/orchestrator.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "services/ai-vaidya/core/output_guardrails.js": {
+    "security/detect-non-literal-regexp": {
+      "count": 1
+    }
+  },
+  "services/ai-vaidya/core/safety_filter.js": {
+    "security/detect-unsafe-regex": {
+      "count": 4
+    }
+  },
+  "services/ai-vaidya/rag/embeddings.js": {
+    "security/detect-non-literal-fs-filename": {
+      "count": 4
+    }
+  },
+  "services/ai-vaidya/rag/graph/graph_build.js": {
+    "security/detect-non-literal-fs-filename": {
+      "count": 2
+    }
+  },
+  "services/ai-vaidya/rag/graph/graph_retriever.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/ai-vaidya/rag/graph/graph_store.js": {
+    "security/detect-non-literal-fs-filename": {
+      "count": 2
+    }
+  },
+  "services/ai-vaidya/rag/knowledge_base/fetchers/aikosh.js": {
+    "security/detect-non-literal-fs-filename": {
+      "count": 2
+    }
+  },
+  "services/ai-vaidya/rag/knowledge_base/ingest.js": {
+    "no-useless-escape": {
+      "count": 4
+    }
+  },
+  "services/ai-vaidya/rag/raptor/build_raptor.js": {
+    "security/detect-non-literal-fs-filename": {
+      "count": 2
+    }
+  },
+  "services/ai-vaidya/rag/raptor/raptor_store.js": {
+    "security/detect-non-literal-fs-filename": {
+      "count": 2
+    }
+  },
+  "services/ai-vaidya/rag/reembed.js": {
+    "security/detect-non-literal-fs-filename": {
+      "count": 3
+    }
+  },
+  "services/ai-vaidya/rag/structured/load_csv.js": {
+    "security/detect-non-literal-fs-filename": {
+      "count": 1
+    }
+  },
+  "services/ai-vaidya/rag/vector_store.js": {
+    "security/detect-non-literal-fs-filename": {
+      "count": 4
+    }
+  },
+  "services/ai-vaidya/scripts/preflight.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "services/ai-vaidya/tests/e2e_test.js": {
+    "no-unused-vars": {
+      "count": 5
+    },
+    "security/detect-unsafe-regex": {
+      "count": 2
+    }
+  },
+  "services/ai-vaidya/utils/medical_ner.js": {
+    "security/detect-non-literal-regexp": {
       "count": 1
     }
   }

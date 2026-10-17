@@ -21,7 +21,7 @@ export function parseBackendRoutes() {
 
 const walk = (dir, out = []) => {
   for (const name of readdirSync(dir)) {
-    if (['node_modules', '.next', '.next-build', 'ai_vaidya', 'public'].includes(name)) continue;
+    if (['node_modules', '.next', '.next-build', 'public'].includes(name)) continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
     else if (/\.(jsx?|tsx?)$/.test(name)) out.push(p);

@@ -166,6 +166,17 @@ export const ACTIONS = {
   // Imported code systems (reference data, no patient data): clinicians coding entries.
   'terminology.read': a({ op: 'read', roles: ['doctor', 'nurse', 'pharmacist', 'lab_technician'] }),
 
+  // AI-Vaidya (Phase 11, §8.1 "AI-Vaidya tier"): the tier is the role's; the API decides scope
+  // and consent before the AI service is asked (it trusts only the API's signed token).
+  'ai.query': a({ capability: 'ai.tier', op: 'read' }),
+  // A doctor's question about one patient: DEMOGRAPHICS consent (or break-glass) to start;
+  // every further section of the context needs its own category (modules/ai/context.ts).
+  'ai.patient': a({ capability: 'ai.tier', op: 'read', phi: 'DEMOGRAPHICS', roles: ['doctor'] }),
+  // Operational questions over the aggregate AIKosh tables (no patient data).
+  'ai.analytics': a({ capability: 'ai.tier', op: 'read', roles: ['hospital_admin', 'platform_admin', 'super_admin'] }),
+  // The assistant's operational metrics (latency, cache, errors; no patient data).
+  'ai.stats': a({ capability: 'ai.tier', op: 'read', roles: ['platform_admin', 'super_admin'] }),
+
   // Operations
   'billing.read': a({ capability: 'billing.manage', op: 'read', audit: true }),
   'billing.write': a({ capability: 'billing.manage', op: 'write', audit: true }),

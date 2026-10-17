@@ -1,0 +1,39 @@
+{
+  "name": "@medivault/ai-vaidya",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-Vaidya service: answers only requests the API signs (brief Phase 11)",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "vitest run",
+    "ai:keys": "node scripts/keys.js",
+    "ai:preflight": "node scripts/preflight.js",
+    "rag:ingest": "node rag/knowledge_base/sources.js --reset && node rag/graph/graph_build.js",
+    "rag:fetch": "node rag/knowledge_base/fetch_external.js",
+    "rag:aikosh": "node rag/knowledge_base/fetchers/aikosh.js",
+    "rag:reembed": "node rag/reembed.js",
+    "sql:load": "node rag/structured/load_csv.js",
+    "sql:query": "node rag/structured/text_to_sql.js",
+    "rag:graph": "node rag/graph/graph_build.js",
+    "rag:raptor": "node rag/raptor/build_raptor.js",
+    "rag:embed-service": "python -m uvicorn app:app --host 127.0.0.1 --port 8001 --ws none",
+    "rag:eval": "node rag/eval/run_eval.js",
+    "rag:synth": "node rag/eval/generate_synthetic.js",
+    "rag:trainpairs": "node rag/eval/export_training_pairs.js",
+    "rag:pg:migrate": "node rag/stores/pgvector_migrate.js",
+    "rag:eval:ci": "node rag/knowledge_base/sources.js --reset && node rag/graph/graph_build.js && node rag/eval/run_eval.js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "ioredis": "^5.11.1",
+    "pg": "^8.20.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.0"
+  }
+}

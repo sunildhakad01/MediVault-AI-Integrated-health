@@ -10,6 +10,7 @@ const TITLES: Record<Group, string> = {
   email: 'Email (dev: Mailpit, no credentials)',
   sms: 'SMS (unset in dev: messages go to Mailpit)',
   payments: 'Payments',
+  ai: 'AI-Vaidya service',
   abdm: 'ABDM sandbox',
   seed: 'Seeding (prisma/seed.js only)',
 };

@@ -16,7 +16,7 @@ const KNOWN_WEAK = new Set([
   '123456',
 ]);
 
-export type Group = 'core' | 'auth' | 'files' | 'email' | 'sms' | 'payments' | 'abdm' | 'seed';
+export type Group = 'core' | 'auth' | 'files' | 'email' | 'sms' | 'payments' | 'ai' | 'abdm' | 'seed';
 
 export interface EnvVar {
   schema: z.ZodType;
@@ -241,6 +241,22 @@ export const ENV: Record<string, EnvVar> = {
     schema: optional,
   },
 
+  AI_SERVICE_URL: {
+    group: 'ai',
+    description: 'AI-Vaidya service base URL (internal network only); unset = the assistant answers 503',
+    example: 'http://ai-vaidya:8010',
+    schema: z.url().optional(),
+  },
+  AI_SERVICE_SIGNING_KEY: {
+    group: 'ai',
+    secret: true,
+    description:
+      'Ed25519 private key seed (32 bytes, base64) that signs the 60-second internal tokens the AI service accepts; the service holds only the public key (`npm run ai:keys -w services/ai-vaidya`)',
+    schema: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64')
+      .optional(),
+  },
   ABDM_CLIENT_ID: { group: 'abdm', description: 'ABDM sandbox client id', schema: optional },
   ABDM_CLIENT_SECRET: { group: 'abdm', secret: true, description: 'ABDM sandbox client secret', schema: optional },
   ABDM_BASE_URL: { group: 'abdm', description: 'ABDM gateway base URL', schema: z.url().optional() },

@@ -6,12 +6,12 @@ import {
   FiSend, FiTrash2, FiRefreshCw, FiFile, FiImage, FiX,
   FiZap, FiShield, FiCpu,
 } from 'react-icons/fi';
-import AiVaidyaAvatar   from '../ai_vaidya/ui/components/AiVaidyaAvatar';
-import MessageBubble    from '../ai_vaidya/ui/components/MessageBubble';
-import SuggestedPrompts from '../ai_vaidya/ui/components/SuggestedPrompts';
-import FileUploadZone   from '../ai_vaidya/ui/components/FileUploadZone';
-import { useAiVaidya }     from '../ai_vaidya/ui/hooks/useAiVaidya';
-import { usePortalContext } from '../ai_vaidya/ui/hooks/usePortalContext';
+import AiVaidyaAvatar   from '../components/ai-vaidya/AiVaidyaAvatar';
+import MessageBubble    from '../components/ai-vaidya/MessageBubble';
+import SuggestedPrompts from '../components/ai-vaidya/SuggestedPrompts';
+import FileUploadZone   from '../components/ai-vaidya/FileUploadZone';
+import { useAiVaidya }     from '../hooks/ai-vaidya/useAiVaidya';
+import { usePortalContext } from '../hooks/ai-vaidya/usePortalContext';
 
 const FEATURE_CARDS = [
   {
@@ -200,7 +200,14 @@ export default function AiVaidyaPage() {
           </div>
 
           {/* Messages area */}
-          <div className="flex-1 overflow-y-auto aivaidya-messages-scroll px-5 py-4 min-h-0">
+          <div
+            className="flex-1 overflow-y-auto aivaidya-messages-scroll px-5 py-4 min-h-0"
+            role="log"
+            aria-label="Conversation with AI-Vaidya"
+            aria-live="polite"
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard-reachable
+            tabIndex={0}
+          >
             {!hasMessages && (
               <WelcomeScreen
                 portalId={portalContext.portalId}
