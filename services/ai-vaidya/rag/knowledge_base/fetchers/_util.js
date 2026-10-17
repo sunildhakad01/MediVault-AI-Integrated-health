@@ -23,12 +23,50 @@ function sha256(text) {
   return crypto.createHash('sha256').update(text || '').digest('hex');
 }
 
-// Strip HTML tags / collapse whitespace (MedlinePlus/openFDA return HTML-ish text).
+const ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+
+/**
+ * Plain text from HTML-ish source text (MedlinePlus / openFDA). Entities are decoded FIRST:
+ * MedlinePlus escapes its markup (`&lt;span class="qt0"&gt;`), and stripping tags before
+ * decoding left `span class="qt0" Diabetes /span` in 830 chunks (D-5). Leftover fragments of
+ * that kind are removed too.
+ */
 function clean(text) {
   return (text || '')
+    .replace(/&(lt|gt|amp|quot|apos|nbsp|#39);/gi, (_m, e) => ENTITIES[e.toLowerCase()] ?? ' ')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&[a-z]+;/gi, ' ')
+    .replace(/&[a-z]+;|&#\d+;/gi, ' ')
+    .replace(/(^|\s)span\s+class="[^"]*"(?=\s|$)/gi, ' ')
+    .replace(/(^|\s)\/span(?=\s|$)/gi, ' ')
     .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Tag names MedlinePlus escapes into its summaries (left behind as bare words by the old clean). */
+const MEDLINE_TAGS = 'p|ul|ol|li|em|strong|b|i|br|h[1-6]|span|div|a';
+
+/**
+ * Removes only the leftover markup fragments (D-5) from already-stored text, keeping its line
+ * breaks and Markdown structure (`clean` collapses whitespace; this is for existing chunks).
+ * `medline`: also remove bare tag words ("diabetes ? p Diabetes") — only for MedlinePlus
+ * chunks, where a lone "p" or "i" is markup, not a p-value.
+ * @param {unknown} text
+ * @param {{ medline?: boolean }} [opts]
+ */
+function stripFragments(text, { medline = false } = {}) {
+  let out = String(text ?? '')
+    .replace(/&(lt|gt|amp|quot|apos|nbsp|#39);/gi, (_m, e) => ENTITIES[e.toLowerCase()] ?? ' ')
+    .replace(/<\/?[a-z][^>]*>/gi, ' ')
+    .replace(/(^|[ \t])span\s+class="[^"]*"(?=[\s:.,;)]|$)/gim, '$1')
+    .replace(/(^|[ \t])\/span(?=[\s:.,;)]|$)/gim, '$1');
+  if (medline)
+    out = out
+      .replace(new RegExp(`(^|[ \\t])\\/?(${MEDLINE_TAGS})(\\s+class="[^"]*")?(?=[\\s:.,;)]|$)`, 'gim'), '$1')
+      .replace(/[ \t]+([,.;:?!])/g, '$1');
+  return out
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/:\s*:/g, ':')
     .trim();
 }
 
@@ -53,4 +91,4 @@ function provenance(base) {
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-module.exports = { getJSON, getText, sha256, clean, provenance, sleep };
+module.exports = { getJSON, getText, sha256, clean, stripFragments, provenance, sleep };

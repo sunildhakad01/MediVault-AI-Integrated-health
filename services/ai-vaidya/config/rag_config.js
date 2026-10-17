@@ -14,7 +14,11 @@ const EMBED_MODEL = EMBED_PROVIDER === 'gemini'
   ? (process.env.AIVAIDYA_GEMINI_EMBED_MODEL || 'gemini-embedding-001')
   : EMBED_PROVIDER === 'huggingface'
     ? (process.env.AIVAIDYA_EMBED_MODEL || 'pritamdeka/S-PubMedBert-MS-MARCO')
-    : 'local-feature-hash-384';
+    : EMBED_PROVIDER === 'st'
+      // The model the sentence-transformers service serves (D-7: chunks were tagged as the
+      // local hash embedder although the fine-tuned bge model produced their vectors).
+      ? String(process.env.AIVAIDYA_ST_MODEL || 'BAAI/bge-small-en-v1.5').split(/[\\/]/).filter(Boolean).pop()
+      : 'local-feature-hash-384';
 
 const RAG_VERSIONS = {
   corpusVersion: 'corpus-2026.07-v2',        // bump on any source change

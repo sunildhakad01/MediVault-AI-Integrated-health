@@ -50,9 +50,26 @@ async function answerAnalytics(question) {
   }
 }
 
+/** The model chain as found at start (D-2): which tiers answer, which are decommissioned. */
+let modelProbe = /** @type {null | { at: string, ok: boolean, results: unknown[], config: string[] }} */ (null);
+
+/**
+ * Boot-time availability probe (D-2): a decommissioned model is otherwise invisible — the
+ * chain silently falls through. Each configured tier is called once; a 404 marks the model
+ * gone, so traffic skips it at once. Opt out with AIVAIDYA_PREFLIGHT=false.
+ */
+async function probeModels() {
+  const { preflightModels, validateConfig } = require('./core/llm_client');
+  const config = validateConfig();
+  for (const p of config) (p.startsWith('FATAL') ? console.error : console.warn)(`[ai-vaidya] config: ${p}`);
+  const r = await preflightModels();
+  modelProbe = { at: new Date().toISOString(), ok: r.ok, results: r.results, config };
+  return modelProbe;
+}
+
 function stats() {
   const telemetry = require('./core/telemetry');
-  return { ok: true, generated_at: new Date().toISOString(), stats: telemetry.getStats() };
+  return { ok: true, generated_at: new Date().toISOString(), stats: telemetry.getStats(), models: modelProbe };
 }
 
 /**
@@ -132,6 +149,8 @@ if (require.main === module) {
   const port = Number(process.env.AI_PORT || 8010);
   const host = process.env.AI_HOST || '0.0.0.0';
   createApp().listen(port, host, () => console.log(`[ai-vaidya] listening on ${host}:${port}`));
+  if (process.env.AIVAIDYA_PREFLIGHT !== 'false')
+    probeModels().catch((err) => console.error('[ai-vaidya] model probe failed:', err?.name || 'Error'));
 }
 
-module.exports = { createApp };
+module.exports = { createApp, probeModels };
