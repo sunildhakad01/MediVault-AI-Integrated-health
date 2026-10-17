@@ -1,4 +1,4 @@
-# Progress — current: Phase 11, Task 11.6 ▶
+# Progress — current: Phase 11, Task 11.8 ▶ (11.6 open)
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -13,7 +13,7 @@
 | 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
 | 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
 | 10 Specialty workspaces (a–f) | ✅ 2026-10-17 (10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ · 10e ✅ 2026-10-07 · 10f ✅ 2026-10-17) | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) · [10e](../validation/reports/phase10e-gate.md) · [10f](../validation/reports/phase10f-gate.md) |
-| 11 AI-Vaidya hardening | ⏳ 11.1–11.5 ✅ 2026-10-17 ▶ | — |
+| 11 AI-Vaidya hardening | ⏳ 11.1–11.5 ✅ · 11.6 open · 11.7 ✅ 2026-10-17 ▶ | — |
 | 12 Observability, edge, CI/CD | ⏳ | — |
 | 13 TRL-4 validation | ⏳ | — |
 | 14 Docs & hand-over | ⏳ | — |
@@ -122,8 +122,8 @@
 - [x] 11.4 Text-to-SQL parsed (libpg-query) and confined to `aikosh_*`, allow-listed nodes / functions, aggregate-only with small-cell suppression, mv_ai_ro READ ONLY 3 s (B-15, D-4) — `sql_guard.test.ts` (attack corpus 42), `aikosh-sql.test.ts` (3)
 - [x] 11.5 Conversation history: user / assistant only, last 10 turns × 2,000 characters, sanitised, de-identified, injection checked on every turn (F-AI-3) — `history.test.ts` (2)
 - [ ] 11.6 Emergency detection + `redflags.jsonl` (≥ 200 cases, sensitivity ≥ 0.95) (F-AI-4, B-44) ▶ — deterministic layer done (`core/red_flags.js`, `redflags.test.ts`): development set 330 cases 1.0 / 1.0, held-out 58 cases **sensitivity 0.455** / specificity 1.0 → target not met on unseen wording; LLM escalation layer not measured (needs live provider calls); clinical review of rules and labels pending
-- [ ] 11.7 Safety filter blocks, never rewrites (F-AI-5, B-45)
-- [ ] 11.8 Degraded mode and embedding fallback (B-47, B-48)
+- [x] 11.7 Safety filter judges, never rewrites: regenerate once with the broken rules, else a fixed refusal; the formatted text is re-checked (F-AI-5, B-45) — `safety.test.ts` (4)
+- [ ] 11.8 Degraded mode and embedding fallback (B-47, B-48) ▶
 - [ ] 11.9 Intent policy, model probe, corpus cleanup, provenance tag (D-1, D-2, D-5, D-7)
 - [ ] 11.10 `ai_audit` for every request, fail closed (B-22, D-3)
 - [ ] 11.11 Clinical boundary: AI drafts panel, `P6-AI-assisted` insert, never process notes
@@ -144,7 +144,7 @@ detector (`services/ai-vaidya/core/red_flags.js`) reaches sensitivity 0.455 on t
 services/ai-vaidya`), below the 0.95 target. Next options, in order: (1) measure the model's escalation on both sets with live
 providers (synthetic sentences only; needs the user's go-ahead for provider quota) and report the combined sensitivity; (2) a
 clinician reviews the rules, phrases and labels; (3) only then extend the rules, keeping a fresh held-out set untouched.
-11.7 (safety filter: block, never rewrite) can proceed independently. Dev stack: restart the service after edits
+11.7 is done; 11.8 (degraded mode through the same output controls; no mixed vector spaces when the embedder is down) is next. Dev stack: restart the service after edits
 (`docker restart medivault-ai-vaidya-1`). `npm run verify:quick`, `npm run test:integration -w backend` (23 suites),
 `node backend/scripts/e2e-seed.js && npm run test:e2e`. Encounter page is 244.8 kB of 250.
 
