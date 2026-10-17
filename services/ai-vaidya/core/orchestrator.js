@@ -18,6 +18,7 @@ const { correctiveRetrieve } = require('../rag/crag');
 const { checkGroundedness, applyGroundedness } = require('./groundedness');
 const { detectCrisis, applyOutputGuardrails } = require('./output_guardrails');
 const { newTrace } = require('./telemetry');
+const { containsPhi } = require('./deidentify');
 
 // ─── Emergency response ───────────────────────────────────────────────────────
 
@@ -110,18 +111,15 @@ const _responseCache = new Map();
 const RESPONSE_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
 const RESPONSE_CACHE_MAX = 100;
 
-function _responseCacheKey(query, patientId, portalId) {
-  // Simple but effective hash — no crypto needed for a response cache key
-  const raw = `${portalId}|${patientId || ''}|${query.trim().toLowerCase()}`;
-  let hash = 0;
-  for (let i = 0; i < raw.length; i++) {
-    hash = (Math.imul(31, hash) + raw.charCodeAt(i)) | 0;
-  }
-  return `rc:${hash}`;
+// Phase 11.3 (B-16): per actor (never shared between users), never for an answer built from a
+// patient's context or carrying anything personal, looked up only after the consent step.
+function _responseCacheKey(query, actorId, portalId) {
+  const raw = `${actorId}|${portalId}|${query.trim().toLowerCase()}`;
+  return `rc:${require('crypto').createHash('sha256').update(raw).digest('hex')}`;
 }
 
-function _getCachedResponse(query, patientId, portalId) {
-  const key = _responseCacheKey(query, patientId, portalId);
+function _getCachedResponse(query, actorId, portalId) {
+  const key = _responseCacheKey(query, actorId, portalId);
   const entry = _responseCache.get(key);
   if (!entry) return null;
   if (Date.now() - entry.cachedAt > RESPONSE_CACHE_TTL) {
@@ -131,14 +129,27 @@ function _getCachedResponse(query, patientId, portalId) {
   return entry.result;
 }
 
-function _setCachedResponse(query, patientId, portalId, result) {
+function _setCachedResponse(query, actorId, portalId, result) {
   // Evict oldest entry when at capacity
   if (_responseCache.size >= RESPONSE_CACHE_MAX) {
     const firstKey = _responseCache.keys().next().value;
     _responseCache.delete(firstKey);
   }
-  const key = _responseCacheKey(query, patientId, portalId);
+  const key = _responseCacheKey(query, actorId, portalId);
   _responseCache.set(key, { result, cachedAt: Date.now() });
+}
+
+/** Whether a result may be cached at all: general knowledge, nothing personal in or out. */
+function _cacheable(query, result, { uploadedFile, patientContext, classification }) {
+  return (
+    !uploadedFile &&
+    !patientContext &&
+    !classification?.needs_patient_records &&
+    result.urgency !== 'emergency' &&
+    !result.blocked &&
+    !containsPhi(query) &&
+    !containsPhi(result.response)
+  );
 }
 
 // ─── Agent registry (loaded lazily to avoid circular deps) ───────────────────
@@ -221,15 +232,6 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
 
     // ─── STEP 3: LOAD POLICY (already done above) ───────────────────────────
 
-    // ─── STEP 3.5: RESPONSE CACHE CHECK ─────────────────────────────────────
-    // Skip cache if file attached (file content changes the response)
-    if (!uploadedFile && query) {
-      const cached = _getCachedResponse(query, portalContext.patient_id, portalContext.portal_id);
-      if (cached) {
-        return { ...cached, session_id: sessionId, cached: true };
-      }
-    }
-
     // ─── STEP 4: CLASSIFY INTENT ─────────────────────────────────────────────
     const endIntent = trace.span('intent');
     const classification = await classifyIntent(query, portalContext.portal_id);
@@ -258,19 +260,6 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
       return { ...blocked, session_id: sessionId };
     }
 
-    // ─── STEP 6.5: SEMANTIC CACHE (general-knowledge, PHI-free only) ─────────
-    // Only queries that need no patient records are eligible — the answer is
-    // derived purely from the shared corpus, so it is safe to reuse across
-    // sessions within the same portal-audience scope (Roadmap A11).
-    const semCacheEligible = !uploadedFile && !classification.needs_patient_records;
-    if (semCacheEligible) {
-      const hit = await semanticCache.get(query, portalContext.portal_id).catch((err) => { console.warn('[orchestrator] semantic cache read failed:', err.code || err.name); return null; });
-      if (hit) {
-        trace.finish({ cached: true });
-        return { ...hit.result, session_id: sessionId, cached: true, cache_kind: hit.via };
-      }
-    }
-
     // ─── STEP 7: CONSENT CHECK ───────────────────────────────────────────────
     // The API authorised the patient scope before calling (consent, break-glass or the patient
     // themself) and says how in the signed token; anything else is refused here too.
@@ -279,6 +268,21 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
       if (!hasConsent) {
         const blocked = buildConsentRequiredResponse(portalContext);
         return { ...blocked, session_id: sessionId };
+      }
+    }
+
+    // ─── STEP 7.5: CACHES (Phase 11.3) ───────────────────────────────────────
+    // Only after authorisation and consent, only for general-knowledge questions (no patient
+    // records, no file), only this actor's own entries. A hit is its own trace: no model ran.
+    const semCacheEligible = !uploadedFile && !classification.needs_patient_records && query;
+    if (semCacheEligible) {
+      const cached = _getCachedResponse(query, portalContext.user_id, portalContext.portal_id);
+      if (cached) {
+        return { ...cached, session_id: sessionId, cached: true, cache_kind: 'response', trace: trace.finish({ cached: true }) };
+      }
+      const hit = await semanticCache.get(query, portalContext.portal_id, portalContext.user_id).catch((err) => { console.warn('[orchestrator] semantic cache read failed:', err.code || err.name); return null; });
+      if (hit) {
+        return { ...hit.result, session_id: sessionId, cached: true, cache_kind: hit.via, trace: trace.finish({ cached: true }) };
       }
     }
 
@@ -420,15 +424,12 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
       trace: traceSummary,
     };
 
-    // Per-(portal,patient) exact response cache (in-process, short TTL).
-    if (!uploadedFile && classification.urgency !== 'emergency') {
-      _setCachedResponse(query, portalContext.patient_id, portalContext.portal_id, finalResult);
-    }
-
-    // Cross-session semantic cache — ONLY for PHI-free general-knowledge answers
-    // (needs_patient_records === false), scoped by portal audience (Roadmap A11).
-    if (semCacheEligible && !filtered.blocked && classification.urgency !== 'emergency') {
-      await semanticCache.set(query, portalContext.portal_id, finalResult).catch((err) => console.warn('[orchestrator] semantic cache write failed:', err.code || err.name));
+    // Caches (Phase 11.3): this actor only, and never an answer that is about someone.
+    if (_cacheable(query, finalResult, { uploadedFile, patientContext, classification })) {
+      _setCachedResponse(query, portalContext.user_id, portalContext.portal_id, finalResult);
+      if (semCacheEligible && !filtered.blocked) {
+        await semanticCache.set(query, portalContext.portal_id, finalResult, portalContext.user_id).catch((err) => console.warn('[orchestrator] semantic cache write failed:', err.code || err.name));
+      }
     }
 
     return finalResult;

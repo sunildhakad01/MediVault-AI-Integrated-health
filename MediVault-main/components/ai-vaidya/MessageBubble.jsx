@@ -53,7 +53,7 @@ export default function MessageBubble({ message }) {
     return (
       <div className="aivaidya-message-appear mb-3 flex flex-col items-end">
         <div
-          className="max-w-[80%] bg-emerald-500 text-white rounded-2xl rounded-br-sm px-4 py-2.5 text-sm leading-relaxed"
+          className="max-w-[80%] bg-emerald-700 text-white rounded-2xl rounded-br-sm px-4 py-2.5 text-sm leading-relaxed"
         >
           {message.content}
         </div>

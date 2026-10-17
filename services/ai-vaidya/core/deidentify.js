@@ -190,4 +190,23 @@ function createDeidentifier({ known = [], now = Date.now() } = {}) {
   return { redact, redactDeep, reidentify, size: () => original.size };
 }
 
-module.exports = { createDeidentifier, relative };
+/** A placeholder this module writes (in a question or an answer). */
+const PLACEHOLDER = /\[(?:PATIENT|PERSON|HOSPITAL|PHONE|EMAIL|ID|ADDRESS|DATE)_?\d{0,4}[\],]/;
+
+/**
+ * Whether text carries anything personal: a placeholder (so it was about someone) or an
+ * identifier pattern that slipped through. Run before any cache write (Phase 11.3).
+ * @param {unknown} text
+ */
+function containsPhi(text) {
+  const t = String(text ?? '');
+  if (PLACEHOLDER.test(t)) return true;
+  return PATTERNS.some((p) => {
+    p.re.lastIndex = 0;
+    const hit = p.re.test(t);
+    p.re.lastIndex = 0;
+    return hit;
+  });
+}
+
+module.exports = { createDeidentifier, relative, containsPhi };

@@ -3,8 +3,9 @@
 // Semantic + exact cache for general medical-knowledge answers (Roadmap A11).
 //
 // SAFETY (non-negotiable):
-//   • Cache keys are scoped by { portal audience, corpus version }. A patient
-//     answer can never be served to a clinician query or vice-versa.
+//   • Cache keys are scoped by { portal audience, actor, corpus version } (Phase 11.3): an
+//     answer is only ever served back to the user it was made for, never across users or
+//     portals. Looked up only after the API's authorisation and consent.
 //   • PHI-bearing responses are NEVER cached. The orchestrator only offers a
 //     query to this cache when it needs no patient records — so cached answers
 //     are derived purely from the shared, non-PHI corpus.
@@ -51,13 +52,15 @@ function redis() {
   return _redis;
 }
 
-function redisKey(audienceKey, qNorm) {
-  const h = crypto.createHash('md5').update(qNorm).digest('hex');
-  return `aivaidya:sc:${scopeKey(audienceKey)}:e:${h}`;
+function redisKey(audienceKey, actorId, qNorm) {
+  const h = crypto.createHash('sha256').update(qNorm).digest('hex');
+  return `aivaidya:sc:${scopeKey(audienceKey, actorId)}:e:${h}`;
 }
 
-function scopeKey(audienceKey) {
-  return `${audienceKey}|${RAG_VERSIONS.corpusVersion}`;
+/** Audience, actor (hashed: no user id in a cache key) and corpus version. */
+function scopeKey(audienceKey, actorId) {
+  const actor = crypto.createHash('sha256').update(String(actorId || '')).digest('hex').slice(0, 32);
+  return `${audienceKey}|${actor}|${RAG_VERSIONS.corpusVersion}`;
 }
 
 function normalizeQuery(q) {
@@ -72,21 +75,23 @@ function isFresh(entry) {
  * Look up a cached answer for a general-knowledge query.
  * @param {string} query
  * @param {string} audienceKey - stable per-audience scope (e.g. portal id)
+ * @param {string} actorId     - the user asking: entries are theirs alone
  * @returns {Promise<{ result: object, via: 'exact'|'semantic' }|null>}
  */
-async function get(query, audienceKey) {
+async function get(query, audienceKey, actorId) {
+  if (!actorId) return null;
   const qNorm = normalizeQuery(query);
 
   // Tier 1: Redis exact match (shared across instances).
   const rc = redis();
   if (rc) {
     try {
-      const raw = await rc.get(redisKey(audienceKey, qNorm));
+      const raw = await rc.get(redisKey(audienceKey, actorId, qNorm));
       if (raw) return { result: JSON.parse(raw), via: 'exact-redis' };
     } catch (_) { /* fall through to in-memory */ }
   }
 
-  const bucket = store.get(scopeKey(audienceKey));
+  const bucket = store.get(scopeKey(audienceKey, actorId));
   if (!bucket || bucket.length === 0) return null;
 
   // Tier 2: in-process exact match (no embedding needed).
@@ -121,19 +126,21 @@ async function get(query, audienceKey) {
  * @param {string} query
  * @param {string} audienceKey
  * @param {object} result
+ * @param {string} actorId
  */
-async function set(query, audienceKey, result) {
+async function set(query, audienceKey, result, actorId) {
+  if (!actorId) return;
   const qNorm = normalizeQuery(query);
 
   // Shared Redis exact tier (best-effort, TTL). PHI-free by caller contract.
   const rc = redis();
   if (rc) {
     try {
-      await rc.set(redisKey(audienceKey, qNorm), JSON.stringify(result), 'PX', TTL_MS);
+      await rc.set(redisKey(audienceKey, actorId, qNorm), JSON.stringify(result), 'PX', TTL_MS);
     } catch (_) { /* best-effort */ }
   }
 
-  const key = scopeKey(audienceKey);
+  const key = scopeKey(audienceKey, actorId);
   let bucket = store.get(key);
   if (!bucket) { bucket = []; store.set(key, bucket); }
 
