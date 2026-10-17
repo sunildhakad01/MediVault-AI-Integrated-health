@@ -41,6 +41,9 @@ function knownFrom(lists) {
   return out;
 }
 
+/** Conversation turns kept (a turn = one question and its answer). */
+const MAX_TURNS = 10;
+
 const DOCUMENTS_UNAVAILABLE =
   'Documents cannot be analysed yet: MediVault sends documents only to AI providers hosted in India, and none is configured. Your document was not sent anywhere. You can still type your question.';
 
@@ -149,7 +152,15 @@ async function handleQuery(claims, body) {
     };
   }
 
-  if (detectPromptInjection(raw)) {
+  // History (11.5): user / assistant turns only, the last MAX_TURNS turns, each sanitised and
+  // cut to 2,000 characters. The client sends the history, so an "assistant" turn is as
+  // untrusted as a question: every turn is checked for injection too.
+  const turns = (Array.isArray(body.conversationHistory) ? body.conversationHistory : [])
+    .filter((t) => t && (t.role === 'user' || t.role === 'assistant') && typeof t.content === 'string')
+    .slice(-MAX_TURNS * 2)
+    .map((t) => ({ role: /** @type {string} */ (t.role), content: sanitizeInput(t.content) }));
+
+  if (detectPromptInjection(raw) || turns.some((t) => detectPromptInjection(t.content))) {
     return {
       response: 'I can only help with health-related questions on MediVault.',
       urgency: 'normal',
@@ -169,9 +180,7 @@ async function handleQuery(claims, body) {
     known: [...knownFrom(/** @type {any} */ (body).identifiers), ...(ctx ? [{ kind: /** @type {const} */ ('ID'), value: ctx.patient_id }] : [])],
   });
   const query = deid.redact(raw);
-  const history = (Array.isArray(body.conversationHistory) ? body.conversationHistory : [])
-    .filter((t) => t && (t.role === 'user' || t.role === 'assistant') && typeof t.content === 'string')
-    .map((t) => ({ role: /** @type {string} */ (t.role), content: deid.redact(sanitizeInput(t.content)) }));
+  const history = turns.map((t) => ({ role: t.role, content: deid.redact(t.content) }));
   // The patient context has no names; its dates become relative and its id a placeholder.
   const safeCtx = ctx ? { ...deid.redactDeep(ctx), patient_id: ctx.patient_id } : null;
 
