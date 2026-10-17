@@ -127,7 +127,12 @@ async function hybridRetrieve(query, topK = 20, weights = { dense: 0.6, sparse: 
   const denseFilter = { ...filter, concepts };
 
   const [denseResults, sparseResults] = await Promise.all([
-    denseRetrieve(expanded, topK * 2, denseFilter).catch(() => []),
+    // The embedder being down switches retrieval off (orchestrator) rather than going on with
+    // keyword-only results presented as a full search (Phase 11.8, B-48).
+    denseRetrieve(expanded, topK * 2, denseFilter).catch((err) => {
+      if (err?.name === 'EmbeddingUnavailableError') throw err;
+      return [];
+    }),
     sparseRetrieve(expanded, topK * 2, filter).catch(() => []),
   ]);
 

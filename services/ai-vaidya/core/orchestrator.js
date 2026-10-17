@@ -199,6 +199,7 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
   let rankedChunks = [];
   let retrievalConfidence = 'low';
   let ragUsed = false;
+  let retrievalUnavailable = false;
 
   try {
     // ─── STEP 1: EMERGENCY CHECK (synchronous, no API calls) ─────────────────
@@ -334,8 +335,12 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
           retrievalConfidence = reranked.retrieval_confidence;
           ragUsed = rankedChunks.length > 0;
         }
-      } catch (_) {
-        // RAG failure is non-fatal — LLM answers from parametric knowledge
+      } catch (err) {
+        // Retrieval is switched off for this answer (never a fallback into another vector
+        // space, B-48); the answer says that it has no knowledge-base sources.
+        console.warn('[orchestrator] retrieval unavailable:', err?.name || 'Error');
+        retrievalUnavailable = true;
+        rankedChunks = [];
       } finally {
         endRetrieval();
       }
@@ -406,6 +411,7 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
     const guarded = applyOutputGuardrails(answer);
     answer = guarded.response;
     if (groundednessCaveat) answer += `\n\n${groundednessCaveat}`;
+    if (retrievalUnavailable) answer += `\n\n${RETRIEVAL_UNAVAILABLE}`;
     const notice = safetyCheck(answer, classification, portalContext, retrievalConfidence).notice;
     if (notice) answer = `${notice}\n\n${answer}`;
 
@@ -478,14 +484,41 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
       || /All LLM providers failed/.test(err?.message || '');
 
     if (generationFailed && rankedChunks.length > 0) {
-      try { trace.finish({ degraded: true, ragUsed, generation: summariseGeneration() }); } catch (_) { /* best-effort */ }
-      const citations = buildCitations(rankedChunks);
+      // Degraded mode goes through the same output controls and audit as any answer (B-47):
+      // the extracts are checked by the safety filter and the dosage guardrail; a failing
+      // extract is not delivered.
+      // Extracts that fail the safety filter are left out (quoted, never edited); if none is
+      // left, nothing is delivered.
+      const safeChunks = rankedChunks.filter(
+        (c) => safetyCheck(String(c.text || c.content || ''), { intent: 'degraded' }, portalContext, retrievalConfidence).passed,
+      );
+      const extract = safeChunks.length ? applyOutputGuardrails(buildExtractiveSummary(safeChunks)).response : '';
+      const checked = safeChunks.length
+        ? safetyCheck(extract, { intent: 'degraded' }, portalContext, retrievalConfidence)
+        : { passed: false, disclaimer: null };
+      await logAudit({ query, intent: checked.passed ? 'degraded' : 'safety_refusal', portalContext });
+      if (!checked.passed) {
+        return {
+          response: refusalFor(portalContext.portal_id),
+          urgency: 'normal',
+          disclaimer: checked.disclaimer,
+          confidence: 0,
+          sources: [],
+          session_id: sessionId,
+          blocked: true,
+          block_reason: 'safety_filter',
+          degraded: true,
+          trace: trace.finish({ degraded: true, ragUsed, generation: summariseGeneration() }),
+        };
+      }
+      const citations = buildCitations(safeChunks);
       return {
-        response: buildExtractiveSummary(rankedChunks),
+        response: extract,
+        trace: trace.finish({ degraded: true, ragUsed, generation: summariseGeneration() }),
         urgency: 'normal',
         disclaimer: 'AI generation is unavailable; showing retrieved sources only. These extracts are unsummarised — verify against the cited source before acting.',
         confidence: 0.3,
-        sources: [...new Set(rankedChunks.map(c => c.metadata?.source_name || c.metadata?.source).filter(Boolean))],
+        sources: [...new Set(safeChunks.map(c => c.metadata?.source_name || c.metadata?.source).filter(Boolean))],
         citations,
         retrieval_confidence: retrievalConfidence,
         session_id: sessionId,
@@ -534,6 +567,9 @@ function summariseGeneration() {
     provider_errors: calls.flatMap(c => c.provider_errors || []),
   };
 }
+
+const RETRIEVAL_UNAVAILABLE =
+  "Note: MediVault's medical knowledge base could not be searched just now, so this answer comes from general knowledge and has no cited sources.";
 
 // ─── Citations & degraded rendering ──────────────────────────────────────────
 

@@ -279,18 +279,26 @@ async function stEmbed(text) {
   return v;
 }
 
+/** The configured embedder cannot answer (Phase 11.8, B-48). */
+class EmbeddingUnavailableError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'EmbeddingUnavailableError';
+  }
+}
+
 /**
- * Get embedding for a single text string.
- * Returns a flat number[] vector. Never throws — falls back to the local
- * embedding so ingestion and retrieval always succeed.
+ * Get embedding for a single text string. Returns a flat number[] vector.
+ *
+ * Never mixes vector spaces (Phase 11.8, B-48): when the configured embedder fails, this
+ * throws EmbeddingUnavailableError instead of returning a vector from another model — a
+ * local vector compared with an index built by another model scores meaninglessly (same
+ * dimension) or zero (different dimension). The orchestrator then answers without retrieval
+ * and says so.
  */
 async function getEmbedding(text, opts = {}) {
-  // strict=true (used by ingestion): a remote-provider failure must THROW rather
-  // than fall back to the 384-dim local vector. Mixing dimensions in the stored
-  // index silently breaks retrieval (mismatched-dim pairs score 0). Better to
-  // fail the ingest loudly than persist a corrupt index. Query-time calls leave
-  // strict=false so a degraded (parametric-only) answer is still returned.
-  const { strict = false } = opts;
+  // `strict` (ingestion) is kept for callers; every failure now throws (see above).
+  void opts;
   _loadDiskCache();
   const hash = hashText(text);
   if (embeddingCache.has(hash)) return embeddingCache.get(hash);
@@ -300,26 +308,22 @@ async function getEmbedding(text, opts = {}) {
     try {
       vector = await stEmbed(text);
     } catch (err) {
-      if (strict) throw new Error(`ST embed failed (strict, not falling back to avoid mixed-dim index): ${err.message}`);
-      console.warn(`[embeddings] ST service embed failed, using local fallback: ${err.message}`);
-      vector = localEmbed(text);
+      throw new EmbeddingUnavailableError(`ST embed failed: ${err.message}`);
     }
   } else if (EMBED_PROVIDER === 'gemini' && process.env.GEMINI_API_KEY) {
     try {
       vector = await geminiEmbed(text);
     } catch (err) {
-      if (strict) throw new Error(`Gemini embed failed (strict, not falling back to avoid mixed-dim index): ${err.message}`);
-      console.warn(`[embeddings] Gemini embed failed, using local fallback: ${err.message}`);
-      vector = localEmbed(text);
+      throw new EmbeddingUnavailableError(`Gemini embed failed: ${err.message}`);
     }
   } else if (EMBED_PROVIDER === 'huggingface' && process.env.HUGGINGFACE_API_KEY) {
     try {
       vector = await huggingFaceEmbed(text);
     } catch (err) {
-      if (strict) throw new Error(`HuggingFace embed failed (strict, not falling back to avoid mixed-dim index): ${err.message}`);
-      console.warn(`[embeddings] HuggingFace embed failed, using local fallback: ${err.message}`);
-      vector = localEmbed(text);
+      throw new EmbeddingUnavailableError(`HuggingFace embed failed: ${err.message}`);
     }
+  } else if (EMBED_PROVIDER === 'gemini' || EMBED_PROVIDER === 'huggingface') {
+    throw new EmbeddingUnavailableError(`${EMBED_PROVIDER} embeddings are configured but its API key is not`);
   } else {
     vector = localEmbed(text);
   }
@@ -362,4 +366,4 @@ function cosineSimilarity(a, b) {
   return denom === 0 ? 0 : dot / denom;
 }
 
-module.exports = { getEmbedding, getEmbeddings, cosineSimilarity };
+module.exports = { getEmbedding, getEmbeddings, cosineSimilarity, EmbeddingUnavailableError };
