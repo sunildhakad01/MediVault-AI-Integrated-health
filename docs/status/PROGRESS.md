@@ -1,4 +1,4 @@
-# Progress — current: Phase 11, Task 11.1 ▶
+# Progress — current: Phase 11, Task 11.2 ▶
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -13,7 +13,7 @@
 | 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
 | 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
 | 10 Specialty workspaces (a–f) | ✅ 2026-10-17 (10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ · 10e ✅ 2026-10-07 · 10f ✅ 2026-10-17) | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) · [10e](../validation/reports/phase10e-gate.md) · [10f](../validation/reports/phase10f-gate.md) |
-| 11 AI-Vaidya hardening | ⏳ ▶ | — |
+| 11 AI-Vaidya hardening | ⏳ 11.1 ✅ 2026-10-17 ▶ | — |
 | 12 Observability, edge, CI/CD | ⏳ | — |
 | 13 TRL-4 validation | ⏳ | — |
 | 14 Docs & hand-over | ⏳ | — |
@@ -116,8 +116,8 @@
   - [x] evidence: `practice-api.test.ts` (7), engine unit tests (4), `e2e/practice.spec.mjs` (4) — [gate](../validation/reports/phase10p-gate.md)
 
 ## Phase 11 tasks (brief §6 Phase 11)
-- [ ] 11.1 Move `ai_vaidya` → `services/ai-vaidya`; `POST /api/v1/ai/query` through the API (authz, consent, internal token) ▶
-- [ ] 11.2 De-identification at the boundary; provider residency; no files to `NON_IN` providers (B-14)
+- [x] 11.1 Move `ai_vaidya` → `services/ai-vaidya`; `POST /api/v1/ai/query` through the API (tier from the role, patient scope + per-category consent, context built under RLS, 60-s Ed25519 token bound to the body, `ai_audit` per request); Next.js AI routes removed; compose service — `ai-api.test.ts` (8), `internal_token.test.ts` (7), `e2e/ai-vaidya.spec.mjs`
+- [ ] 11.2 De-identification at the boundary; provider residency; no files to `NON_IN` providers (B-14) ▶
 - [ ] 11.3 Caches after consent, keyed by actor, never with patient context (B-16, F-AI-1, D-6)
 - [ ] 11.4 Text-to-SQL parsed and confined to `aikosh_*`, read-only role, aggregates only (B-15, F-AI-2, D-4)
 - [ ] 11.5 Conversation history limits and sanitisation (F-AI-3)
@@ -133,21 +133,20 @@
 
 ## Carried into Phase 8+
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering — Phase 12 (STATUS open item 2)
-- AI-Vaidya context builder still calls legacy `/patient/*` paths (N-31, Phase 11)
 - Teleconsult media E2E with two browsers (RT-2) — Phase 13; login_history archival (DB-3) — Phase 12
 - Handwritten / e-pen prescriptions with structured items; §7.0.16 right-hand Rx/documents column — Phase 10 (STATUS open item 8)
 - Unicode font for generated PDFs (Hindi) — Phase 10 patient outputs (STATUS open item 6)
 - Accessibility lint backlog (95) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 11 (AI-Vaidya hardening and relocation) and its gate, and the AI findings in FINDINGS
-(B-14, B-15, B-16, B-22, B-44, B-45, B-47, B-48, D-1 … D-7, F-AI-1 … F-AI-5, N-31). Start with 11.1 (move `MediVault-main/ai_vaidya`
-→ `services/ai-vaidya`; the browser calls `POST /api/v1/ai/query`; internal token from the API). `npm run verify:quick`,
-`npm run test:integration -w backend` (21 suites, ~3 min; stop `web` on an 8 GB machine if Docker returns HTTP 500 or refuses connections),
-`node backend/scripts/e2e-seed.js && npm run test:e2e` (dev stack up; reseed before every run — it resets staff MFA and the e2e.newdoc onboarding).
-Web budget: `NEXT_DIST_DIR=.next-build npm run build -w MediVault-main && NEXT_DIST_DIR=.next-build npm run bundle:budget`; stop any old
-`next start -p 3100` before a production E2E run. Encounter page is 244.8 kB of 250. Doctors now need `status = approved` for clinical work
-and a matching workspace for specialty actions: give new test clinicians both (see `helpers/world.ts` and the workspace suites).
+Read AGENTS.md, this file, brief §6 Phase 11 (task 2 onwards) and B-14 / B-16 / B-22 in FINDINGS. 11.2 adds de-identification
+between the API's context and any external provider: the service (`services/ai-vaidya`) receives the context from the API
+(`backend/src/modules/ai/context.ts`, no name or identifiers already) but still sends query text, history and files to Gemini /
+Groq / Hugging Face as configured in `services/ai-vaidya/.env`. Dev stack: `ai-vaidya` starts with the base compose; after a
+fresh checkout run `npm run ai:keys -w services/ai-vaidya -- --write` (API signing seed + service public key) and copy provider
+keys per `services/ai-vaidya/.env.example`. The embedding service is still `--profile ai`; without it the service falls back to
+local embeddings (B-48, 11.8). `npm run verify:quick`, `npm run test:integration -w backend` (22 suites),
+`node backend/scripts/e2e-seed.js && npm run test:e2e`. Encounter page is 244.8 kB of 250.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1
