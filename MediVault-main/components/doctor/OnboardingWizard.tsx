@@ -485,7 +485,7 @@ export default function OnboardingWizard() {
       </div>
       {w.editable ? (
         <>
-          <Details key={w.version} w={w} onSaved={refresh} />
+          <Details key={w.id} w={w} onSaved={refresh} />
           <Uploads w={w} onSaved={refresh} />
           <section
             aria-labelledby="submit"

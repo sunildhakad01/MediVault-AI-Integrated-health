@@ -37,7 +37,9 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
   const mUser = await upsertUser('e2e.derm@test.mv', 'doctor');
   // A synthetic dental surgeon: encounters open in the DENTISTRY workspace (Phase 10e).
   const oUser = await upsertUser('e2e.dentist@test.mv', 'doctor');
-  const staffIds = [dUser.userId, aUser.userId, hUser.userId, nUser.userId, tUser.userId, yUser.userId, mUser.userId, oUser.userId];
+  // A doctor the hospital registered who has not completed onboarding (Phase 10f journey).
+  const wUser = await upsertUser('e2e.newdoc@test.mv', 'doctor');
+  const staffIds = [dUser.userId, aUser.userId, hUser.userId, nUser.userId, tUser.userId, yUser.userId, mUser.userId, oUser.userId, wUser.userId];
   // Every run starts without TOTP so the E2E flow enrols the factor itself (synthetic users only).
   await prisma.mfaFactor.updateMany({ where: { userId: { in: staffIds }, disabledAt: null }, data: { disabledAt: new Date() } });
   await prisma.recoveryCode.updateMany({ where: { userId: { in: staffIds }, usedAt: null }, data: { usedAt: new Date() } });
@@ -114,6 +116,30 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
       languagesSpoken: ['hindi', 'english'],
     },
   });
+  await prisma.hospitalMembership.upsert({
+    where: { userId_hospitalId: { userId: wUser.userId, hospitalId: hospital.id } },
+    update: { status: 'ACTIVE', role: 'doctor' },
+    create: { userId: wUser.userId, hospitalId: hospital.id, role: 'doctor' },
+  });
+  // Reset to "registered, onboarding not submitted": a medical practitioner who picked Dentistry
+  // (the journey shows the mismatch, then corrects it). Documents are withdrawn, never deleted.
+  const onboarding = {
+    hospitalId: hospital.id, specialization: 'Dentistry', professionType: 'MEDICAL_PRACTITIONER', degree: 'MBBS, MD',
+    medicalCouncil: 'E2E Medical Council', medicalCouncilRegNo: 'E2E-NEWDOC-001', department: 'Medicine',
+    status: 'pending_hospital', isApproved: false, onboardingSubmittedAt: null, signatureFileId: null,
+    rejectionReason: null, verifiedBy: null, verifiedById: null, verifiedAt: null, accountCreatedBy: 'hospital_direct',
+    consultationModes: ['IN_PERSON'],
+  };
+  const newDoc = await prisma.doctor.upsert({
+    where: { userId: wUser.userId },
+    update: onboarding,
+    create: { userId: wUser.userId, fullName: 'E2E New Doctor', email: 'e2e.newdoc@test.mv', doctorType: 'hospital', ...onboarding },
+  });
+  await prisma.applicationDocument.updateMany({
+    where: { doctorId: newDoc.id, withdrawnAt: null },
+    data: { withdrawnAt: new Date(), withdrawnBy: 'e2e-seed' },
+  });
+  await prisma.user.update({ where: { userId: wUser.userId }, data: { metadata: { firstLoginCompleted: false } } });
   const derm = await prisma.doctor.upsert({
     where: { userId: mUser.userId },
     update: { hospitalId: hospital.id, specialization: 'Dermatology', professionType: 'MEDICAL_PRACTITIONER', status: 'approved', isApproved: true },
@@ -181,7 +207,7 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
 
   console.log(JSON.stringify({
     patientUserId: pUser.userId, patientId: patient.id,
-    doctorUserId: dUser.userId, doctorId: doctor.id, dietitianUserId: nUser.userId, dietitianId: dietitian.id, physioUserId: tUser.userId, physioId: physio.id, psychUserId: yUser.userId, psychId: psych.id, dermUserId: mUser.userId, dermId: derm.id, dentistUserId: oUser.userId, dentistId: dentist.id,
+    doctorUserId: dUser.userId, doctorId: doctor.id, dietitianUserId: nUser.userId, dietitianId: dietitian.id, physioUserId: tUser.userId, physioId: physio.id, psychUserId: yUser.userId, psychId: psych.id, dermUserId: mUser.userId, dermId: derm.id, dentistUserId: oUser.userId, dentistId: dentist.id, newDoctorId: newDoc.id,
     adminUserId: aUser.userId, hospitalAdminUserId: hUser.userId, hospitalId: hospital.id, appointmentId: appt.id,
   }));
   await prisma.$disconnect();
