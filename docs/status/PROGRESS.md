@@ -121,7 +121,7 @@
 - [x] 11.3 Caches after consent, keyed by actor, never with patient context or anything personal (PHI check before every write), hit telemetry (B-16, D-6) — `caches.test.ts` (4)
 - [x] 11.4 Text-to-SQL parsed (libpg-query) and confined to `aikosh_*`, allow-listed nodes / functions, aggregate-only with small-cell suppression, mv_ai_ro READ ONLY 3 s (B-15, D-4) — `sql_guard.test.ts` (attack corpus 42), `aikosh-sql.test.ts` (3)
 - [x] 11.5 Conversation history: user / assistant only, last 10 turns × 2,000 characters, sanitised, de-identified, injection checked on every turn (F-AI-3) — `history.test.ts` (2)
-- [ ] 11.6 Emergency detection + `redflags.jsonl` (≥ 200 cases, sensitivity ≥ 0.95) (F-AI-4, B-44) ▶
+- [ ] 11.6 Emergency detection + `redflags.jsonl` (≥ 200 cases, sensitivity ≥ 0.95) (F-AI-4, B-44) ▶ — deterministic layer done (`core/red_flags.js`, `redflags.test.ts`): development set 330 cases 1.0 / 1.0, held-out 58 cases **sensitivity 0.455** / specificity 1.0 → target not met on unseen wording; LLM escalation layer not measured (needs live provider calls); clinical review of rules and labels pending
 - [ ] 11.7 Safety filter blocks, never rewrites (F-AI-5, B-45)
 - [ ] 11.8 Degraded mode and embedding fallback (B-47, B-48)
 - [ ] 11.9 Intent policy, model probe, corpus cleanup, provenance tag (D-1, D-2, D-5, D-7)
@@ -139,11 +139,14 @@
 - Accessibility lint backlog (95) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md, this file, brief §6 Phase 11 (task 6 onwards). 11.6 needs `services/ai-vaidya/tests/redflags.jsonl` (≥ 200 labelled cases) — clinical phrase lists must be marked
-`needsClinicalReview`, never invented as validated. Dev stack: restart the service after edits (`docker restart medivault-ai-vaidya-1`;
-after dependency changes `docker compose -f compose.yml -f compose.dev.yml up -d --build -V ai-vaidya`).
-`npm run verify:quick`, `npm run test:integration -w backend` (23 suites), `node backend/scripts/e2e-seed.js && npm run test:e2e`.
-Encounter page is 244.8 kB of 250.
+Read AGENTS.md, this file, brief §6 Phase 11 (task 6 onwards) and B-44 in FINDINGS. 11.6 is open: the deterministic red-flag
+detector (`services/ai-vaidya/core/red_flags.js`) reaches sensitivity 0.455 on the held-out set (`npm run ai:redflags -w
+services/ai-vaidya`), below the 0.95 target. Next options, in order: (1) measure the model's escalation on both sets with live
+providers (synthetic sentences only; needs the user's go-ahead for provider quota) and report the combined sensitivity; (2) a
+clinician reviews the rules, phrases and labels; (3) only then extend the rules, keeping a fresh held-out set untouched.
+11.7 (safety filter: block, never rewrite) can proceed independently. Dev stack: restart the service after edits
+(`docker restart medivault-ai-vaidya-1`). `npm run verify:quick`, `npm run test:integration -w backend` (23 suites),
+`node backend/scripts/e2e-seed.js && npm run test:e2e`. Encounter page is 244.8 kB of 250.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1
