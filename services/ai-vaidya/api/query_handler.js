@@ -11,6 +11,7 @@
 /** @typedef {import('./types').PipelineResult} PipelineResult */
 /** @typedef {import('./types').AuditMeta} AuditMeta */
 
+const { createHash } = require('node:crypto');
 const { orchestrate } = require('../core/orchestrator');
 const { PORTAL_POLICIES } = require('../config/portal_policies');
 const { createDeidentifier } = require('../core/deidentify');
@@ -138,6 +139,18 @@ async function handleQuery(claims, body) {
   const raw = sanitizeInput(body.query);
   if (!raw && !uploadedFile) throw new RequestError(400, 'EMPTY_QUERY', 'Query is required.');
 
+  // Everything the pipeline sees from here on is de-identified, so no outbound call (models,
+  // embeddings, reranking, literature search) can carry an identifier; the answer is
+  // re-identified below, on its way back to the API.
+  const deid = createDeidentifier({
+    known: [...knownFrom(/** @type {any} */ (body).identifiers), ...(ctx ? [{ kind: /** @type {const} */ ('ID'), value: ctx.patient_id }] : [])],
+  });
+  const query = deid.redact(raw);
+  // ai_audit stores the hash of the de-identified prompt, never of the raw question (11.10).
+  const promptHash = createHash('sha256').update(query).digest('hex');
+  /** @param {Partial<import('./types').AuditMeta>} a @returns {import('./types').AuditMeta} */
+  const audit = (a) => ({ decision: 'ERROR', intent: null, providers: [], residency: null, promptHash, costUsd: null, ...a });
+
   // Files never go to a provider outside India (11.2); none is configured in India yet.
   if (uploadedFile && !canAnalyseFiles()) {
     return {
@@ -148,7 +161,7 @@ async function handleQuery(claims, body) {
       sources: [],
       blocked: true,
       block_reason: 'document_residency',
-      audit: { decision: 'REFUSED', intent: 'document_residency', providers: [], residency: null },
+      audit: audit({ decision: 'REFUSED', intent: 'document_residency' }),
     };
   }
 
@@ -169,17 +182,10 @@ async function handleQuery(claims, body) {
       sources: [],
       blocked: true,
       block_reason: 'prompt_injection',
-      audit: { decision: 'BLOCKED_INJECTION', intent: 'prompt_injection', providers: [], residency: null },
+      audit: audit({ decision: 'BLOCKED_INJECTION', intent: 'prompt_injection' }),
     };
   }
 
-  // Everything the pipeline sees from here on is de-identified, so no outbound call (models,
-  // embeddings, reranking, literature search) can carry an identifier; the answer is
-  // re-identified below, on its way back to the API.
-  const deid = createDeidentifier({
-    known: [...knownFrom(/** @type {any} */ (body).identifiers), ...(ctx ? [{ kind: /** @type {const} */ ('ID'), value: ctx.patient_id }] : [])],
-  });
-  const query = deid.redact(raw);
   const history = turns.map((t) => ({ role: t.role, content: deid.redact(t.content) }));
   // The patient context has no names; its dates become relative and its id a placeholder.
   const safeCtx = ctx ? { ...deid.redactDeep(ctx), patient_id: ctx.patient_id } : null;
@@ -201,17 +207,18 @@ async function handleQuery(claims, body) {
   /** @type {string | null} */
   const intent = portalContext.audit_intent || result.blocked_intent || null;
   // The trace names the model that answered and where it processes data (core/telemetry.js).
-  const trace = /** @type {{ model_used?: string | null, residency?: string | null } | null | undefined} */ (result.trace);
+  const trace = /** @type {{ model_used?: string | null, residency?: string | null, cost_usd?: number } | null | undefined} */ (result.trace);
   const model = trace?.model_used;
   return {
     ...result,
     response: deid.reidentify(String(result.response ?? '')),
-    audit: {
+    audit: audit({
       decision: decisionOf(result, intent),
       intent,
       providers: model ? [model] : [],
       residency: trace?.residency ?? null,
-    },
+      costUsd: typeof trace?.cost_usd === 'number' && trace.cost_usd > 0 ? trace.cost_usd : null,
+    }),
   };
 }
 

@@ -72,4 +72,8 @@ export interface AuditMeta {
   providers: string[];
   /** Where the answering provider processes data (IN / NON_IN), null when none answered. */
   residency: string | null;
+  /** SHA-256 of the de-identified prompt (what would be sent), never of the raw question. */
+  promptHash: string;
+  /** Model cost of this request in USD when the trace priced it, else null. */
+  costUsd: number | null;
 }

@@ -168,7 +168,8 @@ export const ACTIONS = {
 
   // AI-Vaidya (Phase 11, §8.1 "AI-Vaidya tier"): the tier is the role's; the API decides scope
   // and consent before the AI service is asked (it trusts only the API's signed token).
-  'ai.query': a({ capability: 'ai.tier', op: 'read' }),
+  // audit: a refusal by the engine (no AI tier for the role) lands in access_audit too.
+  'ai.query': a({ capability: 'ai.tier', op: 'read', audit: true }),
   // A doctor's question about one patient: DEMOGRAPHICS consent (or break-glass) to start;
   // every further section of the context needs its own category (modules/ai/context.ts).
   'ai.patient': a({ capability: 'ai.tier', op: 'read', phi: 'DEMOGRAPHICS', roles: ['doctor'] }),

@@ -257,6 +257,11 @@ export const ENV: Record<string, EnvVar> = {
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64')
       .optional(),
   },
+  AI_COST_USD_INR: {
+    group: 'ai',
+    description: 'Rupees per US dollar for recording model cost in ai_audit (unset = cost not recorded)',
+    schema: z.coerce.number().positive().optional(),
+  },
   ABDM_CLIENT_ID: { group: 'abdm', description: 'ABDM sandbox client id', schema: optional },
   ABDM_CLIENT_SECRET: { group: 'abdm', secret: true, description: 'ABDM sandbox client secret', schema: optional },
   ABDM_BASE_URL: { group: 'abdm', description: 'ABDM gateway base URL', schema: z.url().optional() },

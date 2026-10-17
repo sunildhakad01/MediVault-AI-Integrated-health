@@ -5,7 +5,7 @@
 // failures included — with hashes, never the question or the answer.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createRequire } from 'node:module';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { AddressInfo, Server } from 'node:net';
 import request from 'supertest';
 import { startTestDb, type TestDb } from './helpers/db.ts';
@@ -34,10 +34,13 @@ const as = (who: Session, path: string) =>
 const ask = (who: Session, body: Record<string, unknown>) => as(who, '/api/v1/ai/query').send(body);
 const patientId = () => A.ids.patient as string;
 const lastAudit = () => db.su.aiAudit.findFirstOrThrow({ orderBy: { seq: 'desc' } });
+/** What the stub service reports as the hash of the de-identified prompt. */
+const DEID_HASH = 'ab'.repeat(32);
 
 beforeAll(async () => {
   const seed = randomBytes(32).toString('base64');
   process.env.AI_SERVICE_SIGNING_KEY = seed;
+  process.env.AI_COST_USD_INR = '85';
   const { createApp } = require('../../../services/ai-vaidya/server.js');
   const ai = createApp({
     verifyKey: publicKeyOf(signingKey(seed)),
@@ -52,7 +55,14 @@ beforeAll(async () => {
         citations: [{ chunk_id: 'c1', source: 'MediVault KB', section: 'Fever', date: null, audience: 'patient' }],
         session_id: 's1',
         trace: { model_used: 'stub-model', residency: 'NON_IN' },
-        audit: { decision: 'ANSWERED', intent: 'general_health', providers: ['stub-model'], residency: 'NON_IN' },
+        audit: {
+          decision: 'ANSWERED',
+          intent: 'general_health',
+          providers: ['stub-model'],
+          residency: 'NON_IN',
+          promptHash: DEID_HASH,
+          costUsd: 0.002,
+        },
       };
     },
     analytics: async (question: string) => {
@@ -146,6 +156,7 @@ describe('AI-Vaidya through the API', () => {
       decision: 'CONSENT_DENIED',
       actorUserId: A.users.doctor.userId,
       portal: 'doctor',
+      patientId: patientId(),
     });
     expect(
       await db.su.accessAudit.count({
@@ -238,8 +249,11 @@ describe('AI-Vaidya through the API', () => {
       portal: 'patient',
       patientId: patientId(),
     });
-    expect(row.promptHash).toMatch(/^[0-9a-f]{64}$/);
+    // The hash of the de-identified prompt as the service reports it, never of the raw question.
+    expect(row.promptHash).toBe(DEID_HASH);
+    expect(row.promptHash).not.toBe(createHash('sha256').update(question).digest('hex'));
     expect(row.responseHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.costMicroInr).toBe(170_000n); // 0.002 USD × 85
     expect(JSON.stringify(row, (_k, v) => (typeof v === 'bigint' ? String(v) : v))).not.toContain('paracetamol');
   });
 
@@ -254,6 +268,37 @@ describe('AI-Vaidya through the API', () => {
     expect((await ask(A.users.platform_admin, { query: 'Usage?' })).status).toBe(200);
     expect(calls.map((c) => c.body.portal)).toEqual(['patient', 'hospital', 'admin']);
     expect(calls.every((c) => c.claims.patientId === null && c.body.patientContext === null)).toBe(true);
+  });
+
+  test('every refusal is audited: in the handler to ai_audit, by the policy engine to access_audit', async () => {
+    const nurse = await ask(A.users.nurse, { query: 'hello', patientId: patientId() });
+    expect(nurse.status).toBe(403);
+    expect(await lastAudit()).toMatchObject({
+      decision: 'REFUSED',
+      intent: 'ai_patient_scope',
+      actorRole: 'nurse',
+      patientId: patientId(),
+      promptHash: null,
+    });
+    expect((await ask(A.users.patient, { query: 'x', patientId: B.ids.patient })).status).toBe(404);
+    expect(await lastAudit()).toMatchObject({ decision: 'REFUSED', actorRole: 'patient', patientId: B.ids.patient });
+    expect((await ask(A.users.receptionist, { query: 'hello' })).status).toBe(403);
+    expect(
+      await db.su.accessAudit.count({
+        where: { actorUserId: A.users.receptionist.userId, decision: 'DENY', denyReason: { contains: 'ai.query' } },
+      }),
+    ).toBeGreaterThan(0);
+  });
+
+  test('fail closed: if the audit row cannot be written, the answer is not delivered', async () => {
+    await db.su.$executeRawUnsafe('REVOKE INSERT ON ai_audit FROM mv_app');
+    try {
+      const r = await ask(A.users.patient, { query: 'What is dengue?' });
+      expect(r.status).toBe(503);
+      expect(JSON.stringify(r.body)).not.toContain('answer for patient');
+    } finally {
+      await db.su.$executeRawUnsafe('GRANT INSERT ON ai_audit TO mv_app');
+    }
   });
 
   test('another hospital and an unverified doctor never reach the patient', async () => {

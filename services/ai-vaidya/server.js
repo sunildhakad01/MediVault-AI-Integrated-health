@@ -23,6 +23,9 @@ const ANALYTICS_DISCLAIMER = 'Aggregate operational data from AIKosh public data
 async function answerAnalytics(question) {
   const { answer } = require('./rag/structured/text_to_sql');
   const { callLLM } = require('./core/llm_client');
+  const { createDeidentifier } = require('./core/deidentify');
+  // ai_audit: the hash of the de-identified question the model sees (11.10).
+  const audit = { promptHash: require('node:crypto').createHash('sha256').update(createDeidentifier().redact(question)).digest('hex') };
   try {
     const result = await answer(question, { maxRows: 100 });
     let summary = null;
@@ -41,12 +44,12 @@ async function answerAnalytics(question) {
     const note = result.suppressed
       ? ` ${result.suppressed} group(s) describing fewer than ${result.min_cell} records are not shown.`
       : '';
-    return { answer: `${summary || ANALYTICS_DISCLAIMER}${note}`, sql: result.sql, rows: result.rows, suppressed: result.suppressed };
+    return { answer: `${summary || ANALYTICS_DISCLAIMER}${note}`, sql: result.sql, rows: result.rows, suppressed: result.suppressed, audit };
   } catch (err) {
     const msg = String(/** @type {Error} */ (err)?.message || err);
     if (/no aikosh_ tables/i.test(msg))
-      return { answer: 'No AIKosh datasets are loaded yet.', sql: null, rows: [], suppressed: 0, error: true };
-    return { answer: `That question could not be answered from the datasets: ${msg}`, sql: null, rows: [], suppressed: 0, error: true };
+      return { answer: 'No AIKosh datasets are loaded yet.', sql: null, rows: [], suppressed: 0, error: true, audit };
+    return { answer: `That question could not be answered from the datasets: ${msg}`, sql: null, rows: [], suppressed: 0, error: true, audit };
   }
 }
 

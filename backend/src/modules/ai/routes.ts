@@ -62,9 +62,21 @@ interface AuditInput {
   intent?: string | null;
   providers?: string[];
   residency?: string | null;
-  prompt?: string;
+  /** SHA-256 of the de-identified prompt, as the AI service reports it (null if it was never asked). */
+  promptHash?: string | null;
   response?: string | null;
+  costUsd?: number | null;
+  /** The patient a refused request named (scope is null when it was refused). */
+  patientId?: string | null;
   startedAt: number;
+}
+
+const HEX64 = /^[0-9a-f]{64}$/;
+/** Model cost in micro-rupees, when the trace priced it and AI_COST_USD_INR is configured. */
+function costMicroInr(usd: number | null | undefined): bigint | null {
+  const rate = Number(process.env.AI_COST_USD_INR);
+  if (!usd || !(rate > 0)) return null;
+  return BigInt(Math.round(usd * rate * 1_000_000));
 }
 
 /** One `ai_audit` row; a failure here fails the request (nothing is delivered unaudited). */
@@ -77,17 +89,18 @@ async function writeAudit(a: AuditInput) {
           actorUserId: a.actor.userId,
           actorRole: a.actor.role,
           hospitalId: a.actor.activeHospitalId,
-          patientId: a.scope?.patientId ?? null,
+          patientId: a.scope?.patientId ?? a.patientId?.slice(0, 64) ?? null,
           purpose: a.scope?.purpose ?? null,
           consentGrantId: a.scope?.consentGrantId ?? null,
           portal: a.portal,
           intent: a.intent?.slice(0, 60) ?? null,
           providers: (a.providers ?? []).map((p) => p.slice(0, 60)),
           residency: a.residency === 'IN' || a.residency === 'NON_IN' ? a.residency : null,
-          promptHash: a.prompt ? sha256(a.prompt) : null,
+          promptHash: a.promptHash && HEX64.test(a.promptHash) ? a.promptHash : null,
           responseHash: a.response ? sha256(a.response) : null,
           decision: a.decision,
           latencyMs: Date.now() - a.startedAt,
+          costMicroInr: costMicroInr(a.costUsd),
         },
       }),
     );
@@ -270,23 +283,28 @@ route(aiRouter, {
     const a = actor as ActorContext;
     const startedAt = Date.now();
     const portal = PORTAL[a.role];
-    if (!portal) throw forbidden('AI_NOT_AVAILABLE', 'AI-Vaidya is not available for your role');
-    if (!body.query && !body.file) throw badRequest('Ask a question');
+    // Every request that reaches here is audited, refusals included (11.10).
+    const refused = async (err: AppError) => {
+      await writeAudit({
+        actor: a,
+        requestId,
+        portal: portal ?? 'none',
+        scope: null,
+        patientId: body.patientId ?? null,
+        decision: err.code === 'CONSENT_REQUIRED' ? 'CONSENT_DENIED' : 'REFUSED',
+        intent: err.code.toLowerCase(),
+        startedAt,
+      });
+      return err;
+    };
+    if (!portal) throw await refused(forbidden('AI_NOT_AVAILABLE', 'AI-Vaidya is not available for your role'));
+    if (!body.query && !body.file) throw await refused(badRequest('Ask a question'));
 
     let scope: Scope | null = null;
     try {
       scope = await resolveScope(a, body.patientId, requestId, req);
     } catch (err) {
-      if (err instanceof AppError && err.code === 'CONSENT_REQUIRED')
-        await writeAudit({
-          actor: a,
-          requestId,
-          portal,
-          scope: null,
-          decision: 'CONSENT_DENIED',
-          prompt: body.query,
-          startedAt,
-        });
+      if (err instanceof AppError) throw await refused(err);
       throw err;
     }
 
@@ -340,7 +358,7 @@ route(aiRouter, {
         identifiers,
       });
     } catch (err) {
-      await writeAudit({ actor: a, requestId, portal, scope, decision: 'ERROR', prompt: body.query, startedAt });
+      await writeAudit({ actor: a, requestId, portal, scope, decision: 'ERROR', startedAt });
       throw err;
     }
 
@@ -356,7 +374,8 @@ route(aiRouter, {
       intent: str(meta.intent),
       providers: strings(meta.providers),
       residency: str(meta.residency),
-      prompt: body.query,
+      promptHash: str(meta.promptHash),
+      costUsd: typeof meta.costUsd === 'number' ? meta.costUsd : null,
       response,
       startedAt,
     });
@@ -412,7 +431,6 @@ route(aiRouter, {
         scope: null,
         decision: 'ERROR',
         intent: 'analytics',
-        prompt: body.question,
         startedAt,
       });
       throw err;
@@ -426,7 +444,7 @@ route(aiRouter, {
       decision: out.error ? 'REFUSED' : 'ANSWERED',
       intent: 'analytics',
       providers: strings((out.audit as Record<string, unknown> | undefined)?.providers),
-      prompt: body.question,
+      promptHash: str((out.audit as Record<string, unknown> | undefined)?.promptHash),
       response: answer,
       startedAt,
     });
