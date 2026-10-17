@@ -11,6 +11,7 @@ import { MdVerifiedUser, MdBlock } from 'react-icons/md';
 import apiClient, { errorMessage } from '../../utils/api';
 import { paiseToRupeesText, rupeesToPaise } from '../../utils/money';
 import { useAuth } from "../../context/AuthContext";
+import DoctorVerification from './DoctorVerification';
 
 const inputCls = 'w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-300 text-gray-800';
 const DESIGNATIONS = ['Consultant', 'Senior Consultant', 'Head of Department', 'Resident', 'Fellow'];
@@ -184,6 +185,10 @@ export default function HospitalDoctorDetail() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* ── Left: Profile (read-only) ── */}
         <div className="lg:col-span-2 space-y-4">
+          <DoctorVerification
+            doctorId={doctorId}
+            onDecided={(status) => setDoctor((d) => (d ? { ...d, status } : d))}
+          />
           {/* Identity card */}
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
             <div className="flex items-center gap-4 mb-5">

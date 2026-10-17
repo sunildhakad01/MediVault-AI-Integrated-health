@@ -1,3 +1,4 @@
+import ApplicationDocumentsReview from "./ApplicationDocumentsReview";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/router";
 import {
@@ -13,7 +14,6 @@ import {
   FiAlertCircle,
   FiClock,
   FiMapPin,
-  FiFileText,
   FiAlertTriangle,
 } from "react-icons/fi";
 import {
@@ -216,8 +216,6 @@ const HospitalDetailModal = ({
   const canSuspend = status === "approved";
   const canReinstate = status === "suspended";
 
-  const docs = hospital.documents || [];
-
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
@@ -369,42 +367,7 @@ const HospitalDetailModal = ({
               {/* Documents */}
               <Card className="bg-gradient-to-br from-emerald-50 to-green-50 border-2 border-emerald-200 shadow-xl" padding="none">
                 <div className="p-6">
-                  <div className="flex items-center space-x-3 mb-5">
-                    <div className="p-3 bg-gradient-to-r from-emerald-500 to-green-500 rounded-xl shadow-lg">
-                      <FiFileText className="h-5 w-5 text-white" />
-                    </div>
-                    <h4 className="text-lg font-bold text-gray-900">
-                      Documents ({docs.length})
-                    </h4>
-                  </div>
-                  {docs.length === 0 ? (
-                    <div className="text-center py-6 text-gray-500 text-sm">
-                      No documents uploaded.
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {docs.map((doc, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-3 bg-white rounded-xl border border-emerald-200 shadow-sm">
-                          <div className="flex items-center space-x-2">
-                            <FiFileText className="h-4 w-4 text-emerald-600" />
-                            <span className="text-sm font-medium text-gray-700">
-                              {doc.name || doc.type || `Document ${idx + 1}`}
-                            </span>
-                          </div>
-                          {(doc.url || doc.path) && (
-                            <a
-                              href={doc.url || doc.path}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs font-semibold text-teal-600 hover:text-teal-800 underline underline-offset-2"
-                            >
-                              View
-                            </a>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <ApplicationDocumentsReview hospitalId={hospital.id} />
                 </div>
               </Card>
             </div>
@@ -836,7 +799,6 @@ const AdminHospitals = () => {
                 <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Hospital</th>
                 <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Location</th>
                 <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Submitted</th>
-                <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Docs</th>
                 <th className="px-6 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Status</th>
                 <th className="px-6 py-4 text-right text-xs font-bold text-gray-700 uppercase tracking-wider">Actions</th>
               </tr>
@@ -844,7 +806,7 @@ const AdminHospitals = () => {
             <tbody className="divide-y divide-gray-100">
               {filteredHospitals.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={5}>
                     <div className="text-center py-16">
                       <div className="p-6 bg-gradient-to-r from-gray-300 to-gray-400 rounded-full w-fit mx-auto mb-4 shadow-lg">
                         <FaHospital className="h-12 w-12 text-white" />
@@ -896,15 +858,7 @@ const AdminHospitals = () => {
                         {formatDateDMY(hospital.createdAt || hospital.submittedAt)}
                       </span>
                     </td>
-                    {/* Documents */}
-                    <td className="px-6 py-4">
-                      <div className="flex items-center space-x-1">
-                        <FiFileText className="h-4 w-4 text-gray-400" />
-                        <span className="text-sm font-semibold text-gray-700">
-                          {(hospital.documents || []).length}
-                        </span>
-                      </div>
-                    </td>
+
                     {/* Status */}
                     <td className="px-6 py-4">
                       <Badge className={getStatusBadgeClass(hospital.status)}>

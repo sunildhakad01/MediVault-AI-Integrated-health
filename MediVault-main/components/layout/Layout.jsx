@@ -11,6 +11,7 @@ import {
   FaUserMd,
   FaHospitalUser,
 } from "react-icons/fa";
+import VerificationBanner from "../doctor/VerificationBanner";
 import AiVaidyaButton from "../../ai_vaidya/ui/components/AiVaidyaButton";
 
 const Layout = ({ children }) => {
@@ -19,7 +20,13 @@ const Layout = ({ children }) => {
 
   // Derive userType from live auth state — never from stale localStorage
   const userType = user
-    ? { userType: user.userType, ownedPracticeId: user.ownedPracticeId ?? null, canPrescribe: user.canPrescribe === true }
+    ? {
+        userType: user.userType,
+        ownedPracticeId: user.ownedPracticeId ?? null,
+        canPrescribe: user.canPrescribe === true,
+        workspace: user.workspace ?? null,
+        clinicianVerified: user.clinicianVerified ?? null,
+      }
     : null;
 
   return (
@@ -76,6 +83,7 @@ const Layout = ({ children }) => {
               <div className="absolute top-0 left-0 w-4 h-4 border-l-2 border-t-2 border-emerald-300 opacity-30"></div>
               <div className="absolute top-0 right-0 w-4 h-4 border-r-2 border-t-2 border-teal-300 opacity-30"></div>
 
+              {user?.role === "doctor" && user.clinicianVerified === false && <VerificationBanner />}
               {children}
             </div>
           </div>

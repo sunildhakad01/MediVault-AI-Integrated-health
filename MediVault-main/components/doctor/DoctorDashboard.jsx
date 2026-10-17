@@ -197,6 +197,15 @@ const StatusBanner = ({ doctor, onReApply }) => {
   );
 };
 
+const WORKSPACE_NAMES = {
+  GENERAL: "General",
+  NUTRITION: "Nutrition & Dietetics",
+  DERMATOLOGY: "Dermatology",
+  DENTISTRY: "Dentistry",
+  PSYCHOLOGY: "Psychology",
+  PHYSIOTHERAPY: "Physiotherapy",
+};
+
 const DoctorDashboard = () => {
   const [doctorData, setDoctorData] = useState(null);
   const [appointments, setAppointments] = useState([]);
@@ -434,6 +443,12 @@ const DoctorDashboard = () => {
                 <p className="text-teal-100 text-lg mb-1 flex items-center gap-2">
                   <FaStethoscope className="h-4 w-4" />
                   {specialization}
+                  {/* The workspace this specialty opens (§7.0.1): encounters use only its forms. */}
+                  {user?.workspace && (
+                    <span className="ml-2 rounded-full bg-white bg-opacity-20 px-3 py-0.5 text-sm font-semibold">
+                      {WORKSPACE_NAMES[user.workspace] ?? user.workspace} workspace
+                    </span>
+                  )}
                 </p>
               )}
               <p className="text-teal-100 text-base flex items-center gap-2">

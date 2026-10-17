@@ -10,6 +10,7 @@ import {
 } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
 import apiClient from '../../utils/api';
+import HospitalApplicationDocuments from '../../components/hospital/HospitalApplicationDocuments';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -48,6 +49,10 @@ function PendingScreen({ hospital, onLogout }) {
           <span className="text-gray-500">Submitted on</span>
           <span className="text-gray-700">{fmt(hospital.submittedAt)}</span>
         </div>
+      </div>
+
+      <div className="mb-6">
+        <HospitalApplicationDocuments />
       </div>
 
       <div className="bg-gray-50 border border-gray-200 rounded-xl px-6 py-4 mb-8 text-sm text-gray-600 max-w-sm mx-auto">
@@ -259,7 +264,12 @@ export default function HospitalStatusPage() {
           {!loading && !error && hospital && (
             <>
               {hospital.status === 'pending'   && <PendingScreen   hospital={hospital} onLogout={handleLogout} />}
-              {hospital.status === 'rejected'  && <RejectedScreen  hospital={hospital} onLogout={handleLogout} />}
+              {hospital.status === 'rejected'  && (
+                <>
+                  <RejectedScreen hospital={hospital} onLogout={handleLogout} />
+                  <HospitalApplicationDocuments />
+                </>
+              )}
               {hospital.status === 'suspended' && <SuspendedScreen hospital={hospital} onLogout={handleLogout} />}
             </>
           )}

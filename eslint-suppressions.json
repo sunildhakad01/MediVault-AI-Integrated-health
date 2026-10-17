@@ -517,17 +517,6 @@
       "count": 1
     }
   },
-  "MediVault-main/pages/doctor/first-login.js": {
-    "jsx-a11y/label-has-associated-control": {
-      "count": 3
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "MediVault-main/pages/hospital/claims.js": {
     "react-hooks/set-state-in-effect": {
       "count": 1

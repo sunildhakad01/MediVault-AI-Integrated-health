@@ -291,6 +291,15 @@ route(doctorsRouter, {
       },
     });
     if (!count) throw conflict('STALE_VERSION', 'Your profile changed elsewhere. Reload and try again.');
+    // The first-login setup is done once the onboarding is submitted.
+    const user = await db.user.findUniqueOrThrow({
+      where: { userId: actor?.userId as string },
+      select: { metadata: true },
+    });
+    await db.user.update({
+      where: { userId: actor?.userId as string },
+      data: { metadata: { ...((user.metadata as Record<string, unknown> | null) ?? {}), firstLoginCompleted: true } },
+    });
     if (d.hospitalId && !independent) {
       const admins = await db.hospitalMembership.findMany({
         where: { hospitalId: d.hospitalId, role: 'hospital_admin', status: 'ACTIVE' },

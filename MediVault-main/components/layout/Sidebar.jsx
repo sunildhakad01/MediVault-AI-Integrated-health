@@ -134,6 +134,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "rose",
       },
       {
+        name: "Specialties & Workspaces",
+        href: "/admin/specialties",
+        icon: MdBiotech,
+        color: "teal",
+      },
+      {
         name: "My Profile",
         href: "/admin/profile",
         icon: FiUser,
@@ -433,10 +439,23 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
 
   const currentRole = getUserRole();
   // The owner of an independent practice administers it (decision 2026-10-06).
-  const practiceItems =
-    currentRole === "doctor" && userType?.ownedPracticeId
+  const practiceItems = [
+    ...(currentRole === "doctor" && userType?.ownedPracticeId
       ? [{ name: "My Practice", href: "/doctor/practice", icon: MdLocalHospital, color: "emerald" }]
-      : [];
+      : []),
+    // Onboarding stays reachable until the clinician is verified (§7.0.1).
+    ...(currentRole === "doctor" && userType?.clinicianVerified === false
+      ? [{ name: "My Onboarding", href: "/doctor/onboarding", icon: FiUser, color: "amber" }]
+      : []),
+  ];
+  const WORKSPACE_NAMES = {
+    GENERAL: "General",
+    NUTRITION: "Nutrition & Dietetics",
+    DERMATOLOGY: "Dermatology",
+    DENTISTRY: "Dentistry",
+    PSYCHOLOGY: "Psychology",
+    PHYSIOTHERAPY: "Physiotherapy",
+  };
   const menuItems = [...(navigation[currentRole] || navigation.guest), ...practiceItems];
 
   const handleNavigation = (href) => {
@@ -565,6 +584,9 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
             </div>
             <div>
               <h2 className="text-xl font-bold text-white">MediVault</h2>
+              {currentRole === "doctor" && userType?.workspace && (
+                <p className="text-xs font-semibold text-white">Workspace: {WORKSPACE_NAMES[userType.workspace] ?? userType.workspace}</p>
+              )}
               <p className="text-xs text-white text-opacity-90 flex items-center gap-1">
                 <MdBiotech className="h-3 w-3" />
                 Medical DApp Platform
@@ -688,7 +710,7 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         <div className="px-4 py-4 border-t border-emerald-100 bg-gradient-to-r from-emerald-25 to-teal-25 flex-shrink-0">
           {currentRole === "patient" && <LanguageSwitcher className="mb-3" />}
           {/* Only for professions that may prescribe (psychologists, dietitians … have no prescribing UI). */}
-          {currentRole === "doctor" && userType?.canPrescribe && (
+          {currentRole === "doctor" && userType?.canPrescribe && userType?.clinicianVerified !== false && (
             <button
               onClick={() => handleNavigation("/doctor/patients")}
               className="w-full flex items-center justify-center px-4 py-3 text-sm font-semibold text-white bg-gradient-to-r from-teal-600 to-cyan-700 rounded-xl hover:from-teal-700 hover:to-cyan-800 transition-all duration-200 motion-safe:transform motion-safe:hover:scale-105 shadow-lg"
