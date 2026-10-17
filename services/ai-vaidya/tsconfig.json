@@ -10,5 +10,5 @@
     "noUncheckedIndexedAccess": false,
     "types": ["node"]
   },
-  "files": ["server.js", "api/internal_token.js", "api/query_handler.js", "core/context_builder.js", "core/deidentify.js", "config/paths.js", "scripts/keys.js"]
+  "files": ["api/pg.d.ts", "server.js", "api/internal_token.js", "api/query_handler.js", "core/context_builder.js", "core/deidentify.js", "rag/structured/sql_guard.js", "config/paths.js", "scripts/keys.js"]
 }

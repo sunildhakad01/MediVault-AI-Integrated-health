@@ -38,12 +38,15 @@ async function answerAnalytics(question) {
     } catch {
       summary = null; // the rows still answer the question
     }
-    return { answer: summary || ANALYTICS_DISCLAIMER, sql: result.sql, rows: result.rows };
+    const note = result.suppressed
+      ? ` ${result.suppressed} group(s) describing fewer than ${result.min_cell} records are not shown.`
+      : '';
+    return { answer: `${summary || ANALYTICS_DISCLAIMER}${note}`, sql: result.sql, rows: result.rows, suppressed: result.suppressed };
   } catch (err) {
     const msg = String(/** @type {Error} */ (err)?.message || err);
     if (/no aikosh_ tables/i.test(msg))
-      return { answer: 'No AIKosh datasets are loaded yet.', sql: null, rows: [], error: true };
-    return { answer: `That question could not be answered from the datasets: ${msg}`, sql: null, rows: [], error: true };
+      return { answer: 'No AIKosh datasets are loaded yet.', sql: null, rows: [], suppressed: 0, error: true };
+    return { answer: `That question could not be answered from the datasets: ${msg}`, sql: null, rows: [], suppressed: 0, error: true };
   }
 }
 

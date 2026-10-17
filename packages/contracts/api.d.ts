@@ -31,6 +31,7 @@ export interface paths {
           rows: Array<{
             [key: string]: unknown;
           }>;
+          suppressed: number;
         };
       };
     };

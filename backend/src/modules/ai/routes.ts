@@ -394,6 +394,8 @@ route(aiRouter, {
     answer: z.string(),
     sql: z.string().nullable(),
     rows: z.array(z.record(z.string(), z.unknown())),
+    /** Groups withheld because they describe fewer than 5 records. */
+    suppressed: z.number().int().min(0),
   }),
   handler: async ({ actor, body, requestId }) => {
     const a = actor as ActorContext;
@@ -434,6 +436,7 @@ route(aiRouter, {
       rows: (Array.isArray(out.rows) ? out.rows : []).filter(
         (r): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r),
       ),
+      suppressed: typeof out.suppressed === 'number' ? out.suppressed : 0,
     };
   },
 });

@@ -136,12 +136,18 @@
                             },
                             "additionalProperties": {}
                           }
+                        },
+                        "suppressed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
                         "answer",
                         "sql",
-                        "rows"
+                        "rows",
+                        "suppressed"
                       ],
                       "additionalProperties": false
                     }

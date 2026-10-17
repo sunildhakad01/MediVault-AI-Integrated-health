@@ -5,27 +5,23 @@
 // and returns rows. This is how HMIS / hospital-directory / NFHS data is served —
 // SQL, not vector search.
 //
-// SAFETY (non-negotiable):
-//   • SELECT-only. Any INSERT/UPDATE/DELETE/DDL/multi-statement is rejected.
-//   • Scoped to `aikosh_*` tables only (no access to app/PHI tables).
-//   • A LIMIT is always enforced.
-//   • Intended for admin/hospital portals — aggregate/operational data only,
-//     never patient PHI (the AIKosh tables contain none).
+// SAFETY (brief Phase 11.4, B-15): the model's SQL runs only through sql_guard.js — parsed by
+// the real PostgreSQL parser, `aikosh_*` relations only, allow-listed nodes and functions,
+// aggregate-only with count(*) and small cells suppressed, at most 100 rows — as mv_ai_ro
+// (AIKOSH_DATABASE_URL: SELECT on schema aikosh only) in a READ ONLY transaction with a 3 s
+// statement timeout. The question is de-identified before the model sees it.
 
 const { callLLM } = require('../../core/llm_client');
+const { createDeidentifier } = require('../../core/deidentify');
+const { runGuarded, MIN_CELL } = require('./sql_guard');
 
-let _pg = null;
-function client() {
-  if (!_pg) _pg = require('pg');
-  // Only the `aikosh` schema is on the search path (Phase 2); Phase 11 switches to the mv_ai_ro role.
-  return new _pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000, options: '-c search_path=aikosh' });
-}
+const dbUrl = () => process.env.AIKOSH_DATABASE_URL;
 
-const FORBIDDEN = /\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|merge|call|do|vacuum)\b/i;
-
-/** Discover the loaded aikosh_ tables + their columns. */
+/** Discover the loaded aikosh_ tables + their columns (our own query, as mv_ai_ro). */
 async function getSchemas() {
-  const c = client();
+  if (!dbUrl()) throw new Error('analytics database is not configured (AIKOSH_DATABASE_URL)');
+  const { Client } = require('pg');
+  const c = new Client({ connectionString: dbUrl(), connectionTimeoutMillis: 5000 });
   await c.connect();
   try {
     const { rows } = await c.query(
@@ -38,18 +34,9 @@ async function getSchemas() {
   } finally { await c.end(); }
 }
 
-function validateSelect(sql) {
-  const s = sql.trim().replace(/;+\s*$/, '');
-  if (!/^select\b/i.test(s)) throw new Error('only SELECT queries are allowed');
-  if (s.includes(';')) throw new Error('multiple statements are not allowed');
-  if (FORBIDDEN.test(s)) throw new Error('forbidden keyword in query');
-  // Enforce a LIMIT.
-  return /\blimit\b/i.test(s) ? s : `${s} LIMIT 100`;
-}
-
 /**
  * Answer an NL question over the structured tables.
- * @returns {Promise<{ sql, rows, columns, table_scope }>}
+ * @returns {Promise<{ sql, rows, columns, table_scope, suppressed, min_cell }>}
  */
 async function answer(question, { maxRows = 100 } = {}) {
   const schemas = await getSchemas();
@@ -58,25 +45,24 @@ async function answer(question, { maxRows = 100 } = {}) {
   const schemaText = schemas.map(s => `TABLE ${s.table_name} (${s.cols})`).join('\n');
   const systemPrompt =
     'You translate a question into ONE read-only PostgreSQL SELECT over the given tables. ' +
+    'Answer with aggregates only: group the rows and ALWAYS include count(*) AS n in the select list; ' +
+    'use only count, sum, avg, round, coalesce, nullif, lower, upper, trim, length, abs, ceil, floor; ' +
+    'no min/max, no subqueries over other tables, no WITH, no SELECT *. ' +
     'All columns are TEXT — cast with ::numeric or ::int when comparing/aggregating numbers. ' +
     'Use ILIKE for text matching. Return ONLY the SQL, no prose, no code fences, no semicolon.';
-  const userMessage = `Tables:\n${schemaText}\n\nQuestion: ${question}\n\nSQL:`;
+  const userMessage = `Tables:\n${schemaText}\n\nQuestion: ${createDeidentifier().redact(question)}\n\nSQL:`;
 
   const { text } = await callLLM({ systemPrompt, userMessage, maxTokens: 250, temperature: 0 });
-  let sql = (text || '').replace(/```sql|```/gi, '').trim();
-  sql = validateSelect(sql);
-
-  const c = client();
-  await c.connect();
-  try {
-    const res = await c.query(sql);
-    return {
-      sql,
-      columns: res.fields.map(f => f.name),
-      rows: res.rows.slice(0, maxRows),
-      table_scope: schemas.map(s => s.table_name),
-    };
-  } finally { await c.end(); }
+  const sql = (text || '').replace(/```sql|```/gi, '').trim();
+  const res = await runGuarded(sql, dbUrl());
+  return {
+    sql: res.sql,
+    columns: res.columns,
+    rows: res.rows.slice(0, maxRows),
+    suppressed: res.suppressed,
+    min_cell: MIN_CELL,
+    table_scope: schemas.map(s => s.table_name),
+  };
 }
 
 if (require.main === module) {
@@ -90,4 +76,4 @@ if (require.main === module) {
   }).catch(e => { console.error('[text_to_sql]', e.message); process.exit(1); });
 }
 
-module.exports = { answer, getSchemas, validateSelect };
+module.exports = { answer, getSchemas };

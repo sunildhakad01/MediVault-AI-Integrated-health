@@ -216,6 +216,7 @@ describe('AI-Vaidya through the API', () => {
       answer: 'There are 12 hospitals.',
       sql: 'SELECT count(*) FROM aikosh_hospitals',
       rows: [{ count: 12 }],
+      suppressed: 0,
     });
     expect(await lastAudit()).toMatchObject({
       decision: 'ANSWERED',

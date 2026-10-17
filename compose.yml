@@ -240,6 +240,8 @@ services:
     environment:
       AI_PORT: 8010
       AIVAIDYA_ST_URL: http://embedding:8001
+      # Text-to-SQL reads the aikosh schema as mv_ai_ro (SELECT there only, read-only, 3 s).
+      AIKOSH_DATABASE_URL: postgresql://mv_ai_ro:${MV_AI_RO_PASSWORD}@postgres:5432/medivault
       REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
     depends_on:
       valkey:
