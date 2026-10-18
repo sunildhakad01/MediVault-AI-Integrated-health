@@ -22575,6 +22575,12 @@
                           },
                           "additionalProperties": {}
                         },
+                        "aiAssisted": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "computed": {
                           "type": "object",
                           "propertyNames": {
@@ -22721,6 +22727,7 @@
                         "form",
                         "source",
                         "values",
+                        "aiAssisted",
                         "computed",
                         "problems",
                         "obligations",
@@ -22871,6 +22878,12 @@
                           },
                           "additionalProperties": {}
                         },
+                        "aiAssisted": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
                         "computed": {
                           "type": "object",
                           "propertyNames": {
@@ -23017,6 +23030,7 @@
                         "form",
                         "source",
                         "values",
+                        "aiAssisted",
                         "computed",
                         "problems",
                         "obligations",
@@ -23388,6 +23402,12 @@
                               },
                               "additionalProperties": {}
                             },
+                            "aiAssisted": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
                             "computed": {
                               "type": "object",
                               "propertyNames": {
@@ -23534,6 +23554,7 @@
                             "form",
                             "source",
                             "values",
+                            "aiAssisted",
                             "computed",
                             "problems",
                             "obligations",
@@ -23994,6 +24015,14 @@
                       "maxLength": 100
                     },
                     "additionalProperties": {}
+                  },
+                  "aiAssisted": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100
+                    }
                   }
                 },
                 "required": [
@@ -24091,6 +24120,12 @@
                             "maxLength": 100
                           },
                           "additionalProperties": {}
+                        },
+                        "aiAssisted": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         },
                         "computed": {
                           "type": "object",
@@ -24238,6 +24273,7 @@
                         "form",
                         "source",
                         "values",
+                        "aiAssisted",
                         "computed",
                         "problems",
                         "obligations",
@@ -24559,6 +24595,12 @@
                               },
                               "additionalProperties": {}
                             },
+                            "aiAssisted": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
                             "computed": {
                               "type": "object",
                               "propertyNames": {
@@ -24705,6 +24747,7 @@
                             "form",
                             "source",
                             "values",
+                            "aiAssisted",
                             "computed",
                             "problems",
                             "obligations",

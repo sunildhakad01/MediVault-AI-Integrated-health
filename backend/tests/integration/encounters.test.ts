@@ -155,8 +155,11 @@ describe('encounter lifecycle (General)', () => {
         'core.plan': 'Fluids and rest',
         'core.followUp': { dueDate: '2026-11-10', purpose: 'Review fever' },
       },
+      // Phase 11.11: the plan text came from an AI draft. A number and an empty field cannot be.
+      aiAssisted: ['core.plan', 'vitals.pulse', 'core.impression'],
     });
     expect(save.body.data.status).toBe('READY_TO_SIGN');
+    expect(save.body.data.aiAssisted).toEqual(['core.plan']);
     expect(save.body.data.computed['vitals.bmi']).toEqual({ value: 22, calcId: 'bmi', calcVersion: 1 });
     version = save.body.data.version;
 
@@ -206,7 +209,7 @@ describe('encounter lifecycle (General)', () => {
       versionNo: 1,
       contentHash: expect.stringMatching(/^[0-9a-f]{64}$/),
       encounter: { status: 'SIGNED', signedVersionNo: 1 },
-      provenance: { P6_AUTHORED: 5, P5_SELECTED: 2, P2_COMPUTED: 1 },
+      provenance: { P6_AUTHORED: 4, P6_AI_ASSISTED: 1, P5_SELECTED: 2, P2_COMPUTED: 1 },
     });
     version = signed.body.data.encounter.version;
 
@@ -231,6 +234,12 @@ describe('encounter lifecycle (General)', () => {
     expect(computedSection.content).toEqual({
       'vitals.bmi': { value: 22, calcId: 'bmi', calcVersion: 1, inputs: { weightKg: 60, heightCm: 165 } },
     });
+
+    // Which fields were AI-assisted is part of the signed content.
+    const ai = await db.su.encounterSection.findFirstOrThrow({
+      where: { encounterId: id, sectionKey: '_ai_assistance' },
+    });
+    expect(ai.content).toEqual({ fields: ['core.plan'] });
 
     const again = await as(A.users.doctor, 'post', `${path()}/sign`).send({ version });
     expect(again.body.error.code).toBe('ALREADY_SIGNED');

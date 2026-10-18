@@ -3818,6 +3818,7 @@ export interface paths {
           values: {
             [key: string]: unknown;
           };
+          aiAssisted: Array<string>;
           computed: {
             [key: string]: {
               value: number;
@@ -3931,6 +3932,7 @@ export interface paths {
           values: {
             [key: string]: unknown;
           };
+          aiAssisted: Array<string>;
           computed: {
             [key: string]: {
               value: number;
@@ -4023,6 +4025,7 @@ export interface paths {
             values: {
               [key: string]: unknown;
             };
+            aiAssisted: Array<string>;
             computed: {
               [key: string]: {
                 value: number;
@@ -4136,6 +4139,7 @@ export interface paths {
         values: {
           [key: string]: unknown;
         };
+        aiAssisted?: Array<string>;
       };
       response: {
         success: true;
@@ -4157,6 +4161,7 @@ export interface paths {
           values: {
             [key: string]: unknown;
           };
+          aiAssisted: Array<string>;
           computed: {
             [key: string]: {
               value: number;
@@ -4242,6 +4247,7 @@ export interface paths {
             values: {
               [key: string]: unknown;
             };
+            aiAssisted: Array<string>;
             computed: {
               [key: string]: {
                 value: number;

@@ -2148,6 +2148,8 @@ enum Provenance {
   P4_PATIENT_REPORTED
   P5_SELECTED
   P6_AUTHORED
+  /// Text the clinician inserted from an AI draft (and reviewed) — Phase 11.11.
+  P6_AI_ASSISTED
 }
 
 enum AllergySeverity {
@@ -2205,6 +2207,8 @@ model Encounter {
   formDefinitionId      String                     @db.VarChar(60)
   formDefinitionVersion Int
   draft                 Json                       @default("{}")
+  /// Free-text fields the author filled from an AI draft (provenance P6_AI_ASSISTED at signing).
+  aiAssistedFields      String[]                   @default([])
   recordId              String?                    @unique @db.Uuid
   signedVersionNo       Int?
   signedAt              DateTime?                  @db.Timestamptz(3)

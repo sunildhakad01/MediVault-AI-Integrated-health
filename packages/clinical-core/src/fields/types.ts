@@ -7,7 +7,14 @@ import type { Rule } from './rules.ts';
 export type Obligation = 'M' | 'C' | 'R' | 'O';
 
 export type Provenance =
-  'P1_INHERITED' | 'P2_COMPUTED' | 'P3_DEVICE' | 'P4_PATIENT_REPORTED' | 'P5_SELECTED' | 'P6_AUTHORED';
+  | 'P1_INHERITED'
+  | 'P2_COMPUTED'
+  | 'P3_DEVICE'
+  | 'P4_PATIENT_REPORTED'
+  | 'P5_SELECTED'
+  | 'P6_AUTHORED'
+  /** Authored text the clinician inserted from an AI draft (Phase 11.11); never a field's default. */
+  | 'P6_AI_ASSISTED';
 
 export type Workspace = 'NUTRITION' | 'DERMATOLOGY' | 'DENTISTRY' | 'PSYCHOLOGY' | 'PHYSIOTHERAPY' | 'GENERAL';
 

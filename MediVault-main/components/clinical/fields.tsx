@@ -82,6 +82,7 @@ const PROVENANCE: Partial<Record<Provenance, string>> = {
   P2_COMPUTED: 'Computed',
   P3_DEVICE: 'From device',
   P4_PATIENT_REPORTED: 'Patient-reported',
+  P6_AI_ASSISTED: 'AI-assisted',
 };
 export function ProvenanceBadge({ provenance }: { provenance: Provenance }) {
   const label = PROVENANCE[provenance];
@@ -317,6 +318,8 @@ export interface FieldState {
   required: boolean;
   missing: boolean;
   problem: string | null;
+  /** Text inserted from an AI draft (Phase 11.11): shown as AI-assisted. */
+  aiAssisted?: boolean;
 }
 
 /** Renders any field definition with its label, badges, carried value and problem. */
@@ -335,7 +338,7 @@ export function FieldRenderer({
     <>
       {field.label}
       <ObligationBadge obligation={field.obligation} required={state.required} missing={state.missing} />
-      <ProvenanceBadge provenance={field.provenance} />
+      <ProvenanceBadge provenance={state.aiAssisted ? 'P6_AI_ASSISTED' : field.provenance} />
     </>
   );
   const spec = field.value;

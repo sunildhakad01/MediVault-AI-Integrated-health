@@ -31,6 +31,8 @@ const PrescriptionBuilder = dynamic(() => import('./PrescriptionBuilder').then((
   ssr: false,
   loading: () => <Skeleton lines={6} />,
 });
+// The AI draft panel (Phase 11.11) loads only when a step with free-text fields is open.
+const AiDraftPanel = dynamic(() => import('./AiDraftPanel'), { ssr: false, loading: () => <Skeleton lines={3} /> });
 const DietPlanBuilder = dynamic(() => import('./DietPlanBuilder').then((m) => m.DietPlanBuilder), {
   ssr: false,
   loading: () => <Skeleton lines={8} />,
@@ -250,6 +252,9 @@ function Editor({
   refresh: () => Promise<unknown>;
 }) {
   const [values, setValues] = React.useState<Record<string, unknown>>(encounter.values);
+  // Free-text fields filled from an AI draft (P6_AI_ASSISTED at signing; Phase 11.11).
+  const [aiAssisted, setAiAssisted] = React.useState<string[]>(encounter.aiAssisted ?? []);
+  const working = React.useMemo(() => ({ values, aiAssisted }), [values, aiAssisted]);
   const [version, setVersion] = React.useState(encounter.version);
   const [serverMissing, setServerMissing] = React.useState<string[]>(encounter.obligations.missing);
   const steps = STEPS[encounter.workspace] ?? (STEPS.GENERAL as readonly StepDef[]);
@@ -257,12 +262,12 @@ function Editor({
   const formKey = `encounter:${encounter.id}`;
   const autosave = useAutosave({
     formKey,
-    value: values,
+    value: working,
     ready: true,
     serverWrite: (v) => ({
       method: 'PUT',
       url: `/v1/encounters/${encounter.id}/draft`,
-      body: { version, values: v },
+      body: { version, values: v.values, aiAssisted: v.aiAssisted },
       coalesceKey: formKey,
       label: 'Encounter draft',
     }),
@@ -297,11 +302,11 @@ function Editor({
   async function saveDraft(): Promise<number> {
     const res = await apiSend('put', '/v1/encounters/{id}/draft', {
       path: { id: encounter.id },
-      body: { version, values },
+      body: { version, values, aiAssisted },
     });
     setVersion(res.data.version);
     setServerMissing(res.data.obligations.missing);
-    await autosave.markSaved(values);
+    await autosave.markSaved(working);
     return res.data.version;
   }
 
@@ -344,6 +349,7 @@ function Editor({
             required: f.obligation === 'M' || missing.includes(f.id),
             missing: missing.includes(f.id),
             problem: check.errors[f.id] ?? null,
+            aiAssisted: aiAssisted.includes(f.id),
           }}
         />
       </WithCarried>
@@ -373,6 +379,22 @@ function Editor({
     steps.findIndex((s) => s.id === step),
   );
   const current = steps[index] as StepDef;
+  // Fields an AI draft may go into: free text the clinician writes, in this step (Phase 11.11).
+  const draftTargets = form.fields
+    .filter(
+      (f) =>
+        current.sections.includes(f.section) &&
+        f.control === 'free-text' &&
+        f.provenance === 'P6_AUTHORED' &&
+        f.editable &&
+        !local.hidden.includes(f.id),
+    )
+    .map((f) => ({ id: f.id, label: f.label }));
+  const insertDraft = (fieldId: string, text: string) => {
+    const before = values[fieldId];
+    set(fieldId)(typeof before === 'string' && before.trim() ? `${before}\n\n${text}` : text);
+    setAiAssisted((cur) => (cur.includes(fieldId) ? cur : [...cur, fieldId]));
+  };
   const [navError, setNavError] = React.useState<string | null>(null);
   /** Steps that read the server copy (plan guards, sign-off) first save the working copy. */
   const goTo = async (id: string) => {
@@ -464,7 +486,13 @@ function Editor({
           <RestoredDraftNotice
             savedAt={autosave.restored.savedAt}
             onKeep={() => {
-              setValues(autosave.restored?.value ?? values);
+              const r = autosave.restored?.value as unknown;
+              // Drafts saved before Phase 11.11 hold the values alone.
+              if (r && typeof r === 'object' && 'values' in r) {
+                const w = r as { values: Record<string, unknown>; aiAssisted?: string[] };
+                setValues(w.values);
+                setAiAssisted(w.aiAssisted ?? []);
+              } else setValues((r as Record<string, unknown> | undefined) ?? values);
               autosave.dismissRestored();
             }}
             onDiscard={() => void autosave.discardRestored()}
@@ -502,6 +530,9 @@ function Editor({
           <div className="space-y-6 rounded-2xl border border-gray-200 bg-white p-4">
             {current.sections.map(section)}
           </div>
+        )}
+        {draftTargets.length > 0 && encounter.status !== 'SIGNED' && (
+          <AiDraftPanel patientId={encounter.patientId} targets={draftTargets} onInsert={insertDraft} />
         )}
         {current.extra === 'prescription' && (
           <PrescriptionBuilder

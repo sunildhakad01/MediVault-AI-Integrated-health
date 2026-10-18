@@ -23,7 +23,7 @@ import { guardedRouter } from '../../platform/http/policy.ts';
 import { DateOnly, Id, Iso, page, cursorArgs, route } from '../../platform/http/route.ts';
 import { AppError, conflict, notFound } from '../../platform/http/errors.ts';
 import type { ActorContext } from '../../platform/authz/engine.ts';
-import { buildContent, contentHash, versionValues, type VersionContent } from './content.ts';
+import { aiAssistedFields, buildContent, contentHash, versionValues, type VersionContent } from './content.ts';
 import { DAY, patientReported, platformMedications } from '../prescriptions/facts.ts';
 import { AllergyReviewBody, AllergyReviewOut, recordAllergyReview } from './allergies.ts';
 import { syncPrecautions } from '../physio/precautions.ts';
@@ -62,6 +62,7 @@ const select = {
   formDefinitionId: true,
   formDefinitionVersion: true,
   draft: true,
+  aiAssistedFields: true,
   recordId: true,
   signedVersionNo: true,
   signedAt: true,
@@ -92,6 +93,8 @@ const EncounterOut = z.object({
   /** The author's working copy, or — for everyone else — the latest signed version. */
   source: z.enum(['draft', 'signed']),
   values: Values,
+  /** Free-text fields filled from an AI draft (author's working copy only; Phase 11.11). */
+  aiAssisted: z.array(z.string()),
   computed: z.record(z.string(), z.object({ value: z.number(), calcId: z.string(), calcVersion: z.number().int() })),
   problems: z.record(z.string(), z.string()),
   obligations: ObligationsOut,
@@ -241,6 +244,7 @@ async function view(db: Db, e: Row, actor: ActorContext | null) {
     form: { id: form.id, version: form.version },
     source,
     values,
+    aiAssisted: author && source === 'draft' ? e.aiAssistedFields : [],
     computed,
     problems,
     obligations,
@@ -444,7 +448,12 @@ route(encountersRouter, {
   action: 'encounter.write',
   resource: ['encounter', 'params.id'],
   params: z.strictObject({ id: Uuid }),
-  body: z.strictObject({ version: z.number().int().min(1), values: Values }),
+  body: z.strictObject({
+    version: z.number().int().min(1),
+    values: Values,
+    /** Free-text fields the clinician filled from an AI draft (kept only where valid). */
+    aiAssisted: z.array(z.string().max(100)).max(100).optional(),
+  }),
   response: EncounterOut,
   handler: async ({ db, actor, params, body }) => {
     const e = await loadOwn(db, params.id, actor);
@@ -465,7 +474,12 @@ route(encountersRouter, {
     }
     const { count } = await db.encounter.updateMany({
       where: { id: e.id, version: e.version },
-      data: { draft: kept as Prisma.InputJsonValue, status, version: { increment: 1 } },
+      data: {
+        draft: kept as Prisma.InputJsonValue,
+        aiAssistedFields: aiAssistedFields(form, kept, body.aiAssisted ?? e.aiAssistedFields),
+        status,
+        version: { increment: 1 },
+      },
     });
     if (!count) throw conflict('VERSION_CONFLICT', 'This encounter changed in another window. Reload to continue.');
     return view(db, await load(db, e.id), actor);
@@ -585,7 +599,12 @@ async function signVersion(db: Db, e: Row, actor: ActorContext, amendmentReason:
   // Dentistry: a valid odontogram, and local anaesthetic within the limit for the weight (§7.3).
   if (e.workspace === 'DENTISTRY') await dentalSignCheck(db, { id: e.id, patientId: e.patientId, draft: check.values });
 
-  const content: VersionContent = buildContent(form, check.values, await patientFacts(db, e.patientId));
+  const content: VersionContent = buildContent(
+    form,
+    check.values,
+    await patientFacts(db, e.patientId),
+    e.aiAssistedFields,
+  );
   const unknown = await unknownCodes(db, content.diagnoses);
   if (unknown.length)
     throw new AppError(422, 'UNKNOWN_CODE', 'A diagnosis code is not in the terminology', { codes: unknown });

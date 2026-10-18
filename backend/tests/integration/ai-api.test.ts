@@ -33,6 +33,19 @@ const as = (who: Session, path: string) =>
     .set('Idempotency-Key', randomUUID());
 const ask = (who: Session, body: Record<string, unknown>) => as(who, '/api/v1/ai/query').send(body);
 const patientId = () => A.ids.patient as string;
+/** Rows of every clinical table: AI never writes clinical data (Phase 11.11). */
+const clinicalCounts = async () => ({
+  encounters: await db.su.encounter.count(),
+  sections: await db.su.encounterSection.count(),
+  diagnoses: await db.su.diagnosis.count(),
+  observations: await db.su.clinicalObservation.count(),
+  prescriptions: await db.su.prescription.count(),
+  prescriptionItems: await db.su.prescriptionItem.count(),
+  allergies: await db.su.patientAllergy.count(),
+  externalMedications: await db.su.externalMedication.count(),
+  processNotes: await db.su.psychProcessNote.count(),
+});
+let clinicalBefore: Awaited<ReturnType<typeof clinicalCounts>>;
 const lastAudit = () => db.su.aiAudit.findFirstOrThrow({ orderBy: { seq: 'desc' } });
 /** What the stub service reports as the hash of the de-identified prompt. */
 const DEID_HASH = 'ab'.repeat(32);
@@ -100,6 +113,7 @@ beforeAll(async () => {
     },
   });
   app = require('../../src/app.js');
+  clinicalBefore = await clinicalCounts();
 }, 300_000);
 
 afterAll(async () => {
@@ -337,6 +351,29 @@ describe('AI-Vaidya through the API', () => {
     expect(down.status).toBe(503);
     expect(down.body.error.code).toBe('AI_UNAVAILABLE');
     expect(await lastAudit()).toMatchObject({ decision: 'ERROR', portal: 'patient' });
+  });
+
+  test('clinical boundary: after every AI request above, no clinical row was written', async () => {
+    expect(await clinicalCounts()).toEqual(clinicalBefore);
+  });
+
+  test('clinical boundary: neither the AI module of the API nor the AI service reads psychotherapy process notes', async () => {
+    const { readdirSync, readFileSync, statSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((n) => {
+        const p = join(dir, n);
+        if (['node_modules', 'vector_store', 'tests', 'services'].includes(n)) return [];
+        return statSync(p).isDirectory() ? files(p) : /\.(js|ts)$/.test(n) ? [p] : [];
+      });
+    const roots = [
+      new URL('../../src/modules/ai', import.meta.url),
+      new URL('../../../services/ai-vaidya', import.meta.url),
+    ];
+    const offenders = roots
+      .flatMap((r) => files(decodeURIComponent(r.pathname.replace(/^\/([A-Za-z]:)/, '$1'))))
+      .filter((f) => /\bpsychProcessNote\b|psych_process_notes|\/process-notes?\b/.test(readFileSync(f, 'utf8')));
+    expect(offenders).toEqual([]);
   });
 
   test('the service refuses a call that does not carry the API token', async () => {

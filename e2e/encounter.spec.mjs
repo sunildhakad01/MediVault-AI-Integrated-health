@@ -168,6 +168,29 @@ test('Gate 9: doctor completes, prescribes with an allergy override and signs a 
   await page.getByRole('combobox').first().fill('J06');
   await page.getByRole('option', { name: /J06\.9/ }).click();
   await page.getByLabel(/^Plan/).fill('Fluids, rest; review if not better in 3 days');
+  // Phase 11.11: an AI draft stays in its panel until the doctor inserts it; the field is then
+  // marked AI-assisted and the signed version records it. (The AI answer is stubbed in the
+  // browser: this checks the clinical boundary, not the model.)
+  const draftText = 'Discuss warning signs: difficulty swallowing or breathing needs urgent review.';
+  await page.route(/\/api\/v1\/ai\/query/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: { response: draftText, urgency: 'normal', disclaimer: 'Clinical decision support only.', confidence: 0.7, sources: [], citations: [], sessionId: null, blocked: false, blockReason: null, canAsk: [], degraded: false, contextIncluded: ['DEMOGRAPHICS'] } }),
+    }),
+  );
+  await expect(page.getByRole('region', { name: 'AI draft — review before use' })).toBeVisible();
+  await page.getByRole('button', { name: 'Draft with AI-Vaidya' }).click();
+  await expect(page.getByRole('region', { name: 'AI draft', exact: true })).toContainText('warning signs');
+  await expect(page.getByLabel(/^Plan/)).toHaveValue('Fluids, rest; review if not better in 3 days');
+  await axe(page, 'encounter AI draft panel');
+  await page.getByRole('combobox', { name: 'Insert into' }).selectOption({ label: 'Plan' });
+  await page.getByRole('button', { name: 'Insert draft' }).click();
+  await expect(page.getByLabel(/^Plan/)).toHaveValue(`Fluids, rest; review if not better in 3 days
+
+${draftText}`);
+  await expect(page.getByText('AI-assisted', { exact: true })).toBeVisible();
+  await page.unroute(/\/api\/v1\/ai\/query/);
   await page.getByLabel('Medicine (generic name)').fill('Amoxicillin');
   await page.getByLabel('Strength').fill('500 mg');
   await page.getByLabel('Dose', { exact: true }).fill('500');
@@ -193,6 +216,8 @@ test('Gate 9: doctor completes, prescribes with an allergy override and signs a 
   await axe(page, 'encounter signed');
   const enc = await db.encounter.findUniqueOrThrow({ where: { id: encounterId } });
   expect(enc).toMatchObject({ status: 'SIGNED', signedVersionNo: 1 });
+  const aiSection = await db.encounterSection.findFirstOrThrow({ where: { encounterId, sectionKey: '_ai_assistance' } });
+  expect(aiSection.content).toEqual({ fields: ['core.plan'] });
 
   // The worker renders the encounter summary and the prescription PDFs.
   await expect
