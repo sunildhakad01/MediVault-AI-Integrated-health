@@ -1,4 +1,4 @@
-# Progress — current: Phase 11, Task 11.12 ▶ (11.6, 11.9 open)
+# Progress — current: Phase 11, Task 11.13 ▶ (11.6, 11.9 open)
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -13,7 +13,7 @@
 | 8 Frontend foundation | ✅ 2026-10-06 | [phase8-gate.md](../validation/reports/phase8-gate.md) |
 | 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
 | 10 Specialty workspaces (a–f) | ✅ 2026-10-17 (10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ · 10e ✅ 2026-10-07 · 10f ✅ 2026-10-17) | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) · [10e](../validation/reports/phase10e-gate.md) · [10f](../validation/reports/phase10f-gate.md) |
-| 11 AI-Vaidya hardening | ⏳ 11.1–11.5 ✅ · 11.6 open · 11.7–11.8 ✅ · 11.9 open (re-embed) · 11.10–11.11 ✅ ▶ | — |
+| 11 AI-Vaidya hardening | ⏳ 11.1–11.5 ✅ · 11.6 open · 11.7–11.8 ✅ · 11.9 open (re-embed) · 11.10–11.12 ✅ ▶ | — |
 | 12 Observability, edge, CI/CD | ⏳ | — |
 | 13 TRL-4 validation | ⏳ | — |
 | 14 Docs & hand-over | ⏳ | — |
@@ -127,8 +127,8 @@
 - [ ] 11.9 Intent policy, model probe, corpus cleanup, provenance tag (D-1, D-2, D-5, D-7) — done except the re-embed: D-1, D-2, D-7 fixed (`intent_policy.test.ts`, 7); corpus repaired by `rag:clean` (0 fragments left); 860 chunks await `npm run rag:reembed` with the embedding service up
 - [x] 11.10 `ai_audit` for every request that reaches the API (refusals included; engine refusals in `access_audit`), de-identified prompt hash, residency, cost when priced, fail closed (B-22, D-3) — `ai-api.test.ts` (10)
 - [x] 11.11 Clinical boundary: "AI draft — review before use" panel in the encounter (lazy), insert only by the clinician into a free-text field they choose, provenance `P6_AI_ASSISTED` counted at signing and recorded in the signed content (`_ai_assistance`); AI writes no clinical row and never touches process notes — `encounters.test.ts`, `ai-api.test.ts` (clinical boundary, 2), `ai-draft-panel.test.tsx` (2), `e2e/encounter.spec.mjs`
-- [ ] 11.12 20 s deadline, cost caps, server-side disclaimer, retrieval off the event loop ▶ — deadline (AI-11), disclaimer (AI-9), token usage and daily caps per user and hospital (AI-10) done; retrieval off the event loop (AI-12) next
-- [ ] 11.13 Alternate retrieval paths honour audience + patient filters
+- [x] 11.12 20 s deadline, cost caps, server-side disclaimer, retrieval off the event loop — AI-9, AI-10, AI-11, AI-12 fixed (`limits.test.ts`, `ai-api.test.ts` › daily caps, `audit-chain.test.ts`, `search_worker.test.ts`)
+- [ ] 11.13 Alternate retrieval paths honour audience + patient filters ▶
 - [ ] 11.14 Gate 11 (red-flag metrics, de-identification canaries, cross-patient cache probe, text-to-SQL attack corpus, AI burst k6)
 
 ## Carried into Phase 8+
@@ -144,7 +144,7 @@ detector (`services/ai-vaidya/core/red_flags.js`) reaches sensitivity 0.455 on t
 services/ai-vaidya`), below the 0.95 target. Next options, in order: (1) measure the model's escalation on both sets with live
 providers (synthetic sentences only; needs the user's go-ahead for provider quota) and report the combined sensitivity; (2) a
 clinician reviews the rules, phrases and labels; (3) only then extend the rules, keeping a fresh held-out set untouched.
-11.7–11.8 are done; 11.9 needs only the re-embed (`docker compose -f compose.yml -f compose.dev.yml --profile ai up -d embedding`, then `npm run rag:reembed -w services/ai-vaidya`); 11.10–11.11 are done; 11.12: the service deadline, the server-side disclaimer and the daily caps are done (AI-9, AI-10, AI-11 fixed); what remains is retrieval off the event loop — the vector store loaded asynchronously at boot and dense search in a worker thread (AI-12). Without the embedding service (`--profile ai`) answers now say the knowledge base could not be searched. Dev stack: restart the service after edits
+11.7–11.8 are done; 11.9 needs only the re-embed (`docker compose -f compose.yml -f compose.dev.yml --profile ai up -d embedding`, then `npm run rag:reembed -w services/ai-vaidya`); 11.10–11.11 are done; 11.12 is done (service deadline, server-side disclaimer, daily token/cost caps per user and hospital, corpus search in a worker thread). 11.13 is next: every alternate retrieval path (RAPTOR summaries, CRAG re-retrieval, pgvector) honours the audience and patient filters (AI-13). Without the embedding service (`--profile ai`) answers now say the knowledge base could not be searched. Dev stack: restart the service after edits
 (`docker restart medivault-ai-vaidya-1`). `npm run verify:quick`, `npm run test:integration -w backend` (23 suites),
 `node backend/scripts/e2e-seed.js && npm run test:e2e`. Encounter page is 244.8 kB of 250.
 
