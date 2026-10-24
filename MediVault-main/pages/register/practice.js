@@ -1,10 +1,6 @@
-import dynamic from 'next/dynamic';
 import AuthShell from '../../components/auth/AuthShell';
-import { Skeleton } from '../../components/ui/states';
-
-const PracticeApplicationForm = dynamic(() => import('../../components/register/PracticeApplicationForm'), {
-  loading: () => <Skeleton lines={8} />,
-});
+// A static import: the form is this page's whole content, and Next.js already splits code per page.
+import PracticeApplicationForm from '../../components/register/PracticeApplicationForm';
 
 // Independent (solo) practice registration (decision 2026-10-06): verified by a MediVault
 // platform administrator before anything is active.
