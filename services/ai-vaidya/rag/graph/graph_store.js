@@ -23,6 +23,16 @@ function load() {
   return _graph;
 }
 
+/** Service boot (Phase 11.12, AI-12): read the graph asynchronously before the first request. */
+async function preload() {
+  if (_loaded) return;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file under VECTOR_DB_DIR, never user input
+    _graph = JSON.parse(await fs.promises.readFile(GRAPH_FILE, 'utf8'));
+  } catch (_) { _graph = null; }
+  _loaded = true;
+}
+
 function isAvailable() {
   return Boolean(load());
 }
@@ -52,4 +62,4 @@ function stats() {
   return g ? g.meta : null;
 }
 
-module.exports = { load, isAvailable, expandConcepts, chunkIdsForConcepts, stats };
+module.exports = { load, preload, isAvailable, expandConcepts, chunkIdsForConcepts, stats };

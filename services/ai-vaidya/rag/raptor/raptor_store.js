@@ -23,6 +23,16 @@ function load() {
   return _docs;
 }
 
+/** Service boot (Phase 11.12, AI-12): read the summaries asynchronously before the first request. */
+async function preload() {
+  if (_loaded) return;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file under VECTOR_DB_DIR, never user input
+    _docs = JSON.parse(await fs.promises.readFile(FILE, 'utf8'));
+  } catch (_) { _docs = null; }
+  _loaded = true;
+}
+
 function isAvailable() {
   const d = load();
   return Array.isArray(d) && d.length > 0;
@@ -65,4 +75,4 @@ async function search(query, topK = 3, filter = {}) {
   return scored.slice(0, topK);
 }
 
-module.exports = { load, isAvailable, isBroadQuery, search };
+module.exports = { load, preload, isAvailable, isBroadQuery, search };

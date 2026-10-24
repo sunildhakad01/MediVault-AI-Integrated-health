@@ -22,9 +22,9 @@ const { normalizeConcepts } = require('../../utils/medical_ner');
  * @param {object} filter      - retrieval filter (audience/PHI) — enforced on graph fetch too
  * @param {number} topK
  * @param {object} [opts]
- * @returns {{ results: Array, expandedConcepts: string[] }}
+ * @returns {Promise<{ results: Array, expandedConcepts: string[] }>}
  */
-function augmentWithGraph(query, baseResults, filter, topK = 20, opts = {}) {
+async function augmentWithGraph(query, baseResults, filter, topK = 20, opts = {}) {
   if (!graphStore.isAvailable()) return { results: baseResults, expandedConcepts: [] };
 
   const seeds = normalizeConcepts(query);
@@ -41,7 +41,7 @@ function augmentWithGraph(query, baseResults, filter, topK = 20, opts = {}) {
   // audience/PHI-filtered so policy still holds.
   const topExpanded = expanded.slice(0, 12);
   const graphIds = graphStore.chunkIdsForConcepts([...seeds, ...topExpanded]);
-  const graphChunks = vectorStore.getByIds(graphIds, filter);
+  const graphChunks = await vectorStore.getByIds(graphIds, filter);
 
   // Merge base + graph chunks by id, keeping base rank via a decaying prior.
   const merged = new Map();

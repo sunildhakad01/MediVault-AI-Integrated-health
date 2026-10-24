@@ -63,6 +63,17 @@ function _loadDiskCache() {
   } catch (_) { /* corrupt cache → ignore, recompute */ }
 }
 
+/** Service boot (Phase 11.12, AI-12): read the vector cache asynchronously. */
+async function preloadDiskCache() {
+  if (_diskLoaded || !REMOTE || DISABLE_DISK_CACHE) return;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file under VECTOR_DB_DIR, never user input
+    const raw = JSON.parse(await fs.promises.readFile(CACHE_FILE, 'utf8'));
+    for (const [k, v] of Object.entries(raw)) embeddingCache.set(k, v);
+  } catch (_) { /* none yet, or corrupt → recompute */ }
+  _diskLoaded = true;
+}
+
 function _flushDiskCache() {
   if (!REMOTE || DISABLE_DISK_CACHE || _diskDirty === 0) return;
   try {
@@ -78,6 +89,27 @@ function _flushDiskCache() {
 
 // Flush once on process exit so a bulk ingest persists without per-item writes.
 process.once('exit', _flushDiskCache);
+
+/** The periodic flush, written asynchronously so a request never waits on it (AI-12). */
+let _flushing = false;
+async function _flushDiskCacheAsync() {
+  if (_flushing || !REMOTE || DISABLE_DISK_CACHE || _diskDirty === 0) return;
+  _flushing = true;
+  const dirty = _diskDirty;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file under VECTOR_DB_DIR, never user input
+    await fs.promises.mkdir(CACHE_DIR, { recursive: true });
+    const obj = {};
+    for (const [k, v] of embeddingCache) obj[k] = v;
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file under VECTOR_DB_DIR, never user input
+    await fs.promises.writeFile(CACHE_FILE, JSON.stringify(obj));
+    _diskDirty = Math.max(0, _diskDirty - dirty);
+  } catch (err) {
+    console.warn('[embeddings] disk cache flush failed:', err.message);
+  } finally {
+    _flushing = false;
+  }
+}
 
 function hashText(text) {
   // Key includes provider+model so switching providers never returns a
@@ -333,7 +365,7 @@ async function getEmbedding(text, opts = {}) {
   // Flush periodically during long ingests (plus the process-exit flush).
   if (REMOTE && !DISABLE_DISK_CACHE) {
     _diskDirty++;
-    if (_diskDirty >= 25) _flushDiskCache();
+    if (_diskDirty >= 25) void _flushDiskCacheAsync();
   }
   return vector;
 }
@@ -366,4 +398,4 @@ function cosineSimilarity(a, b) {
   return denom === 0 ? 0 : dot / denom;
 }
 
-module.exports = { getEmbedding, getEmbeddings, cosineSimilarity, EmbeddingUnavailableError };
+module.exports = { getEmbedding, getEmbeddings, cosineSimilarity, EmbeddingUnavailableError, preloadDiskCache };

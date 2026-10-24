@@ -9,39 +9,14 @@ const { getEmbedding } = require('./embeddings');
 const { vectorStore } = require('./vector_store');
 const { expandQuery } = require('../utils/medical_ner');
 
-// ─── Sparse retrieval (BM25-style) ────────────────────────────────────────────
-
-/**
- * BM25-inspired sparse scoring of query terms against a document.
- */
-function sparseScore(queryTerms, docText) {
-  const docWords = docText.toLowerCase().split(/\W+/);
-  const docFreq = {};
-  for (const word of docWords) docFreq[word] = (docFreq[word] || 0) + 1;
-
-  let score = 0;
-  const k1 = 1.5;
-  const b = 0.75;
-  const avgDocLen = 200;
-  const docLen = docWords.length || 1;
-
-  for (const term of queryTerms) {
-    const tf = docFreq[term] || 0;
-    if (tf > 0) {
-      const idf = Math.log(1 + 1 / (tf + 0.5));
-      const bm25 = idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * docLen / avgDocLen));
-      score += bm25;
-    }
-  }
-  return score;
-}
+// ─── Dense + sparse retrieval (scans in rag/search_core.js; in the worker in the service) ──
 
 /**
  * Dense retrieval using vector similarity.
  */
 async function denseRetrieve(query, topK = 20, filter = {}) {
   const queryEmbedding = await getEmbedding(query);
-  return vectorStore.search(queryEmbedding, topK, filter);
+  return vectorStore.denseSearch(queryEmbedding, topK, filter);
 }
 
 /**
@@ -50,24 +25,7 @@ async function denseRetrieve(query, topK = 20, filter = {}) {
  * title) contribute to the score even when absent from the chunk body.
  */
 async function sparseRetrieve(query, topK = 20, filter = {}) {
-  vectorStore._ensureLoaded();
-  const candidates = vectorStore.applyFilters(vectorStore.documents, filter);
-
-  const queryTerms = query.toLowerCase().split(/\W+/).filter(w => w.length > 2);
-  if (queryTerms.length === 0) return [];
-
-  const scored = candidates.map(doc => {
-    const searchText = doc.embed_text || doc.content;
-    return {
-      id: doc.id,
-      content: doc.content,
-      metadata: doc.metadata,
-      score: sparseScore(queryTerms, searchText),
-    };
-  }).filter(d => d.score > 0);
-
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, topK);
+  return vectorStore.sparseSearch(query, topK, filter);
 }
 
 // ─── Reciprocal Rank Fusion ────────────────────────────────────────────────────
@@ -122,18 +80,23 @@ async function hybridRetrieve(query, topK = 20, weights = { dense: 0.6, sparse: 
     }
   }
 
-  if (vectorStore.count() === 0) return [];
+  if (vectorStore.isKnownEmpty()) return [];
 
   const denseFilter = { ...filter, concepts };
 
   const [denseResults, sparseResults] = await Promise.all([
     // The embedder being down switches retrieval off (orchestrator) rather than going on with
     // keyword-only results presented as a full search (Phase 11.8, B-48).
+    // So is a search that could not run (SearchUnavailableError, AI-12): never an empty
+    // result presented as "nothing relevant".
     denseRetrieve(expanded, topK * 2, denseFilter).catch((err) => {
-      if (err?.name === 'EmbeddingUnavailableError') throw err;
+      if (err?.name === 'EmbeddingUnavailableError' || err?.name === 'SearchUnavailableError') throw err;
       return [];
     }),
-    sparseRetrieve(expanded, topK * 2, filter).catch(() => []),
+    sparseRetrieve(expanded, topK * 2, filter).catch((err) => {
+      if (err?.name === 'SearchUnavailableError') throw err;
+      return [];
+    }),
   ]);
 
   const merged = reciprocalRankFusion([
@@ -148,7 +111,7 @@ async function hybridRetrieve(query, topK = 20, weights = { dense: 0.6, sparse: 
   if (process.env.AIVAIDYA_ENABLE_GRAPHRAG !== 'false') {
     try {
       const { augmentWithGraph } = require('./graph/graph_retriever');
-      results = augmentWithGraph(query, merged, filter, topK).results;
+      results = (await augmentWithGraph(query, merged, filter, topK)).results;
     } catch (_) { /* graph optional — fall back to plain fusion */ }
   }
 

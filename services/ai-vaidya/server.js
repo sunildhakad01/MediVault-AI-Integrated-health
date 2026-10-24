@@ -163,7 +163,18 @@ function createApp({
 if (require.main === module) {
   const port = Number(process.env.AI_PORT || 8010);
   const host = process.env.AI_HOST || '0.0.0.0';
-  createApp().listen(port, host, () => console.log(`[ai-vaidya] listening on ${host}:${port}`));
+  // Retrieval's files are read (asynchronously) before the first request is accepted (AI-12).
+  require('./rag/preload')
+    .preloadRag()
+    .then((/** @type {{ chunks: number | null }} */ { chunks }) => {
+      if (chunks !== null) console.log(`[ai-vaidya] knowledge store: ${chunks} chunks, searched in a worker thread`);
+      createApp().listen(port, host, () => console.log(`[ai-vaidya] listening on ${host}:${port}`));
+    })
+    .catch((/** @type {Error} */ err) => {
+      // Without a preload, retrieval reports itself unavailable; the service still answers.
+      console.error('[ai-vaidya] preload failed:', err?.name || 'Error');
+      createApp().listen(port, host, () => console.log(`[ai-vaidya] listening on ${host}:${port}`));
+    });
   if (process.env.AIVAIDYA_PREFLIGHT !== 'false')
     probeModels().catch((err) => console.error('[ai-vaidya] model probe failed:', err?.name || 'Error'));
 }
