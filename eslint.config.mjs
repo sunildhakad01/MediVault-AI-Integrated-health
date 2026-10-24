@@ -47,6 +47,14 @@ export default tseslint.config(
   // Playwright specs run in Node and evaluate code in the page.
   { files: ['e2e/**'], languageOptions: { sourceType: 'module', globals: { ...globals.node, ...globals.browser } } },
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } } },
+  // Load tests: k6 scripts (k6 globals) and the Node provider stub they run against.
+  {
+    files: ['load/**'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: { ...globals.node, __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', open: 'readonly' },
+    },
+  },
   {
     files: ['backend/tests/**/*.test.js'],
     languageOptions: { sourceType: 'module', globals: { ...globals.node } },

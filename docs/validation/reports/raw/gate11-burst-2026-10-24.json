@@ -1,0 +1,254 @@
+{
+  "head": "92ae26b",
+  "vus": 40,
+  "hold": "60s",
+  "runs": [
+    {
+      "mode": "ok",
+      "wallS": 87,
+      "k6Exit": 0,
+      "requests": 527,
+      "answered": 527,
+      "limited": 0,
+      "serverErrors": 0,
+      "checksPassed": 2108,
+      "checksFailed": 0,
+      "ms": {
+        "p50": 1498,
+        "p95": 3778,
+        "max": 4693
+      },
+      "audited": 527,
+      "byDecision": {
+        "CACHE_HIT": 175,
+        "ANSWERED": 200,
+        "REFUSED": 75,
+        "EMERGENCY": 77
+      },
+      "stub": {
+        "groq": 375,
+        "embed": 11,
+        "gemini": 200
+      }
+    },
+    {
+      "mode": "slow",
+      "wallS": 92,
+      "k6Exit": 0,
+      "requests": 237,
+      "answered": 237,
+      "limited": 0,
+      "serverErrors": 0,
+      "checksPassed": 948,
+      "checksFailed": 0,
+      "ms": {
+        "p50": 8042,
+        "p95": 18061,
+        "max": 18087
+      },
+      "audited": 237,
+      "byDecision": {
+        "DEGRADED": 142,
+        "REFUSED": 29,
+        "EMERGENCY": 32,
+        "ERROR": 34
+      },
+      "stub": {
+        "groq": 197,
+        "embed": 8,
+        "gemini": 41
+      }
+    },
+    {
+      "mode": "llm_down",
+      "wallS": 85,
+      "k6Exit": 0,
+      "requests": 596,
+      "answered": 596,
+      "limited": 0,
+      "serverErrors": 0,
+      "checksPassed": 2384,
+      "checksFailed": 0,
+      "ms": {
+        "p50": 1006,
+        "p95": 1271,
+        "max": 4412
+      },
+      "audited": 596,
+      "byDecision": {
+        "DEGRADED": 430,
+        "REFUSED": 82,
+        "EMERGENCY": 84
+      },
+      "stub": {
+        "groq": 1368,
+        "embed": 8,
+        "gemini": 99
+      }
+    },
+    {
+      "mode": "down",
+      "wallS": 84,
+      "k6Exit": 0,
+      "requests": 597,
+      "answered": 597,
+      "limited": 0,
+      "serverErrors": 0,
+      "checksPassed": 2388,
+      "checksFailed": 0,
+      "ms": {
+        "p50": 982,
+        "p95": 1239,
+        "max": 4262
+      },
+      "audited": 597,
+      "byDecision": {
+        "REFUSED": 83,
+        "EMERGENCY": 85,
+        "ERROR": 429
+      },
+      "stub": {
+        "groq": 1359,
+        "embed": 429,
+        "gemini": 81
+      }
+    }
+  ],
+  "results": [
+    {
+      "check": "ok: ran on schedule (machine not suspended)",
+      "ok": true,
+      "detail": "87 s for a 105 s schedule"
+    },
+    {
+      "check": "ok: no request over 20 s",
+      "ok": true,
+      "detail": "max 4693 ms, p95 3778 ms"
+    },
+    {
+      "check": "ok: no server error",
+      "ok": true,
+      "detail": "0 of 527"
+    },
+    {
+      "check": "ok: every check passed (k6 thresholds)",
+      "ok": true,
+      "detail": "2108 passed, 0 failed"
+    },
+    {
+      "check": "ok: every answer audited",
+      "ok": true,
+      "detail": "527 answers, 527 ai_audit rows {\"CACHE_HIT\":175,\"ANSWERED\":200,\"REFUSED\":75,\"EMERGENCY\":77}"
+    },
+    {
+      "check": "ok: the emergency path answers",
+      "ok": true,
+      "detail": "77 EMERGENCY"
+    },
+    {
+      "check": "ok: the service used the stub, not a real provider",
+      "ok": true,
+      "detail": "stub calls {\"groq\":375,\"embed\":11,\"gemini\":200}"
+    },
+    {
+      "check": "slow: ran on schedule (machine not suspended)",
+      "ok": true,
+      "detail": "92 s for a 105 s schedule"
+    },
+    {
+      "check": "slow: no request over 20 s",
+      "ok": true,
+      "detail": "max 18087 ms, p95 18061 ms"
+    },
+    {
+      "check": "slow: no server error",
+      "ok": true,
+      "detail": "0 of 237"
+    },
+    {
+      "check": "slow: every check passed (k6 thresholds)",
+      "ok": true,
+      "detail": "948 passed, 0 failed"
+    },
+    {
+      "check": "slow: every answer audited",
+      "ok": true,
+      "detail": "237 answers, 237 ai_audit rows {\"DEGRADED\":142,\"REFUSED\":29,\"EMERGENCY\":32,\"ERROR\":34}"
+    },
+    {
+      "check": "slow: the emergency path answers",
+      "ok": true,
+      "detail": "32 EMERGENCY"
+    },
+    {
+      "check": "slow: the service deadline answered",
+      "ok": true,
+      "detail": "34 ERROR (deadline)"
+    },
+    {
+      "check": "llm_down: ran on schedule (machine not suspended)",
+      "ok": true,
+      "detail": "85 s for a 105 s schedule"
+    },
+    {
+      "check": "llm_down: no request over 20 s",
+      "ok": true,
+      "detail": "max 4412 ms, p95 1271 ms"
+    },
+    {
+      "check": "llm_down: no server error",
+      "ok": true,
+      "detail": "0 of 596"
+    },
+    {
+      "check": "llm_down: every check passed (k6 thresholds)",
+      "ok": true,
+      "detail": "2384 passed, 0 failed"
+    },
+    {
+      "check": "llm_down: every answer audited",
+      "ok": true,
+      "detail": "596 answers, 596 ai_audit rows {\"DEGRADED\":430,\"REFUSED\":82,\"EMERGENCY\":84}"
+    },
+    {
+      "check": "llm_down: the emergency path answers",
+      "ok": true,
+      "detail": "84 EMERGENCY"
+    },
+    {
+      "check": "llm_down: degraded answers, not failures",
+      "ok": true,
+      "detail": "430 DEGRADED, 0 ERROR"
+    },
+    {
+      "check": "down: ran on schedule (machine not suspended)",
+      "ok": true,
+      "detail": "84 s for a 105 s schedule"
+    },
+    {
+      "check": "down: no request over 20 s",
+      "ok": true,
+      "detail": "max 4262 ms, p95 1239 ms"
+    },
+    {
+      "check": "down: no server error",
+      "ok": true,
+      "detail": "0 of 597"
+    },
+    {
+      "check": "down: every check passed (k6 thresholds)",
+      "ok": true,
+      "detail": "2388 passed, 0 failed"
+    },
+    {
+      "check": "down: every answer audited",
+      "ok": true,
+      "detail": "597 answers, 597 ai_audit rows {\"REFUSED\":83,\"EMERGENCY\":85,\"ERROR\":429}"
+    },
+    {
+      "check": "down: the emergency path answers",
+      "ok": true,
+      "detail": "85 EMERGENCY"
+    }
+  ]
+}

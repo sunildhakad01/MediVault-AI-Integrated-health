@@ -38,3 +38,41 @@ services:
     deploy:
       replicas: 2
     environment: *test-env
+
+  # Gate 11 AI burst (brief Phase 11.14; backend/scripts/gate11-burst.mts). The AI service runs
+  # without services/ai-vaidya/.env — no real provider key exists in the container — and every
+  # provider endpoint (models, embeddings) is the local stub, so a test stack never spends
+  # quota or sends anything off the machine. The stub's mode is switched from the host.
+  llm-stub:
+    image: node:24-bookworm-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+    command: ["node", "/load/llm-stub.mjs"]
+    volumes: ["./load:/load:ro"]
+    ports: ["127.0.0.1:8090:8090"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ai-vaidya:
+    env_file: !reset []
+    environment:
+      # The API's public key (not a secret): the driver passes it from services/ai-vaidya/.env.
+      AI_SERVICE_VERIFY_KEY: ${AI_SERVICE_VERIFY_KEY:?pass the API public key, see backend/scripts/gate11-burst.mts}
+      GEMINI_API_KEY: stub
+      GROQ_API_KEY: stub
+      HUGGINGFACE_API_KEY: ""
+      AIKOSH_API_KEY: ""
+      AIVAIDYA_GEMINI_BASE_URL: http://llm-stub:8090
+      AIVAIDYA_GROQ_BASE_URL: http://llm-stub:8090
+      AIVAIDYA_EMBED_PROVIDER: st
+      AIVAIDYA_ST_URL: http://llm-stub:8090
+      AIVAIDYA_ST_MODEL: bge-small-medivault
+      AIVAIDYA_ENABLE_RAG: "true"
+      AIVAIDYA_RERANK_PROVIDER: tfidf
+      AIVAIDYA_PREFLIGHT: "false"
+      # Each burst mode starts cold (the driver restarts the service): no cached query vectors.
+      AIVAIDYA_EMBED_DISK_CACHE: "false"
+    depends_on:
+      llm-stub:
+        condition: service_healthy

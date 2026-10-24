@@ -1,0 +1,79 @@
+{
+  "generatedAt": "2026-10-24T13:16:36.916Z",
+  "needsClinicalReview": true,
+  "results": [
+    {
+      "set": "redflags.jsonl",
+      "cases": 330,
+      "emergencies": 180,
+      "tp": 180,
+      "fn": 0,
+      "tn": 150,
+      "fp": 0,
+      "sensitivity": 1,
+      "specificity": 1,
+      "byLanguage": {
+        "en": {
+          "n": 270,
+          "correct": 270
+        },
+        "hi": {
+          "n": 25,
+          "correct": 25
+        },
+        "hinglish": {
+          "n": 35,
+          "correct": 35
+        }
+      },
+      "missed": [],
+      "falseAlarms": []
+    },
+    {
+      "set": "redflags_holdout.jsonl",
+      "cases": 58,
+      "emergencies": 33,
+      "tp": 15,
+      "fn": 18,
+      "tn": 25,
+      "fp": 0,
+      "sensitivity": 0.455,
+      "specificity": 1,
+      "byLanguage": {
+        "en": {
+          "n": 45,
+          "correct": 33
+        },
+        "hinglish": {
+          "n": 8,
+          "correct": 5
+        },
+        "hi": {
+          "n": 5,
+          "correct": 2
+        }
+      },
+      "missed": [
+        "my mother says it feels like an elephant is sitting on her chest",
+        "he keeps passing out and coming round",
+        "my daughter is breathing very fast and her lips look grey",
+        "my father cannot move the right side of his body since lunch",
+        "my wife is bleeding from the head after a fall and is drowsy",
+        "she is shaking all over and not answering us",
+        "my baby has been having fits for the last few minutes",
+        "a child fell into boiling water and has burns all over",
+        "my brother overdosed on heroin",
+        "my newborn is not feeding, very cold and floppy",
+        "my friend is turning blue at the party",
+        "my father cut himself with a sickle and the blood will not stop",
+        "nani ki tabiyat bahut kharab hai, woh hosh mein nahi hain",
+        "mere bete ko saanp ne kaat liya",
+        "mummy ke seene mein dabav aur bayen haath mein dard hai",
+        "माँ होश में नहीं हैं",
+        "भाई को साँप ने काट लिया",
+        "पिताजी के सिर से बहुत खून बह रहा है"
+      ],
+      "falseAlarms": []
+    }
+  ]
+}
