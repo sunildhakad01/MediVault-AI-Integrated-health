@@ -8,7 +8,7 @@
 //
 // Tables are created under the `aikosh_` prefix (all columns TEXT for robust
 // ingest; cast in queries). Idempotent per table (drops+recreates).
-// Requires DATABASE_URL (the pgvector/Postgres service also serves as this DB).
+// Requires DATABASE_URL (a connection that may create tables in the aikosh schema).
 
 require('../../config/load_env');
 const fs = require('fs');

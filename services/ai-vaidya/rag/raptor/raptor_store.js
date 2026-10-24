@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const { getEmbedding, cosineSimilarity } = require('../embeddings');
+const { applyFilters } = require('../search_core');
 
 const FILE = path.join(require('../../config/paths').VECTOR_DB_DIR, 'raptor_summaries.json');
 
@@ -49,17 +50,17 @@ function isBroadQuery(query) {
 }
 
 /**
- * Retrieve summary nodes for a query, audience-filtered (A12).
+ * Retrieve summary nodes for a query, with the same filters as every other retrieval path
+ * (audience allow-list, patient scope, doc type — rag/search_core.js; Phase 11.13, AI-13).
+ * Summaries are built from the shared corpus only, but a summary that carried a patient's
+ * id or a narrower audience would still be held back here.
  * @returns {Promise<Array>} scored summary chunks
  */
 async function search(query, topK = 3, filter = {}) {
   const docs = load();
   if (!isAvailable()) return [];
 
-  const audiences = Array.isArray(filter.audiences) ? filter.audiences : null;
-  const candidates = audiences
-    ? docs.filter(d => audiences.includes(d.metadata.audience || 'both'))
-    : docs;
+  const candidates = applyFilters(docs, filter);
   if (candidates.length === 0) return [];
 
   let qEmb;

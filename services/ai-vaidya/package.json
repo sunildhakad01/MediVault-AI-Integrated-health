@@ -23,7 +23,6 @@
     "rag:eval": "node rag/eval/run_eval.js",
     "rag:synth": "node rag/eval/generate_synthetic.js",
     "rag:trainpairs": "node rag/eval/export_training_pairs.js",
-    "rag:pg:migrate": "node rag/stores/pgvector_migrate.js",
     "rag:eval:ci": "node rag/knowledge_base/sources.js --reset && node rag/graph/graph_build.js && node rag/eval/run_eval.js",
     "typecheck": "tsc -p tsconfig.json",
     "ai:redflags": "node scripts/redflags_eval.js",

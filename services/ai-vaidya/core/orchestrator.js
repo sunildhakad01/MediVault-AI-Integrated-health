@@ -322,9 +322,9 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
         // chunks, regardless of embedding similarity.
         const filter = {
           audiences: allowedAudiencesForPortal(portalContext.portal_id),
-          patient_id: policy.data_scope === 'own_records_only'
-            ? (portalContext.patient_id || portalContext.user_id)
-            : undefined,
+          // Only the patient the API scoped this request to (Phase 11.13, AI-13); never the
+          // user's own id in its place — without a patient scope no patient's chunk passes.
+          patient_id: policy.data_scope === 'own_records_only' ? (portalContext.patient_id || undefined) : undefined,
         };
 
         const rawChunks = await hybridRetrieve(query, 20, { dense: 0.6, sparse: 0.4 }, filter);
