@@ -13,7 +13,7 @@ const {
 const { detectRedFlag } = require('./red_flags');
 const { recordUsage, remainingMs } = require('./llm_client');
 
-const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_API_URL = `${process.env.AIVAIDYA_GROQ_BASE_URL || 'https://api.groq.com'}/openai/v1/chat/completions`;
 
 // Maps intent string → agent name for each portal
 const INTENT_TO_AGENT = {

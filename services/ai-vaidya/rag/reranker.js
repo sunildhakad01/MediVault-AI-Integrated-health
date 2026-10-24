@@ -111,7 +111,7 @@ async function hfCrossEncoderRerank(query, chunks, topK = 5, maxCandidates = 20)
     body: JSON.stringify({
       inputs: candidates.map(c => ({ text: query, text_pair: c.content.slice(0, 500) })),
     }),
-    signal: AbortSignal.timeout(15000),
+    signal: require('../core/llm_client').callTimeout(15000), // stops at the request deadline
   });
 
   if (!res.ok) throw new Error(`HF rerank ${res.status}: ${(await res.text().catch(() => '')).slice(0, 120)}`);

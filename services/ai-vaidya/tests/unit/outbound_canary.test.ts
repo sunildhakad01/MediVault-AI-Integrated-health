@@ -4,7 +4,7 @@
 // Groq would. Files never reach a provider outside India.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -38,7 +38,20 @@ const outbound: Outbound[] = [];
 const reply = (status: number, json: unknown) =>
   new Response(JSON.stringify(json), { status, headers: { 'content-type': 'application/json' } });
 
+const DIM = 8;
+const vec = (seed: number) => Array.from({ length: DIM }, (_, i) => Math.sin(seed + i));
+
 beforeAll(() => {
+  // A knowledge chunk, so retrieval runs: the query is embedded and re-ranked by providers
+  // outside the service (Gemini embeddings, the Hugging Face cross-encoder) — both recorded.
+  const store = mkdtempSync(join(tmpdir(), 'mv-ai-canary-'));
+  const kb = 'High blood pressure: reduce salt, stay active, and take medicines as prescribed.';
+  writeFileSync(
+    join(store, 'store.json'),
+    JSON.stringify([
+      { id: 'kb1', content: kb, embed_text: kb, embedding: vec(1), metadata: { audience: 'both', source_name: 'KB' } },
+    ]),
+  );
   Object.assign(process.env, {
     GEMINI_API_KEY: 'test-gemini',
     GROQ_API_KEY: 'test-groq',
@@ -47,7 +60,7 @@ beforeAll(() => {
     AIVAIDYA_EMBED_PROVIDER: 'gemini',
     AIVAIDYA_RERANK_PROVIDER: 'crossencoder',
     AIVAIDYA_EMBED_DISK_CACHE: 'false',
-    VECTOR_DB_PATH: mkdtempSync(join(tmpdir(), 'mv-ai-canary-')),
+    VECTOR_DB_PATH: store,
     AIVAIDYA_MAX_BACKOFF_MS: '1',
   });
   delete process.env.AIVAIDYA_GEMINI_RESIDENCY;
@@ -56,6 +69,8 @@ beforeAll(() => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const body = typeof init?.body === 'string' ? init.body : init?.body ? String(init.body) : '';
     outbound.push({ url, body });
+    if (url.includes(':embedContent')) return reply(200, { embedding: { values: vec(1) } });
+    if (url.includes('router.huggingface.co')) return reply(200, [[{ label: 'LABEL_0', score: 0.9 }]]);
     if (url.includes('api.groq.com'))
       return reply(200, {
         choices: [
@@ -153,6 +168,9 @@ describe('no identifier leaves the service', () => {
     });
     expect(outbound.length).toBeGreaterThan(0);
     expect(outbound.some((o) => o.url.includes('generativelanguage.googleapis.com'))).toBe(true);
+    // Retrieval ran: the question was embedded and re-ranked by outside providers too.
+    expect(outbound.some((o) => o.url.includes(':embedContent'))).toBe(true);
+    expect(outbound.some((o) => o.url.includes('router.huggingface.co'))).toBe(true);
     expect(leaks()).toEqual([]);
     // The answer comes back re-identified; no placeholder reaches the user.
     expect(result.response).not.toMatch(/\[(?:PATIENT|PERSON_\d+|HOSPITAL_\d+)\]/);

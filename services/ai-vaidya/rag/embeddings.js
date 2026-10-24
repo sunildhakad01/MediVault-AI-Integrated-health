@@ -27,6 +27,8 @@ const GEMINI_EMBED_MODEL = process.env.AIVAIDYA_GEMINI_EMBED_MODEL || 'gemini-em
 const EMBED_PROVIDER = (process.env.AIVAIDYA_EMBED_PROVIDER || 'local').toLowerCase();
 // Local GPU sentence-transformers service (no quota). See services/embedding_service.
 const ST_URL = process.env.AIVAIDYA_ST_URL || 'http://127.0.0.1:8001';
+// Calls made while answering a request stop at its deadline (Phase 11.12); CLI runs have none.
+const { callTimeout, remainingMs } = require('../core/llm_client');
 const ST_MODEL = process.env.AIVAIDYA_ST_MODEL || 'BAAI/bge-small-en-v1.5';
 
 // Fixed dimensionality for the local feature-hashing embedding.
@@ -196,13 +198,14 @@ async function callHuggingFace(inputs, retries = 3) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ inputs }),
-        signal: AbortSignal.timeout(15000),
+        signal: callTimeout(15000),
       });
 
       if (res.status === 503) {
         // Model is loading — wait and retry
         const waitMs = Math.pow(2, attempt) * 1000;
         console.warn(`[embeddings] HF model loading, retry in ${waitMs}ms`);
+        if (waitMs >= remainingMs()) break; // no retry past the request deadline
         await sleep(waitMs);
         continue;
       }
@@ -214,7 +217,7 @@ async function callHuggingFace(inputs, retries = 3) {
 
       return await res.json();
     } catch (err) {
-      if (attempt === retries - 1) throw err;
+      if (attempt === retries - 1 || Math.pow(2, attempt) * 500 >= remainingMs()) throw err;
       await sleep(Math.pow(2, attempt) * 500);
     }
   }
@@ -262,13 +265,14 @@ async function geminiEmbed(text, retries = 4) {
           model: `models/${GEMINI_EMBED_MODEL}`,
           content: { parts: [{ text }] },
         }),
-        signal: AbortSignal.timeout(20000),
+        signal: callTimeout(20000),
       });
 
       // Retry on rate-limit (429) and transient 5xx — the main cause of the
       // partial-fallback / mixed-dimension corruption during batch ingest.
       if (res.status === 429 || res.status >= 500) {
         const waitMs = Math.pow(2, attempt) * 800;
+        if (waitMs >= remainingMs()) break; // no retry past the request deadline
         await sleep(waitMs);
         lastErr = new Error(`Gemini embed ${res.status} (retrying)`);
         continue;
@@ -287,7 +291,8 @@ async function geminiEmbed(text, retries = 4) {
       return values;
     } catch (err) {
       lastErr = err;
-      if (attempt < retries - 1) await sleep(Math.pow(2, attempt) * 500);
+      if (attempt === retries - 1 || Math.pow(2, attempt) * 500 >= remainingMs()) break;
+      await sleep(Math.pow(2, attempt) * 500);
     }
   }
   throw lastErr || new Error('Gemini embed failed after retries');
@@ -302,7 +307,7 @@ async function stEmbed(text) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ texts: [text], normalize: true }),
-    signal: AbortSignal.timeout(30000),
+    signal: callTimeout(30000),
   });
   if (!res.ok) throw new Error(`ST service ${res.status}`);
   const data = await res.json();

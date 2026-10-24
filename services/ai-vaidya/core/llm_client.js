@@ -19,7 +19,9 @@
 
 const { AsyncLocalStorage } = require('node:async_hooks');
 
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+// Provider endpoints. The base URLs are operator settings so a load test can point the
+// service at a local stub (Gate 11 AI burst) and never spend provider quota.
+const GEMINI_API_URL = `${process.env.AIVAIDYA_GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com'}/v1beta/models`;
 
 // ── Per-request generation attribution ───────────────────────────────────────
 // The trace must record which model actually answered, how deep the failover
@@ -74,7 +76,7 @@ function _recordCall(entry) {
   const store = _llmTrace.getStore();
   if (store) store.calls.push(entry);
 }
-const GROQ_API_URL   = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_API_URL   = `${process.env.AIVAIDYA_GROQ_BASE_URL || 'https://api.groq.com'}/openai/v1/chat/completions`;
 
 // ─── Per-model config ─────────────────────────────────────────────────────────
 
@@ -568,6 +570,7 @@ module.exports = {
   getLlmUsage,
   recordUsage,
   remainingMs,
+  callTimeout,
   callLLM,
   callLLMFast,
   callGemini,
