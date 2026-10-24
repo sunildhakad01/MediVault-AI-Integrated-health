@@ -27,7 +27,8 @@ beforeAll(() => {
   vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     urls.push(url);
-    if (delayMs)
+    // Only the answering model is slow; the intent classifier (Groq) answers at once.
+    if (delayMs && !url.includes('api.groq.com'))
       await new Promise((resolve, reject) => {
         const t = setTimeout(resolve, delayMs);
         init?.signal?.addEventListener(
@@ -113,10 +114,16 @@ describe('usage and cost (AI-10)', () => {
       'gemini-test-primary': { inputPer1M: 1, outputPer1M: 2 },
       'groq-test-fast': { inputPer1M: 0.5, outputPer1M: 1 },
     });
+    const { getStats } = require('../../core/telemetry.js');
+    const before = getStats();
     const priced = await ask('What helps a sore throat?');
     // (100 × 1 + 50 × 2 + 40 × 0.5 + 10 × 1) / 1e6
     expect(priced.audit).toMatchObject({ inputTokens: 140, outputTokens: 60, costUsd: 0.00023 });
     delete process.env.AIVAIDYA_PRICE_TABLE;
+    // The rolling stats (/v1/stats) take the same usage.
+    const after = getStats();
+    expect(after.tokens.input - before.tokens.input).toBe(140);
+    expect(after.total_cost_usd).toBeGreaterThanOrEqual(before.total_cost_usd);
   });
 
   it('the persona formatter goes through the model chain, not a retired model', async () => {
@@ -133,7 +140,8 @@ describe('the service keeps its own deadline (AI-11)', () => {
     const r = await ask('What helps a headache?');
     expect(Date.now() - started).toBeLessThan(2_000);
     expect(r.response).toContain('took too long');
-    expect(r.audit).toMatchObject({ decision: 'ERROR', intent: 'deadline' });
+    // The classifier call made before the deadline still counts against the caps.
+    expect(r.audit).toMatchObject({ decision: 'ERROR', intent: 'deadline', inputTokens: 40, outputTokens: 10 });
     delete process.env.AIVAIDYA_DEADLINE_MS;
   });
 });

@@ -32,10 +32,15 @@ const _llmTrace = new AsyncLocalStorage();
 
 /**
  * Run `fn` with a fresh generation-trace context. `deadlineAt` (epoch ms, Phase 11.12): no
- * provider call starts after it and every call's timeout is cut to the time left.
+ * provider call starts after it and every call's timeout is cut to the time left. `usage`: the
+ * caller's own log of provider token counts, readable even if `fn` is abandoned at a timeout.
+ * @template T
+ * @param {() => Promise<T>} fn
+ * @param {{ deadlineAt?: number | null, usage?: Array<{ model: string, inputTokens: number, outputTokens: number }> }} [opts]
+ * @returns {Promise<T>}
  */
-function runWithLlmTrace(fn, { deadlineAt = null } = {}) {
-  return _llmTrace.run({ calls: [], usage: [], deadlineAt }, fn);
+function runWithLlmTrace(fn, { deadlineAt = null, usage = [] } = {}) {
+  return _llmTrace.run({ calls: [], usage, deadlineAt }, fn);
 }
 
 /** Generation calls recorded during the current request. */

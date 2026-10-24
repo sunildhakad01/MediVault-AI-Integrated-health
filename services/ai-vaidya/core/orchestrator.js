@@ -18,7 +18,7 @@ const semanticCache = require('../rag/semantic_cache');
 const { correctiveRetrieve } = require('../rag/crag');
 const { checkGroundedness, applyGroundedness } = require('./groundedness');
 const { detectCrisis, applyOutputGuardrails } = require('./output_guardrails');
-const { newTrace } = require('./telemetry');
+const { newTrace, recordUsage } = require('./telemetry');
 const { containsPhi } = require('./deidentify');
 
 // ─── Emergency response ───────────────────────────────────────────────────────
@@ -185,9 +185,12 @@ async function orchestrate(query, portalContext, conversationHistory = [], uploa
     async () => {
       const result = await _orchestrate(query, portalContext, conversationHistory, uploadedFile);
       // Every provider call of this request, priced where the operator set prices (AI-10).
-      return { ...result, usage: summariseUsage(getLlmUsage()) };
+      const usage = summariseUsage(getLlmUsage());
+      recordUsage(usage);
+      return { ...result, usage };
     },
-    { deadlineAt: portalContext.deadline_at ?? null },
+    // The caller may pass its own usage log so calls made before a timeout still count.
+    { deadlineAt: portalContext.deadline_at ?? null, usage: portalContext.usage_log ?? [] },
   );
 }
 
@@ -555,6 +558,8 @@ async function _orchestrate(query, portalContext, conversationHistory = [], uplo
       error: true,
       degraded: generationFailed,
       degraded_reason: generationFailed ? 'llm_unavailable_no_sources' : 'pipeline_error',
+      // Failed because the request ran out of time (no tier may start in the last 500 ms).
+      timed_out: !!portalContext.deadline_at && Date.now() >= portalContext.deadline_at - 500,
     };
   }
 }

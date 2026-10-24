@@ -66,6 +66,9 @@ interface AuditInput {
   promptHash?: string | null;
   response?: string | null;
   costUsd?: number | null;
+  /** Tokens the providers reported (null when the service never answered). */
+  inputTokens?: number | null;
+  outputTokens?: number | null;
   /** The patient a refused request named (scope is null when it was refused). */
   patientId?: string | null;
   startedAt: number;
@@ -77,6 +80,54 @@ function costMicroInr(usd: number | null | undefined): bigint | null {
   const rate = Number(process.env.AI_COST_USD_INR);
   if (!usd || !(rate > 0)) return null;
   return BigInt(Math.round(usd * rate * 1_000_000));
+}
+
+const tokens = (v: number | null | undefined) =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 2_147_483_647 ? v : null;
+
+/**
+ * Daily caps (Phase 11.12, AI-10): tokens per user and per hospital always, rupees too when
+ * models are priced. Counted from ai_audit for today (IST), so they hold across API replicas.
+ * Questions already in flight may finish past a cap; the next one is refused.
+ */
+async function overDailyCap(actor: ActorContext): Promise<AppError | null> {
+  const rows = await db.$withContext(
+    { userId: actor.userId, role: actor.role, hospitalId: actor.activeHospitalId },
+    (tx) =>
+      tx.$queryRaw<
+        Array<{
+          user_tokens: bigint;
+          user_cost_micro_inr: bigint;
+          hospital_tokens: bigint;
+          hospital_cost_micro_inr: bigint;
+        }>
+      >`SELECT * FROM mv_ai_usage_today(${actor.userId}, ${actor.activeHospitalId})`,
+  );
+  const u = rows[0];
+  if (!u) return null;
+  const micro = (inr: number | undefined) => (inr && inr > 0 ? BigInt(Math.round(inr * 1_000_000)) : null);
+  const userTokens = BigInt(Number(process.env.AI_DAILY_TOKENS_USER) || 200_000);
+  const hospitalTokens = BigInt(Number(process.env.AI_DAILY_TOKENS_HOSPITAL) || 2_000_000);
+  const userCost = micro(Number(process.env.AI_DAILY_COST_INR_USER));
+  const hospitalCost = micro(Number(process.env.AI_DAILY_COST_INR_HOSPITAL));
+  // The limit message still points to emergency help: a cap never stands between someone and 112.
+  const SAFETY = ' If someone may be in danger, call 112 now.';
+  if (u.user_tokens >= userTokens || (userCost !== null && u.user_cost_micro_inr >= userCost))
+    return new AppError(
+      429,
+      'AI_DAILY_LIMIT',
+      `You have reached today's AI-Vaidya limit. It resets at midnight (IST).${SAFETY}`,
+    );
+  if (
+    actor.activeHospitalId &&
+    (u.hospital_tokens >= hospitalTokens || (hospitalCost !== null && u.hospital_cost_micro_inr >= hospitalCost))
+  )
+    return new AppError(
+      429,
+      'AI_DAILY_LIMIT',
+      `Your hospital has reached today's AI-Vaidya limit. It resets at midnight (IST).${SAFETY}`,
+    );
+  return null;
 }
 
 /** One `ai_audit` row; a failure here fails the request (nothing is delivered unaudited). */
@@ -101,6 +152,8 @@ async function writeAudit(a: AuditInput) {
           decision: a.decision,
           latencyMs: Date.now() - a.startedAt,
           costMicroInr: costMicroInr(a.costUsd),
+          inputTokens: tokens(a.inputTokens),
+          outputTokens: tokens(a.outputTokens),
         },
       }),
     );
@@ -302,6 +355,8 @@ route(aiRouter, {
     };
     if (!portal) throw await refused(forbidden('AI_NOT_AVAILABLE', 'AI-Vaidya is not available for your role'));
     if (!body.query && !body.file) throw await refused(badRequest('Ask a question'));
+    const capped = await overDailyCap(a);
+    if (capped) throw await refused(capped);
 
     let scope: Scope | null = null;
     try {
@@ -379,6 +434,8 @@ route(aiRouter, {
       residency: str(meta.residency),
       promptHash: str(meta.promptHash),
       costUsd: typeof meta.costUsd === 'number' ? meta.costUsd : null,
+      inputTokens: typeof meta.inputTokens === 'number' ? meta.inputTokens : null,
+      outputTokens: typeof meta.outputTokens === 'number' ? meta.outputTokens : null,
       response,
       startedAt,
     });
@@ -424,6 +481,19 @@ route(aiRouter, {
     const a = actor as ActorContext;
     const startedAt = Date.now();
     const portal = PORTAL[a.role] ?? 'admin';
+    const capped = await overDailyCap(a);
+    if (capped) {
+      await writeAudit({
+        actor: a,
+        requestId,
+        portal,
+        scope: null,
+        decision: 'REFUSED',
+        intent: capped.code.toLowerCase(),
+        startedAt,
+      });
+      throw capped;
+    }
     let out: Record<string, unknown>;
     try {
       out = await callService('/v1/analytics', claimsFor(a, requestId, null), { question: body.question });
@@ -440,6 +510,7 @@ route(aiRouter, {
       throw err;
     }
     const answer = str(out.answer) ?? '';
+    const meta = (out.audit ?? {}) as Record<string, unknown>;
     await writeAudit({
       actor: a,
       requestId,
@@ -447,8 +518,11 @@ route(aiRouter, {
       scope: null,
       decision: out.error ? 'REFUSED' : 'ANSWERED',
       intent: 'analytics',
-      providers: strings((out.audit as Record<string, unknown> | undefined)?.providers),
-      promptHash: str((out.audit as Record<string, unknown> | undefined)?.promptHash),
+      providers: strings(meta.providers),
+      promptHash: str(meta.promptHash),
+      costUsd: typeof meta.costUsd === 'number' ? meta.costUsd : null,
+      inputTokens: typeof meta.inputTokens === 'number' ? meta.inputTokens : null,
+      outputTokens: typeof meta.outputTokens === 'number' ? meta.outputTokens : null,
       response: answer,
       startedAt,
     });

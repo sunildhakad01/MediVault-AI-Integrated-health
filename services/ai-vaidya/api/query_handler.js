@@ -17,6 +17,7 @@ const { PORTAL_POLICIES } = require('../config/portal_policies');
 const { createDeidentifier } = require('../core/deidentify');
 const { canAnalyseFiles } = require('../core/llm_client');
 const { DISCLAIMERS } = require('../core/safety_filter');
+const { summariseUsage } = require('../config/price_table');
 
 /** @type {Record<string, import('../core/deidentify').Kind>} identifier list → kind */
 const IDENTIFIER_KINDS = {
@@ -224,6 +225,8 @@ async function handleQuery(claims, body) {
   // The patient context has no names; its dates become relative and its id a placeholder.
   const safeCtx = ctx ? { ...deid.redactDeep(ctx), patient_id: ctx.patient_id } : null;
 
+  /** @type {Array<{ model: string, inputTokens: number, outputTokens: number }>} */
+  const usageLog = [];
   /** @type {Record<string, any>} */
   const portalContext = {
     portal_id: portalId,
@@ -235,6 +238,8 @@ async function handleQuery(claims, body) {
     hospital_id: claims.hospitalId || null,
     session_id: typeof body.sessionId === 'string' ? body.sessionId : null,
     deadline_at: Date.now() + deadlineMs(),
+    // Every provider call's tokens, including those made before a timeout (AI-10).
+    usage_log: usageLog,
   };
 
   // The pipeline stops starting provider calls at the deadline; if it is still running then,
@@ -249,15 +254,17 @@ async function handleQuery(claims, body) {
     );
   });
   /** @type {PipelineResult} */
-  const result = await Promise.race([orchestrate(query, portalContext, history, /** @type {any} */ (uploadedFile)), timedOut]);
+  let result = await Promise.race([orchestrate(query, portalContext, history, /** @type {any} */ (uploadedFile)), timedOut]);
   clearTimeout(timer);
+  // A pipeline that failed because its time ran out says so, whichever way it ended.
+  if (result.timed_out) result = { ...result, response: TIMEOUT_ANSWER, urgency: 'normal', disclaimer: null };
   if (result.timed_out) portalContext.audit_intent = 'deadline';
   /** @type {string | null} */
   const intent = portalContext.audit_intent || result.blocked_intent || null;
   // The trace names the model that answered and where it processes data (core/telemetry.js).
-  const trace = /** @type {{ model_used?: string | null, residency?: string | null, cost_usd?: number } | null | undefined} */ (result.trace);
+  const trace = /** @type {{ model_used?: string | null, residency?: string | null} | null | undefined} */ (result.trace);
   const model = trace?.model_used;
-  const usage = /** @type {{ inputTokens?: number, outputTokens?: number, costUsd?: number | null } | undefined} */ (result.usage);
+  const usage = summariseUsage(usageLog);
   return deliver(
     result,
     audit({
@@ -265,9 +272,9 @@ async function handleQuery(claims, body) {
       intent: portalContext.audit_intent || intent,
       providers: model ? [model] : [],
       residency: trace?.residency ?? null,
-      costUsd: usage?.costUsd ?? null,
-      inputTokens: usage?.inputTokens ?? 0,
-      outputTokens: usage?.outputTokens ?? 0,
+      costUsd: usage.costUsd,
+      inputTokens: usage.inputTokens,
+      outputTokens: usage.outputTokens,
     }),
   );
 }

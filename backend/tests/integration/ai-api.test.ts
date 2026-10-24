@@ -3,7 +3,7 @@
 // the patient scope and consent before the service is asked, sends only consented context
 // sections (no name, no identifiers), and writes ai_audit for every request — refusals and
 // failures included — with hashes, never the question or the answer.
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createRequire } from 'node:module';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { AddressInfo, Server } from 'node:net';
@@ -75,12 +75,19 @@ beforeAll(async () => {
           residency: 'NON_IN',
           promptHash: DEID_HASH,
           costUsd: 0.002,
+          inputTokens: 1_200,
+          outputTokens: 300,
         },
       };
     },
     analytics: async (question: string) => {
       calls.push({ claims: {}, body: { question } });
-      return { answer: 'There are 12 hospitals.', sql: 'SELECT count(*) FROM aikosh_hospitals', rows: [{ count: 12 }] };
+      return {
+        answer: 'There are 12 hospitals.',
+        sql: 'SELECT count(*) FROM aikosh_hospitals',
+        rows: [{ count: 12 }],
+        audit: { promptHash: DEID_HASH, inputTokens: 400, outputTokens: 100, costUsd: null },
+      };
     },
   });
   service = ai.listen(0, '127.0.0.1');
@@ -248,6 +255,9 @@ describe('AI-Vaidya through the API', () => {
       intent: 'analytics',
       actorRole: 'hospital_admin',
       patientId: null,
+      inputTokens: 400,
+      outputTokens: 100,
+      costMicroInr: null,
     });
   });
 
@@ -268,6 +278,7 @@ describe('AI-Vaidya through the API', () => {
     expect(row.promptHash).not.toBe(createHash('sha256').update(question).digest('hex'));
     expect(row.responseHash).toMatch(/^[0-9a-f]{64}$/);
     expect(row.costMicroInr).toBe(170_000n); // 0.002 USD × 85
+    expect(row).toMatchObject({ inputTokens: 1_200, outputTokens: 300 });
     expect(JSON.stringify(row, (_k, v) => (typeof v === 'bigint' ? String(v) : v))).not.toContain('paracetamol');
   });
 
@@ -351,6 +362,115 @@ describe('AI-Vaidya through the API', () => {
     expect(down.status).toBe(503);
     expect(down.body.error.code).toBe('AI_UNAVAILABLE');
     expect(await lastAudit()).toMatchObject({ decision: 'ERROR', portal: 'patient' });
+  });
+
+  describe('daily caps (Phase 11.12, AI-10)', () => {
+    const CAP_VARS = [
+      'AI_DAILY_TOKENS_USER',
+      'AI_DAILY_TOKENS_HOSPITAL',
+      'AI_DAILY_COST_INR_USER',
+      'AI_DAILY_COST_INR_HOSPITAL',
+    ] as const;
+    afterEach(() => {
+      for (const v of CAP_VARS) Reflect.deleteProperty(process.env, v);
+    });
+    const usage = async (userId: string, hospitalId: string | null) => {
+      const [row] = await db.su.$queryRaw<
+        Array<{
+          user_tokens: bigint;
+          user_cost_micro_inr: bigint;
+          hospital_tokens: bigint;
+          hospital_cost_micro_inr: bigint;
+        }>
+      >`SELECT * FROM mv_ai_usage_today(${userId}, ${hospitalId})`;
+      if (!row) throw new Error('mv_ai_usage_today returned no row');
+      return row;
+    };
+
+    test("a user's tokens today: the question that reaches the cap is answered, the next refused (429, audited, 112 named)", async () => {
+      const me = A.users.patient.userId;
+      const before = await usage(me, null);
+      process.env.AI_DAILY_TOKENS_USER = String(before.user_tokens + 1n);
+      expect((await ask(A.users.patient, { query: 'What is dengue?' })).status).toBe(200);
+      expect((await usage(me, null)).user_tokens).toBe(before.user_tokens + 1_500n);
+      calls.length = 0;
+      const capped = await ask(A.users.patient, { query: 'And malaria?' });
+      expect(capped.status).toBe(429);
+      expect(capped.body.error.code).toBe('AI_DAILY_LIMIT');
+      expect(capped.body.error.message).toMatch(/resets at midnight \(IST\).*call 112/);
+      expect(calls).toEqual([]);
+      expect(await lastAudit()).toMatchObject({
+        decision: 'REFUSED',
+        intent: 'ai_daily_limit',
+        actorUserId: me,
+        promptHash: null,
+        inputTokens: null,
+      });
+      // Another user is not affected by this one's cap.
+      expect((await ask(A.users.nurse, { query: 'What is dengue?' })).status).toBe(200);
+    });
+
+    test("a hospital's staff share one cap; analytics counts and is capped too", async () => {
+      const h = A.hospitalId;
+      const before = await usage(A.users.hospital_admin.userId, h);
+      expect(before.hospital_tokens).toBeGreaterThan(0n); // A's staff asked above
+      process.env.AI_DAILY_TOKENS_HOSPITAL = String(before.hospital_tokens);
+      calls.length = 0;
+      const doctor = await ask(A.users.doctor, { query: 'What is dengue?' });
+      expect(doctor.status).toBe(429);
+      expect(doctor.body.error.message).toMatch(/^Your hospital has reached/);
+      const analytics = await as(A.users.hospital_admin, '/api/v1/ai/analytics').send({
+        question: 'How many hospitals?',
+      });
+      expect(analytics.status).toBe(429);
+      expect(await lastAudit()).toMatchObject({
+        decision: 'REFUSED',
+        intent: 'ai_daily_limit',
+        actorRole: 'hospital_admin',
+      });
+      expect(calls).toEqual([]);
+      // Hospital B is under its own cap.
+      expect((await ask(B.users.nurse, { query: 'What is dengue?' })).status).toBe(200);
+    });
+
+    test('a cost cap in rupees applies when models are priced', async () => {
+      const me = B.users.patient.userId;
+      const before = await usage(me, null);
+      // One answer costs 0.002 USD × 85 = ₹0.17.
+      process.env.AI_DAILY_COST_INR_USER = String(Number(before.user_cost_micro_inr) / 1e6 + 0.1);
+      expect((await ask(B.users.patient, { query: 'What is dengue?' })).status).toBe(200);
+      const capped = await ask(B.users.patient, { query: 'And malaria?' });
+      expect(capped.status).toBe(429);
+      expect(capped.body.error.code).toBe('AI_DAILY_LIMIT');
+    });
+
+    test("only today's (IST) usage counts; the rows with tokens still seal and verify", async () => {
+      const me = A.users.platform_admin.userId;
+      const before = await usage(me, null);
+      // Two days ago is never today, in IST or anywhere.
+      const old = new Date(Date.now() - 2 * 24 * 3600_000);
+      await db.su.aiAudit.create({
+        data: {
+          actorUserId: me,
+          actorRole: 'platform_admin',
+          portal: 'admin',
+          decision: 'ANSWERED',
+          occurredAt: old,
+          inputTokens: 9_000_000,
+          outputTokens: 0,
+        },
+      });
+      expect((await usage(me, null)).user_tokens).toBe(before.user_tokens);
+      process.env.AI_DAILY_TOKENS_USER = '9000000';
+      expect((await ask(A.users.platform_admin, { query: 'Usage?' })).status).toBe(200);
+
+      const { sealBatch, verifyChain } = await import('../../src/platform/audit/chain.ts');
+      await db.su.$transaction((tx) => sealBatch(tx, 'ai_audit', 10_000, 0));
+      const verified = await db.su.$transaction((tx) => verifyChain(tx, 'ai_audit'));
+      expect(verified).toMatchObject({ ok: true });
+      expect(verified.checked).toBeGreaterThan(10);
+      expect(await db.su.aiAudit.count({ where: { sealedAt: null, inputTokens: { not: null } } })).toBe(0);
+    });
   });
 
   test('clinical boundary: after every AI request above, no clinical row was written', async () => {

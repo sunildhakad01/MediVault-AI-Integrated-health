@@ -12,6 +12,13 @@ type Tx = Prisma.TransactionClient;
 type Row = Record<string, unknown>;
 
 const SEAL_COLUMNS = new Set(['prevHash', 'rowHash', 'sealedAt']);
+/**
+ * Columns added after rows were already being sealed. They are hashed only when set, so a row
+ * sealed before the column existed (now NULL there) still verifies; a value written into one
+ * later would change the hash (audit rows are append-only, so it cannot be).
+ * ai_audit: tokens, Phase 11.12.
+ */
+const LATER_COLUMNS = new Set(['inputTokens', 'outputTokens']);
 const GENESIS = '0'.repeat(64);
 
 /** Stable JSON: sorted keys, bigint as decimal string, dates as ISO-8601 UTC. */
@@ -33,7 +40,8 @@ export function canonicalJSON(value: unknown): string {
 
 export function rowHash(prevHash: string, row: Row): string {
   const content: Row = {};
-  for (const [k, v] of Object.entries(row)) if (!SEAL_COLUMNS.has(k)) content[k] = v;
+  for (const [k, v] of Object.entries(row))
+    if (!SEAL_COLUMNS.has(k) && !(LATER_COLUMNS.has(k) && v === null)) content[k] = v;
   return createHash('sha256').update(prevHash).update(canonicalJSON(content)).digest('hex');
 }
 

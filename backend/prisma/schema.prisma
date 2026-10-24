@@ -1081,12 +1081,16 @@ model AiAudit {
   decision       AiDecision
   latencyMs      Int?
   costMicroInr   BigInt?
+  /// Tokens the providers reported (Phase 11.12); NULL on rows written before then.
+  inputTokens    Int?
+  outputTokens   Int?
   prevHash       String?    @db.Char(64)
   rowHash        String?    @db.Char(64)
   sealedAt       DateTime?  @db.Timestamptz(3)
 
   @@index([actorUserId, occurredAt])
   @@index([patientId, occurredAt])
+  @@index([hospitalId, occurredAt])
   @@map("ai_audit")
 }
 

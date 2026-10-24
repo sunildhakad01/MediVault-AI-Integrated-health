@@ -9,15 +9,18 @@
 // structured output maps directly onto an OTel span tree. Enable verbose
 // per-query trace logging with AIVAIDYA_TRACE=true.
 
-// Rough output/input blended pricing (USD per 1K tokens) for cost attribution.
-// Approximate — for relative cost tracking, not billing.
-// Model prices live in config/price_table.js (operator-supplied; none are shipped).
-const { summariseUsage } = require('../config/price_table');
+// Token usage and cost are attributed per request by llm_client (getLlmUsage) and priced in
+// config/price_table.js (operator-supplied; none are shipped); recordUsage() adds each request's
+// summary to the rolling counters here.
 
 const MAX_SAMPLES = 500;
 const _latencies = [];      // rolling total-latency samples (ms)
 const _stageLatencies = {}; // stage → rolling samples
-let _counters = { queries: 0, cacheHits: 0, ragUsed: 0, errors: 0, costUsd: 0 };
+const _fresh = () => ({
+  queries: 0, cacheHits: 0, ragUsed: 0, errors: 0,
+  costUsd: 0, inputTokens: 0, outputTokens: 0, unpricedRequests: 0,
+});
+let _counters = _fresh();
 
 function _record(arr, v) {
   arr.push(v);
@@ -39,8 +42,6 @@ function newTrace(meta = {}) {
   const startedAt = Date.now();
   const spans = {};       // name → ms
   const marks = {};       // name → start epoch (open spans)
-  let costUsd = 0;
-  const tokenTotals = { input: 0, output: 0 };
 
   return {
     meta,
@@ -55,13 +56,6 @@ function newTrace(meta = {}) {
       try { return await fn(); }
       finally { end(); }
     },
-    /** Attribute LLM token usage + cost to this query (cost only when the model is priced). */
-    addCost({ model, inputTokens = 0, outputTokens = 0 }) {
-      const s = summariseUsage([{ model, inputTokens, outputTokens }]);
-      if (s.costUsd !== null) costUsd += s.costUsd;
-      tokenTotals.input += inputTokens;
-      tokenTotals.output += outputTokens;
-    },
     /** Finalise: update rolling SLOs and return the structured trace. */
     finish({ ragUsed = false, cached = false, error = false, degraded = false, generation = null } = {}) {
       const total = Date.now() - startedAt;
@@ -74,14 +68,11 @@ function newTrace(meta = {}) {
       if (cached) _counters.cacheHits++;
       if (ragUsed) _counters.ragUsed++;
       if (error) _counters.errors++;
-      _counters.costUsd += costUsd;
 
       const trace = {
         portal: meta.portal,
         total_ms: total,
         stages_ms: spans,
-        cost_usd: Number(costUsd.toFixed(6)),
-        tokens: tokenTotals,
         ragUsed, cached, error, degraded,
         // D-2.3: which model actually answered, how far down the chain it was,
         // and what every tier above it said on the way. Without this a silent
@@ -116,7 +107,10 @@ function getStats() {
       p99: _percentile(_latencies, 99),
     },
     stage_p95_ms: stageP95,
+    tokens: { input: _counters.inputTokens, output: _counters.outputTokens },
+    // Cost of the priced requests only; requests that used an unpriced model are counted apart.
     total_cost_usd: Number(_counters.costUsd.toFixed(4)),
+    unpriced_requests: _counters.unpricedRequests,
   };
 }
 
@@ -124,7 +118,19 @@ function getStats() {
 function reset() {
   _latencies.length = 0;
   for (const k of Object.keys(_stageLatencies)) delete _stageLatencies[k];
-  _counters = { queries: 0, cacheHits: 0, ragUsed: 0, errors: 0, costUsd: 0 };
+  _counters = _fresh();
 }
 
-module.exports = { newTrace, getStats, reset };
+/**
+ * Adds one request's usage (config/price_table.js summariseUsage) to the rolling counters.
+ * @param {{ inputTokens: number, outputTokens: number, costUsd: number | null }} usage
+ */
+function recordUsage(usage) {
+  _counters.inputTokens += usage.inputTokens;
+  _counters.outputTokens += usage.outputTokens;
+  if (usage.costUsd === null) {
+    if (usage.inputTokens + usage.outputTokens > 0) _counters.unpricedRequests++;
+  } else _counters.costUsd += usage.costUsd;
+}
+
+module.exports = { newTrace, getStats, reset, recordUsage };

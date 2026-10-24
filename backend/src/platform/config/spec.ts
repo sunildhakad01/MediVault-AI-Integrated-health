@@ -262,6 +262,28 @@ export const ENV: Record<string, EnvVar> = {
     description: 'Rupees per US dollar for recording model cost in ai_audit (unset = cost not recorded)',
     schema: z.coerce.number().positive().optional(),
   },
+  AI_DAILY_TOKENS_USER: {
+    group: 'ai',
+    description: 'Model tokens one user may use per day (IST); further questions get 429 AI_DAILY_LIMIT',
+    schema: z.coerce.number().int().min(1).default(200_000),
+    example: '200000',
+  },
+  AI_DAILY_TOKENS_HOSPITAL: {
+    group: 'ai',
+    description: "Model tokens one hospital's staff may use together per day (IST)",
+    schema: z.coerce.number().int().min(1).default(2_000_000),
+    example: '2000000',
+  },
+  AI_DAILY_COST_INR_USER: {
+    group: 'ai',
+    description: 'Rupees of priced model cost one user may use per day (unset = tokens cap only)',
+    schema: z.coerce.number().positive().optional(),
+  },
+  AI_DAILY_COST_INR_HOSPITAL: {
+    group: 'ai',
+    description: 'Rupees of priced model cost one hospital may use per day (unset = tokens cap only)',
+    schema: z.coerce.number().positive().optional(),
+  },
   ABDM_CLIENT_ID: { group: 'abdm', description: 'ABDM sandbox client id', schema: optional },
   ABDM_CLIENT_SECRET: { group: 'abdm', secret: true, description: 'ABDM sandbox client secret', schema: optional },
   ABDM_BASE_URL: { group: 'abdm', description: 'ABDM gateway base URL', schema: z.url().optional() },
