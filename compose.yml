@@ -25,6 +25,10 @@ services:
       context: .
       dockerfile: infra/postgres/Dockerfile
     restart: unless-stopped
+    # An init process is PID 1, not PostgreSQL. pgBackRest's async archive-push leaves a helper
+    # process behind; as PID 1, PostgreSQL would reap it, take its failure (exit 103 while the
+    # backup repository is unreachable) for a crashed backend, and restart every 20 s.
+    init: true
     # max_connections sizing: docs/modules/platform-db.md · WAL archiving: docs/runbooks/backup-restore.md
     command:
       - postgres
