@@ -182,6 +182,8 @@ describe('psychology workspace', () => {
       instrumentId: 'bdi2',
       rawScore: 24,
       interpretation: 'Administered by the referring clinic; report on file',
+      // A fixed past date: the age at test (from DOB 1990-04-20) does not move with today.
+      testDate: '2026-10-10',
     });
     expect(external.status).toBe(201);
     const ext = external.body.data.administrations[0];
