@@ -11,6 +11,7 @@ const {
   ADMIN_TIER,
 } = require('../config/portal_policies');
 const { detectRedFlag } = require('./red_flags');
+const { recordUsage, remainingMs } = require('./llm_client');
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
@@ -298,10 +299,14 @@ async function callGroqWithRetry(apiKey, prompt) {
         max_tokens: 400,
         temperature: 0,
       }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(Math.max(500, Math.min(8000, remainingMs()))),
     });
 
-    if (res.ok) return res.json();
+    if (res.ok) {
+      const data = await res.json();
+      recordUsage(process.env.AIVAIDYA_FAST_MODEL || 'openai/gpt-oss-20b', data?.usage?.prompt_tokens, data?.usage?.completion_tokens);
+      return data;
+    }
 
     lastErr = new Error(`Groq API error ${res.status}`);
     const retryable = res.status === 429 || res.status >= 500;

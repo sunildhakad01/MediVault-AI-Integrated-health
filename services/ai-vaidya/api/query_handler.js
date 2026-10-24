@@ -16,6 +16,7 @@ const { orchestrate } = require('../core/orchestrator');
 const { PORTAL_POLICIES } = require('../config/portal_policies');
 const { createDeidentifier } = require('../core/deidentify');
 const { canAnalyseFiles } = require('../core/llm_client');
+const { DISCLAIMERS } = require('../core/safety_filter');
 
 /** @type {Record<string, import('../core/deidentify').Kind>} identifier list → kind */
 const IDENTIFIER_KINDS = {
@@ -44,6 +45,24 @@ function knownFrom(lists) {
 
 /** Conversation turns kept (a turn = one question and its answer). */
 const MAX_TURNS = 10;
+
+/** The service answers within this time; the API's own deadline is 20 s (Phase 11.12, AI-11). */
+const deadlineMs = () => Number(process.env.AIVAIDYA_DEADLINE_MS) || 18_000;
+const TIMEOUT_ANSWER =
+  'AI-Vaidya took too long to answer this time. Please try again, or contact your doctor directly if it is urgent.';
+const EMERGENCY_DISCLAIMER = 'AI-Vaidya is not an emergency service. If someone may be in danger, call 112 now.';
+
+/**
+ * The disclaimer every answer carries, joined to the answer text on the server so no client
+ * can show the answer without it (Phase 11.12, AI-9) — emergency answers included.
+ * @param {string} portalId @param {PipelineResult} result
+ */
+function disclaimerFor(portalId, result) {
+  if (result.urgency === 'emergency') return EMERGENCY_DISCLAIMER;
+  if (typeof result.disclaimer === 'string' && result.disclaimer.trim()) return result.disclaimer;
+  const key = portalId === 'patient' ? 'patient_friendly' : portalId === 'admin' ? 'administrative' : 'clinical';
+  return DISCLAIMERS[key] || DISCLAIMERS.default;
+}
 
 const DOCUMENTS_UNAVAILABLE =
   'Documents cannot be analysed yet: MediVault sends documents only to AI providers hosted in India, and none is configured. Your document was not sent anywhere. You can still type your question.';
@@ -149,20 +168,34 @@ async function handleQuery(claims, body) {
   // ai_audit stores the hash of the de-identified prompt, never of the raw question (11.10).
   const promptHash = createHash('sha256').update(query).digest('hex');
   /** @param {Partial<import('./types').AuditMeta>} a @returns {import('./types').AuditMeta} */
-  const audit = (a) => ({ decision: 'ERROR', intent: null, providers: [], residency: null, promptHash, costUsd: null, ...a });
+  const audit = (a) => ({
+    decision: 'ERROR',
+    intent: null,
+    providers: [],
+    residency: null,
+    promptHash,
+    costUsd: null,
+    inputTokens: 0,
+    outputTokens: 0,
+    ...a,
+  });
+  /**
+   * What is delivered: the answer (re-identified) with its disclaimer joined on, plus the bare
+   * answer as `draft` (what a clinician may insert into a field).
+   * @param {PipelineResult} r @param {import('./types').AuditMeta} meta
+   */
+  const deliver = (r, meta) => {
+    const answer = deid.reidentify(String(r.response ?? ''));
+    const disclaimer = disclaimerFor(portalId, r);
+    return { ...r, response: `${answer}\n\n${disclaimer}`, draft: answer, disclaimer, audit: meta };
+  };
 
   // Files never go to a provider outside India (11.2); none is configured in India yet.
   if (uploadedFile && !canAnalyseFiles()) {
-    return {
-      response: DOCUMENTS_UNAVAILABLE,
-      urgency: 'normal',
-      disclaimer: null,
-      confidence: 1.0,
-      sources: [],
-      blocked: true,
-      block_reason: 'document_residency',
-      audit: audit({ decision: 'REFUSED', intent: 'document_residency' }),
-    };
+    return deliver(
+      { response: DOCUMENTS_UNAVAILABLE, urgency: 'normal', confidence: 1.0, sources: [], blocked: true, block_reason: 'document_residency' },
+      audit({ decision: 'REFUSED', intent: 'document_residency' }),
+    );
   }
 
   // History (11.5): user / assistant turns only, the last MAX_TURNS turns, each sanitised and
@@ -174,16 +207,17 @@ async function handleQuery(claims, body) {
     .map((t) => ({ role: /** @type {string} */ (t.role), content: sanitizeInput(t.content) }));
 
   if (detectPromptInjection(raw) || turns.some((t) => detectPromptInjection(t.content))) {
-    return {
-      response: 'I can only help with health-related questions on MediVault.',
-      urgency: 'normal',
-      disclaimer: null,
-      confidence: 1.0,
-      sources: [],
-      blocked: true,
-      block_reason: 'prompt_injection',
-      audit: audit({ decision: 'BLOCKED_INJECTION', intent: 'prompt_injection' }),
-    };
+    return deliver(
+      {
+        response: 'I can only help with health-related questions on MediVault.',
+        urgency: 'normal',
+        confidence: 1.0,
+        sources: [],
+        blocked: true,
+        block_reason: 'prompt_injection',
+      },
+      audit({ decision: 'BLOCKED_INJECTION', intent: 'prompt_injection' }),
+    );
   }
 
   const history = turns.map((t) => ({ role: t.role, content: deid.redact(t.content) }));
@@ -200,26 +234,42 @@ async function handleQuery(claims, body) {
     patient_context: safeCtx,
     hospital_id: claims.hospitalId || null,
     session_id: typeof body.sessionId === 'string' ? body.sessionId : null,
+    deadline_at: Date.now() + deadlineMs(),
   };
 
+  // The pipeline stops starting provider calls at the deadline; if it is still running then,
+  // the user gets an honest "took too long" instead of waiting on (AI-11).
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  /** @type {Promise<PipelineResult>} */
+  const timedOut = new Promise((resolve) => {
+    timer = setTimeout(
+      () => resolve({ response: TIMEOUT_ANSWER, urgency: 'normal', confidence: 0, sources: [], error: true, timed_out: true }),
+      deadlineMs(),
+    );
+  });
   /** @type {PipelineResult} */
-  const result = await orchestrate(query, portalContext, history, /** @type {any} */ (uploadedFile));
+  const result = await Promise.race([orchestrate(query, portalContext, history, /** @type {any} */ (uploadedFile)), timedOut]);
+  clearTimeout(timer);
+  if (result.timed_out) portalContext.audit_intent = 'deadline';
   /** @type {string | null} */
   const intent = portalContext.audit_intent || result.blocked_intent || null;
   // The trace names the model that answered and where it processes data (core/telemetry.js).
   const trace = /** @type {{ model_used?: string | null, residency?: string | null, cost_usd?: number } | null | undefined} */ (result.trace);
   const model = trace?.model_used;
-  return {
-    ...result,
-    response: deid.reidentify(String(result.response ?? '')),
-    audit: audit({
-      decision: decisionOf(result, intent),
-      intent,
+  const usage = /** @type {{ inputTokens?: number, outputTokens?: number, costUsd?: number | null } | undefined} */ (result.usage);
+  return deliver(
+    result,
+    audit({
+      decision: decisionOf(result, portalContext.audit_intent || intent),
+      intent: portalContext.audit_intent || intent,
       providers: model ? [model] : [],
       residency: trace?.residency ?? null,
-      costUsd: typeof trace?.cost_usd === 'number' && trace.cost_usd > 0 ? trace.cost_usd : null,
+      costUsd: usage?.costUsd ?? null,
+      inputTokens: usage?.inputTokens ?? 0,
+      outputTokens: usage?.outputTokens ?? 0,
     }),
-  };
+  );
 }
 
 module.exports = { handleQuery, RequestError, decisionOf, sanitizeInput, detectPromptInjection };

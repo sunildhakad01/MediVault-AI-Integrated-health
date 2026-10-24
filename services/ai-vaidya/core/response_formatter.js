@@ -4,8 +4,8 @@
 // Makes a Gemini reformatting call only when a clear persona mismatch is detected.
 
 const { PERSONA_REFORMAT_INSTRUCTIONS } = require('../config/prompt_templates');
+const { callLLM } = require('./llm_client');
 
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
 
 // ─── Persona mismatch detection ───────────────────────────────────────────────
 
@@ -31,32 +31,24 @@ function isHindi(text) {
   return false;
 }
 
-// ─── Gemini reformatting ──────────────────────────────────────────────────────
+// ─── Reformatting ─────────────────────────────────────────────────────────────
+// Through the model chain (llm_client): current models, the request deadline, token usage and
+// provider residency apply. It used to call gemini-2.0-flash directly — a decommissioned model
+// (D-2), so every reformat silently fell back to the raw text.
 
 async function callGeminiReformat(instruction, rawText) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return rawText; // Skip reformatting if no API key
-
   try {
-    const res = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: instruction }] },
-        contents: [{ role: 'user', parts: [{ text: rawText }] }],
-        generationConfig: {
-          maxOutputTokens: parseInt(process.env.AIVAIDYA_MAX_TOKENS || '1500', 10),
-          temperature: 0.2,
-        },
-      }),
-      signal: AbortSignal.timeout(10000),
+    const { text } = await callLLM({
+      systemPrompt: instruction,
+      userMessage: rawText,
+      maxTokens: parseInt(process.env.AIVAIDYA_MAX_TOKENS || '1500', 10),
+      temperature: 0.2,
     });
-
-    if (!res.ok) return rawText;
-    const data = await res.json();
-    return data?.candidates?.[0]?.content?.parts?.[0]?.text || rawText;
-  } catch (_) {
-    return rawText; // Always fall back to original if reformatting fails
+    return text || rawText;
+  } catch (err) {
+    // Formatting is optional: the checked raw text is delivered as it is.
+    console.warn('[response_formatter] reformat skipped:', err?.name || 'Error');
+    return rawText;
   }
 }
 

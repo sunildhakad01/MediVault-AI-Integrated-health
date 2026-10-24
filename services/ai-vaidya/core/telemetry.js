@@ -11,13 +11,8 @@
 
 // Rough output/input blended pricing (USD per 1K tokens) for cost attribution.
 // Approximate — for relative cost tracking, not billing.
-const MODEL_COST_PER_1K = {
-  'gemini-2.0-flash': 0.0002,
-  'gemini-1.5-flash': 0.0002,
-  'llama-3.3-70b-versatile': 0.0001,
-  'llama-3.1-8b-instant': 0.00005,
-  default: 0.0002,
-};
+// Model prices live in config/price_table.js (operator-supplied; none are shipped).
+const { summariseUsage } = require('../config/price_table');
 
 const MAX_SAMPLES = 500;
 const _latencies = [];      // rolling total-latency samples (ms)
@@ -60,10 +55,10 @@ function newTrace(meta = {}) {
       try { return await fn(); }
       finally { end(); }
     },
-    /** Attribute LLM token usage + cost to this query. */
+    /** Attribute LLM token usage + cost to this query (cost only when the model is priced). */
     addCost({ model, inputTokens = 0, outputTokens = 0 }) {
-      const rate = MODEL_COST_PER_1K[model] || MODEL_COST_PER_1K.default;
-      costUsd += ((inputTokens + outputTokens) / 1000) * rate;
+      const s = summariseUsage([{ model, inputTokens, outputTokens }]);
+      if (s.costUsd !== null) costUsd += s.costUsd;
       tokenTotals.input += inputTokens;
       tokenTotals.output += outputTokens;
     },

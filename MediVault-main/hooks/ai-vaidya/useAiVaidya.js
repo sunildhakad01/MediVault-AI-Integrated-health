@@ -93,7 +93,8 @@ export function useAiVaidya(portalContext) {
             content:    data.response || 'Sorry, I could not generate a response.',
             timestamp:  new Date(),
             sources:    data.sources    || null,
-            disclaimer: data.disclaimer || null,
+            // The disclaimer is already part of the answer text (joined by the server).
+            disclaimer: null,
             urgency:    data.urgency    || 'normal',
           },
         ];

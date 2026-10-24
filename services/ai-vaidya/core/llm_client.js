@@ -30,15 +30,40 @@ const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
 // call" variable would not: concurrent requests would overwrite each other.
 const _llmTrace = new AsyncLocalStorage();
 
-/** Run `fn` with a fresh generation-trace context. */
-function runWithLlmTrace(fn) {
-  return _llmTrace.run({ calls: [] }, fn);
+/**
+ * Run `fn` with a fresh generation-trace context. `deadlineAt` (epoch ms, Phase 11.12): no
+ * provider call starts after it and every call's timeout is cut to the time left.
+ */
+function runWithLlmTrace(fn, { deadlineAt = null } = {}) {
+  return _llmTrace.run({ calls: [], usage: [], deadlineAt }, fn);
 }
 
 /** Generation calls recorded during the current request. */
 function getLlmTrace() {
   return _llmTrace.getStore()?.calls || [];
 }
+
+/** Token usage reported by the providers during the current request (AI-10). */
+function getLlmUsage() {
+  return _llmTrace.getStore()?.usage || [];
+}
+
+/** Records one provider response's token counts against the current request. */
+function recordUsage(model, inputTokens, outputTokens) {
+  const store = _llmTrace.getStore();
+  if (!store) return;
+  const n = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+  store.usage.push({ model, inputTokens: n(inputTokens), outputTokens: n(outputTokens) });
+}
+
+/** Milliseconds left before the request's deadline (Infinity without one). */
+function remainingMs() {
+  const d = _llmTrace.getStore()?.deadlineAt;
+  return d ? d - Date.now() : Infinity;
+}
+
+/** A provider-call timeout no longer than `ms` nor than the time left. */
+const callTimeout = (ms) => AbortSignal.timeout(Math.max(500, Math.min(ms, remainingMs())));
 
 function _recordCall(entry) {
   const store = _llmTrace.getStore();
@@ -145,7 +170,7 @@ async function callGemini({ modelName, systemPrompt, userMessage, conversationHi
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(30000),
+    signal: callTimeout(30000),
   });
 
   if (!res.ok) {
@@ -160,6 +185,7 @@ async function callGemini({ modelName, systemPrompt, userMessage, conversationHi
   }
 
   const data = await res.json();
+  recordUsage(modelName, data?.usageMetadata?.promptTokenCount, data?.usageMetadata?.candidatesTokenCount);
   const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('Gemini returned empty response');
   return text;
@@ -202,7 +228,7 @@ async function callGroq({ modelName, systemPrompt, userMessage, conversationHist
       max_tokens: Math.min(maxTokens, 8000), // Groq free tier cap
       temperature,
     }),
-    signal: AbortSignal.timeout(25000),
+    signal: callTimeout(25000),
   });
 
   if (!res.ok) {
@@ -214,6 +240,7 @@ async function callGroq({ modelName, systemPrompt, userMessage, conversationHist
   }
 
   const data = await res.json();
+  recordUsage(modelName, data?.usage?.prompt_tokens, data?.usage?.completion_tokens);
   const text = data?.choices?.[0]?.message?.content;
   if (!text) throw new Error('Groq returned empty response');
   return text;
@@ -260,6 +287,7 @@ async function withRetry(fn, retries = 2) {
         ? err.retryAfterMs
         : Math.min(1000, 250 * 2 ** attempt) + jitter;
       if (wait > MAX_BACKOFF_MS) throw err;   // fail over instead of stalling
+      if (wait >= remainingMs()) throw err;   // no retry past the request deadline
       await new Promise(r => setTimeout(r, wait));
     }
   }
@@ -371,6 +399,10 @@ async function callLLM(opts) {
 
     if (!tier.available()) {
       providerErrors.push({ tier: tier.id, model: modelName, error: `${PROVIDERS[tier.provider].keyVar} not configured` });
+      continue;
+    }
+    if (remainingMs() <= 500) {
+      providerErrors.push({ tier: tier.id, model: modelName, error: 'request deadline reached' });
       continue;
     }
     if (opts.fileAttachment && tier.residency !== 'IN') {
@@ -528,6 +560,9 @@ function validateConfig() {
 module.exports = {
   runWithLlmTrace,
   getLlmTrace,
+  getLlmUsage,
+  recordUsage,
+  remainingMs,
   callLLM,
   callLLMFast,
   callGemini,

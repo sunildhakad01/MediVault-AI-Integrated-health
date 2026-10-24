@@ -176,7 +176,7 @@ test('Gate 9: doctor completes, prescribes with an allergy override and signs a 
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: { response: draftText, urgency: 'normal', disclaimer: 'Clinical decision support only.', confidence: 0.7, sources: [], citations: [], sessionId: null, blocked: false, blockReason: null, canAsk: [], degraded: false, contextIncluded: ['DEMOGRAPHICS'] } }),
+      body: JSON.stringify({ success: true, data: { response: `${draftText}\n\nClinical decision support only.`, draft: draftText, urgency: 'normal', disclaimer: 'Clinical decision support only.', confidence: 0.7, sources: [], citations: [], sessionId: null, blocked: false, blockReason: null, canAsk: [], degraded: false, contextIncluded: ['DEMOGRAPHICS'] } }),
     }),
   );
   await expect(page.getByRole('region', { name: 'AI draft — review before use' })).toBeVisible();

@@ -15,7 +15,8 @@ export interface DraftTarget {
 }
 
 interface Draft {
-  response: string;
+  /** The answer alone (inserted into a field); the disclaimer is shown beside it. */
+  draft: string;
   disclaimer: string | null;
   blocked: boolean;
   contextIncluded: string[];
@@ -59,7 +60,7 @@ export default function AiDraftPanel({
 
   function insert() {
     if (!draft || !targetId) return;
-    onInsert(targetId, draft.response);
+    onInsert(targetId, draft.draft);
     setInserted(targets.find((t) => t.id === targetId)?.label ?? targetId);
   }
 
@@ -93,7 +94,7 @@ export default function AiDraftPanel({
             aria-label="AI draft"
             className="whitespace-pre-wrap rounded-xl border border-violet-300 bg-white p-3 text-gray-900"
           >
-            {draft.response}
+            {draft.draft}
           </div>
           {draft.disclaimer && <p className="text-xs text-gray-700">{draft.disclaimer}</p>}
           {draft.contextIncluded.length > 0 && (

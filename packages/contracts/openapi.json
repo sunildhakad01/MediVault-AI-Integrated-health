@@ -291,6 +291,9 @@
                         "response": {
                           "type": "string"
                         },
+                        "draft": {
+                          "type": "string"
+                        },
                         "urgency": {
                           "type": "string"
                         },
@@ -372,6 +375,7 @@
                       },
                       "required": [
                         "response",
+                        "draft",
                         "urgency",
                         "disclaimer",
                         "confidence",

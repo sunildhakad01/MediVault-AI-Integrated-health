@@ -238,7 +238,10 @@ const Citation = z.object({
   date: z.string().nullable().optional(),
 });
 const Answer = z.object({
+  /** The answer with its disclaimer joined on (the service does this; Phase 11.12, AI-9). */
   response: z.string(),
+  /** The answer alone: what a clinician may insert into a field from an AI draft. */
+  draft: z.string(),
   urgency: z.string(),
   disclaimer: z.string().nullable(),
   confidence: z.number().nullable(),
@@ -381,6 +384,7 @@ route(aiRouter, {
     });
     return {
       response,
+      draft: str(out.draft) ?? response,
       urgency: str(out.urgency) ?? 'normal',
       disclaimer: str(out.disclaimer),
       confidence: typeof out.confidence === 'number' ? out.confidence : null,

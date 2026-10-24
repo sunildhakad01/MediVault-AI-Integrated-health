@@ -58,6 +58,7 @@ export interface paths {
         success: true;
         data: {
           response: string;
+          draft: string;
           urgency: string;
           disclaimer: string | null;
           confidence: number | null;

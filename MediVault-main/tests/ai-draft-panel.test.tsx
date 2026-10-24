@@ -24,7 +24,11 @@ const answer = (data: Record<string, unknown>) =>
 
 describe('AI draft panel', () => {
   it('shows the draft for review; nothing is inserted until the clinician chooses a field and inserts', async () => {
-    answer({ response: 'Known hypertensive on amlodipine; fever for three days.' });
+    answer({
+      draft: 'Known hypertensive on amlodipine; fever for three days.',
+      response: 'Known hypertensive on amlodipine; fever for three days.\n\nDecision support only.',
+      disclaimer: 'Decision support only.',
+    });
     const onInsert = vi.fn();
     render(<AiDraftPanel patientId="p1" targets={targets} onInsert={onInsert} />);
     expect(screen.getByRole('heading', { name: 'AI draft — review before use' })).toBeTruthy();
@@ -39,7 +43,7 @@ describe('AI draft panel', () => {
   });
 
   it('a refused draft is shown but cannot be inserted', async () => {
-    answer({ response: 'AI-Vaidya could not produce an answer that passes its safety checks.', blocked: true });
+    answer({ draft: 'AI-Vaidya could not produce an answer that passes its safety checks.', blocked: true });
     render(<AiDraftPanel patientId="p1" targets={targets} onInsert={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Draft with AI-Vaidya' }));
     await screen.findByRole('region', { name: 'AI draft' });

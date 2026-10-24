@@ -63,6 +63,9 @@ export interface PipelineResult {
   error?: boolean;
   degraded?: boolean;
   trace?: { model_used?: string | null; residency?: string | null } | null;
+  disclaimer?: string | null;
+  timed_out?: boolean;
+  usage?: { inputTokens: number; outputTokens: number; costUsd: number | null };
   [key: string]: unknown;
 }
 
@@ -74,6 +77,9 @@ export interface AuditMeta {
   residency: string | null;
   /** SHA-256 of the de-identified prompt (what would be sent), never of the raw question. */
   promptHash: string;
-  /** Model cost of this request in USD when the trace priced it, else null. */
+  /** Model cost of this request in USD when every model it used is priced, else null. */
   costUsd: number | null;
+  /** Tokens the providers reported for this request (AI-10). */
+  inputTokens: number;
+  outputTokens: number;
 }

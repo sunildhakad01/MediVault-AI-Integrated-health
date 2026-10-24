@@ -11,7 +11,8 @@ const { rerank } = require('../rag/reranker');
 const { check: safetyCheck, constraintsFor, refusalFor } = require('./safety_filter');
 const { format: formatResponse } = require('./response_formatter');
 const { trimConversationHistory } = require('../utils/token_counter');
-const { runWithLlmTrace, getLlmTrace } = require('./llm_client');
+const { runWithLlmTrace, getLlmTrace, getLlmUsage } = require('./llm_client');
+const { summariseUsage } = require('../config/price_table');
 const { allowedAudiencesForPortal } = require('../config/rag_config');
 const semanticCache = require('../rag/semantic_cache');
 const { correctiveRetrieve } = require('../rag/crag');
@@ -180,7 +181,14 @@ function getAgentRegistry() {
  * scoped to THIS request even under concurrency, then runs the pipeline.
  */
 async function orchestrate(query, portalContext, conversationHistory = [], uploadedFile = null) {
-  return runWithLlmTrace(() => _orchestrate(query, portalContext, conversationHistory, uploadedFile));
+  return runWithLlmTrace(
+    async () => {
+      const result = await _orchestrate(query, portalContext, conversationHistory, uploadedFile);
+      // Every provider call of this request, priced where the operator set prices (AI-10).
+      return { ...result, usage: summariseUsage(getLlmUsage()) };
+    },
+    { deadlineAt: portalContext.deadline_at ?? null },
+  );
 }
 
 async function _orchestrate(query, portalContext, conversationHistory = [], uploadedFile = null) {
