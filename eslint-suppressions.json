@@ -500,11 +500,6 @@
       "count": 2
     }
   },
-  "services/ai-vaidya/rag/reembed.js": {
-    "security/detect-non-literal-fs-filename": {
-      "count": 3
-    }
-  },
   "services/ai-vaidya/rag/structured/load_csv.js": {
     "security/detect-non-literal-fs-filename": {
       "count": 1

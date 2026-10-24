@@ -10,5 +10,5 @@
     "noUncheckedIndexedAccess": false,
     "types": ["node"]
   },
-  "files": ["api/pg.d.ts", "config/price_table.js", "server.js", "api/internal_token.js", "api/query_handler.js", "core/context_builder.js", "core/deidentify.js", "rag/structured/sql_guard.js", "core/red_flags.js", "scripts/redflags_eval.js", "config/paths.js", "scripts/keys.js", "rag/search_core.js", "rag/search_worker.js", "rag/vector_store.js", "rag/preload.js"]
+  "files": ["api/pg.d.ts", "config/price_table.js", "server.js", "api/internal_token.js", "api/query_handler.js", "core/context_builder.js", "core/deidentify.js", "rag/structured/sql_guard.js", "core/red_flags.js", "scripts/redflags_eval.js", "config/paths.js", "scripts/keys.js", "rag/search_core.js", "rag/search_worker.js", "rag/vector_store.js", "rag/preload.js", "rag/reembed.js"]
 }
