@@ -29,6 +29,14 @@ COPY backend backend
 RUN npx --workspace backend prisma generate \
  && npm prune --workspace backend --omit=dev --ignore-scripts --no-audit --no-fund
 
+# Migrations only (release.yml): the Prisma CLI and the migration files, run once per deploy with
+# the owner connection. The application image never carries the CLI.
+FROM deps AS migrate
+COPY backend/prisma backend/prisma
+WORKDIR /repo/backend
+USER node
+CMD ["sh", "-c", "DATABASE_URL=\"$MIGRATION_DATABASE_URL\" npx prisma migrate deploy"]
+
 FROM base AS prod
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /repo/node_modules /repo/node_modules

@@ -1,0 +1,48 @@
+# Deployment overlay (release.yml, docs/runbooks/deploy-rollback.md): run the signed images by
+# digest instead of building on the host. The digests come from the release workflow:
+#   MV_API_IMAGE=ghcr.io/<owner>/medivault-api@sha256:…  (and MV_WEB_IMAGE, MV_AI_IMAGE,
+#   MV_MIGRATE_IMAGE, MV_EDGE_IMAGE)
+#   docker compose -f compose.yml -f compose.release.yml run --rm migrate
+#   docker compose -f compose.yml -f compose.release.yml up -d
+services:
+  api:
+    build: !reset null
+    image: ${MV_API_IMAGE:?set MV_API_IMAGE (image@digest)}
+  worker:
+    build: !reset null
+    image: ${MV_API_IMAGE:?set MV_API_IMAGE (image@digest)}
+  web:
+    build: !reset null
+    image: ${MV_WEB_IMAGE:?set MV_WEB_IMAGE (image@digest)}
+  ai-vaidya:
+    build: !reset null
+    image: ${MV_AI_IMAGE:?set MV_AI_IMAGE (image@digest)}
+
+  # One-off: `docker compose … run --rm migrate` before the application is rolled.
+  migrate:
+    image: ${MV_MIGRATE_IMAGE:?set MV_MIGRATE_IMAGE (image@digest)}
+    profiles: [migrate]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://medivault:${POSTGRES_PASSWORD}@postgres:5432/medivault
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # The edge (Phase 12.6). TLS and the site address come from the host's .env (MV_SITE_ADDRESS,
+  # MV_TLS); only this service publishes ports.
+  caddy:
+    image: ${MV_EDGE_IMAGE:?set MV_EDGE_IMAGE (image@digest)}
+    restart: unless-stopped
+    environment:
+      MV_SITE_ADDRESS: ${MV_SITE_ADDRESS:-localhost}
+      MV_TLS: ${MV_TLS:-internal}
+      MV_WAF_ENGINE: ${MV_WAF_ENGINE:-On}
+    ports: ['80:80', '443:443']
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api, web]
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,13 @@
+# Migrations with data-destroying statements that were reviewed at a phase gate before the
+# destructive-change detector existed (scripts/db/destructive-check.mjs, Phase 12.7). Applied
+# migration files cannot carry the `-- destructive-approved:` marker afterwards (Prisma checks
+# their checksum), so they are listed here instead. Recorded 2026-10-25 from the gate reports.
+# New migrations use the marker in the file; do not add new entries here.
+# <migration directory> | what it destroys | evidence
+20261002000001_legacy_cleanup | drops the Sequelize-era tables, their enum types and orphan tables | docs/validation/reports/phase2-gate.md
+20261002000005_dates | string dates → timestamptz; deletes doctor_leaves rows that had no date | docs/validation/reports/phase2-gate.md
+20261002000006_money_paise | float rupee columns → integer paise (old columns dropped after conversion) | docs/validation/reports/phase2-gate.md
+20261002000008_constraints | free-text columns → enums / bounded types (unmapped values logged in data_quality_issues) | docs/validation/reports/phase2-gate.md
+20261003000001_identity | one Role enum replaces userType and the free-text role; credential columns reshaped | docs/validation/reports/phase3-gate.md
+20261006000002_retire_fabric | drops the Fabric queue and identities, guarded by legacy_exports | docs/validation/reports/phase6-gate.md
+20261007000003_retire_ipfs | drops the public-gateway pointers, guarded by legacy_exports | docs/validation/reports/phase6-gate.md

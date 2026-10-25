@@ -1,4 +1,5 @@
-# Required on every push and PR (brief §6 Phase 1.6; extended in Phase 12).
+# Required on every push and PR (brief §6 Phase 1.6; Phase 12.7: migration drift, destructive-change
+# detector, OpenAPI breaking-change diff). Third-party actions and images are pinned by digest.
 name: ci
 
 on:
@@ -17,9 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the migration and API checks compare with the base branch
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -45,6 +48,13 @@ jobs:
       - name: Database integration tests (Testcontainers, PostgreSQL 17)
         run: npm run test:integration -w backend
 
+      - name: Migration drift (a fresh database with every migration = schema.prisma)
+        run: node scripts/migration-drift.mts
+        working-directory: backend
+
+      - name: Destructive migrations need an approval marker
+        run: node scripts/db/destructive-check.mjs "origin/${{ github.base_ref || github.event.repository.default_branch }}"
+
       - name: Migrations only (prisma db push is banned)
         run: |
           if grep -rnE "prisma +db +push|--accept-data-loss" --include=*.json --include=*.yml --include=*.sh --include=*.mjs .                --exclude-dir=node_modules --exclude-dir=docs --exclude-dir=.github; then
@@ -63,6 +73,19 @@ jobs:
       - name: Docs check
         run: npm run docs:check
 
+      - name: OpenAPI breaking changes against the base branch
+        run: |
+          base="origin/${{ github.base_ref || github.event.repository.default_branch }}"
+          if git show "$base:packages/contracts/openapi.json" > /tmp/openapi-base.json 2>/dev/null; then
+            # An intended breaking change is listed (one oasdiff message per line) in breaking-approved.txt.
+            docker run --rm -v "$PWD:/repo" -v /tmp:/base \
+              tufin/oasdiff:v1.33.0@sha256:6263a96dd2ef0726c54e21fea9b8e1607eac4841add0079324b424c1f52b819c \
+              breaking /base/openapi-base.json /repo/packages/contracts/openapi.json \
+              --fail-on ERR --err-ignore /repo/packages/contracts/breaking-approved.txt
+          else
+            echo "No openapi.json on $base yet: nothing to compare."
+          fi
+
       - name: Route diff (every web call has an API route)
         run: npm run routes:diff
 
@@ -73,10 +96,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
       - name: gitleaks (working tree)
         run: |
-          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
             dir /repo --config /repo/.gitleaks.toml --redact --no-banner

@@ -1,0 +1,56 @@
+# Load scenarios (brief Phase 12.7): manual dispatch. Runs k6 against the compose test stack
+# (2 API replicas, the AI service on the provider stub) and uploads the reports. The Gate 11 AI
+# burst is the first scenario; Phase 13 adds OPD surge, contention, soak and dependency-kill drills.
+name: load
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Scenario to run
+        type: choice
+        options: [ai-burst]
+        default: ai-burst
+      vus:
+        description: Virtual users per mode
+        default: '40'
+      hold:
+        description: Hold duration per mode (k6 duration)
+        default: 60s
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund && npx --workspace backend prisma generate
+      - name: Throwaway secrets
+        run: sh scripts/ci/make-env.sh
+      - name: Start the test stack
+        run: |
+          AI_SERVICE_VERIFY_KEY="$(grep '^AI_SERVICE_VERIFY_KEY=' services/ai-vaidya/.env | cut -d= -f2-)"
+          export AI_SERVICE_VERIFY_KEY
+          docker compose -p medivault-test -f compose.yml -f compose.test.yml up -d --build --wait \
+            postgres valkey clamav mailpit api worker ai-vaidya llm-stub
+      - name: AI burst (k6)
+        if: inputs.scenario == 'ai-burst'
+        env:
+          VUS: ${{ inputs.vus }}
+          HOLD: ${{ inputs.hold }}
+        run: node backend/scripts/gate11-burst.mts
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: load-reports
+          path: docs/validation/reports/raw/gate11-burst-*
+          retention-days: 30

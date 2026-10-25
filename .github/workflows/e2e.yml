@@ -1,0 +1,73 @@
+# End-to-end (brief Phase 12.7): PRs to the default branch and nightly. A throwaway compose stack
+# with random secrets and no real mail / SMS / payment / model provider (scripts/ci/make-env.sh);
+# Playwright journeys with axe-core on every screen; the adversarial suite; an OWASP ZAP baseline
+# scan that fails on any Medium or High alert.
+name: e2e
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 21 * * *' # 02:30 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci --no-audit --no-fund && npx --workspace backend prisma generate
+      - name: Throwaway secrets (never real providers)
+        run: sh scripts/ci/make-env.sh
+      - name: Start the stack
+        run: |
+          docker compose -f compose.yml -f compose.dev.yml up -d --build --wait \
+            postgres valkey clamav mailpit seaweedfs api worker web
+      - name: Migrate and seed synthetic users
+        run: |
+          npm run prisma:migrate -w backend
+          sh scripts/db/set-role-passwords.sh
+          node backend/scripts/e2e-seed.js > /dev/null
+      - name: Playwright (journeys + axe)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Adversarial suite (every route × every role, Testcontainers)
+        run: npm run test:integration -w backend -- tests/integration/adversarial.test.ts
+      - name: OWASP ZAP baseline (fails on Medium or High)
+        run: |
+          mkdir -p zap && chmod 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk" \
+            zaproxy/zap-stable:2.16.1@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab \
+            zap-baseline.py -t http://localhost:3000 -J zap.json -r zap.html -I || true
+          node -e "
+            const r = require('./zap/zap.json');
+            const bad = r.site.flatMap((s) => s.alerts).filter((a) => Number(a.riskcode) >= 2);
+            for (const a of bad) console.log('::error::ZAP', a.riskdesc, '-', a.name);
+            process.exit(bad.length ? 1 : 0);"
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: e2e-reports
+          path: |
+            playwright-report/
+            test-results/axe-report.json
+            zap/
+          retention-days: 14
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f compose.yml -f compose.dev.yml logs --tail 200 api worker web

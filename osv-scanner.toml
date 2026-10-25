@@ -1,0 +1,6 @@
+# osv-scanner configuration (security.yml). A vulnerability may be ignored only with a reason and
+# an expiry date, after review — for example:
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2026-12-31
+# reason = "not reachable: <why>; upstream fix pending"
