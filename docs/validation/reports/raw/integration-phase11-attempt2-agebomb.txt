@@ -1,0 +1,119 @@
+
+> medivault-api@2.0.0 test:integration
+> vitest run -c vitest.integration.config.mjs
+
+
+ RUN  v5.0.3 C:/Users/Sunil Dhakad/Desktop/MediVault-main/backend
+
+(node:39944) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:38408) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | tests/integration/psych-api.test.ts > psychology workspace > registry: licensed instruments are not renderable — only external results; enabling needs a licence
+[32minfo[39m: ::ffff:127.0.0.1 - - [24/Oct/2026:23:50:28 +0000] "GET /api/v1/psych/instruments?workspace=PSYCHOLOGY HTTP/1.1" 200 8299 "-" "-" {"timestamp":"2026-10-24T23:50:28.858Z"}
+
+stdout | tests/integration/psych-api.test.ts > psychology workspace > registry: licensed instruments are not renderable — only external results; enabling needs a licence
+[32minfo[39m: ::ffff:127.0.0.1 - - [24/Oct/2026:23:50:28 +0000] "POST /api/v1/psych/encounters/01a17052-ac6a-7271-bea3-baa36ba5bf7c/administrations HTTP/1.1" 403 318 "-" "-" {"timestamp":"2026-10-24T23:50:28.896Z"}
+
+stdout | tests/integration/psych-api.test.ts > psychology workspace > registry: licensed instruments are not renderable — only external results; enabling needs a licence
+[32minfo[39m: ::ffff:127.0.0.1 - - [24/Oct/2026:23:50:28 +0000] "POST /api/v1/psych/encounters/01a17052-ac6a-7271-bea3-baa36ba5bf7c/administrations HTTP/1.1" 201 518 "-" "-" {"timestamp":"2026-10-24T23:50:28.949Z"}
+
+stdout | tests/integration/psych-api.test.ts
+[32minfo[39m: ::ffff:127.0.0.1 - - [24/Oct/2026:23:50:28 +0000] "POST /api/v1/encounters HTTP/1.1" 201 1926 "-" "-" {"timestamp":"2026-10-24T23:50:28.740Z"}
+
+stdout | tests/integration/psych-api.test.ts
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3316), routine: Some("ProcessInterrupts") }) }
+
+stdout | tests/integration/psych-api.test.ts
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3316), routine: Some("ProcessInterrupts") }) }
+
+stdout | tests/integration/psych-api.test.ts
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3316), routine: Some("ProcessInterrupts") }) }
+
+ ❯ tests/integration/psych-api.test.ts (7 tests | 1 failed) 14024ms
+   ❯ psychology workspace (7)
+     × registry: licensed instruments are not renderable — only external results; enabling needs a licence 138ms
+(node:34424) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:42528) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:33228) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:18856) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:6324) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:29072) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:42120) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:3380) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:37136) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:42024) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:12636) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:20460) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:42908) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:5192) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:23372) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:21704) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:24764) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:42968) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:28652) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:10204) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:26300) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/psych-api.test.ts > psychology workspace > registry: licensed instruments are not renderable — only external results; enabling needs a licence
+AssertionError: expected { …(19) } to match object { instrumentId: 'bdi2', …(4) }
+(14 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "ageAtTest": "36;5",
++   "ageAtTest": "36;6",
+    "instrumentId": "bdi2",
+    "mode": "EXTERNAL",
+    "rawScore": 24,
+    "responses": null,
+  }
+
+ ❯ tests/integration/psych-api.test.ts:188:17
+    186|     expect(external.status).toBe(201);
+    187|     const ext = external.body.data.administrations[0];
+    188|     expect(ext).toMatchObject({
+       |                 ^
+    189|       instrumentId: 'bdi2',
+    190|       mode: 'EXTERNAL',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 22 passed (23)
+      Tests  1 failed | 242 passed (243)
+   Start at  05:20:17
+   Duration  192.76s (tests 94%, import 5%)
+
+npm error Lifecycle script `test:integration` failed with error:
+npm error code 1
+npm error path C:\Users\Sunil Dhakad\Desktop\MediVault-main\backend
+npm error workspace medivault-api@2.0.0
+npm error location C:\Users\Sunil Dhakad\Desktop\MediVault-main\backend
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c vitest run -c vitest.integration.config.mjs

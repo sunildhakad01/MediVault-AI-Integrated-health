@@ -1,0 +1,101 @@
+
+> test:e2e
+> playwright test -c e2e/playwright.config.mjs
+
+
+Running 51 tests using 1 worker
+
+  ok  1 [chromium] › e2e\a11y.spec.mjs:187:1 › public screens (2.2m)
+  ok  2 [chromium] › e2e\a11y.spec.mjs:191:1 › patient screens (3.7m)
+axe: 34 screens, 0 serious/critical rule violations
+  x   3 [chromium] › e2e\a11y.spec.mjs:196:1 › doctor screens (incl. patient chart, consultation, teleconsult) (5.6s)
+  -   4 [chromium] › e2e\a11y.spec.mjs:204:1 › hospital admin screens
+  -   5 [chromium] › e2e\a11y.spec.mjs:210:1 › platform admin screens
+  -   6 [chromium] › e2e\a11y.spec.mjs:215:1 › 0 serious/critical violations on every screen (Gate 8)
+  ok  7 [chromium] › e2e\ai-vaidya.spec.mjs:40:1 › a patient asks AI-Vaidya: through the API, audited, no internal fields in the browser (20.5s)
+  ok  8 [chromium] › e2e\auth.spec.mjs:63:1 › patient: PIN + new-device OTP; cookie flags; nothing in web storage; legacy keys purged (936ms)
+  ok  9 [chromium] › e2e\auth.spec.mjs:95:1 › expired session is renewed in place without leaving the page (32.0s)
+  ok 10 [chromium] › e2e\auth.spec.mjs:123:1 › doctor: password + mandatory TOTP enrolment + recovery codes + session PIN (1.2s)
+  ok 11 [chromium] › e2e\auth.spec.mjs:151:1 › break-glass: doctor opens emergency access, red banner, patient sees it in the access log (6.4s)
+  ok 12 [chromium] › e2e\clinical-shell.spec.mjs:112:1 › doctor chart: banner only with consent; Rx drawer in-page and pinned to the patient (823ms)
+  ok 13 [chromium] › e2e\clinical-shell.spec.mjs:147:1 › consultation draft survives a forced reload and a dropped connection (Gate 8) (13.1s)
+  ok 14 [chromium] › e2e\dental.spec.mjs:136:1 › Gate 10e: history keyed to a tooth, space-infection escalation, habits make the OSMF screen mandatory, medical flags (5.9s)
+  ok 15 [chromium] › e2e\dental.spec.mjs:182:1 › Gate 10e: odontogram (found and planned, two notations) and periodontal chart by fast entry (6.1s)
+  ok 16 [chromium] › e2e\dental.spec.mjs:232:1 › Gate 10e: diagnosis, procedure with the LA preview and hard stop, Dental Rx, follow-up, sign (6.7s)
+  ok 17 [chromium] › e2e\dental.spec.mjs:294:1 › Gate 10e: the patient sees the plan by tooth, the instructions and the next visit (2.8s)
+  ok 18 [chromium] › e2e\dental.spec.mjs:319:1 › Gate 10e: the new dentistry screens have 0 serious/critical axe violations (2ms)
+  ok 19 [chromium] › e2e\derm.spec.mjs:200:1 › Gate 10d: intake on the body map, bedside signs, a lesion recorded with its label (5.2s)
+  ok 20 [chromium] › e2e\derm.spec.mjs:260:1 › Gate 10d: photographs against the lesion; genital needs explicit consent; two dated images compared (3.2s)
+  ok 21 [chromium] › e2e\derm.spec.mjs:329:1 › Gate 10d: diagnosis opens PASI; Dermatology Rx with sites; isotretinoin blocked until its facts; sign (10.7s)
+  ok 22 [chromium] › e2e\derm.spec.mjs:442:1 › Gate 10d: the patient sees where to apply each medicine, their photographs, and keeps the hives diary (3.8s)
+  ok 23 [chromium] › e2e\derm.spec.mjs:485:1 › Gate 10d: the new dermatology screens have 0 serious/critical axe violations (2ms)
+  ok 24 [chromium] › e2e\encounter.spec.mjs:137:1 › Gate 9: doctor completes, prescribes with an allergy override and signs a General encounter (10.7s)
+  ok 25 [chromium] › e2e\encounter.spec.mjs:228:1 › Gate 9: an amendment creates version 2 with a reason; version 1 stays viewable (3.2s)
+  ok 26 [chromium] › e2e\encounter.spec.mjs:253:1 › Gate 9: the patient sees the generated documents (1.6s)
+  ok 27 [chromium] › e2e\encounter.spec.mjs:285:1 › Gate 9: the new clinical screens have 0 serious/critical axe violations (2ms)
+  ok 28 [chromium] › e2e\nutrition.spec.mjs:122:1 › Gate 10a: intake, anthropometry and screening in the NUTRITION workspace (6.2s)
+  ok 29 [chromium] › e2e\nutrition.spec.mjs:173:1 › Gate 10a: guards and lockout, publish v n, change with a reason to v n+1 (3.3s)
+  ok 30 [chromium] › e2e\nutrition.spec.mjs:224:1 › Gate 10a: sign the encounter; the Hindi plan PDF embeds Devanagari (3.2s)
+  ok 31 [chromium] › e2e\nutrition.spec.mjs:236:1 › Gate 10a: the patient sees the plan, logs weight (patient-reported) and has the Hindi PDF (2.6s)
+  ok 32 [chromium] › e2e\nutrition.spec.mjs:274:1 › Gate 10a: the new nutrition screens have 0 serious/critical axe violations (3ms)
+  ok 33 [chromium] › e2e\onboarding.spec.mjs:114:1 › an unverified doctor completes onboarding: mismatch refused, specialty corrected, documents uploaded, submitted (5.6s)
+  ok 34 [chromium] › e2e\onboarding.spec.mjs:166:1 › the hospital administrator reviews the credentials and verifies the doctor (8.3s)
+  ok 35 [chromium] › e2e\onboarding.spec.mjs:181:1 › the verified doctor works in the workspace their specialty opens (1.1s)
+  ok 36 [chromium] › e2e\onboarding.spec.mjs:188:1 › a platform administrator maps a specialty in use that is not in the list (step-up) (8.6s)
+  ok 37 [chromium] › e2e\physio.spec.mjs:146:1 › Gate 10b: assessment — goals, precautions, red flag, body chart, ROM and MMT (9.3s)
+  ok 38 [chromium] › e2e\physio.spec.mjs:208:1 › Gate 10b: red flag and precaution conflict block the plan; publish v n, progress to v n+1 with a reason (3.8s)
+  ok 39 [chromium] › e2e\physio.spec.mjs:261:1 › Gate 10b: sign the assessment; the next session carries the precaution and shows ROM/strength trends (5.4s)
+  ok 40 [chromium] › e2e\physio.spec.mjs:319:1 › Gate 10b: the patient ticks the home programme; the clinician sees it as patient-reported (3.2s)
+  ok 41 [chromium] › e2e\physio.spec.mjs:358:1 › Gate 10b: the new physiotherapy screens have 0 serious/critical axe violations (2ms)
+  ok 42 [chromium] › e2e\practice.spec.mjs:102:1 › a solo doctor registers their practice from the public doctor page (3.0s)
+  ok 43 [chromium] › e2e\practice.spec.mjs:143:1 › the invitation sets up the account; My Practice shows the application under review (3.2s)
+  ok 44 [chromium] › e2e\practice.spec.mjs:163:1 › a platform administrator approves the practice, which verifies its doctor (3.4s)
+  ok 45 [chromium] › e2e\practice.spec.mjs:193:1 › the verified owner adds a receptionist to their practice (step-up) (1.3s)
+  ok 46 [chromium] › e2e\psych.spec.mjs:123:1 › Gate 10c: intake and measures — PHQ-9 item 9 raises the risk banner; licensed tests are external-only (3.8s)
+  ok 47 [chromium] › e2e\psych.spec.mjs:163:1 › Gate 10c: risk assessment — signing waits for a safety plan; process notes; therapy plan; sign (5.6s)
+  ok 48 [chromium] › e2e\psych.spec.mjs:245:1 › Gate 10c: the client sees the crisis line, goals, safety plan and homework — never the process notes (2.3s)
+  ok 49 [chromium] › e2e\psych.spec.mjs:275:1 › Gate 10c: the new psychology screens have 0 serious/critical axe violations (2ms)
+  ok 50 [chromium] › e2e\registration.spec.mjs:7:1 › the home page Doctor card explains invitation-based accounts, not patient sign-up (1.2s)
+  ok 51 [chromium] › e2e\registration.spec.mjs:20:1 › an old /register?role=doctor link lands on the explanation (477ms)
+
+
+  1) [chromium] › e2e\a11y.spec.mjs:196:1 › doctor screens (incl. patient chart, consultation, teleconsult) 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByAltText('Authenticator QR code')
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByAltText('Authenticator QR code') with timeout 5000ms
+      - waiting for getByAltText('Authenticator QR code')
+
+
+      83 |   await page.fill('#mv-secret', PASSWORD);
+      84 |   await page.getByRole('button', { name: 'Sign in' }).click();
+    > 85 |   await expect(page.getByAltText('Authenticator QR code')).toBeVisible();
+         |                                                            ^
+      86 |   const secret = (await page.locator('code').first().textContent()).trim();
+      87 |   await page.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret }));
+      88 |   await page.getByRole('button', { name: 'Turn on two-step verification' }).click();
+        at staffSignIn (C:\Users\Sunil Dhakad\Desktop\MediVault-main\e2e\a11y.spec.mjs:85:60)
+        at C:\Users\Sunil Dhakad\Desktop\MediVault-main\e2e\a11y.spec.mjs:197:3
+
+    Error Context: test-results\e2e\a11y-doctor-screens-incl-p-f2c47-t-consultation-teleconsult--chromium\error-context.md
+
+    Error Context: test-results\e2e\a11y-doctor-screens-incl-p-f2c47-t-consultation-teleconsult--chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\e2e\a11y-doctor-screens-incl-p-f2c47-t-consultation-teleconsult--chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\e2e\a11y-doctor-screens-incl-p-f2c47-t-consultation-teleconsult--chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [chromium] › e2e\a11y.spec.mjs:196:1 › doctor screens (incl. patient chart, consultation, teleconsult) 
+  3 did not run
+  47 passed (10.1m)

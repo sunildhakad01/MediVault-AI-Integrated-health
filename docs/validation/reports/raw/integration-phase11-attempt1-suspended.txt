@@ -1,0 +1,189 @@
+
+> medivault-api@2.0.0 test:integration
+> vitest run -c vitest.integration.config.mjs
+
+
+ RUN  v5.0.3 C:/Users/Sunil Dhakad/Desktop/MediVault-main/backend
+
+(node:40868) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:25980) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:10904) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:10912) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:7760) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:13316) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ❯ tests/integration/psych-api.test.ts (7 tests | 7 skipped) 10897051ms
+[vitest-pool]: Timeout terminating forks worker for test files C:/Users/Sunil Dhakad/Desktop/MediVault-main/backend/tests/integration/psych-api.test.ts.
+[vitest-pool]: Failed to terminate forks worker for test files C:/Users/Sunil Dhakad/Desktop/MediVault-main/backend/tests/integration/psych-api.test.ts. Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+    at Timeout.<anonymous> (file:///C:/Users/Sunil%20Dhakad/Desktop/MediVault-main/node_modules/vitest/dist/chunks/index.DpLw24bj.js:11035:58)
+    at listOnTimeout (node:internal/timers:605:17)
+    at processTimers (node:internal/timers:541:7)
+ ❯ tests/integration/legacy-retirement.test.ts (1 test | 1 failed) 34429452ms
+   ❯ export before drop (Phase 6.1, 6.5) (1)
+     × each drop migration refuses until its export is recorded; re-linked files land in the encrypted store 34419540ms
+(node:880) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:35680) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:41112) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:25560) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | tests/integration/timeline-search.test.ts > patient timeline > no consent → 403; ENCOUNTERS only → only those categories, the rest reported hidden
+prisma:error 
+Invalid `prisma.doctor.findUnique()` invocation:
+
+
+Can't reach database server at `localhost:32783`
+
+Please make sure your database server is running at `localhost:32783`.
+
+stdout | tests/integration/timeline-search.test.ts > patient timeline > no consent → 403; ENCOUNTERS only → only those categories, the rest reported hidden
+prisma:error 
+Invalid `prisma.patient.findUnique()` invocation:
+
+
+Can't reach database server at `localhost:32783`
+
+Please make sure your database server is running at `localhost:32783`.
+
+stdout | tests/integration/timeline-search.test.ts > patient timeline > no consent → 403; ENCOUNTERS only → only those categories, the rest reported hidden
+[31merror[39m: [GET] /api/v1/patients/cmvn1ucm50006txq03wi6tbl8/timeline 01a17050-75fa-76a6-b4d4-efc08c8e6836 
+Invalid `prisma.doctor.findUnique()` invocation:
+
+
+Can't reach database server at `localhost:32783`
+
+Please make sure your database server is running at `localhost:32783`. {"stack":"PrismaClientKnownRequestError: \nInvalid `prisma.doctor.findUnique()` invocation:\n\n\nCan't reach database server at `localhost:32783`\n\nPlease make sure your database server is running at `localhost:32783`.\n    at ei.handleRequestError (C:\\Users\\Sunil Dhakad\\Desktop\\MediVault-main\\node_modules\\@prisma\\client\\runtime\\library.js:121:7268)\n    at ei.handleAndLogRequestError (C:\\Users\\Sunil Dhakad\\Desktop\\MediVault-main\\node_modules\\@prisma\\client\\runtime\\library.js:121:6593)\n    at ei.request (C:\\Users\\Sunil Dhakad\\Desktop\\MediVault-main\\node_modules\\@prisma\\client\\runtime\\library.js:121:6300)\n    at a (C:\\Users\\Sunil Dhakad\\Desktop\\MediVault-main\\node_modules\\@prisma\\client\\runtime\\library.js:130:9551)\n    at async Promise.all (index 1)\n    at loadActor (file:///C:/Users/Sunil%20Dhakad/Desktop/MediVault-main/backend/src/platform/authz/engine.ts:41:42)\n    at run (file:///C:/Users/Sunil%20Dhakad/Desktop/MediVault-main/backend/src/platform/http/policy.ts:454:21)","timestamp":"2026-10-24T23:48:08.782Z"}
+[32minfo[39m: ::ffff:127.0.0.1 - - [24/Oct/2026:23:48:08 +0000] "GET /api/v1/patients/cmvn1ucm50006txq03wi6tbl8/timeline HTTP/1.1" 500 218 "-" "-" {"timestamp":"2026-10-24T23:48:08.788Z"}
+
+stdout | tests/integration/timeline-search.test.ts
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3316), routine: Some("ProcessInterrupts") }) }
+
+stdout | tests/integration/timeline-search.test.ts
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3316), routine: Some("ProcessInterrupts") }) }
+
+stdout | tests/integration/timeline-search.test.ts
+prisma:error Error in PostgreSQL connection: Error { kind: Db, cause: Some(DbError { severity: "FATAL", parsed_severity: Some(Fatal), code: SqlState(E57P01), message: "terminating connection due to administrator command", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("postgres.c"), line: Some(3316), routine: Some("ProcessInterrupts") }) }
+
+ ❯ tests/integration/timeline-search.test.ts (7 tests | 1 failed) 25117ms
+   ❯ patient timeline (4)
+     × no consent → 403; ENCOUNTERS only → only those categories, the rest reported hidden 5114ms
+(node:21700) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:15800) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:42108) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:42616) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:16564) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:30032) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:10376) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:38552) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:9672) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:30884) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:25636) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+(node:528) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/psych-api.test.ts [ tests/integration/psych-api.test.ts ]
+Error: Command failed: npx.cmd prisma migrate deploy
+Environment variables loaded from .env
+Error: P1001
+
+Can't reach database server at `localhost:32780`
+
+Please make sure your database server is running at `localhost:32780`.
+
+
+ ❯ startTestDb tests/integration/helpers/db.ts:30:3
+     28|     .start();
+     29|   const superUrl = container.getConnectionUri();
+     30|   execFileSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['pri…
+       |   ^
+     31|     cwd: backendDir,
+     32|     env: { ...process.env, DATABASE_URL: superUrl },
+ ❯ tests/integration/psych-api.test.ts:116:8
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/legacy-retirement.test.ts > export before drop (Phase 6.1, 6.5) > each drop migration refuses until its export is recorded; re-linked files land in the encrypted store
+Error: Test timed out in 600000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/integration/legacy-retirement.test.ts:133:3
+    131|
+    132| describe('export before drop (Phase 6.1, 6.5)', () => {
+    133|   test('each drop migration refuses until its export is recorded; re-l…
+       |   ^
+    134|     // Fabric first.
+    135|     let d = deploy();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/integration/timeline-search.test.ts > patient timeline > no consent → 403; ENCOUNTERS only → only those categories, the rest reported hidden
+AssertionError: expected 500 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 500
+
+ ❯ tests/integration/timeline-search.test.ts:130:56
+    128|
+    129|   test('no consent → 403; ENCOUNTERS only → only those categories, the…
+    130|     expect((await get(A.users.doctor, path())).status).toBe(403);
+       |                                                        ^
+    131|     await consent(A.users.doctor.userId, ['ENCOUNTERS']);
+    132|     const res = await get(A.users.doctor, path());
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Timeout starting forks runner.
+ ❯ Timeout.<anonymous> ../../../../Sunil%20Dhakad/Desktop/MediVault-main/node_modules/vitest/dist/chunks/index.DpLw24bj.js:11537:65
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ processTimers node:internal/timers:541:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  3 failed | 19 passed (22)
+      Tests  2 failed | 230 passed | 7 skipped (239)
+     Errors  1 error
+   Start at  19:42:26
+   Duration  34661.44s (tests 100%)
+
+    Isolate  23 workers spawned · ~1022.99s startup each (spawn + environment, per file)
+             at least ~10741.34s faster with isolate: false — reuses workers across files instead of one per file
+
+npm error Lifecycle script `test:integration` failed with error:
+npm error code 1
+npm error path C:\Users\Sunil Dhakad\Desktop\MediVault-main\backend
+npm error workspace medivault-api@2.0.0
+npm error location C:\Users\Sunil Dhakad\Desktop\MediVault-main\backend
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c vitest run -c vitest.integration.config.mjs
