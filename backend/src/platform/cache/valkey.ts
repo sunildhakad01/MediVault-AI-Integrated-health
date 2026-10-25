@@ -1,7 +1,7 @@
 // Shared Valkey client. Connects at startup and fails fast while down: callers
 // treat it as an optimisation and fall back to PostgreSQL — never fail open.
 import { Redis } from 'ioredis';
-import logger from '../../utils/logger.util.js';
+import { logger } from '../log/logger.ts';
 
 let client: Redis | null = null;
 let hadOutage = false;

@@ -16,7 +16,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { fileTypeFromBuffer } from 'file-type';
 import sharp from 'sharp';
 import heicConvert from 'heic-convert';
-import logger from '../../utils/logger.util.js';
+import { logger } from '../log/logger.ts';
 import { AppError } from '../http/errors.ts';
 import { open, seal } from '../crypto/secretbox.ts';
 import { scan, ScannerUnavailable } from './clamav.ts';

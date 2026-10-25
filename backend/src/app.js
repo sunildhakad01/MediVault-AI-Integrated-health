@@ -1,11 +1,9 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const morgan = require('morgan');
 
 const { errorHandler, requestId, sendError } = require('./platform/http/errors.ts');
 const { limiter } = require('./platform/http/rateLimit.ts');
-const logger = require('./utils/logger.util');
 const { csrfGuard } = require('./platform/auth/http.ts');
 const { authRouter } = require('./modules/auth/routes.ts');
 const { invitesRouter } = require('./modules/invites/routes.ts');
@@ -69,8 +67,8 @@ app.use(cors({
   exposedHeaders: ['X-Request-Id', 'RateLimit', 'RateLimit-Policy', 'Retry-After', 'Idempotent-Replayed'],
 }));
 
-// ── Request logging ───────────────────────────────────────────────────────────
-app.use(morgan('combined', { stream: { write: msg => logger.info(msg.trim()) } }));
+// ── Request logging: route templates, never URLs, headers or bodies (Phase 12.1) ──
+app.use(require('./platform/http/accessLog.ts').accessLog);
 
 // ── Body parsing ──────────────────────────────────────────────────────────────
 // Webhook signatures are computed over the exact bytes received: keep them for that path only.

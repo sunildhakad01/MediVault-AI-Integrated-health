@@ -60,9 +60,15 @@ export const ENV: Record<string, EnvVar> = {
   PORT: { group: 'core', description: 'HTTP port', schema: port.default(3002), example: '3002' },
   LOG_LEVEL: {
     group: 'core',
-    description: 'Logger level',
-    schema: z.enum(['error', 'warn', 'info', 'http', 'debug']).default('info'),
+    description: 'Log level (pino): JSON lines on stdout, identifiers redacted',
+    schema: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     example: 'info',
+  },
+  MV_SERVICE_NAME: {
+    group: 'core',
+    description: 'The `service` field on every log line (api, worker)',
+    schema: z.string().max(40).default('api'),
+    example: 'api',
   },
   APP_NAME: {
     group: 'core',

@@ -13,7 +13,7 @@ import { Redis } from 'ioredis';
 import type { Server as HttpServer } from 'node:http';
 import type { DbContext } from '../../platform/db/rls.ts';
 import prismaProxy from '../../config/prisma.js';
-import logger from '../../utils/logger.util.js';
+import { logger } from '../../platform/log/logger.ts';
 import { readCookie, SESSION_COOKIE } from '../../platform/auth/http.ts';
 import { resolveSession } from '../../platform/auth/sessions.ts';
 import { recordAccess } from '../../platform/audit/access.ts';

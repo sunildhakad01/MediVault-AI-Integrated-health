@@ -7,7 +7,8 @@ import { randomBytes } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { ZodError } from 'zod';
-import logger from '../../utils/logger.util.js';
+import { errorFields, logger } from '../log/logger.ts';
+import { routeOf } from './accessLog.ts';
 
 export class AppError extends Error {
   readonly status: number;
@@ -93,8 +94,11 @@ export function toAppError(err: unknown): AppError {
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
   const app = toAppError(err);
   if (app.status >= 500) {
-    logger.error(`[${req.method}] ${req.originalUrl} ${req.id ?? ''} ${(err as Error)?.message ?? err}`, {
-      stack: (err as Error)?.stack,
+    logger.error('unhandled error', {
+      requestId: req.id,
+      method: req.method,
+      route: routeOf(req),
+      err: errorFields(err),
     });
   }
   if (res.headersSent) return undefined;

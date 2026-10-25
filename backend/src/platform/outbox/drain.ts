@@ -2,7 +2,7 @@
 // events in one short transaction, then delivers each in its own system-context
 // transaction, so one failing event never blocks or rolls back the others.
 import type { PrismaClient } from '@prisma/client';
-import logger from '../../utils/logger.util.js';
+import { logger } from '../log/logger.ts';
 import { withSystemContext } from '../db/system.ts';
 import { runInTx } from '../db/requestTx.ts';
 import { claim, markDone, markFailed } from './outbox.ts';

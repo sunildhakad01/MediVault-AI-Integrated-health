@@ -3,7 +3,7 @@
 // Valkey and each tick runs once. SIGTERM/SIGINT finish the job in progress, then exit.
 import { PrismaClient } from '@prisma/client';
 import prismaProxy from '../config/prisma.js';
-import logger from '../utils/logger.util.js';
+import { logger } from '../platform/log/logger.ts';
 import { startWorker } from './jobs.ts';
 
 const redisUrl = process.env.REDIS_URL;

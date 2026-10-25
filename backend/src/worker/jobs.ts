@@ -11,7 +11,7 @@
 //   maintenance  retention.prune     02:23 IST   retention pruning (retention.ts)
 import { Queue, Worker, type ConnectionOptions, type Job, type RepeatOptions } from 'bullmq';
 import type { PrismaClient } from '@prisma/client';
-import logger from '../utils/logger.util.js';
+import { logger } from '../platform/log/logger.ts';
 import reminders from '../services/reminder.service.js';
 import { AUDIT_TABLES, sealBatch } from '../platform/audit/chain.ts';
 import { withSystemContext } from '../platform/db/system.ts';

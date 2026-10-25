@@ -6,7 +6,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { OtpType, PrismaClient, Role } from '@prisma/client';
 import prismaClient from '../../config/prisma.js';
-import logger from '../../utils/logger.util.js';
+import { logger } from '../../platform/log/logger.ts';
 import {
   burnVerification,
   hashSecret,

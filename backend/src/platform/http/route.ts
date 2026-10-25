@@ -14,7 +14,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import type { AuditAction, PrismaClient } from '@prisma/client';
 import prismaProxy from '../../config/prisma.js';
-import logger from '../../utils/logger.util.js';
+import { errorFields, logger } from '../log/logger.ts';
 import type { Action } from '../authz/actions.ts';
 import type { ActorContext, Decision, Resource, ResourceKind } from '../authz/engine.ts';
 import { canonicalJSON } from '../audit/chain.ts';
@@ -254,8 +254,11 @@ export function route<P extends AnyObject, Q extends AnyObject, B extends z.ZodT
       const e = toAppError(err);
       // Deliberate 5xx answers (AppError, e.g. 503 PAYMENTS_UNAVAILABLE) are expected; only surprises get a stack.
       if (e.status >= 500 && !(err instanceof AppError))
-        logger.error(`[${req.method}] ${req.originalUrl} ${req.id ?? ''} ${(err as Error)?.message ?? err}`, {
-          stack: (err as Error)?.stack,
+        logger.error('unhandled error', {
+          requestId: req.id,
+          method: req.method,
+          route: routeKey,
+          err: errorFields(err),
         });
       return sendError(res, e.status, e.code, e.message, e.details);
     }

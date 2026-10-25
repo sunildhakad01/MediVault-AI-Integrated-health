@@ -4,7 +4,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { keyedHash } from '../crypto/secretbox.ts';
 import { valkey, valkeyReady } from '../cache/valkey.ts';
-import logger from '../../utils/logger.util.js';
+import { logger } from '../log/logger.ts';
 
 const WINDOW_S = 15 * 60;
 const PER_IDENTIFIER = () => Number(process.env.RATE_LIMIT_LOGIN_ATTEMPTS) || 5;

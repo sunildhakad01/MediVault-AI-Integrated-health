@@ -3,7 +3,7 @@
 // Codes are sent synchronously through the time-boxed senders (the user is waiting
 // for them); notices go through the outbox and are retried by the worker.
 import type { Prisma, PrismaClient } from '@prisma/client';
-import logger from '../../utils/logger.util.js';
+import { logger } from '../../platform/log/logger.ts';
 import { AppError } from '../../platform/http/errors.ts';
 import { sendEmailStrict, sendSmsStrict } from '../../platform/outbound/messaging.ts';
 import { notifyUser } from '../../platform/outbox/outbox.ts';

@@ -209,6 +209,7 @@ services:
       AUDIT_SEALER_DATABASE_URL: postgresql://mv_audit_sealer:${MV_AUDIT_SEALER_PASSWORD}@postgres:5432/medivault
       REDIS_URL: redis://:${VALKEY_PASSWORD}@valkey:6379
       MIGRATION_DATABASE_URL: ""
+      MV_SERVICE_NAME: worker
     depends_on:
       postgres:
         condition: service_healthy

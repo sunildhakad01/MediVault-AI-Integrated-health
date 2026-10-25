@@ -1,5 +1,5 @@
 const prisma = require('../config/prisma');
-const logger = require('../utils/logger.util');
+const { logger } = require('../platform/log/logger.ts');
 
 // Reminders are outbox rows (delivered by outbox.drain): the SMS goes to the user's
 // verified contact, resolved at delivery from User.id (B-50). Each row carries a dedupe

@@ -68,7 +68,7 @@ describe('B-01 public registration creates patients only', () => {
 
 describe('B-11 / D-10 OTPs never reach logs', () => {
   test('registration OTP issuance writes nothing containing the OTP to stdout or the logger', async () => {
-    const logger = load('src/utils/logger.util');
+    const { logger } = load('src/platform/log/logger.ts');
     const logged = [];
     const spies = [
       vi.spyOn(console, 'log').mockImplementation((...a) => logged.push(a.join(' '))),

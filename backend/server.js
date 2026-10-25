@@ -10,7 +10,7 @@ try {
 
 const app    = require('./src/app');
 const prisma = require('./src/config/prisma');
-const logger = require('./src/utils/logger.util');
+const { logger } = require('./src/platform/log/logger.ts');
 const { markShuttingDown } = require('./src/platform/http/health.ts');
 const { closeValkey, valkey } = require('./src/platform/cache/valkey.ts');
 
