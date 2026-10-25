@@ -19,10 +19,10 @@ Generate random values with:
 | Secret | Where it is read | Where to set it | How to rotate | Done |
 |---|---|---|---|---|
 | Pinata JWT (`NEXT_PUBLIC_PINATA_JWT`, `PINATA_JWT`) | nowhere since 2026-10-02 (uploads disabled) | — do not set | Pinata dashboard → API Keys → revoke; review pin/activity log for unknown pins; unpin & delete account after Phase 6 migration | ☐ |
-| `GEMINI_API_KEY` | AI-Vaidya LLM chain | `MediVault-main/.env.local` | Google AI Studio → delete key → create | ☐ |
-| `GROQ_API_KEY` | AI-Vaidya fallback | `MediVault-main/.env.local` | Groq console → API keys | ☐ |
-| HuggingFace token | AI ingestion | `MediVault-main/.env.local` | HF settings → Access tokens → invalidate | ☐ |
-| AIKosh API key | `rag:aikosh` fetcher | `MediVault-main/.env.local` | AIKosh portal | ☐ |
+| `GEMINI_API_KEY` | AI-Vaidya LLM chain | `services/ai-vaidya/.env` (moved there in Phase 11.1) | Google AI Studio → delete key → create | ☐ |
+| `GROQ_API_KEY` | AI-Vaidya fallback | `services/ai-vaidya/.env` (moved there in Phase 11.1) | Groq console → API keys | ☐ |
+| HuggingFace token (`HUGGINGFACE_API_KEY`) | AI ingestion and the cross-encoder re-ranker | `services/ai-vaidya/.env` (moved there in Phase 11.1) | HF settings → Access tokens → invalidate | ☐ |
+| AIKosh API key | `rag:aikosh` fetcher | `services/ai-vaidya/.env` (moved there in Phase 11.1) | AIKosh portal | ☐ |
 | `EMAIL_PASSWORD` (Gmail app password) | backend mail | `backend/.env` | Google account → App passwords → revoke; dev uses Mailpit (no password) | ☐ |
 | `JWT_SECRET` (backend) | nowhere since Phase 3 (opaque server sessions replaced JWTs) | — delete from env files | the old value still signs nothing; remove it | ☐ |
 | `MV_KEK` (backend) | `backend/src/platform/crypto/secretbox.ts` (wraps TOTP secrets; file keys from Phase 6) | `backend/.env` / Docker secret `MV_KEK_FILE` | **do not just replace**: a new KEK needs re-wrapping (`keys:rotate`, Phase 6); until then rotating it forces every user to re-enrol TOTP | ☐ |
