@@ -76,3 +76,19 @@ services:
     depends_on:
       llm-stub:
         condition: service_healthy
+
+  # The edge (Phase 12.6) in front of the test stack: TLS from Caddy's internal CA, the WAF, the
+  # headers and size limits; https://127.0.0.1:8443. Gate 12 scans through it (ZAP) and the
+  # observability stack probes its certificate.
+  caddy:
+    build:
+      context: .
+      dockerfile: infra/caddy/Dockerfile
+    restart: unless-stopped
+    environment:
+      MV_SITE_ADDRESS: localhost, caddy
+      MV_TLS: internal
+    ports: ['127.0.0.1:8443:443']
+    depends_on:
+      api:
+        condition: service_healthy

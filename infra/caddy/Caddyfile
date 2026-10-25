@@ -1,0 +1,104 @@
+# MediVault edge (brief Phase 12.6). Caddy with the Coraza WAF (OWASP CRS) and an edge rate limit.
+#   Lab:        MV_SITE_ADDRESS=localhost   MV_TLS=internal     (Caddy's internal CA)
+#   Production: MV_SITE_ADDRESS=<domain>    MV_TLS=<acme-email> (Let's Encrypt via ACME)
+# The API, web app and AI service are reachable only through this edge; the AI service is never
+# routed (the API calls it on the internal network).
+{
+	order coraza_waf first
+	order rate_limit before basic_auth
+	servers {
+		# Clients are seen through any proxy in front of Caddy only when it is a private address.
+		trusted_proxies static private_ranges
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+{$MV_SITE_ADDRESS:localhost} {
+	tls {$MV_TLS:internal}
+
+	# OWASP Core Rule Set, anomaly scoring at paranoia level 1. Responses are never inspected, so
+	# no response with patient data passes through the WAF.
+	# API bodies are not inspected: clinical free text ("select a low-salt diet", "drop in BP",
+	# "<5 mg", "OR") and documents sent as base64 trip the injection rules (942350, 930120 seen in
+	# the lab), and Coraza files JSON fields under ARGS, so excluding them rule by rule does not
+	# hold. The API validates every body with a strict schema (unknown keys such as __proto__ are
+	# refused) and reaches the database only through Prisma's parameterised queries. For /api/ the
+	# URL, query string, headers and protocol checks still apply; page requests keep full inspection.
+	# MV_WAF_ENGINE=DetectionOnly logs without blocking while a site's false positives are tuned.
+	coraza_waf {
+		load_owasp_crs
+		directives `
+			Include @coraza.conf-recommended
+			Include @crs-setup.conf.example
+			SecRule REQUEST_URI "@beginsWith /api/" "id:1001,phase:1,pass,nolog,ctl:requestBodyAccess=Off"
+			Include @owasp_crs/*.conf
+			SecRuleEngine {$MV_WAF_ENGINE:On}
+			SecRequestBodyAccess On
+			SecResponseBodyAccess Off
+			SecRequestBodyLimit 27262976
+			SecRequestBodyNoFilesLimit 13631488
+			SecAuditEngine RelevantOnly
+			SecAuditLogParts ABHZ
+		`
+	}
+
+	# Edge ceiling per client address (the API's own per-user and per-route limits still apply).
+	rate_limit {
+		zone per_ip {
+			key {remote_host}
+			events 1200
+			window 1m
+		}
+	}
+
+	# Request size limits per path (replace the API's old global 10 MiB): multipart uploads
+	# 26 MiB (25 MiB file + form overhead), the AI question with an attached document 12 MiB, a
+	# prescription with a handwritten image 8 MiB, every other body 1 MiB.
+	@upload header Content-Type multipart/form-data*
+	@aiQuery path /api/v1/ai/query
+	@prescription path /api/v1/prescriptions /api/v1/prescriptions/
+	request_body @upload {
+		max_size 26MB
+	}
+	request_body @aiQuery {
+		max_size 12MB
+	}
+	request_body @prescription {
+		max_size 8MB
+	}
+	# Everything else (conditions in one matcher are ANDed; an unmatched request_body would also
+	# apply to the requests above, and the smaller limit would win).
+	@default {
+		not header Content-Type multipart/form-data*
+		not path /api/v1/ai/query /api/v1/prescriptions /api/v1/prescriptions/
+	}
+	request_body @default {
+		max_size 1MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		-Server
+	}
+	# Deferred (">"), so they replace whatever the upstream sent. Camera and microphone only where
+	# the teleconsult runs; payment only for the Razorpay checkout frame.
+	@teleconsult path /consult/*
+	@other not path /consult/*
+	header @other >Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(self \"https://api.razorpay.com\"), usb=(), interest-cohort=()"
+	header @teleconsult >Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(self \"https://api.razorpay.com\"), usb=(), interest-cohort=()"
+
+	@api path /api/* /health/* /telemed/*
+	reverse_proxy @api {$MV_API_UPSTREAMS:api:3002} {
+		lb_policy round_robin
+		health_uri /health/ready
+		health_interval 10s
+		header_up X-Request-Id {http.request.uuid}
+	}
+	reverse_proxy {$MV_WEB_UPSTREAM:web:3000}
+}
