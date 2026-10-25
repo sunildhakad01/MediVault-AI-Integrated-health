@@ -53,6 +53,7 @@ services:
       MV_AI_RO_PASSWORD: ${MV_AI_RO_PASSWORD:-}
       MV_BACKUP_PASSWORD: ${MV_BACKUP_PASSWORD:-}
       MV_REPORTING_PASSWORD: ${MV_REPORTING_PASSWORD:-}
+      MV_MONITOR_PASSWORD: ${MV_MONITOR_PASSWORD:-}
       <<: *pgbackrest-env
     volumes:
       - pg17_data:/var/lib/postgresql/data

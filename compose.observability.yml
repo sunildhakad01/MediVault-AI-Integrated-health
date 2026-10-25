@@ -1,0 +1,137 @@
+# Observability stack (brief Phase 12.2–12.5, 12.9): Prometheus + Alertmanager, Grafana with the
+# provisioned dashboards, Loki (180-day logs) fed by Alloy, Tempo for traces, and exporters.
+# Add it to any stack:
+#   docker compose -f compose.yml -f compose.dev.yml -f compose.observability.yml up -d
+# UIs (localhost only): Grafana http://127.0.0.1:3001 (admin / GRAFANA_ADMIN_PASSWORD),
+# Prometheus :9090, Alertmanager :9093. Alerts are e-mailed through Mailpit in the lab.
+# Images pinned by digest (brief Phase 7.7).
+x-obs: &obs
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: '3' }
+
+services:
+  prometheus:
+    <<: *obs
+    image: prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle
+    volumes:
+      - ./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports: ['127.0.0.1:9090:9090']
+
+  alertmanager:
+    <<: *obs
+    image: prom/alertmanager:v0.34.1@sha256:e9733bafb1bdef9b00e25a21f8f99dc26a22224bf16641ad754d1649f4c3357a
+    command: [--config.file=/etc/alertmanager/alertmanager.yml, --storage.path=/alertmanager]
+    volumes:
+      - ./infra/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    ports: ['127.0.0.1:9093:9093']
+
+  grafana:
+    <<: *obs
+    image: grafana/grafana:13.2.3@sha256:b28bae15e219c998fb0e0424ed724930cc61b1f61fb404d47c862f9a23f9e572
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: Asia/Kolkata
+    volumes:
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports: ['127.0.0.1:3001:3000']
+    depends_on: [prometheus, loki, tempo]
+
+  loki:
+    <<: *obs
+    image: grafana/loki:3.7.8@sha256:1107dd5274e0ada47e42472b7a7e71f3b2a2fe878878108f3e2f9e51528f0193
+    command: [-config.file=/etc/loki/loki.yml]
+    volumes:
+      - ./infra/observability/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+
+  # Reads container stdout through the Docker socket (read-only) and ships it to Loki.
+  alloy:
+    <<: *obs
+    image: grafana/alloy:v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
+    command: [run, --storage.path=/var/lib/alloy, /etc/alloy/config.alloy]
+    volumes:
+      - ./infra/observability/alloy.config:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy_data:/var/lib/alloy
+    depends_on: [loki]
+
+  tempo:
+    <<: *obs
+    image: grafana/tempo:3.0.3@sha256:0296560ac66f8a3600d7fb3014a52c189d4d9c3549ad6ff441bf2409855d68d5
+    command: [-config.file=/etc/tempo/tempo.yml]
+    volumes:
+      - ./infra/observability/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo_data:/var/tempo
+
+  # Host metrics (disk, clock sync) plus the backup-age file the pgBackRest scheduler writes.
+  node-exporter:
+    <<: *obs
+    image: prom/node-exporter:v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
+    command:
+      - --path.rootfs=/host
+      - --collector.textfile.directory=/textfile/metrics
+    volumes:
+      - /:/host:ro,rslave
+      - pgbackrest_state:/textfile:ro
+
+  # Server statistics only: mv_monitor holds pg_monitor and no table privileges.
+  postgres-exporter:
+    <<: *obs
+    image: prometheuscommunity/postgres-exporter:v0.20.1@sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e
+    environment:
+      DATA_SOURCE_NAME: postgresql://mv_monitor:${MV_MONITOR_PASSWORD:?set MV_MONITOR_PASSWORD in .env}@postgres:5432/medivault?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis-exporter:
+    <<: *obs
+    image: oliver006/redis_exporter:v1.93.0@sha256:6ca518a72f30f7f576ef92963de1b91d3c3f5fd3aeac949f878bfda183587820
+    environment:
+      REDIS_ADDR: redis://valkey:6379
+      REDIS_PASSWORD: ${VALKEY_PASSWORD}
+      # Server and memory statistics only; never key names or values.
+      REDIS_EXPORTER_CHECK_KEYS: ''
+    depends_on: [valkey]
+
+  blackbox-exporter:
+    <<: *obs
+    image: prom/blackbox-exporter:v0.29.0@sha256:9613f2884689b6fad9f1939f6a3b0388c93a022cfaededb19545b329b5c83dea
+    command: [--config.file=/etc/blackbox/blackbox.yml]
+    volumes:
+      - ./infra/observability/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+
+  # The API and worker export metrics on internal ports and send traces to Tempo.
+  api:
+    environment:
+      METRICS_PORT: '9464'
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+  worker:
+    environment:
+      METRICS_PORT: '9465'
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:
+  loki_data:
+  alloy_data:
+  tempo_data:

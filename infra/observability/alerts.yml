@@ -1,0 +1,111 @@
+# Alerts (brief Phase 12.4). Severity follows docs/runbooks/incident-response.md: page = SEV1/SEV2,
+# ticket = SEV3. Thresholds are the brief's; spike thresholds are lab defaults to tune per site.
+groups:
+  - name: api
+    rules:
+      - alert: ApiErrorRateHigh
+        expr: |
+          sum(rate(mv_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(mv_http_requests_total[5m])), 1e-9) > 0.01
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: 'API 5xx above 1 % for 5 minutes'
+          runbook: docs/runbooks/incident-response.md
+      - alert: ApiLatencyP95High
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(mv_http_request_duration_seconds_bucket[5m]))) > 2
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: 'API p95 latency above 2 s for 10 minutes'
+
+  - name: data-safety
+    rules:
+      - alert: BackupStale
+        expr: time() - max(mv_backup_last_success_timestamp_seconds) > 26 * 3600
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: 'Newest database backup is older than 26 hours'
+          runbook: docs/runbooks/backup-restore.md
+      - alert: BackupMetricMissing
+        expr: absent(mv_backup_last_success_timestamp_seconds)
+        for: 30m
+        labels: { severity: page }
+        annotations:
+          summary: 'No backup status reported (pgBackRest scheduler down or no backup yet)'
+      - alert: WalArchiveFailing
+        expr: increase(mv_wal_archive_failed_total[15m]) > 0 or time() - mv_wal_archive_last_success_timestamp_seconds > 600
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: 'WAL archiving is failing or stalled (point-in-time recovery at risk)'
+      - alert: AuditSealLag
+        expr: max(mv_audit_unsealed_oldest_seconds) > 60
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: 'Audit rows waiting more than 1 minute to be sealed'
+      - alert: AuditChainVerifyFailed
+        expr: min(mv_audit_verify_ok) < 1
+        labels: { severity: page }
+        annotations:
+          summary: 'Audit chain verification failed: possible tampering'
+          runbook: docs/runbooks/incident-response.md
+
+  - name: security
+    rules:
+      - alert: AuthFailureSpike
+        expr: sum(rate(mv_auth_failures_total[5m])) > 0.5
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: 'More than 30 failed sign-ins a minute for 5 minutes'
+      - alert: AuthzDenialSpike
+        expr: sum(rate(mv_authz_denials_total[5m])) > 0.5
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: 'More than 30 authorisation denials a minute for 5 minutes'
+      - alert: BreakGlassUsed
+        expr: increase(mv_break_glass_started_total[5m]) > 0
+        labels: { severity: page }
+        annotations:
+          summary: 'Emergency (break-glass) access was opened'
+          runbook: docs/runbooks/break-glass-review.md
+
+  - name: platform
+    rules:
+      - alert: DeadLetterQueueNotEmpty
+        expr: sum(mv_queue_jobs{queue="dead-letter"}) > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: 'Background jobs failed every attempt and are in the dead-letter queue'
+      - alert: ClamavDown
+        expr: probe_success{job="clamav"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: 'ClamAV is not answering: uploads are refused'
+      - alert: DiskAlmostFull
+        expr: |
+          1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"} > 0.8
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: 'A disk is more than 80 % full'
+      - alert: CertificateExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        labels: { severity: page }
+        annotations:
+          summary: 'A TLS certificate expires in less than 14 days'
+      - alert: ClockNotSynchronised
+        expr: node_timex_sync_status == 0
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: 'Host clock is not NTP-synchronised'
+          runbook: docs/runbooks/time-and-log-retention.md

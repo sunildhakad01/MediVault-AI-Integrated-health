@@ -13,17 +13,38 @@ until pgbackrest --stanza=$STANZA --log-level-console=warn check >/dev/null 2>&1
   if pgbackrest --stanza=$STANZA stanza-create >/dev/null 2>&1; then log "stanza ready"; else log "waiting for database / repository"; sleep 15; fi
 done
 
+# Backup age for Prometheus (Phase 12.4): node-exporter's textfile collector reads this file
+# from the shared state volume. Written atomically every 5 minutes and after each backup.
+METRICS_DIR=/var/lib/pgbackrest/metrics
+metrics() {
+  mkdir -p "$METRICS_DIR"
+  info=$(pgbackrest --stanza=$STANZA info --output=json 2>/dev/null || true)
+  newest=$(printf '%s' "$info" | grep -o '"stop":[0-9]*' | cut -d: -f2 | sort -n | tail -1)
+  {
+    echo '# HELP mv_backup_last_success_timestamp_seconds Finish time of the newest complete backup.'
+    echo '# TYPE mv_backup_last_success_timestamp_seconds gauge'
+    [ -n "$newest" ] && echo "mv_backup_last_success_timestamp_seconds $newest"
+    echo '# HELP mv_backup_info_ok 1 when pgBackRest info could be read.'
+    echo '# TYPE mv_backup_info_ok gauge'
+    if [ -n "$info" ]; then echo 'mv_backup_info_ok 1'; else echo 'mv_backup_info_ok 0'; fi
+  } > "$METRICS_DIR/pgbackrest.prom.tmp"
+  mv "$METRICS_DIR/pgbackrest.prom.tmp" "$METRICS_DIR/pgbackrest.prom"
+}
+
 run() { # $1 = label, rest = pgbackrest args
   label=$1; shift
   log "start $label"
-  if pgbackrest --stanza=$STANZA "$@" backup; then log "done $label"; else log "FAILED $label"; fi
+  if pgbackrest --stanza=$STANZA "$@" backup; then log "done $label"; metrics; else log "FAILED $label"; fi
 }
 
 # No backup yet: take a full immediately so the WAL chain is restorable.
 if ! pgbackrest --stanza=$STANZA --repo=1 info --output=json | grep -q '"label"'; then run "initial full" --repo=1 --type=full; fi
 
 touch "$STATE"
+tick=0
 while true; do
+  if [ $((tick % 5)) -eq 0 ]; then metrics; fi
+  tick=$((tick + 1))
   today=$(date +%F); hm=$(date +%H%M); dow=$(date +%u); dom=$(date +%d)
   if [ "$hm" -ge 0100 ] && ! grep -q "^daily $today$" "$STATE"; then
     if [ "$dow" = 7 ]; then run "weekly full" --repo=1 --type=full; else run "daily diff" --repo=1 --type=diff; fi

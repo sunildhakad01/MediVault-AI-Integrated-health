@@ -1,0 +1,26 @@
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    jsonData:
+      # A log line's requestId opens the trace of that request.
+      derivedFields:
+        - name: requestId
+          matcherRegex: '"requestId":"([0-9a-f-]+)"'
+          datasourceUid: tempo
+          url: '$${__value.raw}'
+          matcherType: regex
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200

@@ -1,0 +1,61 @@
+# Prometheus (brief Phase 12.2–12.4). Scrapes the API and worker metrics ports (internal network
+# only, never published), the exporters and the blackbox probes; evaluates alerts.yml and sends
+# to Alertmanager. Started by compose.observability.yml.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  # Every API replica: the service name resolves to all of them.
+  - job_name: api
+    dns_sd_configs:
+      - names: ['api']
+        type: A
+        port: 9464
+  - job_name: worker
+    dns_sd_configs:
+      - names: ['worker']
+        type: A
+        port: 9465
+  - job_name: node
+    static_configs:
+      - targets: ['node-exporter:9100']
+  - job_name: postgres
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+  - job_name: valkey
+    static_configs:
+      - targets: ['redis-exporter:9121']
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # ClamAV answers on TCP 3310; a failed connect is "ClamAV down".
+  - job_name: clamav
+    metrics_path: /probe
+    params: { module: [tcp_connect] }
+    static_configs:
+      - targets: ['clamav:3310']
+    relabel_configs: &blackbox
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # TLS certificate expiry at the edge (Caddy, Phase 12.6).
+  - job_name: tls
+    metrics_path: /probe
+    params: { module: [https_2xx] }
+    static_configs:
+      - targets: ['https://caddy/health/live']
+    relabel_configs: *blackbox

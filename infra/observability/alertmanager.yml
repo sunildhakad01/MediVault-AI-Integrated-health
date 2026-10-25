@@ -1,0 +1,25 @@
+# Alertmanager (brief Phase 12.4). Lab configuration: every alert is e-mailed to the on-call
+# address through Mailpit (http://127.0.0.1:8025). Production (human-owned, brief §4.9): replace
+# the smarthost and addresses with the hospital's mail relay and on-call rota, and add the paging
+# webhook (receivers.on-call.webhook_configs). Alertmanager does not read environment variables,
+# so this file is the place to change.
+global:
+  smtp_smarthost: 'mailpit:1025'
+  smtp_from: 'alerts@medivault.lab'
+  smtp_require_tls: false
+
+route:
+  receiver: on-call
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: on-call
+    email_configs:
+      - to: 'on-call@medivault.lab'
+        send_resolved: true
+    # webhook_configs:
+    #   - url: https://paging.example/hooks/medivault
+    #     send_resolved: true

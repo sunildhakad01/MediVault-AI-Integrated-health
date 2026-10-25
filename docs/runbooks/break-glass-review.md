@@ -1,7 +1,7 @@
 # Runbook — break-glass review
 
 Break-glass is emergency access to a patient's record without consent (brief §3.4). Only doctors
-and nurses can open it; it needs a fresh step-up, a reason (`EMERGENCY_TREATMENT`,
+and nurses can open it, only at a hospital with emergency services; it needs a fresh step-up, a reason (`EMERGENCY_TREATMENT`,
 `PATIENT_UNCONSCIOUS`, `IMMINENT_RISK_TO_LIFE`, `OTHER`) and a description of at least 20
 characters, lasts **60 minutes**, shows a
 red banner to the clinician, and appears in the patient's own access log. Every read under it is in
