@@ -4,7 +4,7 @@
 // → 403; a hospital-A user with hospital-B ids → 404. Plus the consent
 // lifecycle, IDOR, mass assignment, denial auditing, audit tamper detection,
 // break-glass end to end and "who opened chart X".
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -372,6 +372,20 @@ describe('access audit (B-21)', () => {
     const denied = await db.su.accessAudit.count({ where: { decision: 'DENY', patientId: A.ids.patient } });
     expect(allowed).toBeGreaterThan(0);
     expect(denied).toBeGreaterThan(0);
+  });
+
+  test("what counts as settled is the database's clock, not the API host's", async () => {
+    const row = await db.su.accessAudit.create({
+      data: { actorRole: 'doctor', resourceType: 'probe', action: 'READ', basis: 'NONE', decision: 'ALLOW' },
+    });
+    // This process's clock an hour ahead: by its clock the row would long be settled.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 3_600_000 });
+    try {
+      await db.su.$transaction((tx) => sealBatch(tx, 'access_audit', 100_000, 30_000));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await db.su.accessAudit.findUniqueOrThrow({ where: { id: row.id } })).sealedAt).toBeNull();
   });
 
   test('sealed chain verifies; a manual UPDATE is detected', async () => {

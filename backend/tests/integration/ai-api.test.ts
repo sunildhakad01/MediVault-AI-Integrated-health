@@ -465,6 +465,8 @@ describe('AI-Vaidya through the API', () => {
       expect((await ask(A.users.platform_admin, { query: 'Usage?' })).status).toBe(200);
 
       const { sealBatch, verifyChain } = await import('../../src/platform/audit/chain.ts');
+      // The sealer's cut-off is the database clock, so a just-written row is settled at once
+      // even when this process's clock is behind the database's.
       await db.su.$transaction((tx) => sealBatch(tx, 'ai_audit', 10_000, 0));
       const verified = await db.su.$transaction((tx) => verifyChain(tx, 'ai_audit'));
       expect(verified).toMatchObject({ ok: true });

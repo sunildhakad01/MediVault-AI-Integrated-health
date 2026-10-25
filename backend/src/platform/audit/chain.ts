@@ -58,7 +58,14 @@ export async function sealBatch(tx: Tx, table: AuditTable, limit = 500, settleMs
   // One sealer per table at a time: two workers chaining from the same last hash would
   // fork the chain. Held until the caller's transaction ends.
   await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtext($1))`, `audit.seal:${table}`);
-  const cutoff = new Date(Date.now() - settleMs);
+  // The cut-off comes from the database clock, the clock occurredAt was taken from: an API or
+  // worker host whose clock differs from the database's must not shift what counts as settled.
+  const clock = await tx.$queryRawUnsafe<Array<{ cutoff: Date }>>(
+    `SELECT clock_timestamp() - make_interval(secs => $1::float8) AS cutoff`,
+    settleMs / 1000,
+  );
+  const cutoff = clock[0]?.cutoff;
+  if (!cutoff) throw new Error('audit seal: the database returned no time');
   const blocker = await tx.$queryRawUnsafe<Array<{ seq: bigint | null }>>(
     `SELECT min("seq") AS seq FROM ${t} WHERE "sealedAt" IS NULL AND "occurredAt" >= $1`,
     cutoff,
