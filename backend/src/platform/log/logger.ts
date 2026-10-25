@@ -132,4 +132,3 @@ export function wrap(base: pino.Logger) {
 }
 
 export const logger = wrap(createLogger());
-export default logger;

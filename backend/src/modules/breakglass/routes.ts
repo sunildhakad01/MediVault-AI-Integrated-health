@@ -12,6 +12,7 @@ import { guardedRouter, policy, policyActorOf } from '../../platform/http/policy
 import { Id } from '../../platform/http/route.ts';
 import { recordAccess } from '../../platform/audit/access.ts';
 import { adminActorOf, recordAdmin } from '../../platform/audit/admin.ts';
+import { breakGlassStarted } from '../../platform/metrics.ts';
 
 const db = prismaClient as unknown as PrismaClient;
 export const breakGlassRouter = guardedRouter('backend/src/modules/breakglass/routes.ts');
@@ -125,6 +126,7 @@ breakGlassRouter.post(
         actor.activeHospitalId,
       );
     }
+    breakGlassStarted.inc(); // pages on-call (Phase 12.4 "any break-glass")
     return res
       .status(201)
       .json({ success: true, data: { id: session.id, patientId: patient.id, expiresAt: session.expiresAt } });

@@ -17,6 +17,7 @@ import type { DbContext } from '../../platform/db/rls.ts';
 import { CONTEXT_CATEGORIES, buildPatientContext, type ContextCategory } from './context.ts';
 import { collectIdentifiers, type Identifiers } from './identifiers.ts';
 import { bodyHash, signInternalToken, signingKey, type AiClaims } from './token.ts';
+import { aiCostMicroInr, aiRequests, aiTokens } from '../../platform/metrics.ts';
 
 export const aiRouter = guardedRouter('backend/src/modules/ai/routes.ts');
 
@@ -160,6 +161,14 @@ async function writeAudit(a: AuditInput) {
   } catch {
     throw unavailable();
   }
+  // Metrics follow the audited row (Phase 12.2); the reason only for refusals, from a bounded set.
+  aiRequests.inc({ decision: a.decision, reason: a.decision === 'REFUSED' ? (a.intent ?? '').slice(0, 40) : '' });
+  const inTok = tokens(a.inputTokens);
+  const outTok = tokens(a.outputTokens);
+  if (inTok) aiTokens.inc({ kind: 'input' }, inTok);
+  if (outTok) aiTokens.inc({ kind: 'output' }, outTok);
+  const cost = costMicroInr(a.costUsd);
+  if (cost) aiCostMicroInr.inc(Number(cost));
 }
 
 /** Asks the AI service as the API: signed token bound to this exact body. */

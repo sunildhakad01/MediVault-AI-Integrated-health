@@ -3,6 +3,7 @@
 // strings), never a header or a body. Replaces Morgan.
 import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../log/logger.ts';
+import { httpDuration, httpRequests } from '../metrics.ts';
 
 // A path segment that is an identifier rather than part of the route.
 const ID_SEGMENT =
@@ -40,6 +41,11 @@ export function accessLog(req: Request, res: Response, next: NextFunction) {
     if (res.statusCode >= 500) logger.error('request', line);
     else if (res.statusCode >= 400) logger.warn('request', line);
     else logger.info('request', line);
+    // Metrics label only matched routes: probes of random paths would otherwise add a label each.
+    const matched = (req as Request & { route?: { path?: unknown } }).route?.path;
+    const route = typeof matched === 'string' ? line.route : 'unmatched';
+    httpRequests.inc({ method: req.method, route, status: String(res.statusCode) });
+    httpDuration.observe({ method: req.method, route }, ms / 1000);
   });
   next();
 }

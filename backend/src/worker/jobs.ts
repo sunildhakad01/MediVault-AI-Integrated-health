@@ -9,16 +9,21 @@
 //   reminders    reminders.digest    09:00 IST   daily digest
 //   maintenance  breakglass.overdue  hourly      alert admins about unreviewed emergency access
 //   maintenance  retention.prune     02:23 IST   retention pruning (retention.ts)
+//   maintenance  audit.verify        10 min      recompute every audit chain (result: mv_audit_verify_ok)
 import { Queue, Worker, type ConnectionOptions, type Job, type RepeatOptions } from 'bullmq';
 import type { PrismaClient } from '@prisma/client';
 import { logger } from '../platform/log/logger.ts';
 import reminders from '../services/reminder.service.js';
-import { AUDIT_TABLES, sealBatch } from '../platform/audit/chain.ts';
+import { AUDIT_TABLES, sealBatch, verifyChain } from '../platform/audit/chain.ts';
 import { withSystemContext } from '../platform/db/system.ts';
 import { runInTx } from '../platform/db/requestTx.ts';
 import { drainOutbox } from '../platform/outbox/drain.ts';
 import { notifyUser } from '../platform/outbox/outbox.ts';
 import { pruneRetention } from './retention.ts';
+import { registerWorkerMetrics } from './metrics.ts';
+import { SpanStatusCode, trace } from '@opentelemetry/api';
+
+const tracer = trace.getTracer('medivault-worker');
 
 export const QUEUES = ['audit-seal', 'outbox', 'reminders', 'maintenance'] as const;
 export type QueueName = (typeof QUEUES)[number];
@@ -37,6 +42,7 @@ export const SCHEDULES: Schedule[] = [
   { queue: 'reminders', id: 'reminders.digest', repeat: { pattern: '0 0 9 * * *', tz: 'Asia/Kolkata' } },
   { queue: 'maintenance', id: 'breakglass.overdue', repeat: { pattern: '0 7 * * * *' } },
   { queue: 'maintenance', id: 'retention.prune', repeat: { pattern: '0 23 2 * * *', tz: 'Asia/Kolkata' } },
+  { queue: 'maintenance', id: 'audit.verify', repeat: { every: 600_000 } },
 ];
 
 export interface WorkerDeps {
@@ -76,6 +82,18 @@ function processors(deps: WorkerDeps, stopping: () => boolean): Record<string, (
         total += n;
       }
       return total;
+    },
+    // The whole chain of each table, recomputed (Phase 12.4: tamper alert). The result is the
+    // job's return value; the metrics read the latest completed run (worker/metrics.ts).
+    'audit.verify': async () => {
+      if (!sealer) return null;
+      const result: Record<string, boolean> = {};
+      for (const table of AUDIT_TABLES) {
+        const r = await withSystemContext(sealer, 'audit.verify', (tx) => verifyChain(tx, table), 300_000);
+        result[table] = r.ok;
+        if (!r.ok) logger.error(`[worker] audit.verify: ${table} chain broken at seq ${r.brokenAtSeq} (${r.reason})`);
+      }
+      return result;
     },
     'outbox.drain': async () => {
       const r = await drainOutbox(db, stopping);
@@ -151,7 +169,18 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
       async (job) => {
         const run = handlers[job.name];
         if (!run) throw new Error(`no processor for ${job.name}`);
-        return run(job);
+        // One span per job (BullMQ has no auto-instrumentation); Prisma / Valkey spans nest in it.
+        return tracer.startActiveSpan(`job ${job.name}`, async (span) => {
+          span.setAttributes({ 'mv.queue': q, 'mv.job': job.name, 'mv.attempt': job.attemptsMade + 1 });
+          try {
+            return await run(job);
+          } catch (err) {
+            span.setStatus({ code: SpanStatusCode.ERROR });
+            throw err;
+          } finally {
+            span.end();
+          }
+        });
       },
       { connection: deps.connection, prefix, concurrency: 1 },
     );
@@ -177,6 +206,7 @@ export async function startWorker(deps: WorkerDeps): Promise<WorkerHandle> {
     return w;
   });
 
+  registerWorkerMetrics({ queues, deadLetter, db: deps.db, sealer: deps.sealer });
   logger.info(`[worker] started: ${schedules.map((s) => s.id).join(', ')}`);
   return {
     completed,

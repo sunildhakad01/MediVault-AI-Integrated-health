@@ -8,6 +8,9 @@ try {
   process.exit(1);
 }
 
+// Tracing first, so HTTP, Express, Prisma and ioredis are instrumented as they load (Phase 12.5).
+require('./src/platform/tracing.ts').startTracing('api');
+
 const app    = require('./src/app');
 const prisma = require('./src/config/prisma');
 const { logger } = require('./src/platform/log/logger.ts');
@@ -33,6 +36,8 @@ async function startServer() {
       logger.info(`MediVault API Server running on port ${PORT}`);
       logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
     });
+    // Prometheus metrics on METRICS_PORT: the internal network only, never published (Phase 12.2).
+    require('./src/platform/metrics.ts').startMetricsServer();
 
     // Telemedicine WebRTC signaling (Socket.IO on the same HTTP server)
     let telemed = null;

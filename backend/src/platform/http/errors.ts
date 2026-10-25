@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { ZodError } from 'zod';
+import { trace } from '@opentelemetry/api';
 import { errorFields, logger } from '../log/logger.ts';
 import { routeOf } from './accessLog.ts';
 
@@ -46,6 +47,8 @@ export function requestId(req: Request, res: Response, next: NextFunction) {
   const incoming = req.get('x-request-id');
   req.id = incoming && REQUEST_ID.test(incoming) ? incoming : uuidv7();
   res.setHeader('X-Request-Id', req.id);
+  // The trace of this request carries its id, so a log line opens its trace (Phase 12.5).
+  trace.getActiveSpan()?.setAttribute('mv.request_id', req.id);
   next();
 }
 

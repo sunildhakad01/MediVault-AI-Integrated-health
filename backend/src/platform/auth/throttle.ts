@@ -5,6 +5,7 @@ import type { PrismaClient } from '@prisma/client';
 import { keyedHash } from '../crypto/secretbox.ts';
 import { valkey, valkeyReady } from '../cache/valkey.ts';
 import { logger } from '../log/logger.ts';
+import { authFailures } from '../metrics.ts';
 
 const WINDOW_S = 15 * 60;
 const PER_IDENTIFIER = () => Number(process.env.RATE_LIMIT_LOGIN_ATTEMPTS) || 5;
@@ -76,6 +77,7 @@ export async function recordLoginFailure(
   userId: string | null,
 ): Promise<void> {
   await Promise.all([bump(idKey(identifier)), bump(ipKey(ip))]);
+  authFailures.inc({ reason: userId ? 'wrong_secret' : 'unknown_account' });
   if (!userId) return;
   const user = await db.user.update({
     where: { userId },

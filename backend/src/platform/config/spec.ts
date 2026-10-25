@@ -70,6 +70,18 @@ export const ENV: Record<string, EnvVar> = {
     schema: z.string().max(40).default('api'),
     example: 'api',
   },
+  METRICS_PORT: {
+    group: 'core',
+    description: 'Prometheus /metrics port, on the internal network only (unset = no metrics server)',
+    schema: port.optional(),
+    example: '9464',
+  },
+  OTEL_EXPORTER_OTLP_ENDPOINT: {
+    group: 'core',
+    description: 'OTLP/HTTP endpoint for traces (Tempo); unset = tracing off. Spans never carry URLs or bodies',
+    schema: z.url().optional(),
+    example: 'http://tempo:4318',
+  },
   APP_NAME: {
     group: 'core',
     description: 'Product name used in emails',

@@ -71,14 +71,27 @@ app.use(cors({
 app.use(require('./platform/http/accessLog.ts').accessLog);
 
 // ── Body parsing ──────────────────────────────────────────────────────────────
+// Size limits per path (Phase 12.6, the same as the edge): 1 MiB for every JSON body except the
+// AI question with an attached document (a 10 MiB file as base64) and a prescription with a
+// handwritten image (7 MB base64). Multipart uploads are capped per route by multer (25 MiB).
 // Webhook signatures are computed over the exact bytes received: keep them for that path only.
-app.use(express.json({
-  limit: '10mb',
-  verify: (req, _res, buf) => {
-    if (req.originalUrl.startsWith('/api/v1/payments/webhook/')) req.rawBody = Buffer.from(buf);
-  },
-}));
-app.use(express.urlencoded({ extended: true }));
+const keepRaw = (req, _res, buf) => {
+  if (req.originalUrl.startsWith('/api/v1/payments/webhook/')) req.rawBody = Buffer.from(buf);
+};
+const jsonParsers = {
+  ai: express.json({ limit: '12mb', verify: keepRaw }),
+  prescription: express.json({ limit: '8mb', verify: keepRaw }),
+  default: express.json({ limit: '1mb', verify: keepRaw }),
+};
+app.use((req, res, next) => {
+  const path = req.path;
+  const parser =
+    path === '/api/v1/ai/query' ? jsonParsers.ai
+    : path === '/api/v1/prescriptions' || path === '/api/v1/prescriptions/' ? jsonParsers.prescription
+    : jsonParsers.default;
+  return parser(req, res, next);
+});
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 // Express 5 leaves req.body undefined when no body was parsed; handlers predate
 // that and destructure it. Phase 5 replaces this with per-route zod schemas.
 app.use((req, _res, next) => {

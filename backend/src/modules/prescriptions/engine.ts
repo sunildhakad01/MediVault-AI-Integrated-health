@@ -13,6 +13,7 @@ import {
 } from '@medivault/clinical-core/rx';
 import { siteProblem } from '@medivault/clinical-core/derm';
 import { AppError } from '../../platform/http/errors.ts';
+import { rxGate } from '../../platform/metrics.ts';
 import { gatherFacts } from './facts.ts';
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -104,6 +105,10 @@ export async function checkItems(
  */
 export function requireOverrides(report: GateReport, reasons: Readonly<Record<string, string>>, stepUpFresh: boolean) {
   const { blocked, missing, stepUp } = checkOverrides(report.findings, reasons);
+  // Gate metrics (Phase 12.2): triggers by rule, and how each ended. Counted per attempt, so a
+  // warning answered with a reason on the next attempt shows as warned, then overridden.
+  for (const f of blocked) rxGate.inc({ rule: f.gate, outcome: 'blocked' });
+  if (!blocked.length) for (const f of missing) rxGate.inc({ rule: f.gate, outcome: 'warned' });
   if (blocked.length)
     throw new AppError(422, 'SAFETY_BLOCKED', blocked[0]?.message ?? 'This prescription cannot be issued yet', {
       findings: blocked,
@@ -120,9 +125,11 @@ export function requireOverrides(report: GateReport, reasons: Readonly<Record<st
     );
   if (stepUp && !stepUpFresh)
     throw new AppError(403, 'STEP_UP_REQUIRED', 'Confirm your identity to override an allergy hard stop');
-  return report.findings
+  const overridden = report.findings
     .filter((f) => f.severity === 'hard_stop' || f.severity === 'major')
     .map((f) => ({ finding: f, reason: (reasons[f.id] ?? '').trim() }));
+  for (const o of overridden) rxGate.inc({ rule: o.finding.gate, outcome: 'overridden' });
+  return overridden;
 }
 
 /** Human-readable fields kept in `medicines` so existing patient screens and PDFs read issued items. */

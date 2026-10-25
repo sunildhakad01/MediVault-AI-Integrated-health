@@ -27,6 +27,7 @@ import { recordAdmin } from '../audit/admin.ts';
 import type { DbContext } from '../db/rls.ts';
 import { runInTx } from '../db/requestTx.ts';
 import { sendError, uuidv7 } from './errors.ts';
+import { authzDenials, consentDenials } from '../metrics.ts';
 
 // The client without the request-transaction proxy (the policy layer opens the transaction).
 const db = (prismaProxy as unknown as { $unscoped: PrismaClient }).$unscoped;
@@ -270,7 +271,12 @@ const ADMIN_ACTIONS = new Set<string>([
 const authenticate = authenticator(db)();
 
 // `code` is repeated at the top level for screens written before the Phase 5 envelope.
-const deny = (res: Response, status: number, code: string, message: string) => sendError(res, status, code, message);
+const deny = (res: Response, status: number, code: string, message: string) => {
+  // Refusals by the policy engine (not validation or "not found"), for the denial-spike alert.
+  if (status === 401 || status === 403) authzDenials.inc({ code });
+  if (code === 'CONSENT_REQUIRED') consentDenials.inc();
+  return sendError(res, status, code, message);
+};
 
 function pick(req: Request, from: string): string | null {
   const [where, key] = from.split('.') as [string, string];

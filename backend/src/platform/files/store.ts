@@ -20,6 +20,7 @@ import { logger } from '../log/logger.ts';
 import { AppError } from '../http/errors.ts';
 import { open, seal } from '../crypto/secretbox.ts';
 import { scan, ScannerUnavailable } from './clamav.ts';
+import { uploadFailures } from '../metrics.ts';
 
 type Tx = Prisma.TransactionClient | PrismaClient;
 
@@ -52,7 +53,10 @@ export interface StoreInput {
   accept: 'image' | 'document';
 }
 
-const fail = (status: number, code: string, message: string) => new AppError(status, code, message);
+const fail = (status: number, code: string, message: string) => {
+  uploadFailures.inc({ reason: code });
+  return new AppError(status, code, message);
+};
 
 /** Detects the real type from the bytes and enforces the allow-list and size limits. */
 export async function sniff(data: Buffer, accept: StoreInput['accept']): Promise<string> {
