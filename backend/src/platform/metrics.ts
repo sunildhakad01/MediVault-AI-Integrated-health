@@ -62,21 +62,34 @@ export function scrapedGauge(
   labelNames: string[],
   read: (set: (labels: Record<string, string>, value: number) => void) => Promise<void>,
 ) {
-  return new Gauge({
+  let collected = false;
+  const gauge = new Gauge({
     name,
     help,
     labelNames,
     registers: [registry],
     async collect() {
       this.reset();
+      collected = false;
       try {
-        await read((labels, value) => this.set(labels, value));
+        await read((labels, value) => {
+          collected = true;
+          this.set(labels, value);
+        });
       } catch (err) {
         // A failed read leaves the gauge empty: the absence alerts, a stale value would not.
         logger.warn(`metric ${name} not collected`, { err });
       }
     },
   });
+  // prom-client exports 0 for a label-less gauge with no value; a failed read must export nothing
+  // (a 0 between two real values reads as a counter reset, and increase() as a jump).
+  const get = gauge.get.bind(gauge);
+  gauge.get = async () => {
+    const m = await get();
+    return collected ? m : { ...m, values: [] };
+  };
+  return gauge;
 }
 
 /** Serves /metrics on `port` (METRICS_PORT); nothing else answers there. */

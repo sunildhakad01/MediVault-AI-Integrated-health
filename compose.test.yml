@@ -28,6 +28,12 @@ services:
       TWILIO_ACCOUNT_SID: ""
       MSG91_API_KEY: ""
       MV_RATE_LIMITS: "on"
+      # Webhook checks (V6, backend/scripts/v6-contention.mts): Razorpay mode with lab-only values.
+      # No real gateway is ever called from a test stack (orders are seeded in the database).
+      PAYMENTS_MODE: razorpay
+      RAZORPAY_KEY_ID: rzp_test_lab_only
+      RAZORPAY_KEY_SECRET: lab-key-secret-not-a-real-key
+      RAZORPAY_WEBHOOK_SECRET: lab-webhook-secret-not-a-real-key
       SHUTDOWN_DRAIN_MS: "1000"
       SHUTDOWN_TIMEOUT_MS: "30000"
     depends_on:
@@ -78,7 +84,7 @@ services:
         condition: service_healthy
 
   # The edge (Phase 12.6) in front of the test stack: TLS from Caddy's internal CA, the WAF, the
-  # headers and size limits; https://127.0.0.1:8443. Gate 12 scans through it (ZAP) and the
+  # headers and size limits; https://localhost:8443 (by name: the certificate is for localhost). Gate 12 scans through it (ZAP) and the
   # observability stack probes its certificate.
   caddy:
     build:
@@ -88,6 +94,7 @@ services:
     environment:
       MV_SITE_ADDRESS: localhost, caddy
       MV_TLS: internal
+      MV_DEFAULT_SNI: caddy
     ports: ['127.0.0.1:8443:443']
     depends_on:
       api:

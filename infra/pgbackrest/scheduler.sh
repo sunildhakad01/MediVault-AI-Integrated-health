@@ -14,8 +14,8 @@ until pgbackrest --stanza=$STANZA --log-level-console=warn check >/dev/null 2>&1
 done
 
 # Backup age for Prometheus (Phase 12.4): node-exporter's textfile collector reads this file
-# from the shared state volume. Written atomically every 5 minutes and after each backup.
-METRICS_DIR=/var/lib/pgbackrest/metrics
+# from its own volume (the backup state directory stays private). Written atomically every 5 minutes and after each backup.
+METRICS_DIR=/var/lib/mv-metrics
 metrics() {
   mkdir -p "$METRICS_DIR"
   info=$(pgbackrest --stanza=$STANZA info --output=json 2>/dev/null || true)

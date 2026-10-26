@@ -123,7 +123,7 @@
     {
       "id": 4,
       "type": "timeseries",
-      "title": "p95 latency by route (top 10)",
+      "title": "5xx ratio at the edge (what users receive)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -132,6 +132,61 @@
         "h": 8,
         "w": 12,
         "x": 0,
+        "y": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(caddy_http_request_duration_seconds_count{code=~\"5..\"}[5m])) / clamp_min(sum(rate(caddy_http_request_duration_seconds_count[5m])), 1e-9)",
+          "legendFormat": "__auto",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.005
+              },
+              {
+                "color": "red",
+                "value": 0.01
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "p95 latency by route (top 10)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
         "y": 9
       },
       "targets": [
@@ -159,7 +214,7 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "type": "timeseries",
       "title": "p50 / p95 / p99 latency",
       "datasource": {
@@ -169,8 +224,8 @@
       "gridPos": {
         "h": 8,
         "w": 12,
-        "x": 12,
-        "y": 9
+        "x": 0,
+        "y": 17
       },
       "targets": [
         {
@@ -217,18 +272,18 @@
     {
       "type": "row",
       "title": "Database and cache",
-      "id": 6,
+      "id": 7,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 25
       },
       "panels": []
     },
     {
-      "id": 7,
+      "id": 8,
       "type": "timeseries",
       "title": "Query latency p95 by operation",
       "datasource": {
@@ -239,7 +294,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 18
+        "y": 26
       },
       "targets": [
         {
@@ -266,7 +321,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "type": "timeseries",
       "title": "Database connections by role and state",
       "datasource": {
@@ -277,7 +332,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 18
+        "y": 26
       },
       "targets": [
         {
@@ -304,7 +359,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "type": "timeseries",
       "title": "Valkey memory",
       "datasource": {
@@ -315,7 +370,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 26
+        "y": 34
       },
       "targets": [
         {
@@ -342,7 +397,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 11,
       "type": "timeseries",
       "title": "Valkey clients",
       "datasource": {
@@ -353,7 +408,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 26
+        "y": 34
       },
       "targets": [
         {
@@ -382,18 +437,18 @@
     {
       "type": "row",
       "title": "Data safety",
-      "id": 11,
+      "id": 12,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 42
       },
       "panels": []
     },
     {
-      "id": 12,
+      "id": 13,
       "type": "stat",
       "title": "Newest backup age",
       "datasource": {
@@ -404,7 +459,7 @@
         "h": 8,
         "w": 6,
         "x": 0,
-        "y": 35
+        "y": 43
       },
       "targets": [
         {
@@ -450,7 +505,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 14,
       "type": "stat",
       "title": "WAL archived (last success, age)",
       "datasource": {
@@ -461,7 +516,7 @@
         "h": 8,
         "w": 6,
         "x": 6,
-        "y": 35
+        "y": 43
       },
       "targets": [
         {
@@ -507,7 +562,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 15,
       "type": "stat",
       "title": "Oldest unsealed audit row",
       "datasource": {
@@ -518,7 +573,7 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 35
+        "y": 43
       },
       "targets": [
         {
@@ -564,7 +619,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 16,
       "type": "stat",
       "title": "Audit chains verify",
       "datasource": {
@@ -575,7 +630,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 35
+        "y": 43
       },
       "targets": [
         {
@@ -606,18 +661,18 @@
     {
       "type": "row",
       "title": "Background work",
-      "id": 16,
+      "id": 17,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 51
       },
       "panels": []
     },
     {
-      "id": 17,
+      "id": 18,
       "type": "timeseries",
       "title": "Jobs by queue and state",
       "datasource": {
@@ -628,7 +683,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 44
+        "y": 52
       },
       "targets": [
         {
@@ -655,7 +710,7 @@
       }
     },
     {
-      "id": 18,
+      "id": 19,
       "type": "timeseries",
       "title": "Oldest waiting job",
       "datasource": {
@@ -666,7 +721,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 44
+        "y": 52
       },
       "targets": [
         {
@@ -693,7 +748,7 @@
       }
     },
     {
-      "id": 19,
+      "id": 20,
       "type": "timeseries",
       "title": "Outbox pending",
       "datasource": {
@@ -704,7 +759,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 52
+        "y": 60
       },
       "targets": [
         {
@@ -731,7 +786,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 21,
       "type": "stat",
       "title": "Dead-letter queue",
       "datasource": {
@@ -742,7 +797,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 44
+        "y": 52
       },
       "targets": [
         {
@@ -790,18 +845,18 @@
     {
       "type": "row",
       "title": "Security signals",
-      "id": 21,
+      "id": 22,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 60
+        "y": 68
       },
       "panels": []
     },
     {
-      "id": 22,
+      "id": 23,
       "type": "timeseries",
       "title": "Failed sign-ins per minute by reason",
       "datasource": {
@@ -812,7 +867,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 61
+        "y": 69
       },
       "targets": [
         {
@@ -839,7 +894,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 24,
       "type": "timeseries",
       "title": "Authorisation denials per minute by code",
       "datasource": {
@@ -850,7 +905,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 61
+        "y": 69
       },
       "targets": [
         {
@@ -877,7 +932,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 25,
       "type": "timeseries",
       "title": "Upload failures by reason",
       "datasource": {
@@ -888,7 +943,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 69
+        "y": 77
       },
       "targets": [
         {
@@ -915,7 +970,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 26,
       "type": "stat",
       "title": "Break-glass sessions opened (24 h)",
       "datasource": {
@@ -926,7 +981,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 61
+        "y": 69
       },
       "targets": [
         {
@@ -974,18 +1029,18 @@
     {
       "type": "row",
       "title": "AI-Vaidya",
-      "id": 26,
+      "id": 27,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 77
+        "y": 85
       },
       "panels": []
     },
     {
-      "id": 27,
+      "id": 28,
       "type": "timeseries",
       "title": "AI requests by decision",
       "datasource": {
@@ -996,7 +1051,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 78
+        "y": 86
       },
       "targets": [
         {
@@ -1023,7 +1078,7 @@
       }
     },
     {
-      "id": 28,
+      "id": 29,
       "type": "timeseries",
       "title": "AI error and degraded ratio",
       "datasource": {
@@ -1034,7 +1089,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 78
+        "y": 86
       },
       "targets": [
         {
@@ -1061,7 +1116,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 30,
       "type": "timeseries",
       "title": "AI tokens per hour",
       "datasource": {
@@ -1072,7 +1127,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 86
+        "y": 94
       },
       "targets": [
         {
@@ -1099,7 +1154,7 @@
       }
     },
     {
-      "id": 30,
+      "id": 31,
       "type": "stat",
       "title": "AI cost today (₹, priced models only)",
       "datasource": {
@@ -1110,7 +1165,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 78
+        "y": 86
       },
       "targets": [
         {
@@ -1141,18 +1196,18 @@
     {
       "type": "row",
       "title": "Hosts and edge",
-      "id": 31,
+      "id": 32,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 94
+        "y": 102
       },
       "panels": []
     },
     {
-      "id": 32,
+      "id": 33,
       "type": "timeseries",
       "title": "Disk used",
       "datasource": {
@@ -1163,7 +1218,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 95
+        "y": 103
       },
       "targets": [
         {
@@ -1190,7 +1245,7 @@
       }
     },
     {
-      "id": 33,
+      "id": 34,
       "type": "stat",
       "title": "TLS certificate expires in",
       "datasource": {
@@ -1201,7 +1256,7 @@
         "h": 8,
         "w": 6,
         "x": 6,
-        "y": 95
+        "y": 103
       },
       "targets": [
         {
@@ -1247,7 +1302,7 @@
       }
     },
     {
-      "id": 34,
+      "id": 35,
       "type": "stat",
       "title": "ClamAV reachable",
       "datasource": {
@@ -1258,7 +1313,7 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 95
+        "y": 103
       },
       "targets": [
         {
@@ -1287,7 +1342,7 @@
       }
     },
     {
-      "id": 35,
+      "id": 36,
       "type": "stat",
       "title": "Clock synchronised (NTP)",
       "datasource": {
@@ -1298,7 +1353,7 @@
         "h": 8,
         "w": 6,
         "x": 18,
-        "y": 95
+        "y": 103
       },
       "targets": [
         {

@@ -118,6 +118,21 @@ describe('metrics (12.2)', () => {
     expect((await get('/api/v1/auth/me')).status).toBe(404);
     server.close();
   });
+
+  test('a scraped gauge whose read fails exports no sample, not 0 (Gate 12: a reset read as an increase)', async () => {
+    let fail = false;
+    metrics.scrapedGauge('mv_test_scraped', 'test only', [], async (set) => {
+      if (fail) throw new Error('database unreachable');
+      set({}, 207);
+    });
+    const sample = async () => (await metrics.registry.metrics()).split('\n').find((l) => l.startsWith('mv_test_scraped '));
+    expect(await sample()).toBe('mv_test_scraped 207');
+    fail = true;
+    expect(await sample()).toBeUndefined();
+    fail = false;
+    expect(await sample()).toBe('mv_test_scraped 207');
+    metrics.registry.removeSingleMetric('mv_test_scraped');
+  });
 });
 
 describe('tracing never exports a URL (12.5)', () => {

@@ -76,6 +76,7 @@ services:
       - pg17_data:/var/lib/postgresql/data:ro
       - pg_socket:/var/run/postgresql
       - pgbackrest_state:/var/lib/pgbackrest
+      - backup_metrics:/var/lib/mv-metrics
     depends_on:
       postgres:
         condition: service_healthy
@@ -280,6 +281,7 @@ volumes:
   pg17_data:
   pg_socket:
   pgbackrest_state:
+  backup_metrics:
   s3_data:
   s3_conf:
   valkey_data:

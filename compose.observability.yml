@@ -86,10 +86,11 @@ services:
     image: prom/node-exporter:v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
     command:
       - --path.rootfs=/host
-      - --collector.textfile.directory=/textfile/metrics
+      - --collector.textfile.directory=/textfile
     volumes:
-      - /:/host:ro,rslave
-      - pgbackrest_state:/textfile:ro
+      # Read-only is enough for disk usage (rslave is not available on Docker Desktop).
+      - /:/host:ro
+      - backup_metrics:/textfile:ro
 
   # Server statistics only: mv_monitor holds pg_monitor and no table privileges.
   postgres-exporter:

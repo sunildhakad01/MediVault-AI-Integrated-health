@@ -105,4 +105,17 @@ export function registerWorkerMetrics(deps: Deps) {
       if (r?.at) set({}, r.at);
     },
   );
+  // Complete segments written after the last archived one: 0 on an idle database (no new segment,
+  // however old the last success), growing when archive_command hangs without failing.
+  // Segment numbers from the file names (16 MB segments: 256 per log id).
+  scrapedGauge('mv_wal_segments_unarchived', 'Completed WAL segments not yet archived', [], async (set) => {
+    if (!current) return;
+    const [r] = await current.db.$queryRawUnsafe<Array<{ n: bigint | null }>>(
+      `SELECT (('x' || substr(cur, 9, 8))::bit(32)::bigint * 256 + ('x' || substr(cur, 17, 8))::bit(32)::bigint)
+              - (('x' || substr(last, 9, 8))::bit(32)::bigint * 256 + ('x' || substr(last, 17, 8))::bit(32)::bigint) - 1 AS n
+         FROM (SELECT pg_walfile_name(pg_current_wal_lsn()) AS cur, last_archived_wal AS last FROM pg_stat_archiver) s
+         WHERE last ~ '^[0-9A-F]{24}'`,
+    );
+    if (r?.n != null) set({}, Math.max(0, Number(r.n)));
+  });
 }

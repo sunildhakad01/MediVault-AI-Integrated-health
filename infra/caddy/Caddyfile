@@ -6,6 +6,9 @@
 {
 	order coraza_waf first
 	order rate_limit before basic_auth
+	# The certificate for a client that sends no SNI: Java (OWASP ZAP) omits it for a single-label
+	# host such as https://caddy, and the handshake then fails (found in Gate 12). Browsers send it.
+	default_sni {$MV_DEFAULT_SNI:localhost}
 	servers {
 		# Clients are seen through any proxy in front of Caddy only when it is a private address.
 		trusted_proxies static private_ranges
@@ -14,6 +17,14 @@
 		output stdout
 		format json
 	}
+	# Request metrics by status code (Phase 12.4). When every API replica is unhealthy, the edge
+	# answers 503 itself and the API's own metrics see nothing; the edge's do.
+	metrics
+}
+
+# Metrics for Prometheus on the internal network only (never published, never the admin API).
+:2020 {
+	metrics /metrics
 }
 
 {$MV_SITE_ADDRESS:localhost} {

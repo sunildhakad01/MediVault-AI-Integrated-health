@@ -12,6 +12,17 @@ groups:
         annotations:
           summary: 'API 5xx above 1 % for 5 minutes'
           runbook: docs/runbooks/incident-response.md
+      # What users receive at the edge. With every API replica unhealthy (database down, say) the
+      # edge answers 503 itself and the API's own counters see nothing (found in Gate 12).
+      - alert: EdgeErrorRateHigh
+        expr: |
+          sum(rate(caddy_http_request_duration_seconds_count{code=~"5.."}[5m]))
+            / clamp_min(sum(rate(caddy_http_request_duration_seconds_count[5m])), 1e-9) > 0.01
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: 'More than 1 % of requests at the edge answered 5xx for 5 minutes'
+          runbook: docs/runbooks/incident-response.md
       - alert: ApiLatencyP95High
         expr: |
           histogram_quantile(0.95, sum by (le) (rate(mv_http_request_duration_seconds_bucket[5m]))) > 2
@@ -35,8 +46,10 @@ groups:
         labels: { severity: page }
         annotations:
           summary: 'No backup status reported (pgBackRest scheduler down or no backup yet)'
+      # Stalled = completed segments waiting, not "no success for 10 minutes": an idle database
+      # writes no new segment and archives nothing, however healthy (found in Gate 12).
       - alert: WalArchiveFailing
-        expr: increase(mv_wal_archive_failed_total[15m]) > 0 or time() - mv_wal_archive_last_success_timestamp_seconds > 600
+        expr: max(increase(mv_wal_archive_failed_total[15m])) > 0 or max(mv_wal_segments_unarchived) > 2
         for: 5m
         labels: { severity: page }
         annotations:
@@ -83,6 +96,7 @@ groups:
         labels: { severity: page }
         annotations:
           summary: 'Background jobs failed every attempt and are in the dead-letter queue'
+          runbook: docs/runbooks/incident-response.md (Dead-letter queue; npm run dlq -w backend)
       - alert: ClamavDown
         expr: probe_success{job="clamav"} == 0
         for: 2m
@@ -97,11 +111,22 @@ groups:
         labels: { severity: page }
         annotations:
           summary: 'A disk is more than 80 % full'
+      # Publicly issued (ACME) certificates. Caddy's internal CA (MV_TLS=internal, the lab) issues
+      # 12-hour certificates renewed with a third left, so it has its own rule (found in Gate 12).
       - alert: CertificateExpiringSoon
-        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        expr: |
+          (probe_ssl_earliest_cert_expiry - time() < 14 * 86400)
+            unless on (instance) probe_ssl_last_chain_info{issuer=~".*Caddy Local Authority.*"}
         labels: { severity: page }
         annotations:
           summary: 'A TLS certificate expires in less than 14 days'
+      - alert: InternalCertificateNotRenewed
+        expr: |
+          (probe_ssl_earliest_cert_expiry - time() < 2 * 3600)
+            and on (instance) probe_ssl_last_chain_info{issuer=~".*Caddy Local Authority.*"}
+        labels: { severity: page }
+        annotations:
+          summary: 'An internal-CA certificate expires within 2 hours (Caddy renews it with 4 hours left)'
       - alert: ClockNotSynchronised
         expr: node_timex_sync_status == 0
         for: 10m

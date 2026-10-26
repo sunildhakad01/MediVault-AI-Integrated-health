@@ -1,5 +1,7 @@
-# Tempo (brief Phase 12.5): receives OTLP traces from the API and worker directly (no collector)
-# and keeps them 7 days. Spans carry route templates and the request id, never URLs or bodies.
+# Tempo (brief Phase 12.5): receives OTLP traces from the API and worker directly (no collector).
+# Retention is Tempo 3's default (the 2.x `compactor` block no longer exists); traces are
+# operational data, not a record — logs (180 days) and the audit tables are. Spans carry route
+# templates and the request id, never URLs or bodies.
 server:
   http_listen_port: 3200
   log_level: warn
@@ -18,7 +20,3 @@ storage:
       path: /var/tempo/traces
     wal:
       path: /var/tempo/wal
-
-compactor:
-  compaction:
-    block_retention: 168h
