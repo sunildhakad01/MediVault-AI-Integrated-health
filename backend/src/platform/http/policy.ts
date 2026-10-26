@@ -28,6 +28,7 @@ import type { DbContext } from '../db/rls.ts';
 import { runInTx } from '../db/requestTx.ts';
 import { sendError, uuidv7 } from './errors.ts';
 import { authzDenials, consentDenials } from '../metrics.ts';
+import { recordRoute } from './accessLog.ts';
 
 // The client without the request-transaction proxy (the policy layer opens the transaction).
 const db = (prismaProxy as unknown as { $unscoped: PrismaClient }).$unscoped;
@@ -429,6 +430,9 @@ function policed(spec: PolicySpec, method: string, handlers: RequestHandler[]): 
     try {
       req.id ??= uuidv7();
       res.setHeader('X-Request-Id', req.id);
+      // The full route template, recorded while the router's prefix is still known: an error
+      // passed to next() restores req.baseUrl before the response is logged (accessLog.ts).
+      recordRoute(req, res);
 
       if (spec.selfGuarded !== undefined) {
         req.policyActor = null;

@@ -100,7 +100,7 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     logger.error('unhandled error', {
       requestId: req.id,
       method: req.method,
-      route: routeOf(req),
+      route: routeOf(req, res),
       err: errorFields(err),
     });
   }

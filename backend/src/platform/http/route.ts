@@ -203,6 +203,7 @@ export function route<P extends AnyObject, Q extends AnyObject, B extends z.ZodT
 
   const adapter = async (req: Request, res: Response) => {
     const routeKey = `${spec.method} ${req.baseUrl}${spec.path}`;
+    res.locals.mvRoute = `${req.baseUrl}${spec.path}` || '/';
     try {
       const params = parseOrThrow(spec.params, req.params, 'path parameters');
       const q = parseOrThrow(query, req.query, 'query') as Record<string, unknown>;

@@ -63,6 +63,15 @@ describe('metrics (12.2)', () => {
     expect(text).toContain('mv_http_request_duration_seconds_bucket');
   });
 
+  test('a failing request keeps its full route template (the router prefix survives next(err))', async () => {
+    const res = await request(app).get('/api/v1/hospitals');
+    expect(res.status).toBeGreaterThanOrEqual(500); // mocked Prisma: the handler fails
+    const text = await metrics.registry.metrics();
+    const line = text.split('\n').find((l) => l.startsWith('mv_http_requests_total{method="GET",route="/api/v1/hospitals'));
+    expect(line).toContain(`status="${res.status}"`);
+    expect(text).not.toMatch(/route="\/",status="5\d\d"/);
+  });
+
   test('prescription safety gates are counted by rule and outcome', async () => {
     const before = (await metrics.rxGate.get()).values;
     const finding = (id, gate, severity) => ({ id, gate, severity, message: 'm' });

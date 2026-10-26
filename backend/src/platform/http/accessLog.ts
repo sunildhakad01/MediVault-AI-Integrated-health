@@ -9,13 +9,31 @@ import { httpDuration, httpRequests } from '../metrics.ts';
 const ID_SEGMENT =
   /^(c[a-z0-9]{24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{24,64}|\d+|MV-[A-Z0-9-]+|[A-Za-z0-9_-]{20,})$/i;
 
+const matchedPath = (req: Request) => {
+  const p = (req as Request & { route?: { path?: unknown } }).route?.path;
+  return typeof p === 'string' ? p : null;
+};
+
+/**
+ * Records the full route template on the response while the request is being handled: once a
+ * handler passes an error to next(), Express restores req.baseUrl, and the logged template
+ * would lose its prefix (`/` instead of `/api/v1/hospitals/`). Called by the policy wrapper and
+ * the route builder.
+ */
+export function recordRoute(req: Request, res: Response) {
+  const p = matchedPath(req);
+  if (p !== null) res.locals.mvRoute = `${req.baseUrl ?? ''}${p}` || '/';
+}
+
 /**
  * The route a request matched, as its template (`/api/v1/patients/:patientId`). Before routing
  * (or with no matching route) the path is used with identifier-looking segments replaced.
  */
-export function routeOf(req: Request): string {
-  const matched = (req as Request & { route?: { path?: unknown } }).route?.path;
-  if (typeof matched === 'string') return `${req.baseUrl ?? ''}${matched}` || '/';
+export function routeOf(req: Request, res?: Response): string {
+  const recorded = res?.locals?.mvRoute;
+  if (typeof recorded === 'string') return recorded;
+  const matched = matchedPath(req);
+  if (matched !== null) return `${req.baseUrl ?? ''}${matched}` || '/';
   const path = (req.originalUrl ?? req.url ?? '/').split('?')[0] ?? '/';
   return path
     .split('/')
@@ -33,7 +51,7 @@ export function accessLog(req: Request, res: Response, next: NextFunction) {
     const line = {
       requestId: req.id,
       method: req.method,
-      route: routeOf(req),
+      route: routeOf(req, res),
       status: res.statusCode,
       ms: Math.round(ms * 10) / 10,
       ...(actor?.role && { role: actor.role }),
@@ -42,8 +60,7 @@ export function accessLog(req: Request, res: Response, next: NextFunction) {
     else if (res.statusCode >= 400) logger.warn('request', line);
     else logger.info('request', line);
     // Metrics label only matched routes: probes of random paths would otherwise add a label each.
-    const matched = (req as Request & { route?: { path?: unknown } }).route?.path;
-    const route = typeof matched === 'string' ? line.route : 'unmatched';
+    const route = typeof res.locals.mvRoute === 'string' || matchedPath(req) !== null ? line.route : 'unmatched';
     httpRequests.inc({ method: req.method, route, status: String(res.statusCode) });
     httpDuration.observe({ method: req.method, route }, ms / 1000);
   });
