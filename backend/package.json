@@ -26,6 +26,7 @@
     "legacy:export-fabric": "node scripts/legacy-export-fabric.mts",
     "legacy:export-ipfs": "node scripts/legacy-export-ipfs.mts",
     "audit:who-opened": "node scripts/who-opened.mts",
+    "dlq": "node scripts/dlq.mts",
     "seed:load": "node scripts/prisma-owner.mjs db execute --schema prisma/schema.prisma --file prisma/seed/load.sql"
   },
   "dependencies": {

@@ -45,6 +45,28 @@ assistant answers 503); its outage is SEV3 unless it gave unsafe output, which i
    `npm run audit:verify -w backend` and save its output.
 5. Decide whether it is a reportable cyber security incident (below).
 
+## Dead-letter queue (alert `DeadLetterQueueNotEmpty`)
+
+A scheduled job that failed all three attempts is copied to the `dead-letter` queue. Every job is
+a schedule tick (audit sealing, outbox delivery, reminders, maintenance) and the next tick runs
+on time, so the queue records what was missed; nothing in it is waiting to be re-run.
+
+1. `npm run dlq -w backend -- list` (on a host with `REDIS_URL`): counts by queue, job and error,
+   with each group's time range.
+2. Errors that all fall inside a known outage ("Unable to start a transaction", "Can't reach
+   database server") are the outage itself. Check what it left behind:
+   - `audit.seal` — `npm run audit:verify -w backend`: rows are sealed on a later tick, the chain
+     must verify and "awaiting sealing" must drain to near 0;
+   - `outbox.drain` — the outbox keeps undelivered events and a later drain sends them; the
+     engineering dashboard's outbox-pending panel must return to 0;
+   - `reminders.minute` — medication reminders due in those IST minutes were **not sent** and are
+     not sent later (N-61); record the window in the incident note for the hospital;
+   - `audit.verify` — the next run (every 10 min) sets `mv_audit_verify_ok` again.
+3. Any other error is a defect: open a FINDINGS row before clearing.
+4. Clear what has been reviewed, archived first:
+   `npm run dlq -w backend -- clear <ISO time> <file.jsonl>` removes the entries that failed before
+   that time after appending them to the file; keep the file with the incident note.
+
 ## CERT-In reporting (6-hour clock)
 
 The CERT-In Directions of 28 April 2022 (IT Act s.70B(6)) require reporting listed cyber security
