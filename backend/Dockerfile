@@ -2,8 +2,10 @@
 # Build from the repository root:  docker build -f backend/Dockerfile .
 # Base pinned by digest (brief Phase 7.7); bump deliberately.
 FROM node:24-bookworm-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6 AS base
+# perl-base: a security update the pinned base predates (Trivy CRITICAL, Gate 12).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && apt-get install -y --no-install-recommends --only-upgrade perl-base \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /repo
 
