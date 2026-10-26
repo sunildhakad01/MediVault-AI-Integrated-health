@@ -18,6 +18,7 @@ export default defineConfig({
     // Provider settings are blanked (tests/helpers/isolated-env.mjs).
     // A throwaway key-encryption key per run: the test process derives CSRF tokens and seals
     // fixtures with it, and must never fall back to a developer's backend/.env key.
-    env: { ...ISOLATED_ENV, MV_RATE_LIMITS: 'off', MV_KEK: randomBytes(32).toString('base64') },
+    // Request lines would flood the output (thousands of requests); failures still log.
+    env: { ...ISOLATED_ENV, MV_RATE_LIMITS: 'off', MV_KEK: randomBytes(32).toString('base64'), LOG_LEVEL: 'fatal' },
   },
 });

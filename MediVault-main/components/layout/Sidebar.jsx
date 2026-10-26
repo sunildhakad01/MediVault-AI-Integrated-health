@@ -208,6 +208,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         color: "green",
       },
       {
+        name: "Record Vitals",
+        href: "/hospital/vitals",
+        icon: MdMonitorHeart,
+        color: "teal",
+      },
+      {
         name: "Emergency Access",
         href: "/hospital/break-glass",
         icon: FiShield,
@@ -280,6 +286,12 @@ const Sidebar = ({ isOpen, onClose, userType }) => {
         href: "/hospital/compliance",
         icon: FiShield,
         color: "green",
+      },
+      {
+        name: "Record Vitals",
+        href: "/hospital/vitals",
+        icon: MdMonitorHeart,
+        color: "teal",
       },
       {
         name: "Emergency Access",

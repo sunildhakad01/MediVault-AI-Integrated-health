@@ -130,6 +130,7 @@ mount(app, '/api/v1/invoices', invoicesRouter);
 mount(app, '/api/v1/payments', paymentsRouter);
 mount(app, '/api/v1/platform', platformRouter);
 mount(app, '/api/v1/prescriptions', prescriptionsRouter);
+mount(app, '/api/v1/vitals', require('./modules/vitals/routes.ts').vitalsRouter);
 mount(app, '/api/v1/lab', labRouter);
 mount(app, '/api/v1/records', recordsRouter);
 mount(app, '/api/v1/clinical-images', imagesRouter);

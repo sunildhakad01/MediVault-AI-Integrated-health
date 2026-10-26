@@ -10583,4 +10583,73 @@ export interface paths {
       };
     };
   };
+  "/api/v1/vitals/fields": {
+    get: {
+      path: never;
+      query: never;
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          label: string;
+          unit: string | null;
+          min: number | null;
+          max: number | null;
+          integer: boolean;
+        }>;
+      };
+    };
+  };
+  "/api/v1/vitals/patients/{patientId}": {
+    get: {
+      path: {
+        patientId: string;
+      };
+      query: {
+        limit?: number;
+      };
+      body: never;
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          field: string;
+          label: string;
+          code: string;
+          value: number;
+          unit: string | null;
+          effectiveAt: unknown;
+          enteredBy: string;
+          encounterId: string | null;
+        }>;
+      };
+    };
+    post: {
+      path: {
+        patientId: string;
+      };
+      query: never;
+      body: {
+        readings: {
+          [key: string]: number;
+        };
+        effectiveAt?: string;
+      };
+      response: {
+        success: true;
+        data: Array<{
+          id: string;
+          field: string;
+          label: string;
+          code: string;
+          value: number;
+          unit: string | null;
+          effectiveAt: unknown;
+          enteredBy: string;
+          encounterId: string | null;
+        }>;
+      };
+    };
+  };
 }
