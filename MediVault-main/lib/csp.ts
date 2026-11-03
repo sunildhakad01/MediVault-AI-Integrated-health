@@ -2,8 +2,11 @@
 // the per-request nonce ('strict-dynamic' lets those scripts load Next's chunks and the
 // payment SDK); no inline handlers, no eval in production, no framing.
 //
-// style-src keeps 'unsafe-inline': server-rendered style="" attributes and the toast
-// library's injected <style> cannot carry a nonce. Styles cannot execute script.
+// Styles: in production a <style> element needs the nonce (Next's own; the toast library's, which
+// reads window.__nonce__ — set in _app; the print windows', which inherit this policy). Only
+// style="" attributes (React style props) stay inline-allowed, through style-src-attr. The
+// development server injects styles from JS, so development keeps 'unsafe-inline' (with a
+// nonce present a browser ignores it).
 
 export interface CspOptions {
   nonce: string;
@@ -34,7 +37,8 @@ export function buildCsp({ nonce, dev, https = false, apiOrigin }: CspOptions): 
     'default-src': ["'self'"],
     'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])],
     'script-src-attr': ["'none'"],
-    'style-src': ["'self'", "'unsafe-inline'"],
+    'style-src': dev ? ["'self'", "'unsafe-inline'"] : ["'self'", `'nonce-${nonce}'`],
+    'style-src-attr': ["'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'blob:', PAYMENTS],
     'font-src': ["'self'", 'data:'],
     'connect-src': connect,

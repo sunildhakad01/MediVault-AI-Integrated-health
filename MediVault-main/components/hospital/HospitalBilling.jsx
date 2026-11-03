@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import { styleNonce } from '../../utils/html';
 import {
   FiFileText,
   FiPlus,
@@ -70,7 +71,7 @@ function InvoiceDetailModal({ invoice, onClose }) {
     const w = window.open('', '_blank');
     w.document.write(`
       <html><head><title>Invoice ${esc(invoice.number)}</title>
-      <style>
+      <style${styleNonce()}>
         body { font-family: Arial, sans-serif; padding: 32px; color: #1a1a1a; }
         h2 { color: #0d9488; } table { width:100%; border-collapse:collapse; margin-top:16px; }
         th { background:#f0fdfa; color:#0d9488; text-align:left; padding:8px 12px; border:1px solid #e2e8f0; font-size:12px; }

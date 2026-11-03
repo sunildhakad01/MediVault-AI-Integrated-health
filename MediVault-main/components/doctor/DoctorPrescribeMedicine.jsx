@@ -9,7 +9,7 @@ import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 import DoctorSignaturePad from "./DoctorSignaturePad";
 import HandwrittenRxPad from "./HandwrittenRxPad";
-import { escapeHtml } from "../../utils/html";
+import { escapeHtml, styleNonce } from "../../utils/html";
 import { AllergyReviewPrompt } from "../clinical/AllergyReviewPrompt";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ function printPrescription(raw) {
 <head>
   <meta charset="utf-8"/>
   <title>MediVault Prescription</title>
-  <style>
+  <style${styleNonce()}>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Segoe UI', Arial, sans-serif; background: #fff; color: #111; padding: 32px; }
     .header { display:flex; align-items:center; justify-content:space-between; border-bottom:3px solid #0891b2; padding-bottom:16px; margin-bottom:20px; }

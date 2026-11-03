@@ -17,6 +17,13 @@ import { OnlineBanner } from "../components/offline/OnlineBanner";
 import { NextIntlClientProvider } from "next-intl";
 import { LocaleSetter, MESSAGES, localeFromCookie, rememberLocale } from "../lib/i18n";
 
+// The page's CSP nonce for code that creates <style> elements (the toast library reads
+// window.__nonce__; print windows use utils/html styleNonce). Read from Next's own scripts:
+// the nonce property survives the browser's hiding of the attribute.
+if (typeof window !== "undefined" && !window.__nonce__) {
+  window.__nonce__ = document.querySelector("script[nonce]")?.nonce || undefined;
+}
+
 // Pages that render without the main Layout (Header / Sidebar)
 const NO_LAYOUT_PAGES = [
   "/login",

@@ -11,32 +11,34 @@ WORKDIR /repo
 
 # Workspace manifests only, so dependency layers cache across source changes.
 FROM base AS deps
-COPY package.json package-lock.json tsconfig.base.json ./
-COPY backend/package.json backend/package.json
-COPY MediVault-main/package.json MediVault-main/package.json
-COPY packages/clinical-core/package.json packages/clinical-core/package.json
+# Everything after the base runs as the unprivileged node user (dev stages included).
+RUN chown node:node /repo
+USER node
+COPY --chown=node:node package.json package-lock.json tsconfig.base.json ./
+COPY --chown=node:node backend/package.json backend/package.json
+COPY --chown=node:node MediVault-main/package.json MediVault-main/package.json
+COPY --chown=node:node packages/clinical-core/package.json packages/clinical-core/package.json
 RUN npm ci --workspace backend --ignore-scripts --no-audit --no-fund
 
 FROM deps AS dev
-COPY packages/clinical-core packages/clinical-core
-COPY backend backend
+COPY --chown=node:node packages/clinical-core packages/clinical-core
+COPY --chown=node:node backend backend
 RUN npx --workspace backend prisma generate
 WORKDIR /repo/backend
 # The schema is bind-mounted in dev; regenerate the client so it always matches.
 CMD ["sh", "-c", "npx prisma generate && npm run dev"]
 
 FROM deps AS build
-COPY packages/clinical-core packages/clinical-core
-COPY backend backend
+COPY --chown=node:node packages/clinical-core packages/clinical-core
+COPY --chown=node:node backend backend
 RUN npx --workspace backend prisma generate \
  && npm prune --workspace backend --omit=dev --ignore-scripts --no-audit --no-fund
 
 # Migrations only (release.yml): the Prisma CLI and the migration files, run once per deploy with
 # the owner connection. The application image never carries the CLI.
 FROM deps AS migrate
-COPY backend/prisma backend/prisma
+COPY --chown=node:node backend/prisma backend/prisma
 WORKDIR /repo/backend
-USER node
 CMD ["sh", "-c", "DATABASE_URL=\"$MIGRATION_DATABASE_URL\" npx prisma migrate deploy"]
 
 FROM base AS prod

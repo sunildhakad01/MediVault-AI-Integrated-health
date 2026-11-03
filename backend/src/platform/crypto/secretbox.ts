@@ -39,7 +39,8 @@ export function seal(plaintext: string | Buffer, context: string): { ciphertext:
 export function open(ciphertext: Uint8Array, context: string, keyId: string = currentKekId()): Buffer {
   const buf = Buffer.from(ciphertext);
   if (buf[0] !== VERSION) throw new Error('unknown secretbox version');
-  const decipher = createDecipheriv('aes-256-gcm', kekById(keyId), buf.subarray(1, 13));
+  // The tag length is fixed: by default Node accepts a 4-byte tag, which still verifies.
+  const decipher = createDecipheriv('aes-256-gcm', kekById(keyId), buf.subarray(1, 13), { authTagLength: 16 });
   decipher.setAAD(Buffer.from(context));
   decipher.setAuthTag(buf.subarray(13, 29));
   return Buffer.concat([decipher.update(buf.subarray(29)), decipher.final()]);

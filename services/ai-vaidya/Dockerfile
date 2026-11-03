@@ -7,8 +7,11 @@ RUN apt-get update  && apt-get install -y --no-install-recommends --only-upgrade
 WORKDIR /repo
 
 FROM base AS deps
-COPY package.json package-lock.json ./
-COPY services/ai-vaidya/package.json services/ai-vaidya/package.json
+# Everything after the base runs as the unprivileged node user (dev stages included).
+RUN chown node:node /repo
+USER node
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node services/ai-vaidya/package.json services/ai-vaidya/package.json
 RUN npm ci --workspace services/ai-vaidya --omit=dev --ignore-scripts --no-audit --no-fund
 
 # Dev: the source (and the local vector store) is bind-mounted.

@@ -97,6 +97,10 @@
 		X-Frame-Options "DENY"
 		-Server
 	}
+	# A response with no policy of its own (static files, images, text, error pages from the edge)
+	# gets one that loads nothing; "?" writes it only when the upstream sent none, so the web app's
+	# nonce policy and the API's are kept (ZAP "CSP header not set", N-68).
+	header ?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 	# Deferred (">"), so they replace whatever the upstream sent. Camera and microphone only where
 	# the teleconsult runs; payment only for the Razorpay checkout frame.
 	@teleconsult path /consult/*

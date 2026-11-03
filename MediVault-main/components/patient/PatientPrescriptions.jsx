@@ -7,7 +7,7 @@ import { MdMedicalServices, MdVerifiedUser } from "react-icons/md";
 import apiClient, { errorMessage, fetchAllPages } from "../../utils/api";
 import toast from "react-hot-toast";
 import { formatDateDMY } from "../../utils/helpers";
-import { escapeHtml as esc } from "../../utils/html";
+import { escapeHtml as esc, styleNonce } from "../../utils/html";
 
 const frequencyLabel = (code) => {
   const map = {
@@ -44,7 +44,7 @@ const PrescriptionCard = ({ rx }) => {
       <html>
       <head>
         <title>Prescription ${esc(displayId)}</title>
-        <style>
+        <style${styleNonce()}>
           body { font-family: Arial, sans-serif; padding: 32px; color: #111; }
           h1 { font-size: 22px; margin-bottom: 4px; }
           .meta { font-size: 13px; color: #555; margin-bottom: 16px; }

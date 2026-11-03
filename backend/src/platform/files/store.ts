@@ -251,7 +251,8 @@ export async function* decryptFile(db: Tx, fileId: string): AsyncGenerator<Buffe
         select: { iv: true, authTag: true, data: true },
       });
       if (!c) throw new Error(`file ${f.publicId}: chunk ${n} missing`);
-      const decipher = createDecipheriv('aes-256-gcm', dek, Buffer.from(c.iv));
+      // 16-byte tags only: a stored tag cut short would otherwise still verify.
+      const decipher = createDecipheriv('aes-256-gcm', dek, Buffer.from(c.iv), { authTagLength: 16 });
       decipher.setAAD(chunkAad(f.publicId, n, f.chunkCount));
       decipher.setAuthTag(Buffer.from(c.authTag));
       const plain = Buffer.concat([decipher.update(Buffer.from(c.data)), decipher.final()]);

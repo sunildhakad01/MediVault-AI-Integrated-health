@@ -20,6 +20,12 @@ describe('CSP (V12)', () => {
     expect(directive(prod, 'script-src-attr')).toEqual(["'none'"]);
   });
 
+  it('allows style elements only by nonce in production; style attributes stay allowed', () => {
+    expect(directive(prod, 'style-src')).toEqual(["'self'", "'nonce-abc123'"]);
+    expect(directive(prod, 'style-src-attr')).toEqual(["'unsafe-inline'"]);
+    expect(directive(buildCsp({ nonce: 'n', dev: true }), 'style-src')).toContain("'unsafe-inline'");
+  });
+
   it('forbids framing, plugins and base-tag hijacking', () => {
     expect(directive(prod, 'frame-ancestors')).toEqual(["'none'"]);
     expect(directive(prod, 'object-src')).toEqual(["'none'"]);
