@@ -163,6 +163,7 @@ writeFileSync(
 
 // Peak CPU / memory of the API, worker and database containers, sampled each minute.
 const peaks: Record<string, { cpu: number; memMiB: number }> = {};
+const memSeries: Record<string, Array<{ at: number; memMiB: number }>> = {};
 const parseMiB = (s: string) => {
   const [v, u] = [parseFloat(s), s.replace(/[\d.\s]/g, '')];
   return u.startsWith('GiB') ? v * 1024 : u.startsWith('KiB') ? v / 1024 : v;
@@ -178,6 +179,7 @@ const sample = setInterval(() => {
       const p = (peaks[name] ??= { cpu: 0, memMiB: 0 });
       p.cpu = Math.max(p.cpu, c);
       p.memMiB = Math.max(p.memMiB, m);
+      (memSeries[name] ??= []).push({ at: Date.now(), memMiB: m });
     }
   } catch {
     // a missed sample is not a result
@@ -187,6 +189,16 @@ const sample = setInterval(() => {
 // Not exercised by this profile, and on one machine their memory belongs to what is measured.
 const STOPPED = ['clamav', 'grafana', 'web'];
 for (const c of STOPPED) docker('stop', `${PROJECT}-${c}-1`);
+
+// A restart under the soak would hide a leak or a crash behind healthy numbers.
+const restartCounts = () =>
+  Object.fromEntries(
+    docker('ps', '-a', '--filter', `name=${PROJECT}-`, '--format', '{{.Names}}')
+      .split('\n')
+      .filter((c) => /-(api|worker|postgres|valkey)-\d+$/.test(c))
+      .map((c) => [c, Number(docker('inspect', c, '--format', '{{.RestartCount}}'))]),
+  );
+const restartsBefore = restartCounts();
 
 const started = new Date();
 console.log(`k6: ${Object.keys(MIX).map((r) => `${n(r as keyof typeof MIX)} ${r}`).join(', ')}; ramp ${RAMP}, hold ${HOLD}`);
@@ -225,11 +237,58 @@ const seconds = Math.ceil((finished.getTime() - started.getTime()) / 1000);
 const lagQuery = new URLSearchParams({ query: `max(max_over_time(mv_audit_unsealed_oldest_seconds{table="access_audit"}[${seconds}s]))`, time: String(finished.getTime() / 1000) });
 const lagBody = (await (await fetch(`http://127.0.0.1:9090/api/v1/query?${lagQuery}`).catch(() => null))?.json().catch(() => null)) as { data?: { result?: Array<{ value: [number, string] }> } } | null;
 const sealLag = lagBody?.data?.result?.[0] ? Number(lagBody.data.result[0].value[1]) : undefined;
+const durationSeconds = (d: string) => {
+  const match = d.match(/^(\d+)(s|m|h)$/);
+  if (!match) throw new Error(`unreadable duration ${d}`);
+  return Number(match[1]) * { s: 1, m: 60, h: 3600 }[match[2] as 's' | 'm' | 'h'];
+};
+// What a soak is for: drift, not the averages. The brief names no limit; these are this lab's (DECISIONS 2026-11-04).
+const soakChecks: Array<{ check: string; ok: boolean; detail: string }> = [];
+if (process.env.SOAK) {
+  const planned = durationSeconds(RAMP) + durationSeconds(HOLD);
+  soakChecks.push({ check: 'the whole soak ran', ok: seconds >= planned, detail: `${(seconds / 3600).toFixed(2)} h of ${(planned / 3600).toFixed(2)} h` });
+  const restartsAfter = restartCounts();
+  const restarted = Object.entries(restartsAfter).filter(([c, count]) => count !== restartsBefore[c]);
+  soakChecks.push({
+    check: 'no API, worker, database or Valkey container restarted',
+    ok: restarted.length === 0 && Object.keys(restartsAfter).length > 0,
+    detail: restarted.length ? restarted.map(([c, count]) => `${c}: ${restartsBefore[c]} → ${count}`).join(', ') : `${Object.keys(restartsAfter).length} containers, 0 restarts`,
+  });
+  // The first hour after the ramp against the last hour.
+  const holdStart = started.getTime() + durationSeconds(RAMP) * 1000;
+  const window = (name: string, from: number, to: number) => {
+    const v = (memSeries[name] ?? []).filter((x) => x.at >= from && x.at < to).map((x) => x.memMiB);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : undefined;
+  };
+  const growth = Object.keys(memSeries)
+    .filter((c) => /-(api|worker)-\d+$/.test(c))
+    .sort()
+    .map((c) => ({ c, first: window(c, holdStart, holdStart + 3_600_000), last: window(c, finished.getTime() - 3_600_000, finished.getTime()) }));
+  soakChecks.push({
+    check: 'API and worker memory: last hour ≤ 1.25 × first hour of the hold',
+    ok: growth.length > 0 && growth.every((g) => g.first !== undefined && g.last !== undefined && g.last <= g.first * 1.25),
+    detail: growth.map((g) => `${g.c.replace(`${PROJECT}-`, '')} ${g.first?.toFixed(0) ?? '—'} → ${g.last?.toFixed(0) ?? '—'} MiB`).join(', ') || 'no samples',
+  });
+  const p95At = async (at: number) => {
+    const q = new URLSearchParams({ query: 'histogram_quantile(0.95, sum by (le) (rate(mv_http_request_duration_seconds_bucket[1h])))', time: String(at / 1000) });
+    const body = (await (await fetch(`http://127.0.0.1:9090/api/v1/query?${q}`).catch(() => null))?.json().catch(() => null)) as { data?: { result?: Array<{ value: [number, string] }> } } | null;
+    const v = body?.data?.result?.[0]?.value[1];
+    return v === undefined ? undefined : Number(v) * 1000;
+  };
+  const p95First = await p95At(holdStart + 3_600_000);
+  const p95Last = await p95At(finished.getTime());
+  soakChecks.push({
+    check: 'API p95: last hour ≤ 1.5 × first hour of the hold',
+    ok: p95First !== undefined && p95Last !== undefined && p95Last <= p95First * 1.5,
+    detail: `${p95First?.toFixed(0) ?? '—'} → ${p95Last?.toFixed(0) ?? '—'} ms (server side, all routes)`,
+  });
+}
 const results = [
   { check: 'p95 read ≤ 1 s', ok: readP95 !== undefined && readP95 <= 1000, detail: `${readP95?.toFixed(0) ?? '—'} ms (p50 ${m('http_req_duration{kind:read}', 'p(50)')?.toFixed(0) ?? '—'}, p99 ${m('http_req_duration{kind:read}', 'p(99)')?.toFixed(0) ?? '—'}; ${m('http_req_duration{kind:read}', 'count') ?? 0} reads)` },
   { check: 'p95 write ≤ 2.5 s', ok: writeP95 !== undefined && writeP95 <= 2500, detail: `${writeP95?.toFixed(0) ?? '—'} ms (p50 ${m('http_req_duration{kind:write}', 'p(50)')?.toFixed(0) ?? '—'}, p99 ${m('http_req_duration{kind:write}', 'p(99)')?.toFixed(0) ?? '—'}; ${m('http_req_duration{kind:write}', 'count') ?? 0} writes)` },
   { check: 'error rate < 0.1 %', ok: errorRate !== undefined && errorRate < 0.001, detail: `${errorRate === undefined ? '—' : (errorRate * 100).toFixed(3)} % of ${requests} requests (409 slot / version conflicts are answers: ${m('expected_conflicts', 'count') ?? 0}; 429: ${m('status_429', 'count') ?? 0}; 5xx: ${m('status_5xx', 'count') ?? 0})` },
   { check: 'audit sealing keeps up: oldest unsealed row ≤ 2 min', ok: sealLag !== undefined && sealLag <= 120, detail: sealLag === undefined ? 'no reading (is Prometheus up?)' : `peak ${sealLag.toFixed(0)} s (Prometheus)` },
+  ...soakChecks,
 ];
 const targetVus = Object.values(MIX).reduce((a, b) => a + b, 0);
 const vus = Object.keys(MIX).reduce((a, r) => a + n(r as keyof typeof MIX), 0);
