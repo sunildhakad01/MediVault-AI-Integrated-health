@@ -1,11 +1,13 @@
 // V1 and V11 evidence (brief §0.2): from the last `npm run test:e2e`, copies the Playwright HTML report to
 // docs/validation/reports/e2e-<date>.html (one self-contained file) and writes which journeys ran and passed
-// to raw/e2e-<date>.md (+ .json). Failure traces stay in test-results/ (never committed).
+// to raw/e2e-<date>.md (+ .json). Typed text is blanked in the copy (redact-report.mjs). Failure traces stay in
+// test-results/ (never committed).
 //   node backend/scripts/e2e-seed.js; npm run test:e2e; node scripts/validation/e2e-report.mjs
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { redactReport } from './redact-report.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const html = join(root, 'test-results', 'e2e-html', 'index.html');
@@ -18,7 +20,9 @@ const day = new Date(statSync(html).mtime).toISOString().slice(0, 10);
 const head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const out = join(root, 'docs', 'validation', 'reports');
 mkdirSync(join(out, 'raw'), { recursive: true });
-copyFileSync(html, join(out, `e2e-${day}.html`));
+const seedEnv = existsSync(join(root, 'backend', '.env')) ? readFileSync(join(root, 'backend', '.env'), 'utf8') : '';
+const seedSecrets = [...seedEnv.matchAll(/^SEED_USER_(?:PASSWORD|PIN)=(.*)$/gm)].map((m) => m[1].trim().replace(/^["']|["']$/g, ''));
+writeFileSync(join(out, `e2e-${day}.html`), redactReport(readFileSync(html, 'utf8'), seedSecrets));
 
 const report = JSON.parse(readFileSync(json, 'utf8'));
 const specs = [];

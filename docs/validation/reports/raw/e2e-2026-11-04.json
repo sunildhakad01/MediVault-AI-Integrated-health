@@ -1,0 +1,192 @@
+{
+  "head": "ac33c92",
+  "passed": 66,
+  "failed": 0,
+  "files": {
+    "a11y.spec.mjs": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "ai-vaidya.spec.mjs": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "auth.spec.mjs": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "clinical-shell.spec.mjs": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "dental.spec.mjs": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "derm.spec.mjs": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "encounter.spec.mjs": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "hospital-ops.spec.mjs": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "keyboard.spec.mjs": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    "nutrition.spec.mjs": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "onboarding.spec.mjs": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "patient-journey.spec.mjs": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    "physio.spec.mjs": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "practice.spec.mjs": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "psych.spec.mjs": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "registration.spec.mjs": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "teleconsult.spec.mjs": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "journeys": [
+    {
+      "journey": "Patient: registration → OTP → PIN → booking with consent → signed encounter → output → revoke → access lost → audit",
+      "file": "patient-journey.spec.mjs",
+      "ok": true,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "General workspace signs; patient sees the output",
+      "file": "encounter.spec.mjs",
+      "ok": true,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "Nutrition workspace",
+      "file": "nutrition.spec.mjs",
+      "ok": true,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "Physiotherapy workspace",
+      "file": "physio.spec.mjs",
+      "ok": true,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "Psychology workspace",
+      "file": "psych.spec.mjs",
+      "ok": true,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "Dermatology workspace",
+      "file": "derm.spec.mjs",
+      "ok": true,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "Dentistry workspace",
+      "file": "dental.spec.mjs",
+      "ok": true,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "Hospital onboards a clinician (TOTP enrolment, specialty → workspace)",
+      "file": "onboarding.spec.mjs",
+      "ok": true,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "Reception walk-in with duplicate warning; nurse vitals; billing settles; break-glass with review",
+      "file": "hospital-ops.spec.mjs",
+      "ok": true,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "Teleconsult: notes survive a dropped call",
+      "file": "teleconsult.spec.mjs",
+      "ok": true,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "V11: axe on every clinical screen",
+      "file": "a11y.spec.mjs",
+      "ok": true,
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "journey": "V11: keyboard-only sign-in → encounter → sign",
+      "file": "keyboard.spec.mjs",
+      "ok": true,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0
+    }
+  ],
+  "v1": true,
+  "v11": true
+}

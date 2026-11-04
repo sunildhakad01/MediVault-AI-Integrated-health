@@ -51,7 +51,7 @@ Phases 1–10: every task is done; the task lists and evidence are in each phase
 ## Phase 13 tasks (brief §6 Phase 13)
 - [x] 13.1 Nurse vitals outside an encounter (the journey needed the feature) — `vitals.test.ts`
 - [x] 13.2 New journeys: patient end to end, hospital operations, two-browser teleconsult, keyboard-only — `e2e/{patient-journey,hospital-ops,teleconsult,keyboard}.spec.mjs`; found N-75 to N-78
-- [ ] 13.3 Full E2E with HTML report (V1, V11) ▶ running on the production web build
+- [x] 13.3 Full E2E with HTML report (V1, V11): 66 of 66 on the production web build at `ac33c92`, AI journey answered by the local stub; found N-79, N-80, N-81
 - [x] 13.4 V6 contention: five scenarios pass on two replicas
 - [x] 13.5 V7 OPD surge at the full mix: 1,050 VUs, p95 read 653 ms, p95 write 998 ms, 0 errors; found N-72, N-73, N-74
 - [ ] 13.6 Soak: 30 % for 4 h (brief) — next, on the final images
