@@ -124,10 +124,16 @@ services:
     environment:
       METRICS_PORT: '9464'
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+      # Head sampling: a span for every Prisma step of every request is measurable CPU under load (V7).
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: '0.05'
   worker:
     environment:
       METRICS_PORT: '9465'
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+      # Head sampling: a span for every Prisma step of every request is measurable CPU under load (V7).
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: '0.05'
 
 volumes:
   prometheus_data:

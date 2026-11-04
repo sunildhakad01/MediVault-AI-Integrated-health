@@ -70,19 +70,44 @@ const dueAt = (job: Job) => new Date(job.timestamp + (job.opts.delay ?? 0));
 const asSystem = <T>(db: PrismaClient, reason: string, fn: () => Promise<T>) =>
   withSystemContext(db, reason, (tx) => runInTx(tx, fn), 60_000);
 
+const SEAL_BATCH = 500;
+const SEAL_TICK_BUDGET_MS = 4_000;
+
+/**
+ * Seals until each table has caught up, within a time budget, in one short transaction per batch.
+ * One batch per tick capped sealing at 100 rows a second, and a surge writes more (V7: 42 minutes
+ * of lag at 300 rows a second).
+ */
+export async function sealPending(
+  sealer: PrismaClient,
+  stopping: () => boolean = () => false,
+  budgetMs = SEAL_TICK_BUDGET_MS,
+): Promise<number> {
+  const deadline = Date.now() + budgetMs;
+  const sealed = new Map<(typeof AUDIT_TABLES)[number], number>();
+  // A batch per table in turn, so a table with a backlog cannot keep the others waiting.
+  let pending = [...AUDIT_TABLES];
+  while (pending.length) {
+    const next: typeof pending = [];
+    for (const table of pending) {
+      const n = await withSystemContext(sealer, 'audit.seal', (tx) => sealBatch(tx, table, SEAL_BATCH), 30_000);
+      sealed.set(table, (sealed.get(table) ?? 0) + n);
+      if (n === SEAL_BATCH) next.push(table);
+    }
+    pending = stopping() || Date.now() >= deadline ? [] : next;
+  }
+  let total = 0;
+  for (const [table, n] of sealed) {
+    if (n) logger.info(`[worker] audit.seal sealed ${n} ${table} row(s)`);
+    total += n;
+  }
+  return total;
+}
+
 function processors(deps: WorkerDeps, stopping: () => boolean): Record<string, (job: Job) => Promise<unknown>> {
   const { db, sealer } = deps;
   return {
-    'audit.seal': async () => {
-      if (!sealer) return 0;
-      let total = 0;
-      for (const table of AUDIT_TABLES) {
-        const n = await withSystemContext(sealer, 'audit.seal', (tx) => sealBatch(tx, table), 30_000);
-        if (n) logger.info(`[worker] audit.seal sealed ${n} ${table} row(s)`);
-        total += n;
-      }
-      return total;
-    },
+    'audit.seal': async () => (sealer ? sealPending(sealer, stopping) : 0),
     // The whole chain of each table, recomputed (Phase 12.4: tamper alert). The result is the
     // job's return value; the metrics read the latest completed run (worker/metrics.ts).
     'audit.verify': async () => {

@@ -109,10 +109,21 @@
 	header @teleconsult >Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(self \"https://api.razorpay.com\"), usb=(), interest-cohort=()"
 
 	@api path /api/* /health/* /telemed/*
-	reverse_proxy @api {$MV_API_UPSTREAMS:api:3002} {
+	# Each replica is its own upstream, found by DNS, so one that stops is skipped and a retry reaches
+	# another. One name as a single upstream took the whole edge down for a health interval when a
+	# check landed on a stopped replica (N-71, V8). A failed connection is retried: nothing was sent.
+	reverse_proxy @api {
+		dynamic a {
+			name {$MV_API_HOST:api}
+			port 3002
+			refresh 5s
+			dial_timeout 2s
+		}
 		lb_policy round_robin
-		health_uri /health/ready
-		health_interval 10s
+		lb_try_duration 5s
+		lb_try_interval 200ms
+		fail_duration 15s
+		max_fails 1
 		header_up X-Request-Id {http.request.uuid}
 	}
 	reverse_proxy {$MV_WEB_UPSTREAM:web:3000}

@@ -42,19 +42,34 @@ export function toDateOnly(value: unknown): Date | null {
   return isCalendarDate(head) ? new Date(`${head}T00:00:00.000Z`) : null;
 }
 
+// One formatter per time zone: constructing one is slow, and this runs for every appointment row and
+// slot (22 % of an API replica's main thread under the OPD surge, V7).
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+  let fmt = formatters.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    formatters.set(timeZone, fmt);
+  }
+  return fmt;
+}
+
 /** Wall-clock parts of an instant in a time zone. */
 function partsIn(instant: Date, timeZone: string) {
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
-  const p = Object.fromEntries(fmt.formatToParts(instant).map((x) => [x.type, x.value]));
+  const p = Object.fromEntries(
+    formatterFor(timeZone)
+      .formatToParts(instant)
+      .map((x) => [x.type, x.value]),
+  );
   return {
     y: Number(p.year),
     mo: Number(p.month),

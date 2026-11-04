@@ -141,6 +141,31 @@ describe('audit sealing under concurrency', () => {
     expect(result.ok).toBe(true);
     expect(result.checked).toBeGreaterThanOrEqual(300);
   }, 120_000);
+
+  test('one tick catches up on a backlog larger than a batch; the chain stays valid', async () => {
+    const { verifyChain } =
+      require('../../src/platform/audit/chain.ts') as typeof import('../../src/platform/audit/chain.ts');
+    const { withSystemContext } =
+      require('../../src/platform/db/system.ts') as typeof import('../../src/platform/db/system.ts');
+    const old = new Date(Date.now() - 120_000);
+    await db.su.accessAudit.createMany({
+      data: Array.from({ length: 1_300 }, () => ({
+        actorRole: 'doctor',
+        resourceType: 'backlog',
+        action: 'READ' as const,
+        basis: 'NONE',
+        decision: 'ALLOW',
+        occurredAt: old,
+      })),
+    });
+    const sealer = new PrismaClient({ datasourceUrl: db.urlFor('mv_audit_sealer') });
+    const sealed = await jobs.sealPending(sealer, () => false, 60_000);
+    expect(sealed).toBeGreaterThanOrEqual(1_300);
+    expect(await db.su.accessAudit.count({ where: { resourceType: 'backlog', sealedAt: null } })).toBe(0);
+    const result = await withSystemContext(sealer, 'audit.verify', (tx) => verifyChain(tx, 'access_audit'), 60_000);
+    await sealer.$disconnect();
+    expect(result.ok).toBe(true);
+  }, 120_000);
 });
 
 describe('retention pruning', () => {

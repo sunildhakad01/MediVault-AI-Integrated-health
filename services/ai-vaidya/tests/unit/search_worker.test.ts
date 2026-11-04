@@ -66,6 +66,7 @@ beforeAll(() => {
 afterEach(() => vi.restoreAllMocks());
 afterAll(async () => {
   for (const s of stores) await s.stopWorker();
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 const FILTERS = [

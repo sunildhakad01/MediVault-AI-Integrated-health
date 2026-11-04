@@ -25,6 +25,7 @@ COPY --chown=node:node packages/clinical-core packages/clinical-core
 COPY --chown=node:node backend backend
 RUN npx --workspace backend prisma generate
 WORKDIR /repo/backend
+ENV UV_THREADPOOL_SIZE=16
 # The schema is bind-mounted in dev; regenerate the client so it always matches.
 CMD ["sh", "-c", "npx prisma generate && npm run dev"]
 
@@ -42,7 +43,9 @@ WORKDIR /repo/backend
 CMD ["sh", "-c", "DATABASE_URL=\"$MIGRATION_DATABASE_URL\" npx prisma migrate deploy"]
 
 FROM base AS prod
-ENV NODE_ENV=production
+# DNS lookups run on libuv's pool (default 4). With Valkey unreachable, its clients' slow lookups filled
+# the pool and every other host waited behind them (N-69, V8).
+ENV NODE_ENV=production UV_THREADPOOL_SIZE=16
 COPY --from=build --chown=node:node /repo/node_modules /repo/node_modules
 COPY --from=build --chown=node:node /repo/backend /repo/backend
 # Shared clinical logic (node_modules/@medivault/clinical-core links here).
