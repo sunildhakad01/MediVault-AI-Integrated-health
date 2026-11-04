@@ -1,0 +1,1339 @@
+{
+  "head": "17ec9a2",
+  "downSeconds": 90,
+  "drills": [
+    {
+      "name": "Valkey (sessions cache, rate limits, job queues)",
+      "phases": {
+        "baseline": [
+          1793767974288,
+          1793768019289
+        ],
+        "down": [
+          1793768019289,
+          1793768106853
+        ],
+        "gone": [
+          1793768019806,
+          1793768106853
+        ],
+        "restarting": [
+          1793768106853,
+          1793768111146
+        ],
+        "recovered": [
+          1793768111146,
+          1793768171161
+        ]
+      },
+      "readyWhileDown": [
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "down",
+          "clamav": "up"
+        },
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "down",
+          "clamav": "up"
+        },
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "down",
+          "clamav": "up"
+        }
+      ]
+    },
+    {
+      "name": "ClamAV (upload scanning)",
+      "phases": {
+        "baseline": [
+          1793768171162,
+          1793768216166
+        ],
+        "down": [
+          1793768216166,
+          1793768308041
+        ],
+        "gone": [
+          1793768216506,
+          1793768308041
+        ],
+        "restarting": [
+          1793768308041,
+          1793768318351
+        ],
+        "recovered": [
+          1793768318351,
+          1793768378353
+        ]
+      },
+      "readyWhileDown": [
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "up",
+          "clamav": "down"
+        },
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "up",
+          "clamav": "down"
+        },
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "up",
+          "clamav": "down"
+        }
+      ]
+    },
+    {
+      "name": "LLM provider (stub for every provider)",
+      "phases": {
+        "baseline": [
+          1793768378353,
+          1793768423366
+        ],
+        "down": [
+          1793768423366,
+          1793768511838
+        ],
+        "gone": [
+          1793768424779,
+          1793768511838
+        ],
+        "restarting": [
+          1793768511838,
+          1793768514117
+        ],
+        "recovered": [
+          1793768514117,
+          1793768574126
+        ]
+      },
+      "readyWhileDown": [
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "up",
+          "clamav": "up"
+        },
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "up",
+          "clamav": "up"
+        },
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "up",
+          "clamav": "up"
+        }
+      ]
+    },
+    {
+      "name": "One API replica (api-2)",
+      "phases": {
+        "baseline": [
+          1793768574126,
+          1793768619139
+        ],
+        "down": [
+          1793768619139,
+          1793768707795
+        ],
+        "gone": [
+          1793768620735,
+          1793768707795
+        ],
+        "restarting": [
+          1793768707795,
+          1793768710142
+        ],
+        "recovered": [
+          1793768710142,
+          1793768770150
+        ]
+      },
+      "readyWhileDown": [
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "up",
+          "clamav": "up"
+        },
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "up",
+          "clamav": "up"
+        },
+        {
+          "database": "up",
+          "migrations": "up",
+          "valkey": "up",
+          "clamav": "up"
+        }
+      ]
+    }
+  ],
+  "results": [
+    {
+      "check": "Valkey (sessions cache, rate limits, job queues): no 5xx storm while down",
+      "ok": true,
+      "detail": "0 of 826 routine requests 5xx (0.00 %, limit 1 %), p95 53 ms; 826× 200"
+    },
+    {
+      "check": "Valkey (sessions cache, rate limits, job queues): recovered",
+      "ok": true,
+      "detail": "567 requests after recovery, 0 5xx, p95 45 ms; back after 4 s"
+    },
+    {
+      "check": "Valkey (sessions cache, rate limits, job queues): a revoked session is never let in",
+      "ok": true,
+      "detail": "4× 401 UNAUTHENTICATED"
+    },
+    {
+      "check": "Valkey down: other dependencies stay reachable",
+      "ok": true,
+      "detail": "{\"database\":\"up\",\"migrations\":\"up\",\"valkey\":\"down\",\"clamav\":\"up\"} → {\"database\":\"up\",\"migrations\":\"up\",\"valkey\":\"down\",\"clamav\":\"up\"} → {\"database\":\"up\",\"migrations\":\"up\",\"valkey\":\"down\",\"clamav\":\"up\"}"
+    },
+    {
+      "check": "ClamAV (upload scanning): no 5xx storm while down",
+      "ok": true,
+      "detail": "0 of 878 routine requests 5xx (0.00 %, limit 1 %), p95 35 ms; 878× 200"
+    },
+    {
+      "check": "ClamAV (upload scanning): recovered",
+      "ok": true,
+      "detail": "572 requests after recovery, 0 5xx, p95 34 ms; back after 10 s"
+    },
+    {
+      "check": "ClamAV (upload scanning): a revoked session is never let in",
+      "ok": true,
+      "detail": "10× 401 UNAUTHENTICATED"
+    },
+    {
+      "check": "ClamAV down: uploads are refused, never stored unscanned; accepted again after",
+      "ok": true,
+      "detail": "before: 2× 201 ; down: 5× 503 SCANNER_UNAVAILABLE; after: 2× 503 SCANNER_UNAVAILABLE, 1× 201 "
+    },
+    {
+      "check": "LLM provider (stub for every provider): no 5xx storm while down",
+      "ok": true,
+      "detail": "0 of 832 routine requests 5xx (0.00 %, limit 1 %), p95 30 ms; 832× 200"
+    },
+    {
+      "check": "LLM provider (stub for every provider): recovered",
+      "ok": true,
+      "detail": "572 requests after recovery, 0 5xx, p95 32 ms; back after 2 s"
+    },
+    {
+      "check": "LLM provider (stub for every provider): a revoked session is never let in",
+      "ok": true,
+      "detail": "4× 401 UNAUTHENTICATED"
+    },
+    {
+      "check": "LLM down: AI says it is unavailable or degraded, no server error, no provider in the audit",
+      "ok": true,
+      "detail": "3× 200 UNAVAILABLE_MESSAGE; audit: 3× ERROR, slowest 18029 ms"
+    },
+    {
+      "check": "One API replica (api-2): no 5xx storm while down",
+      "ok": true,
+      "detail": "0 of 796 routine requests 5xx (0.00 %, limit 5 %), p95 57 ms; 796× 200"
+    },
+    {
+      "check": "One API replica (api-2): recovered",
+      "ok": true,
+      "detail": "568 requests after recovery, 0 5xx, p95 41 ms; back after 2 s"
+    },
+    {
+      "check": "One API replica (api-2): a revoked session is never let in",
+      "ok": true,
+      "detail": "11× 401 UNAUTHENTICATED"
+    }
+  ],
+  "probes": [
+    {
+      "t": 1793767954283,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793767954344,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793767963461,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793767963469,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793767970301,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793767970312,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793767979958,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793767979965,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793767987317,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793767987327,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793767993920,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793767993928,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768002069,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768002075,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768010611,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768010616,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768018539,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768018556,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768038987,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768038999,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768058241,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768058253,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768079323,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768079331,
+      "kind": "ai",
+      "status": 200,
+      "code": "UNAVAILABLE_MESSAGE"
+    },
+    {
+      "t": 1793768102381,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768102395,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768113623,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768113629,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768122151,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768122161,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768128641,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768128656,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768136215,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768136226,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768144952,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768144959,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768152847,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768152862,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768160776,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768160784,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768168605,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768168613,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768177060,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768177069,
+      "kind": "upload",
+      "status": 201,
+      "code": ""
+    },
+    {
+      "t": 1793768177125,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768183660,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768183668,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768190636,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768190641,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768199475,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768199480,
+      "kind": "upload",
+      "status": 201,
+      "code": ""
+    },
+    {
+      "t": 1793768199524,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768207640,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768207646,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768216899,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768216905,
+      "kind": "upload",
+      "status": 503,
+      "code": "SCANNER_UNAVAILABLE"
+    },
+    {
+      "t": 1793768224931,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768232258,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768232265,
+      "kind": "upload",
+      "status": 503,
+      "code": "SCANNER_UNAVAILABLE"
+    },
+    {
+      "t": 1793768239441,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768247138,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768247146,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768256779,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768256786,
+      "kind": "upload",
+      "status": 503,
+      "code": "SCANNER_UNAVAILABLE"
+    },
+    {
+      "t": 1793768259975,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768266554,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768266562,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768274128,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768274136,
+      "kind": "upload",
+      "status": 503,
+      "code": "SCANNER_UNAVAILABLE"
+    },
+    {
+      "t": 1793768277338,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768284381,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768284391,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768291633,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768291639,
+      "kind": "upload",
+      "status": 503,
+      "code": "SCANNER_UNAVAILABLE"
+    },
+    {
+      "t": 1793768299657,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768308799,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768308807,
+      "kind": "upload",
+      "status": 503,
+      "code": "SCANNER_UNAVAILABLE"
+    },
+    {
+      "t": 1793768308819,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768315718,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768315726,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768322705,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768322719,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768331818,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768331830,
+      "kind": "upload",
+      "status": 503,
+      "code": "SCANNER_UNAVAILABLE"
+    },
+    {
+      "t": 1793768331847,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768339381,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768339392,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768347168,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768347173,
+      "kind": "upload",
+      "status": 503,
+      "code": "SCANNER_UNAVAILABLE"
+    },
+    {
+      "t": 1793768347182,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768355441,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768355447,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768364866,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768364875,
+      "kind": "upload",
+      "status": 201,
+      "code": ""
+    },
+    {
+      "t": 1793768364901,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768372354,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768372360,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768380624,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768380636,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768389412,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768389416,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768397211,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768397216,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768405572,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768405581,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768412449,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768412458,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768420310,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768420322,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768427391,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768427395,
+      "kind": "ai",
+      "status": 200,
+      "code": "UNAVAILABLE_MESSAGE"
+    },
+    {
+      "t": 1793768450442,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768450449,
+      "kind": "ai",
+      "status": 200,
+      "code": "UNAVAILABLE_MESSAGE"
+    },
+    {
+      "t": 1793768473491,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768473495,
+      "kind": "ai",
+      "status": 200,
+      "code": "UNAVAILABLE_MESSAGE"
+    },
+    {
+      "t": 1793768496538,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768496549,
+      "kind": "ai",
+      "status": 200,
+      "code": "UNAVAILABLE_MESSAGE"
+    },
+    {
+      "t": 1793768519600,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768519607,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768527558,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768527569,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768535551,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768535558,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768545066,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768545071,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768553486,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768553492,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768561070,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768561076,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768568936,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768568947,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768577030,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768577037,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768582880,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768582888,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768591747,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768591754,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768598911,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768598916,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768607252,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768607258,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768615900,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768615911,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768623414,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768623423,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768632837,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768632843,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768640382,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768640387,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768649435,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768649449,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768657165,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768657170,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768666549,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768666560,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768674567,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768674582,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768682158,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768682163,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768690576,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768690589,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768698352,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768698364,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768707005,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768707010,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768715032,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768715044,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768723745,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768723752,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768731734,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768731739,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768739172,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768739182,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768746739,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768746750,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768754867,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768754874,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    },
+    {
+      "t": 1793768761635,
+      "kind": "revoked-session",
+      "status": 401,
+      "code": "UNAUTHENTICATED"
+    },
+    {
+      "t": 1793768761640,
+      "kind": "ai",
+      "status": 200,
+      "code": ""
+    }
+  ]
+}

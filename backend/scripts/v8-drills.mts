@@ -49,6 +49,8 @@ const { revokeSession } = await import('../src/platform/auth/sessions.ts');
 type Session = Awaited<ReturnType<typeof sessionFor>>;
 const A = await buildTenant(su as never, `V8${Date.now().toString(36).slice(-4).toUpperCase()}`);
 await grantConsent(su as never, { patientId: A.ids.patient as string, granteeHospitalId: A.hospitalId, actorUserId: A.ids.patientUser as string });
+// A second patient only for the upload probes: the upload tier allows 20 per 10 minutes per account.
+const U = await buildTenant(su as never, `V8U${Date.now().toString(36).slice(-4).toUpperCase()}`);
 // A session that was valid and then revoked: it must be refused whatever is down.
 const revoked = await sessionFor(su as never, A.users.patient.userId, 'patient' as never, null);
 await revokeSession(su as never, revoked.session as never, 'v8_probe');
@@ -67,8 +69,8 @@ async function send(s: Session, who: string, method: string, path: string, body?
       signal: AbortSignal.timeout(30_000),
     });
     status = r.status;
-    const j = (await r.json().catch(() => null)) as { error?: { code?: string }; data?: { degraded?: boolean } } | null;
-    code = j?.error?.code ?? (j?.data?.degraded ? 'DEGRADED' : '');
+    const j = (await r.json().catch(() => null)) as { error?: { code?: string }; data?: { degraded?: boolean; response?: string } } | null;
+    code = j?.error?.code ?? (j?.data?.degraded ? 'DEGRADED' : /temporarily unavailable|having a little trouble|took too long/i.test(j?.data?.response ?? '') ? 'UNAVAILABLE_MESSAGE' : '');
   } catch (err) {
     code = (err as Error).name;
   }
@@ -77,7 +79,8 @@ async function send(s: Session, who: string, method: string, path: string, body?
   return h;
 }
 
-// Routine traffic: six loops, ~15 requests a second in all (the edge allows 20 per address).
+// Routine traffic: six loops, ~9 requests a second in all, under the per-account limit (300 a
+// minute) and the edge's per-address limit (20 a second), so a 429 here would be a finding.
 let running = true;
 const routine: Array<[Session, string, string]> = [
   [A.users.patient, 'patient', '/api/v1/appointments/mine'],
@@ -90,21 +93,29 @@ const routine: Array<[Session, string, string]> = [
 const loops = routine.map(async ([s, who, path]) => {
   while (running) {
     await send(s, who, 'GET', path);
-    await sleep(300);
+    await sleep(600);
   }
 });
-// Probes every 5 s: the revoked session, an upload, an AI question.
+// Probes: the revoked session and an AI question every 5 s (each question different: an answer from
+// the cache would not reach the provider); an upload every 15 s around the ClamAV drill only.
 const probes: Array<{ t: number; kind: string; status: number; code: string }> = [];
+let uploads = false;
+let probeNo = 0;
 const probeLoop = (async () => {
+  let lastUpload = 0;
   while (running) {
+    probeNo += 1;
     const r = await send(revoked, 'probe', 'GET', '/api/v1/appointments/mine');
     probes.push({ t: r.t, kind: 'revoked-session', status: r.status, code: r.code });
-    const form = new FormData();
-    form.append('file', new Blob([Buffer.from('%PDF-1.4\n% V8 synthetic\n%%EOF\n')], { type: 'application/pdf' }), 'v8.pdf');
-    form.append('title', 'V8 drill upload');
-    const u = await send(A.users.patient, 'probe', 'POST', '/api/v1/records', form, false);
-    probes.push({ t: u.t, kind: 'upload', status: u.status, code: u.code });
-    const ai = await send(A.users.patient, 'probe', 'POST', '/api/v1/ai/query', JSON.stringify({ query: 'What is a normal resting heart rate for an adult?' }));
+    if (uploads && Date.now() - lastUpload >= 15_000) {
+      lastUpload = Date.now();
+      const form = new FormData();
+      form.append('file', new Blob([Buffer.from(`%PDF-1.4\n% V8 synthetic ${probeNo}\n%%EOF\n`)], { type: 'application/pdf' }), 'v8.pdf');
+      form.append('title', 'V8 drill upload');
+      const u = await send(U.users.patient, 'probe', 'POST', '/api/v1/records', form, false);
+      probes.push({ t: u.t, kind: 'upload', status: u.status, code: u.code });
+    }
+    const ai = await send(A.users.patient, 'probe', 'POST', '/api/v1/ai/query', JSON.stringify({ query: `What is a normal resting heart rate for an adult? Reference ${Date.now()}.` }));
     probes.push({ t: ai.t, kind: 'ai', status: ai.status, code: ai.code });
     await sleep(5_000);
   }
@@ -115,7 +126,7 @@ async function ready(): Promise<Record<string, string> | null> {
   return r ? (((await r.json().catch(() => ({}))) as { checks?: Record<string, string> }).checks ?? null) : null;
 }
 
-interface Drill { name: string; stop: () => void; start: () => void; healthy: () => Promise<boolean>; phases?: Record<string, [number, number]>; readyWhileDown?: Record<string, string> | null }
+interface Drill { name: string; stop: () => void; start: () => void; healthy: () => Promise<boolean>; phases?: Record<string, [number, number]>; readyWhileDown?: Array<Record<string, string> | null> }
 const drills: Drill[] = [
   {
     name: 'Valkey (sessions cache, rate limits, job queues)',
@@ -152,25 +163,29 @@ const drills: Drill[] = [
 await sleep(20_000); // traffic settles
 for (const d of drills) {
   console.log(`Drill: ${d.name}`);
+  uploads = d.name.startsWith('ClamAV');
   const b0 = Date.now();
   await sleep(45_000);
   const k0 = Date.now();
   d.stop();
-  await sleep(10_000);
-  d.readyWhileDown = await ready();
-  await sleep(DOWN_S * 1000 - 10_000);
+  const stopped = Date.now(); // docker stop can take 10 s: the dependency is gone only now
+  d.readyWhileDown = [];
+  for (let i = 0; i < 3; i++) {
+    await sleep((DOWN_S * 1000) / 3 - 1_000);
+    d.readyWhileDown.push(await ready());
+  }
   const k1 = Date.now();
   d.start();
   const deadline = Date.now() + 180_000;
   while (!(await d.healthy()) && Date.now() < deadline) await sleep(2_000);
   const r0 = Date.now();
   await sleep(60_000);
-  d.phases = { baseline: [b0, k0], down: [k0, k1], restarting: [k1, r0], recovered: [r0, Date.now()] };
+  uploads = false;
+  d.phases = { baseline: [b0, k0], down: [k0, k1], gone: [stopped, k1], restarting: [k1, r0], recovered: [r0, Date.now()] };
   console.log(`  back after ${((r0 - k1) / 1000).toFixed(0)} s`);
 }
 running = false;
 await Promise.all([...loops, probeLoop]);
-await su.$disconnect();
 
 // ── results ──────────────────────────────────────────────────────────────────
 const within = <T extends { t: number }>(xs: T[], [a, b]: [number, number]) => xs.filter((x) => x.t >= a && x.t < b);
@@ -197,16 +212,43 @@ for (const d of drills) {
   record(`${d.name}: recovered`, rec.e5 === 0 && rec.n > 0, `${rec.n} requests after recovery, ${rec.e5} 5xx, p95 ${rec.p95} ms; back after ${(((p.recovered as [number, number])[0] - (p.restarting as [number, number])[0]) / 1000).toFixed(0)} s`);
   const pr = within(probes, [(p.down as [number, number])[0], (p.restarting as [number, number])[1]]);
   const rev = pr.filter((x) => x.kind === 'revoked-session');
-  record(`${d.name}: a revoked session stays refused`, rev.length > 0 && rev.every((x) => x.status === 401), tally(rev.map((x) => `${x.status} ${x.code}`)));
+  // Fail-open would be a success; a 503 from the edge while a dependency is away lets nothing in.
+  record(`${d.name}: a revoked session is never let in`, rev.some((x) => x.status === 401) && rev.every((x) => x.status === 401 || x.status === 503), tally(rev.map((x) => `${x.status} ${x.code}`)));
+  if (d.name.startsWith('Valkey')) {
+    // N-69: an unreachable Valkey must not make other hosts unresolvable (libuv's DNS thread pool).
+    const samples = d.readyWhileDown ?? [];
+    record('Valkey down: other dependencies stay reachable', samples.length > 0 && samples.every((r) => r?.valkey === 'down' && r?.clamav === 'up'), samples.map((r) => JSON.stringify(r)).join(' → '));
+  }
   if (d.name.startsWith('ClamAV')) {
-    const up = pr.filter((x) => x.kind === 'upload');
-    record('ClamAV down: uploads are refused, never stored unscanned', up.length > 0 && up.every((x) => x.status === 503 || x.status === 429), tally(up.map((x) => `${x.status} ${x.code}`)));
+    // The probe must work when the scanner is up, or a refusal below proves nothing.
+    const allUploads = probes.filter((x) => x.kind === 'upload');
+    const before = within(allUploads, p.baseline as [number, number]);
+    const up = within(allUploads, p.down as [number, number]);
+    const after = within(allUploads, p.recovered as [number, number]);
+    record(
+      'ClamAV down: uploads are refused, never stored unscanned; accepted again after',
+      before.some((x) => x.status === 201) && up.length > 0 && up.every((x) => x.status === 503) && after.some((x) => x.status === 201),
+      `before: ${tally(before.map((x) => `${x.status} ${x.code}`))}; down: ${tally(up.map((x) => `${x.status} ${x.code}`))}; after: ${tally(after.map((x) => `${x.status} ${x.code}`))}`,
+    );
   }
   if (d.name.startsWith('LLM')) {
-    const ai = pr.filter((x) => x.kind === 'ai');
-    record('LLM down: AI answers degraded or unavailable, no server error', ai.length > 0 && ai.every((x) => x.status === 200 || x.status === 503 || x.status === 429), tally(ai.map((x) => `${x.status} ${x.code || 'answered'}`)));
+    // Each question is new, so it reaches the service; with every provider gone it cannot be a normal
+    // answer, and the audit must agree that no provider answered. A 200 saying so is the designed reply.
+    // A question takes up to 18 s: one started that close to the restart may rightly be answered by the
+    // provider coming back, so the window ends 20 s early.
+    const window: [number, number] = [(p.gone as [number, number])[0], (p.gone as [number, number])[1] - 20_000];
+    const ai = within(probes.filter((x) => x.kind === 'ai'), window);
+    const honest = ai.filter((x) => x.status === 503 || (x.status === 200 && (x.code === 'DEGRADED' || x.code === 'UNAVAILABLE_MESSAGE')));
+    const audit = await su.aiAudit.findMany({ where: { actorUserId: A.users.patient.userId, occurredAt: { gte: new Date(window[0]), lt: new Date(window[1]) } }, select: { decision: true, providers: true, latencyMs: true } });
+    const answered = audit.filter((x) => x.providers.length > 0);
+    record(
+      'LLM down: AI says it is unavailable or degraded, no server error, no provider in the audit',
+      ai.length > 0 && honest.length === ai.length && audit.length > 0 && answered.length === 0,
+      `${tally(ai.map((x) => `${x.status} ${x.code || 'answered normally'}`))}; audit: ${tally(audit.map((x) => x.decision))}, slowest ${Math.max(...audit.map((x) => x.latencyMs ?? 0))} ms`,
+    );
   }
 }
+await su.$disconnect();
 const day = new Date().toISOString().slice(0, 10);
 const head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const out = join(root, 'docs', 'validation', 'reports', 'raw');
@@ -217,7 +259,7 @@ writeFileSync(
   [
     `# V8 dependency-kill drills — ${day} (generated by backend/scripts/v8-drills.mts at ${head})`,
     '',
-    `compose.test.yml stack through the edge (${EDGE}); steady routine traffic (patient, nurse, doctor reads, ~15 requests/s) and probes every 5 s (a revoked session, an upload, an AI question). Each dependency is stopped for ${DOWN_S} s, started again, and watched for 60 s after it is healthy.`,
+    `compose.test.yml stack through the edge (${EDGE}); steady routine traffic (patient, nurse, doctor reads, ~9 requests/s) and probes (a revoked session and a new AI question every 5 s, an upload every 15 s around the ClamAV drill). Each dependency is stopped for ${DOWN_S} s, started again, and watched for 60 s after it is healthy.`,
     '',
     '| Check | Result | Detail |',
     '|---|---|---|',
@@ -225,7 +267,7 @@ writeFileSync(
     '',
     '## Readiness while each dependency was down',
     '',
-    ...drills.map((d) => `- ${d.name}: \`${JSON.stringify(d.readyWhileDown)}\``),
+    ...drills.map((d) => `- ${d.name}: ${(d.readyWhileDown ?? []).map((r) => `\`${JSON.stringify(r)}\``).join(' → ')}`),
     '',
   ].join('\n'),
 );

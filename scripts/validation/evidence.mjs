@@ -53,7 +53,11 @@ if (!v7) rows.push(none('V7', 'Performance', 'node backend/scripts/v7-opd-surge.
 else {
   const ok = allOk(v7.data);
   const full = v7.data.scale >= 1;
-  rows.push(row('V7', 'Performance', ok && full ? '✅' : '❌', v7.link, v7.date, v7.data.head, `${v7.data.vus} VUs (SCALE=${v7.data.scale}, target 1,050), hold ${v7.data.hold}${ok ? '' : `; failing: ${firstFails(v7.data)}`}${full ? '' : '; not the full profile'}`));
+  const stable = json('v7-opd-surge-stable');
+  const level = stable ? `; highest stable level [${stable.data.vus} VUs](${stable.link}): ${allOk(stable.data) ? 'all targets met' : `failing: ${firstFails(stable.data)}`}` : '';
+  const soak = json('v7-soak');
+  const soaked = soak ? `; [soak](${soak.link}) ${soak.data.vus} VUs for ${soak.data.hold}: ${allOk(soak.data) ? 'all targets met' : `failing: ${firstFails(soak.data)}`}` : '; soak not run';
+  rows.push(row('V7', 'Performance', ok && full ? '✅' : '❌', v7.link, v7.date, v7.data.head, `${v7.data.vus} VUs, hold ${v7.data.hold}${ok ? '' : `; failing: ${firstFails(v7.data)}`}${level}${soaked}`));
 }
 rows.push(results('V8', 'Resilience', 'v8-drills', 'node backend/scripts/v8-drills.mts'));
 const drill = newest(reports, 'restore-drill', 'md');

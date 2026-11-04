@@ -1,10 +1,11 @@
 {
-  "head": "03ad75f",
+  "head": "17ec9a2",
   "dashboards": {
     "mv-engineering": {
       "panels": 29,
       "withData": [
         "Requests per second by status class",
+        "5xx ratio",
         "5xx ratio at the edge (what users receive)",
         "p95 latency by route (top 10)",
         "p50 / p95 / p99 latency",
@@ -20,7 +21,11 @@
         "Oldest waiting job",
         "Outbox pending",
         "Dead-letter queue",
+        "Upload failures by reason",
         "Break-glass sessions opened (24 h)",
+        "AI requests by decision",
+        "AI error and degraded ratio",
+        "AI tokens per hour",
         "AI cost today (₹, priced models only)",
         "Disk used",
         "TLS certificate expires in",
@@ -28,13 +33,8 @@
         "Clock synchronised (NTP)"
       ],
       "empty": [
-        "5xx ratio",
         "Failed sign-ins per minute by reason",
-        "Authorisation denials per minute by code",
-        "Upload failures by reason",
-        "AI requests by decision",
-        "AI error and degraded ratio",
-        "AI tokens per hour"
+        "Authorisation denials per minute by code"
       ]
     },
     "mv-hospital-ops": {
@@ -42,7 +42,9 @@
       "withData": [
         "Consent denials per hour",
         "Break-glass sessions (7 days)",
-        "Break-glass sessions per day"
+        "Break-glass sessions per day",
+        "Questions per hour by decision",
+        "Uploads refused (24 h)"
       ],
       "empty": [
         "Authorisation denials per hour by code",
@@ -50,23 +52,22 @@
         "Override rate by rule (7 days)",
         "Prescriptions blocked (24 h)",
         "Overrides (24 h)",
-        "Questions per hour by decision",
         "Emergency answers (24 h)",
-        "Daily-limit refusals (24 h)",
-        "Uploads refused (24 h)"
+        "Daily-limit refusals (24 h)"
       ]
     }
   },
   "quiet": [
+    "AuditSealLag (firing)",
+    "DiskAlmostFull (firing, /parent-distro/usr/lib/wsl/drivers, node-exporter:9100)",
+    "DiskAlmostFull (firing, /usr/lib/wsl/drivers, node-exporter:9100)",
     "DiskAlmostFull (firing, /mnt/host/c, node-exporter:9100)",
     "DiskAlmostFull (firing, /parent-distro/mnt/host/c, node-exporter:9100)",
-    "DiskAlmostFull (firing, /run/desktop/mnt/host/c, node-exporter:9100)",
-    "DiskAlmostFull (firing, /parent-distro/usr/lib/wsl/drivers, node-exporter:9100)",
-    "DiskAlmostFull (firing, /usr/lib/wsl/drivers, node-exporter:9100)"
+    "DiskAlmostFull (firing, /run/desktop/mnt/host/c, node-exporter:9100)"
   ],
   "burst": {
-    "sent": 4620,
-    "errors5xx": 2770
+    "sent": 1110,
+    "errors5xx": 444
   },
   "zapAlerts": [
     {
@@ -98,6 +99,11 @@
       "name": "Storable and Cacheable Content",
       "risk": "Informational (Medium)",
       "riskcode": 0
+    },
+    {
+      "name": "Storable but Non-Cacheable Content",
+      "risk": "Informational (Medium)",
+      "riskcode": 0
     }
   ],
   "trivy": [
@@ -118,17 +124,17 @@
     {
       "check": "Grafana dashboards load with live data",
       "ok": true,
-      "detail": "datasource OK; engineering 22/29 panels with data, hospital ops 3/12"
+      "detail": "datasource OK; engineering 27/29 panels with data, hospital ops 5/12"
     },
     {
       "check": "A synthetic 5xx burst produces an alert",
       "ok": true,
-      "detail": "database stopped at 2026-11-04T00:24:50.300Z for 8 min; 2770 of 4620 requests 5xx; 5xx alert active at Alertmanager; e-mail received (Mailpit)"
+      "detail": "database stopped at 2026-11-04T05:09:49.009Z for 8 min; 444 of 1110 requests 5xx; 5xx alert active at Alertmanager; e-mail received (Mailpit)"
     },
     {
       "check": "ZAP baseline: 0 High / Medium",
       "ok": true,
-      "detail": "6 alert type(s): Low Insufficient Site Isolation Against Spectre Vulnerability; Low ZAP is Out of Date; Informational Information Disclosure - Suspicious Comments; Informational Modern Web Application; Informational Non-Storable Content; Informational Storable and Cacheable Content"
+      "detail": "7 alert type(s): Low Insufficient Site Isolation Against Spectre Vulnerability; Low ZAP is Out of Date; Informational Information Disclosure - Suspicious Comments; Informational Modern Web Application; Informational Non-Storable Content; Informational Storable and Cacheable Content; Informational Storable but Non-Cacheable Content"
     },
     {
       "check": "Trivy: 0 CRITICAL (fixable) in the application images",

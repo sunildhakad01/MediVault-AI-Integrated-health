@@ -9,8 +9,21 @@ import http from 'k6/http';
 import exec from 'k6/execution';
 import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
+import { SharedArray } from 'k6/data';
 
-const U = JSON.parse(open(__ENV.USERS || '/data/users.json'));
+// One copy for all VUs: 1,050 private copies of the sessions ran k6 out of memory.
+const USERS = __ENV.USERS || '/data/users.json';
+const list = (key) => new SharedArray(key, () => JSON.parse(open(USERS))[key]);
+const U = {
+  apis: list('apis'),
+  patientIds: list('patientIds'),
+  doctorIds: list('doctorIds'),
+  receptionists: list('receptionists'),
+  nurses: list('nurses'),
+  admins: list('admins'),
+  patients: list('patients'),
+  doctors: list('doctors'),
+};
 const SCALE = Number(__ENV.SCALE || 1);
 const RAMP = __ENV.RAMP || '15m';
 const HOLD = __ENV.HOLD || '20m';
@@ -40,7 +53,7 @@ export const options = {
     http_req_failed: ['rate<0.001'],
   },
   summaryTrendStats: ['avg', 'p(50)', 'p(95)', 'p(99)', 'max', 'count'],
-  discardResponseBodies: false,
+  discardResponseBodies: true, // bodies are read only where a request asks for them
   setupTimeout: '60s',
 };
 
@@ -56,7 +69,7 @@ const base = () => U.apis[exec.vu.idInTest % U.apis.length];
 const ip = () => `10.${(exec.vu.idInTest >> 16) & 255}.${(exec.vu.idInTest >> 8) & 255}.${exec.vu.idInTest & 255}`;
 const me = (list) => list[exec.vu.idInTest % list.length];
 
-function req(s, method, path, kind, name, body) {
+function req(s, method, path, kind, name, body, wantBody = false) {
   const res = http.request(method, `${base()}${path}`, body === undefined ? null : JSON.stringify(body), {
     headers: {
       'content-type': 'application/json',
@@ -67,6 +80,7 @@ function req(s, method, path, kind, name, body) {
     },
     tags: { kind, name },
     timeout: '30s',
+    ...(wantBody && { responseType: 'text' }),
   });
   if (res.status === 409) conflicts.add(1, { name });
   if (res.status === 429) limited.add(1, { name });
@@ -75,7 +89,10 @@ function req(s, method, path, kind, name, body) {
   return res;
 }
 
-const day = (offset) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+// The date in India, `offset` days from now (k6's engine has no locale data: toLocaleDateString would
+// give 11/04/2026, which the API refuses).
+const IST_MS = 5.5 * 3_600_000;
+const day = (offset) => new Date(Date.now() + IST_MS + offset * 86_400_000).toISOString().slice(0, 10);
 
 export function receptionist() {
   const s = me(U.receptionists);
@@ -111,7 +128,7 @@ export function doctor() {
   } else {
     // Autosave: read the encounter (its version), then save the working copy.
     const id = pick(d.encounterIds);
-    const got = req(d, 'GET', `/api/v1/encounters/${id}`, 'read', 'encounter');
+    const got = req(d, 'GET', `/api/v1/encounters/${id}`, 'read', 'encounter', undefined, true);
     const version = got.status === 200 ? got.json('data.version') : null;
     if (version)
       req(d, 'PUT', `/api/v1/encounters/${id}/draft`, 'write', 'autosave', {
@@ -139,7 +156,7 @@ export function patient() {
     // Book a slot: free slots first, then the booking (a slot taken meanwhile answers 409).
     const doctorId = pick(U.doctorIds);
     const date = day(1 + Math.floor(Math.random() * 30));
-    const slots = req(s, 'GET', `/api/v1/availability/${doctorId}/slots?date=${date}`, 'read', 'slots');
+    const slots = req(s, 'GET', `/api/v1/availability/${doctorId}/slots?date=${date}`, 'read', 'slots', undefined, true);
     const free = slots.status === 200 ? slots.json('data.slots') || [] : [];
     if (free.length)
       req(s, 'POST', '/api/v1/appointments', 'write', 'book', {
