@@ -1,0 +1,139 @@
+{
+  "head": "03ad75f",
+  "dashboards": {
+    "mv-engineering": {
+      "panels": 29,
+      "withData": [
+        "Requests per second by status class",
+        "5xx ratio at the edge (what users receive)",
+        "p95 latency by route (top 10)",
+        "p50 / p95 / p99 latency",
+        "Query latency p95 by operation",
+        "Database connections by role and state",
+        "Valkey memory",
+        "Valkey clients",
+        "Newest backup age",
+        "WAL archived (last success, age)",
+        "Oldest unsealed audit row",
+        "Audit chains verify",
+        "Jobs by queue and state",
+        "Oldest waiting job",
+        "Outbox pending",
+        "Dead-letter queue",
+        "Break-glass sessions opened (24 h)",
+        "AI cost today (₹, priced models only)",
+        "Disk used",
+        "TLS certificate expires in",
+        "ClamAV reachable",
+        "Clock synchronised (NTP)"
+      ],
+      "empty": [
+        "5xx ratio",
+        "Failed sign-ins per minute by reason",
+        "Authorisation denials per minute by code",
+        "Upload failures by reason",
+        "AI requests by decision",
+        "AI error and degraded ratio",
+        "AI tokens per hour"
+      ]
+    },
+    "mv-hospital-ops": {
+      "panels": 12,
+      "withData": [
+        "Consent denials per hour",
+        "Break-glass sessions (7 days)",
+        "Break-glass sessions per day"
+      ],
+      "empty": [
+        "Authorisation denials per hour by code",
+        "Gate triggers per hour by rule",
+        "Override rate by rule (7 days)",
+        "Prescriptions blocked (24 h)",
+        "Overrides (24 h)",
+        "Questions per hour by decision",
+        "Emergency answers (24 h)",
+        "Daily-limit refusals (24 h)",
+        "Uploads refused (24 h)"
+      ]
+    }
+  },
+  "quiet": [
+    "DiskAlmostFull (firing, /mnt/host/c, node-exporter:9100)",
+    "DiskAlmostFull (firing, /parent-distro/mnt/host/c, node-exporter:9100)",
+    "DiskAlmostFull (firing, /run/desktop/mnt/host/c, node-exporter:9100)",
+    "DiskAlmostFull (firing, /parent-distro/usr/lib/wsl/drivers, node-exporter:9100)",
+    "DiskAlmostFull (firing, /usr/lib/wsl/drivers, node-exporter:9100)"
+  ],
+  "burst": {
+    "sent": 4620,
+    "errors5xx": 2770
+  },
+  "zapAlerts": [
+    {
+      "name": "Insufficient Site Isolation Against Spectre Vulnerability",
+      "risk": "Low (Medium)",
+      "riskcode": 1
+    },
+    {
+      "name": "ZAP is Out of Date",
+      "risk": "Low (High)",
+      "riskcode": 1
+    },
+    {
+      "name": "Information Disclosure - Suspicious Comments",
+      "risk": "Informational (Low)",
+      "riskcode": 0
+    },
+    {
+      "name": "Modern Web Application",
+      "risk": "Informational (Medium)",
+      "riskcode": 0
+    },
+    {
+      "name": "Non-Storable Content",
+      "risk": "Informational (Medium)",
+      "riskcode": 0
+    },
+    {
+      "name": "Storable and Cacheable Content",
+      "risk": "Informational (Medium)",
+      "riskcode": 0
+    }
+  ],
+  "trivy": [
+    {
+      "image": "medivault-test-api",
+      "critical": 0
+    },
+    {
+      "image": "medivault-test-web",
+      "critical": 0
+    },
+    {
+      "image": "medivault-test-caddy",
+      "critical": 0
+    }
+  ],
+  "results": [
+    {
+      "check": "Grafana dashboards load with live data",
+      "ok": true,
+      "detail": "datasource OK; engineering 22/29 panels with data, hospital ops 3/12"
+    },
+    {
+      "check": "A synthetic 5xx burst produces an alert",
+      "ok": true,
+      "detail": "database stopped at 2026-11-04T00:24:50.300Z for 8 min; 2770 of 4620 requests 5xx; 5xx alert active at Alertmanager; e-mail received (Mailpit)"
+    },
+    {
+      "check": "ZAP baseline: 0 High / Medium",
+      "ok": true,
+      "detail": "6 alert type(s): Low Insufficient Site Isolation Against Spectre Vulnerability; Low ZAP is Out of Date; Informational Information Disclosure - Suspicious Comments; Informational Modern Web Application; Informational Non-Storable Content; Informational Storable and Cacheable Content"
+    },
+    {
+      "check": "Trivy: 0 CRITICAL (fixable) in the application images",
+      "ok": true,
+      "detail": "medivault-test-api: 0; medivault-test-web: 0; medivault-test-caddy: 0"
+    }
+  ]
+}

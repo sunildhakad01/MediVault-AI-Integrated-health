@@ -12,12 +12,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const day = new Date().toISOString().slice(0, 10);
 const work = realpathSync.native(mkdtempSync(join(tmpdir(), 'mv-tests-')));
-const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+const VITEST = join(root, 'node_modules', 'vitest', 'vitest.mjs'); // directly: the temp path may contain spaces
 
 function vitest(cwd, label, args = []) {
   const file = join(work, `${label}.json`);
   const started = Date.now();
-  spawnSync(npx, ['vitest', 'run', ...args, '--reporter=json', `--outputFile=${file}`], { cwd: join(root, cwd), stdio: 'ignore', shell: process.platform === 'win32' });
+  spawnSync(process.execPath, [VITEST, 'run', ...args, '--reporter=json', `--outputFile=${file}`], { cwd: join(root, cwd), stdio: 'ignore' });
   let out;
   try {
     out = JSON.parse(readFileSync(file, 'utf8'));

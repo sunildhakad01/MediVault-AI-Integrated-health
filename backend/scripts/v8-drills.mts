@@ -26,7 +26,7 @@ const OWNER = `postgresql://medivault:${encodeURIComponent(rootEnv.POSTGRES_PASS
 const PROJECT = 'medivault-test';
 const EDGE = 'https://localhost:8443';
 const DOWN_S = Number(process.env.DOWN_SECONDS || 90);
-const COMPOSE = ['compose', '-p', PROJECT, '-f', 'compose.yml', '-f', 'compose.test.yml'];
+const COMPOSE = ['compose', '-p', PROJECT, '-f', 'compose.yml', '-f', 'compose.test.yml', '-f', 'compose.observability.yml'];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const docker = (...args: string[]) => execFileSync('docker', args, { encoding: 'utf8', cwd: root, env: { ...process.env, AI_SERVICE_VERIFY_KEY: aiEnv.AI_SERVICE_VERIFY_KEY } }).trim();

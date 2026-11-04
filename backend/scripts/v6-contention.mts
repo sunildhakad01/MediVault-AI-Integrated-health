@@ -8,7 +8,7 @@
 //     postgres valkey clamav mailpit api worker
 //   node backend/scripts/v6-contention.mts
 // Writes docs/validation/reports/raw/v6-contention-<date>.md (+ .json); exits 1 if a check fails.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -111,11 +111,10 @@ interface Line {
 }
 function fire(scenario: string, reqs: Req[]): Line[] {
   writeFileSync(join(work, 'requests.json'), JSON.stringify(reqs));
-  let out = '';
-  try {
-    out = execFileSync(
-      'docker',
-      [
+  // k6 prints console.log to stderr, whatever its exit code.
+  const run = spawnSync(
+    'docker',
+    [
         'run',
         '--rm',
         '--network',
@@ -135,11 +134,9 @@ function fire(scenario: string, reqs: Req[]): Line[] {
         `SCENARIO=${scenario}`,
         '/load/fire-together.mjs',
       ],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 32 * 1024 * 1024 },
-    );
-  } catch (err) {
-    out = `${(err as { stdout?: string }).stdout ?? ''}${(err as { stderr?: string }).stderr ?? ''}`;
-  }
+    { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+  );
+  const out = `${run.stdout ?? ''}${run.stderr ?? ''}`;
   const lines = `${out}`.split('\n').filter((l) => l.startsWith('RESULT '));
   return lines.map((l) => {
     const [, i, status, replayed, code, outcome] = l.trim().split(' ');
@@ -325,8 +322,8 @@ try {
     };
   };
   const hooks = fire('webhook', [
-    ...Array.from({ length: 20 }, (_, i) => hook(i, 'evt_v6_replayed')),
-    ...Array.from({ length: 10 }, (_, i) => hook(i, `evt_v6_other_${i}`)),
+    ...Array.from({ length: 20 }, (_, i) => hook(i, `evt_v6_${tag}_replayed`)),
+    ...Array.from({ length: 10 }, (_, i) => hook(i, `evt_v6_${tag}_other_${i}`)),
   ]);
   const settled = await su.invoicePayment.count({ where: { invoiceId: inv2.id as string, status: 'captured' } });
   const invoice2 = await su.invoice.findUniqueOrThrow({ where: { id: inv2.id as string } });

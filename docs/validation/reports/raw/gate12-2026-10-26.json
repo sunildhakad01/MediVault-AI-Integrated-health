@@ -1,0 +1,155 @@
+{
+  "head": "c0a5820",
+  "dashboards": {
+    "mv-engineering": {
+      "panels": 28,
+      "withData": [
+        "Requests per second by status class",
+        "5xx ratio",
+        "p95 latency by route (top 10)",
+        "p50 / p95 / p99 latency",
+        "Query latency p95 by operation",
+        "Database connections by role and state",
+        "Valkey memory",
+        "Valkey clients",
+        "Newest backup age",
+        "WAL archived (last success, age)",
+        "Oldest unsealed audit row",
+        "Audit chains verify",
+        "Jobs by queue and state",
+        "Oldest waiting job",
+        "Outbox pending",
+        "Dead-letter queue",
+        "Break-glass sessions opened (24 h)",
+        "AI cost today (₹, priced models only)",
+        "Disk used",
+        "TLS certificate expires in",
+        "ClamAV reachable",
+        "Clock synchronised (NTP)"
+      ],
+      "empty": [
+        "Failed sign-ins per minute by reason",
+        "Authorisation denials per minute by code",
+        "Upload failures by reason",
+        "AI requests by decision",
+        "AI error and degraded ratio",
+        "AI tokens per hour"
+      ]
+    },
+    "mv-hospital-ops": {
+      "panels": 12,
+      "withData": [
+        "Consent denials per hour",
+        "Break-glass sessions (7 days)",
+        "Break-glass sessions per day"
+      ],
+      "empty": [
+        "Authorisation denials per hour by code",
+        "Gate triggers per hour by rule",
+        "Override rate by rule (7 days)",
+        "Prescriptions blocked (24 h)",
+        "Overrides (24 h)",
+        "Questions per hour by decision",
+        "Emergency answers (24 h)",
+        "Daily-limit refusals (24 h)",
+        "Uploads refused (24 h)"
+      ]
+    }
+  },
+  "quiet": [
+    "WalArchiveFailing (firing)",
+    "DiskAlmostFull (firing, /usr/lib/wsl/drivers, node-exporter:9100)",
+    "DiskAlmostFull (firing, /mnt/host/c, node-exporter:9100)",
+    "DiskAlmostFull (firing, /parent-distro/mnt/host/c, node-exporter:9100)",
+    "DiskAlmostFull (firing, /run/desktop/mnt/host/c, node-exporter:9100)",
+    "DiskAlmostFull (firing, /parent-distro/usr/lib/wsl/drivers, node-exporter:9100)",
+    "ClockNotSynchronised (pending, node-exporter:9100)"
+  ],
+  "burst": {
+    "sent": 4610,
+    "errors5xx": 2764
+  },
+  "zapAlerts": [
+    {
+      "name": "CSP: style-src unsafe-inline",
+      "risk": "Medium (High)",
+      "riskcode": 2
+    },
+    {
+      "name": "Content Security Policy (CSP) Header Not Set",
+      "risk": "Medium (High)",
+      "riskcode": 2
+    },
+    {
+      "name": "Insufficient Site Isolation Against Spectre Vulnerability",
+      "risk": "Low (Medium)",
+      "riskcode": 1
+    },
+    {
+      "name": "ZAP is Out of Date",
+      "risk": "Low (High)",
+      "riskcode": 1
+    },
+    {
+      "name": "Information Disclosure - Suspicious Comments",
+      "risk": "Informational (Low)",
+      "riskcode": 0
+    },
+    {
+      "name": "Modern Web Application",
+      "risk": "Informational (Medium)",
+      "riskcode": 0
+    },
+    {
+      "name": "Non-Storable Content",
+      "risk": "Informational (Medium)",
+      "riskcode": 0
+    },
+    {
+      "name": "Storable and Cacheable Content",
+      "risk": "Informational (Medium)",
+      "riskcode": 0
+    },
+    {
+      "name": "Storable but Non-Cacheable Content",
+      "risk": "Informational (Medium)",
+      "riskcode": 0
+    }
+  ],
+  "trivy": [
+    {
+      "image": "medivault-test-api",
+      "critical": 0
+    },
+    {
+      "image": "medivault-test-web",
+      "critical": 0
+    },
+    {
+      "image": "medivault-test-caddy",
+      "critical": 0
+    }
+  ],
+  "results": [
+    {
+      "check": "Grafana dashboards load with live data",
+      "ok": true,
+      "detail": "datasource OK; engineering 22/28 panels with data, hospital ops 3/12"
+    },
+    {
+      "check": "A synthetic 5xx burst produces an alert",
+      "ok": true,
+      "detail": "database stopped at 2026-10-26T15:51:08.797Z for 8 min; 2764 of 4610 requests 5xx; 5xx alert active at Alertmanager; e-mail received (Mailpit)"
+    },
+    {
+      "check": "ZAP baseline: 0 High / Medium",
+      "ok": false,
+      "detail": "9 alert type(s): Medium CSP: style-src unsafe-inline; Medium Content Security Policy (CSP) Header Not Set; Low Insufficient Site Isolation Against Spectre Vulnerability; Low ZAP is Out of Date; Informational Information Disclosure - Suspicious Comments; Informational Modern Web Application; Informational Non-Storable Content; Informational Storable and Cacheable Content; Informational Storable but Non-Cacheable Content"
+    },
+    {
+      "check": "Trivy: 0 CRITICAL (fixable) in the application images",
+      "ok": true,
+      "detail": "medivault-test-api: 0; medivault-test-web: 0; medivault-test-caddy: 0"
+    }
+  ]
+}
