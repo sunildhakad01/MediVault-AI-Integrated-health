@@ -33,6 +33,10 @@
     "knip:exports": "knip --include exports,types",
     "admin:bootstrap": "npm run admin:bootstrap -w backend",
     "test:e2e": "playwright test -c e2e/playwright.config.mjs",
+    "dev": "docker compose -f compose.yml -f compose.dev.yml up -d",
+    "db:migrate": "npm run prisma:migrate -w backend",
+    "restore-drill": "bash scripts/dr/restore-drill.sh",
+    "terminology:import": "npm run terminology:import -w backend --",
     "seed:dev": "npm run seed:dev -w backend",
     "seed:load": "npm run seed:load -w backend"
   },
