@@ -39,7 +39,11 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
   const oUser = await upsertUser('e2e.dentist@test.mv', 'doctor');
   // A doctor the hospital registered who has not completed onboarding (Phase 10f journey).
   const wUser = await upsertUser('e2e.newdoc@test.mv', 'doctor');
-  const staffIds = [dUser.userId, aUser.userId, hUser.userId, nUser.userId, tUser.userId, yUser.userId, mUser.userId, oUser.userId, wUser.userId];
+  // Hospital staff for the Phase 13 operations journeys (walk-in, vitals, billing).
+  const rUser = await upsertUser('e2e.reception@test.mv', 'receptionist', { firstName: 'E2E', lastName: 'Reception' });
+  const sUser = await upsertUser('e2e.nurse@test.mv', 'nurse', { firstName: 'E2E', lastName: 'Nurse' });
+  const bUser = await upsertUser('e2e.billing@test.mv', 'billing_staff', { firstName: 'E2E', lastName: 'Billing' });
+  const staffIds = [dUser.userId, aUser.userId, hUser.userId, nUser.userId, tUser.userId, yUser.userId, mUser.userId, oUser.userId, wUser.userId, rUser.userId, sUser.userId, bUser.userId];
   // Every run starts without TOTP so the E2E flow enrols the factor itself (synthetic users only).
   await prisma.mfaFactor.updateMany({ where: { userId: { in: staffIds }, disabledAt: null }, data: { disabledAt: new Date() } });
   await prisma.recoveryCode.updateMany({ where: { userId: { in: staffIds }, usedAt: null }, data: { usedAt: new Date() } });
@@ -81,6 +85,14 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
     update: { status: 'ACTIVE', role: 'hospital_admin' },
     create: { userId: hUser.userId, hospitalId: hospital.id, role: 'hospital_admin' },
   });
+
+  for (const [u, role] of [[rUser, 'receptionist'], [sUser, 'nurse'], [bUser, 'billing_staff']]) {
+    await prisma.hospitalMembership.upsert({
+      where: { userId_hospitalId: { userId: u.userId, hospitalId: hospital.id } },
+      update: { status: 'ACTIVE', role },
+      create: { userId: u.userId, hospitalId: hospital.id, role },
+    });
+  }
 
   await prisma.hospitalMembership.upsert({
     where: { userId_hospitalId: { userId: nUser.userId, hospitalId: hospital.id } },
@@ -209,6 +221,7 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
     patientUserId: pUser.userId, patientId: patient.id,
     doctorUserId: dUser.userId, doctorId: doctor.id, dietitianUserId: nUser.userId, dietitianId: dietitian.id, physioUserId: tUser.userId, physioId: physio.id, psychUserId: yUser.userId, psychId: psych.id, dermUserId: mUser.userId, dermId: derm.id, dentistUserId: oUser.userId, dentistId: dentist.id, newDoctorId: newDoc.id,
     adminUserId: aUser.userId, hospitalAdminUserId: hUser.userId, hospitalId: hospital.id, appointmentId: appt.id,
+    receptionUserId: rUser.userId, nurseUserId: sUser.userId, billingUserId: bUser.userId,
   }));
   await prisma.$disconnect();
 })().catch((e) => { console.error(e.message); process.exit(1); });

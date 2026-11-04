@@ -6,7 +6,8 @@ export default defineConfig({
   testDir: '.',
   timeout: 90_000,
   workers: 1,
-  reporter: [['list']],
+  // The HTML report is one self-contained file (V1 evidence: copied to docs/validation/reports/e2e-<date>.html).
+  reporter: [['list'], ['html', { outputFolder: '../test-results/e2e-html', open: 'never' }], ['json', { outputFile: '../test-results/e2e-results.json' }]],
   outputDir: '../test-results/e2e',
   use: {
     baseURL: process.env.E2E_WEB_URL || 'http://localhost:3000',
