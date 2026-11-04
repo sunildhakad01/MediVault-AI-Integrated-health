@@ -6,6 +6,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const require = createRequire(import.meta.url);
 require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import.meta.url)), quiet: true });
@@ -27,6 +28,14 @@ test.use({
 let patient;
 let doctor;
 let appt;
+
+// The accessibility crawl only reaches this page's error state; the call's states are here.
+const axeFindings = [];
+async function axe(page, label) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical'))
+    axeFindings.push(`${label}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`);
+}
 
 async function otpFor(address, after) {
   for (let i = 0; i < 40; i++) {
@@ -89,6 +98,7 @@ test('teleconsult: the call connects; notes survive a dropped connection and a r
   await expect(d.getByRole('dialog')).toHaveCount(0);
   await d.goto(`/consult/${appt.id}/`);
   await expect(d.getByText('Waiting for the patient to arrive…')).toBeVisible({ timeout: 30_000 });
+  await axe(d, 'doctor waiting');
 
   // Patient.
   const pctx = await browser.newContext({ permissions: ['camera', 'microphone'] });
@@ -107,9 +117,11 @@ test('teleconsult: the call connects; notes survive a dropped connection and a r
   await p.waitForURL('**/patient/dashboard/**', { timeout: 60_000 });
   await p.goto(`/consult/${appt.id}/`);
   await expect(p.getByText("You're in the waiting room.")).toBeVisible({ timeout: 30_000 });
+  await axe(p, 'patient waiting room');
 
   // The doctor admits; both are in the call with media flowing.
   await expect(d.getByText('Your patient is in the waiting room.')).toBeVisible({ timeout: 30_000 });
+  await axe(d, 'doctor admit');
   await d.getByRole('button', { name: /Admit patient/ }).click();
   await expect(d.getByRole('button', { name: 'End consultation' })).toBeVisible({ timeout: 30_000 });
   await expect(p.getByRole('button', { name: 'End consultation' })).toBeVisible({ timeout: 30_000 });
@@ -117,24 +129,30 @@ test('teleconsult: the call connects; notes survive a dropped connection and a r
     .poll(() => d.evaluate(() => [...document.querySelectorAll('video')].some((v) => v.srcObject && v.srcObject.getTracks().some((t) => t.readyState === 'live') && !v.muted)), { timeout: 45_000 })
     .toBe(true);
 
+  await axe(d, 'doctor in call');
+  await axe(p, 'patient in call');
+
   // Notes, then the call drops.
   await d.locator('#consult-notes').fill(NOTE);
   await d.waitForTimeout(3_000); // the on-device draft is written after a short pause in typing
   // The doctor's tab dies mid-call (offline emulation would not sever the open socket).
   await d.close({ runBeforeUnload: false });
   await expect(p.getByText('The other participant left the call')).toBeVisible({ timeout: 45_000 });
+  await axe(p, 'patient, other participant left');
   d = await dctx.newPage();
   await d.goto(`/consult/${appt.id}/`);
   const kept = d.getByRole('alert').filter({ hasText: 'Unsaved notes from earlier in this session were kept on this device.' });
   await expect(kept).toBeVisible({ timeout: 30_000 });
   await kept.getByRole('button', { name: 'Restore them' }).click();
   await expect(d.locator('#consult-notes')).toHaveValue(NOTE);
+  await axe(d, 'doctor, notes restored');
 
   // Saved to the consultation record (server confirmed: the field clears only after it answers).
   await d.getByRole('button', { name: 'Save note' }).click();
   await expect(d.locator('#consult-notes')).toHaveValue('');
   const note = await db.consultationNote.findFirstOrThrow({ where: { appointmentId: appt.id }, select: { examinationFindings: true } });
   expect(note.examinationFindings).toContain(NOTE);
+  expect(axeFindings).toEqual([]);
   await pctx.close();
   await dctx.close();
 });

@@ -276,7 +276,7 @@ export default function ConsultRoomPage() {
   // call never unmounts them, so nothing typed is lost.
   const notesPanel = role === "doctor" && (
     <div className="bg-gray-900 rounded-2xl p-3">
-      <label htmlFor="consult-notes" className="block text-xs font-semibold text-gray-400 mb-2">CONSULTATION NOTES</label>
+      <label htmlFor="consult-notes" className="block text-xs font-semibold text-gray-300 mb-2">CONSULTATION NOTES</label>
       {notesDraft.restored && (
         <div role="alert" className="mb-2 rounded-lg bg-amber-100 p-2 text-xs text-amber-950">
           Unsaved notes from earlier in this session were kept on this device.
@@ -327,10 +327,11 @@ export default function ConsultRoomPage() {
   return (
     <>
       <Head><title>Online Consultation — MediVault</title></Head>
+      {/* A dark screen: the 400 shades are remapped darker for white backgrounds (DECISIONS 2026-10-06), so text here uses 300. */}
       <div className="min-h-screen bg-gray-950 text-white flex flex-col">
         <div className="px-4 py-3 border-b border-gray-800 flex items-center justify-between">
           <p className="font-semibold">MediVault Teleconsultation</p>
-          <p className="text-xs text-gray-400">Appointment: {appointmentId}</p>
+          <p className="text-xs text-gray-300">Appointment: {appointmentId}</p>
         </div>
         {pinned && <PatientBannerView patient={pinned} className="sticky top-0 z-20" />}
         {pinned && rxOpen && (
@@ -347,12 +348,12 @@ export default function ConsultRoomPage() {
         <div className="flex-1 flex flex-col lg:flex-row gap-3 p-3 min-h-0">
           <div className="flex-1 flex flex-col min-h-0">
             {phase === "connecting" && (
-              <div className="flex-1 flex items-center justify-center text-gray-400">Connecting…</div>
+              <div className="flex-1 flex items-center justify-center text-gray-300">Connecting…</div>
             )}
 
             {phase === "error" && (
               <div className="flex-1 flex flex-col items-center justify-center gap-3 px-4 text-center">
-                <p className="text-red-400 font-medium">{error}</p>
+                <p className="text-red-300 font-medium">{error}</p>
                 <button onClick={() => router.back()} className="px-4 py-2 bg-gray-800 rounded-lg text-sm">
                   Go back
                 </button>
@@ -442,7 +443,7 @@ export default function ConsultRoomPage() {
             <div className="w-full lg:w-80 flex flex-col gap-3 min-h-0">
               {phase === "in_call" && (
                 <div className="flex-1 flex flex-col bg-gray-900 rounded-2xl p-3 min-h-[200px]">
-                  <p className="text-xs font-semibold text-gray-400 mb-2">IN-CALL CHAT</p>
+                  <p className="text-xs font-semibold text-gray-300 mb-2">IN-CALL CHAT</p>
                   <div className="flex-1 overflow-y-auto space-y-2 text-sm">
                     {messages.map((m, i) => (
                       <div key={i} className={`max-w-[85%] px-3 py-1.5 rounded-xl ${m.self ? "ml-auto bg-teal-700" : "bg-gray-800"}`}>
