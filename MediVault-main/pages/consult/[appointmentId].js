@@ -27,7 +27,7 @@ const SIGNALING_EVENTS = ["webrtc-offer", "webrtc-answer", "webrtc-ice", "renego
 
 export default function ConsultRoomPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: sessionLoading } = useAuth();
   const { appointmentId } = router.query;
 
   const [phase, setPhase] = useState("connecting"); // connecting | waiting | in_call | ended | error
@@ -149,7 +149,8 @@ export default function ConsultRoomPage() {
   }, [closePeer, localMedia]);
 
   useEffect(() => {
-    if (!appointmentId) return;
+    // On a hard load (a link, or a reload after a dropped call) the session is still being read.
+    if (!appointmentId || sessionLoading) return;
     if (!user) {
       router.replace("/login");
       return;
@@ -226,7 +227,7 @@ export default function ConsultRoomPage() {
       cleanup();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appointmentId, user]);
+  }, [sessionLoading, appointmentId, user]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });

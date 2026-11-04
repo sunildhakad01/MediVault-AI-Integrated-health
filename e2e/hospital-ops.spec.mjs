@@ -1,7 +1,7 @@
 // Phase 13 hospital journeys (brief §6 Phase 13): reception books a walk-in and is warned about a
 // duplicate registration; a nurse records vitals; billing creates an invoice and settles it; a
 // doctor opens emergency (break-glass) access and the hospital administrator reviews it.
-// Each staff member signs in through the real UI (password, authenticator enrolment).
+// Each staff member signs in through the real UI (password; authenticator enrolment where mandatory).
 // Needs: dev stack up (API, worker, web) and `node backend/scripts/e2e-seed.js`.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +31,7 @@ async function axe(p, label) {
     axeFindings.push(`${label}: ${v.id} (${v.nodes.length}) ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`);
 }
 
-/** Signs a seeded staff member in from scratch: authenticator enrolment, then the session PIN if asked. */
+/** Signs a seeded staff member in from scratch: authenticator enrolment where mandatory, the session PIN if asked. */
 async function staffSignIn(browser, email) {
   const user = await db.user.findUniqueOrThrow({ where: { email }, select: { userId: true } });
   await db.mfaFactor.updateMany({ where: { userId: user.userId, disabledAt: null }, data: { disabledAt: new Date() } });
@@ -44,13 +44,18 @@ async function staffSignIn(browser, email) {
   await p.fill('#mv-identifier', email);
   await p.fill('#mv-secret', PASSWORD);
   await p.getByRole('button', { name: 'Sign in' }).click();
-  await expect(p.getByAltText('Authenticator QR code')).toBeVisible();
-  const secret = (await p.locator('code').first().textContent()).trim();
-  await p.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret }));
-  await p.getByRole('button', { name: 'Turn on two-step verification' }).click();
-  await p.getByLabel('I have saved my recovery codes').check();
-  await p.getByRole('button', { name: 'Continue' }).click();
-  await p.waitForURL((u) => !u.pathname.startsWith('/login'));
+  // Two-step verification is mandatory for doctors and administrators (platform/auth/policy.ts).
+  const qr = p.getByAltText('Authenticator QR code');
+  await Promise.race([qr.waitFor({ timeout: 30_000 }), p.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 })]);
+  let secret = null;
+  if (await qr.isVisible()) {
+    secret = (await p.locator('code').first().textContent()).trim();
+    await p.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret }));
+    await p.getByRole('button', { name: 'Turn on two-step verification' }).click();
+    await p.getByLabel('I have saved my recovery codes').check();
+    await p.getByRole('button', { name: 'Continue' }).click();
+    await p.waitForURL((u) => !u.pathname.startsWith('/login'));
+  }
   const pin = p.getByRole('dialog', { name: 'Set your session PIN' });
   if (await pin.waitFor({ timeout: 8_000 }).then(() => true, () => false)) {
     await p.getByRole('textbox', { name: 'Session PIN' }).fill('482915');
@@ -148,12 +153,12 @@ test('nurse: vitals recorded outside an encounter, out-of-range values refused p
   await axe(p, 'nurse vitals form');
 
   await p.getByLabel(/^Pulse/).fill('400');
-  await p.getByRole('button', { name: 'Record vitals' }).click();
+  await p.getByRole('button', { name: 'Record vitals', exact: true }).click();
   await expect(p.getByRole('alert').first()).toBeVisible();
   const t0 = new Date();
   await p.getByLabel(/^Pulse/).fill('84');
   await p.getByLabel(/^SpO/).fill('97');
-  await p.getByRole('button', { name: 'Record vitals' }).click();
+  await p.getByRole('button', { name: 'Record vitals', exact: true }).click();
   await expect(p.getByRole('status')).toHaveText(`2 readings recorded for ${patient.fullName}`);
   await expect(p.getByRole('table', { name: `Recent vitals for ${patient.fullName}` })).toContainText('84');
   const rows = await db.clinicalObservation.findMany({
@@ -218,9 +223,9 @@ test('break-glass: the doctor opens emergency access and the hospital administra
   const item = admin.p.getByRole('listitem').filter({ hasText: reason });
   await expect(item).toContainText(`${patient.fullName} (${patient.uniquePatientId})`);
   await axe(admin.p, 'break-glass review queue');
-  await expect(item.getByRole('button', { name: 'Justified' })).toBeDisabled(); // notes are required
+  await expect(item.getByRole('button', { name: 'Justified', exact: true })).toBeDisabled(); // notes are required
   await item.getByPlaceholder('Review notes (required)').fill('Confirmed with the emergency team: patient unconscious, allergy check needed.');
-  await item.getByRole('button', { name: 'Justified' }).click();
+  await item.getByRole('button', { name: 'Justified', exact: true }).click();
   await stepUpIfAsked(admin.p, admin.secret);
   await expect(admin.p.getByText('Review recorded')).toBeVisible();
   await expect(admin.p.getByRole('listitem').filter({ hasText: reason })).toHaveCount(0);

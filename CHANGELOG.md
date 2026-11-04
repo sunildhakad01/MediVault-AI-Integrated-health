@@ -7,7 +7,7 @@ Release-level entries only ([Keep a Changelog](https://keepachangelog.com/)). Pe
 The TRL-4 programme ([brief](docs/agent/IMPLEMENTATION_BRIEF.md)): the audited prototype rebuilt phase by phase, on synthetic data in a lab environment.
 
 ### Added
-- Single auth system: server sessions, CSRF, OTP, mandatory TOTP for staff, step-up, invitations.
+- Single auth system: server sessions, CSRF, OTP, TOTP mandatory for doctors and administrators, step-up, invitations.
 - Central policy on every route, DB-resolved tenancy, row-level security, record-level consent, hash-chained access audit, break-glass with review.
 - Encrypted file store in PostgreSQL (per-file keys, virus scan, metadata stripped).
 - Worker on BullMQ, multiple API replicas, teleconsultation across replicas, health and graceful shutdown.

@@ -96,11 +96,11 @@ echo "5/5 report → $REPORT"
   echo "| \`prisma migrate status\` on restored DB | up to date | ${MIGRATE} |"
   echo "| Audit hash chains on the restored DB (after the RTO clock) | verify | ${AUDIT} |"
   echo
-  echo "## Checksums (count:md5 of row hashes)"
+  echo "## Checksums (md5 of row hashes)"
   echo
-  echo '```'
-  cat /tmp/mv-drill-restored.txt
-  echo '```'
+  echo "| Table | Rows | md5 |"
+  echo "|---|---|---|"
+  sed -E 's/^([^ ]+) ([^:]*):(.*)$/| \1 | \2 | \3 |/' /tmp/mv-drill-restored.txt
   [ -n "$DIFF" ] && { echo; echo '## Differences'; echo '```'; echo "$DIFF"; echo '```'; }
   echo
   echo "Scope: lab data ($(restored "SELECT pg_size_pretty(pg_database_size('medivault'))")). Production RTO must be re-measured on production-sized data (human-owned, brief §4.9)."

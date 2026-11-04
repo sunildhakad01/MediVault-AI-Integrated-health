@@ -3,7 +3,7 @@
 // payment SDK); no inline handlers, no eval in production, no framing.
 //
 // Styles: in production a <style> element needs the nonce (Next's own; the toast library's, which
-// reads window.__nonce__ — set in _app; the print windows', which inherit this policy). Only
+// reads window.__nonce__ — set in lib/csp-nonce; the print windows', which inherit this policy). Only
 // style="" attributes (React style props) stay inline-allowed, through style-src-attr. The
 // development server injects styles from JS, so development keeps 'unsafe-inline' (with a
 // nonce present a browser ignores it).

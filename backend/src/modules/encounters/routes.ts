@@ -764,6 +764,7 @@ const SignedOut = z.object({
 route(encountersRouter, {
   method: 'POST',
   path: '/:id/sign',
+  audit: 'SIGN',
   summary:
     'Sign the encounter (step-up; required fields, confirmations, codes and prescriptions checked; sealed version 1)',
   action: 'encounter.write',
@@ -786,6 +787,7 @@ route(encountersRouter, {
 route(encountersRouter, {
   method: 'POST',
   path: '/:id/amend',
+  audit: 'AMEND',
   summary: 'Sign the edited working copy of a signed encounter as a new version, with the reason (step-up)',
   action: 'encounter.write',
   resource: ['encounter', 'params.id'],

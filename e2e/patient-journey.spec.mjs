@@ -139,7 +139,9 @@ test('2 · booking with the consent screen creates the appointment and the grant
   await p.goto('/patient/appointment/');
   await p.getByLabel('Doctor Name').fill(doctor.fullName);
   await p.getByRole('button', { name: /Search/ }).click();
-  await p.getByRole('button', { name: 'Book Appointment' }).first().click();
+  await expect(p.getByRole('heading', { name: `Dr. ${doctor.fullName}` })).toBeVisible();
+  // The doctor's card: the sidebar and the header have a button of the same name, earlier in the page.
+  await p.getByRole('button', { name: 'Book Appointment' }).last().click();
   await p.getByLabel(/Select Date/).fill(DATE);
   const slot = p.getByRole('button', { name: /^\d{1,2}:\d{2}\s?(AM|PM)$/ }).first();
   await expect(slot).toBeVisible();
@@ -237,7 +239,7 @@ test('5 · the patient revokes consent; the doctor loses access at the next requ
   const row = p.getByRole('listitem').filter({ hasText: doctor.fullName });
   await expect(row).toHaveCount(1);
   await row.getByRole('button', { name: 'Revoke' }).click();
-  const dialog = p.getByRole('dialog', { name: 'Revoke access to your records?' });
+  const dialog = p.getByRole('alertdialog', { name: 'Revoke access to your records?' });
   await expect(dialog).toContainText(`${doctor.fullName} will no longer be able to open your records`);
   await axe(p, 'revoke confirmation');
   await dialog.getByRole('button', { name: `Revoke ${doctor.fullName}'s access` }).click();

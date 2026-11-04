@@ -55,6 +55,12 @@ test.beforeAll(async () => {
   if (!PASSWORD) throw new Error('SEED_USER_PASSWORD must be set in backend/.env');
   patient = await db.patient.findFirstOrThrow({ where: { user: { email: 'e2e.patient@test.mv' } }, select: { id: true, fullName: true, userId: true } });
   doctor = await db.doctor.findFirstOrThrow({ where: { user: { email: 'e2e.doctor@test.mv' } }, select: { id: true, userId: true, hospitalId: true } });
+  // Start from a patient whose allergies were never assessed (entries are inactivated, never deleted).
+  await db.patientAllergy.updateMany({
+    where: { patientId: patient.id, active: true },
+    data: { active: false, inactivatedBy: doctor.userId, inactivatedAt: new Date(), inactivatedReason: 'e2e reset' },
+  });
+  await db.patient.update({ where: { id: patient.id }, data: { allergyStatus: 'NOT_YET_ASSESSED', allergyStatusRecordedAt: null, allergyStatusRecordedBy: null } });
   await db.terminologyConcept.upsert({
     where: { system_code_version: { system: CODE.system, code: CODE.code, version: CODE.version } },
     update: { active: true, display: CODE.display },
@@ -108,16 +114,15 @@ test('V11: sign-in → encounter → sign with the keyboard only', async ({ page
   const encounterId = page.url().match(/encounters\/([0-9a-f-]{36})/)[1];
 
   // 1 Review: allergy outcome (a radio group: arrows within, Space to choose).
-  const allergyPrompt = page.getByText(`Allergies not yet assessed for ${patient.fullName}`);
-  if (await allergyPrompt.isVisible().catch(() => false)) {
-    await press(page, page.getByRole('radio', { name: 'No known allergies' }), 'No known allergies', 'Space');
-    await press(page, page.getByRole('button', { name: 'Record allergy review' }), 'Record allergy review');
-  } else {
-    const confirm = page.getByRole('button', { name: /Confirm .*allerg/i });
-    if (await confirm.isVisible().catch(() => false)) await press(page, confirm, 'confirm allergies');
-  }
+  await expect(page.getByText(`Allergies not yet assessed for ${patient.fullName}`)).toBeVisible();
+  await press(page, page.getByRole('radio', { name: 'No known allergies' }), 'No known allergies', 'Space');
+  await press(page, page.getByRole('button', { name: 'Record allergy review' }), 'Record allergy review');
+  await expect(page.getByText('Confirmed in this encounter at')).toBeVisible();
   const meds = page.getByRole('button', { name: 'Confirm current medicines' });
-  if (await meds.isVisible().catch(() => false)) await press(page, meds, 'Confirm current medicines');
+  if (await meds.waitFor({ timeout: 3_000 }).then(() => true, () => false)) {
+    await press(page, meds, 'Confirm current medicines');
+    await expect(page.getByText('Confirmed in this encounter', { exact: true })).toBeVisible();
+  }
   await press(page, page.getByRole('button', { name: 'Next: Record' }), 'Next: Record');
 
   // 2 Record.

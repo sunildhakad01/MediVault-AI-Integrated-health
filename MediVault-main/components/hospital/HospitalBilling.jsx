@@ -302,6 +302,7 @@ function CreateInvoiceModal({ onClose, onCreated }) {
                   <tr key={i}>
                     <td className="px-3 py-2">
                       <input
+                        aria-label="Service or description"
                         type="text"
                         value={li.service}
                         onChange={(e) => updateLine(i, 'service', e.target.value)}
@@ -312,6 +313,7 @@ function CreateInvoiceModal({ onClose, onCreated }) {
                     </td>
                     <td className="px-3 py-2 w-16">
                       <input
+                        aria-label="Quantity"
                         type="number"
                         min="1"
                         value={li.qty}
@@ -321,6 +323,7 @@ function CreateInvoiceModal({ onClose, onCreated }) {
                     </td>
                     <td className="px-3 py-2 w-28">
                       <input
+                        aria-label="Rate in rupees"
                         type="text"
                         inputMode="decimal"
                         value={li.rate}

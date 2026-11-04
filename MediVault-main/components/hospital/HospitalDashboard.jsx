@@ -345,7 +345,7 @@ function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-5">
               <h3 className="text-lg font-bold text-gray-900">Send Notification to Patients</h3>
-              <button onClick={() => setShowSend(false)} className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
+              <button onClick={() => setShowSend(false)} aria-label="Close" className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
                 <FiX className="h-5 w-5" />
               </button>
             </div>
@@ -1154,6 +1154,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setActiveSection('notifications')}
+              aria-label={notifUnread > 0 ? `Notifications, ${notifUnread} unread` : 'Notifications'}
               className="relative p-1 rounded-xl hover:bg-gray-100 transition-colors"
             >
               <MdNotifications className="h-6 w-6 text-gray-500 hover:text-cyan-600 transition-colors" />
@@ -1562,7 +1563,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                   <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
                     <div className="flex items-center justify-between mb-5">
                       <h3 className="text-lg font-bold text-gray-900">Register New Doctor</h3>
-                      <button onClick={() => setShowRegisterDoctor(false)} className="p-2 rounded-xl text-gray-400 hover:bg-gray-100"><FiX className="h-5 w-5" /></button>
+                      <button onClick={() => setShowRegisterDoctor(false)} aria-label="Close" className="p-2 rounded-xl text-gray-400 hover:bg-gray-100"><FiX className="h-5 w-5" /></button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {[
@@ -1726,7 +1727,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                   <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
                     <div className="flex items-center justify-between mb-5">
                       <h3 className="text-lg font-bold text-gray-900">Invite Doctor</h3>
-                      <button onClick={() => setShowInviteDoctor(false)} className="p-2 rounded-xl text-gray-400 hover:bg-gray-100"><FiX className="h-5 w-5" /></button>
+                      <button onClick={() => setShowInviteDoctor(false)} aria-label="Close" className="p-2 rounded-xl text-gray-400 hover:bg-gray-100"><FiX className="h-5 w-5" /></button>
                     </div>
                     <div className="space-y-3">
                       {[
@@ -1851,7 +1852,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                   <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
                     <div className="flex items-center justify-between mb-5">
                       <h3 className="text-lg font-bold text-gray-900">{editDept ? 'Edit Department' : 'Add Department'}</h3>
-                      <button onClick={() => { setShowAddDept(false); setEditDept(null); }} className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
+                      <button onClick={() => { setShowAddDept(false); setEditDept(null); }} aria-label="Close" className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
                         <FiX className="h-5 w-5" />
                       </button>
                     </div>
@@ -2146,7 +2147,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                   <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
                     <div className="flex items-center justify-between mb-5">
                       <h3 className="text-lg font-bold text-gray-900">Walk-in Appointment</h3>
-                      <button onClick={() => setShowWalkInModal(false)} className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
+                      <button onClick={() => setShowWalkInModal(false)} aria-label="Close" className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
                         <FiX className="h-5 w-5" />
                       </button>
                     </div>
@@ -2292,7 +2293,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                   <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
                     <div className="flex items-center justify-between mb-5">
                       <h3 className="text-lg font-bold text-gray-900">Add Staff Member</h3>
-                      <button onClick={() => setShowAddStaff(false)} className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
+                      <button onClick={() => setShowAddStaff(false)} aria-label="Close" className="p-2 rounded-xl text-gray-400 hover:bg-gray-100 transition-colors">
                         <FiX className="h-5 w-5" />
                       </button>
                     </div>

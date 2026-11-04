@@ -75,8 +75,18 @@ async function stepUpIfAsked(p, secret) {
   }
 }
 
+/** The staff accounts as e2e-seed leaves them (no TOTP, no session PIN), whichever spec ran before. */
+async function resetStaff() {
+  const staff = await db.user.findMany({ where: { email: { in: STAFF } }, select: { userId: true } });
+  const ids = staff.map((u) => u.userId);
+  await db.mfaFactor.updateMany({ where: { userId: { in: ids }, disabledAt: null }, data: { disabledAt: new Date() } });
+  await db.recoveryCode.updateMany({ where: { userId: { in: ids }, usedAt: null }, data: { usedAt: new Date() } });
+  await db.user.updateMany({ where: { userId: { in: ids } }, data: { sessionPinHash: null } });
+}
+
 test.beforeAll(async ({ browser }) => {
   if (!PASSWORD) throw new Error('SEED_USER_PASSWORD must be set in backend/.env');
+  await resetStaff();
   doctor = await db.doctor.findFirstOrThrow({
     where: { user: { email: 'e2e.newdoc@test.mv' } },
     select: { id: true, hospitalId: true, status: true, onboardingSubmittedAt: true },
@@ -100,12 +110,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  // Leave the staff accounts as e2e-seed does (no TOTP, no session PIN) for specs that enrol them.
-  const staff = await db.user.findMany({ where: { email: { in: STAFF } }, select: { userId: true } });
-  const ids = staff.map((u) => u.userId);
-  await db.mfaFactor.updateMany({ where: { userId: { in: ids }, disabledAt: null }, data: { disabledAt: new Date() } });
-  await db.recoveryCode.updateMany({ where: { userId: { in: ids }, usedAt: null }, data: { usedAt: new Date() } });
-  await db.user.updateMany({ where: { userId: { in: ids } }, data: { sessionPinHash: null } });
+  await resetStaff();
   await ctx?.close();
   await db.$disconnect();
   expect(axeFindings, axeFindings.join('\n')).toEqual([]);

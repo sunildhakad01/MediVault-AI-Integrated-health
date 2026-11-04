@@ -1,7 +1,7 @@
 // Phase 13 teleconsult journey (brief §6 Phase 13; RT-2): doctor and patient join the same online
 // appointment in two browsers with fake camera and microphone, the doctor admits the patient and
-// the call connects; the doctor's notes survive a dropped connection and a reload (kept on the
-// device, encrypted, until saved), and the saved note reaches the consultation record.
+// the call connects; the doctor's notes survive the call dropping and the tab being lost (kept on
+// the device, encrypted, until saved), and the saved note reaches the consultation record.
 // Needs: dev stack up (API, worker, web) and `node backend/scripts/e2e-seed.js`.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -71,7 +71,7 @@ test('teleconsult: the call connects; notes survive a dropped connection and a r
   test.setTimeout(300_000);
   // Doctor.
   const dctx = await browser.newContext({ permissions: ['camera', 'microphone'] });
-  const d = await dctx.newPage();
+  let d = await dctx.newPage();
   await d.goto('/login/?as=staff');
   await d.getByRole('button', { name: 'Doctor & hospital staff' }).click();
   await d.fill('#mv-identifier', 'e2e.doctor@test.mv');
@@ -117,13 +117,14 @@ test('teleconsult: the call connects; notes survive a dropped connection and a r
     .poll(() => d.evaluate(() => [...document.querySelectorAll('video')].some((v) => v.srcObject && v.srcObject.getTracks().some((t) => t.readyState === 'live') && !v.muted)), { timeout: 45_000 })
     .toBe(true);
 
-  // Notes, then the doctor's connection drops and the page is reloaded.
+  // Notes, then the call drops.
   await d.locator('#consult-notes').fill(NOTE);
   await d.waitForTimeout(3_000); // the on-device draft is written after a short pause in typing
-  await dctx.setOffline(true);
-  await expect(d.getByText('Connection unstable')).toBeVisible({ timeout: 30_000 });
-  await dctx.setOffline(false);
-  await d.reload();
+  // The doctor's tab dies mid-call (offline emulation would not sever the open socket).
+  await d.close({ runBeforeUnload: false });
+  await expect(p.getByText('The other participant left the call')).toBeVisible({ timeout: 45_000 });
+  d = await dctx.newPage();
+  await d.goto(`/consult/${appt.id}/`);
   const kept = d.getByRole('alert').filter({ hasText: 'Unsaved notes from earlier in this session were kept on this device.' });
   await expect(kept).toBeVisible({ timeout: 30_000 });
   await kept.getByRole('button', { name: 'Restore them' }).click();

@@ -70,7 +70,7 @@ The API decides tier, patient scope and consent, builds context under RLS, and s
 
 | Control | Where | Evidence |
 |---|---|---|
-| Single auth system, server sessions, TOTP for staff | `platform/auth/` | V2, `e2e/auth.spec.mjs` |
+| Single auth system, server sessions, TOTP for doctors and administrators | `platform/auth/` | V2, `e2e/auth.spec.mjs` |
 | Central policy on every route | `platform/http/policy.ts`, `platform/authz/` | adversarial suite (V2) |
 | Row-level security | `platform/db/`, migrations | `data-foundation.test.ts` |
 | Record-level consent, break-glass with review | `platform/consent/`, `modules/breakglass/` | `e2e/patient-journey.spec.mjs` |

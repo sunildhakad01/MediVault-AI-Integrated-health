@@ -105,6 +105,7 @@ export const Modal = ({ isOpen, onClose, title, children, size = "medium" }) => 
     large: "max-w-4xl",
     xl: "max-w-6xl",
   };
+  const titleId = useId();
 
   if (!isOpen) return null;
 
@@ -117,11 +118,14 @@ export const Modal = ({ isOpen, onClose, title, children, size = "medium" }) => 
         />
         <span className="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={title ? titleId : undefined}
           className={`inline-block align-bottom bg-white rounded-2xl px-4 pt-6 pb-4 text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle ${sizeClasses[size]} sm:w-full sm:p-8`}
         >
           {title && (
             <div className="mb-5 pb-4 border-b border-gray-100">
-              <h3 className="text-xl font-bold text-gray-900">{title}</h3>
+              <h3 id={titleId} className="text-xl font-bold text-gray-900">{title}</h3>
             </div>
           )}
           {children}

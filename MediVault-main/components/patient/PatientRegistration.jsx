@@ -19,14 +19,16 @@ const PatientRegistration = () => {
   const router = useRouter();
   const { user, refresh } = useAuth();
 
-  // Verify whichever contact the account does not have yet (from the session).
-  const registeredWithEmail = !!user?.email && !user?.mobile;
-  const secondaryLabel = registeredWithEmail ? "Mobile Number" : "Email Address";
-  const secondaryType  = registeredWithEmail ? "mobile" : "email";
-
   const [step,        setStep]        = useState(STEPS.CONTACT);
   const [contact,     setContact]     = useState("");
   const [phone,       setPhone]       = useState(""); // for +91 prefix display
+
+  // Verify whichever contact the account does not have yet (from the session). Once one is entered
+  // it decides: verifying it updates the session, which then has both contacts, and re-deriving
+  // from the session would send the mobile number as the e-mail address (N-75).
+  const missingMobile = !!user?.email && !user?.mobile;
+  const secondaryType = contact ? (contact.startsWith("+") ? "mobile" : "email") : missingMobile ? "mobile" : "email";
+  const secondaryLabel = secondaryType === "mobile" ? "Mobile Number" : "Email Address";
   const [sessionId,   setSessionId]   = useState("");
   const [otp,         setOtp]         = useState("");
   const [loading,     setLoading]     = useState(false);

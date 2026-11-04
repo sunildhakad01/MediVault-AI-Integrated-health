@@ -3,7 +3,8 @@
 // asks the AI service with its signed token → an answer (or an honest "unavailable") is shown
 // and an ai_audit row is written. The browser never talks to the service and never receives
 // the service's internal fields. The old Next.js route is gone.
-// Needs: dev stack up incl. the ai-vaidya service, and `node backend/scripts/e2e-seed.js`.
+// Needs: dev stack up and `node backend/scripts/e2e-seed.js`. With the service on the local stub
+// (compose.e2e-ai.yml) set E2E_AI_ANSWERS=1: the question must then be answered.
 // The question is general (no patient records), so no patient data leaves the stack.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -69,7 +70,7 @@ test('a patient asks AI-Vaidya: through the API, audited, no internal fields in 
   ]);
   const body = await response.json();
   // 200 with an answer, or the API's honest 503/504 when the providers are down — never a 404.
-  expect([200, 503, 504]).toContain(response.status());
+  expect(process.env.E2E_AI_ANSWERS ? [200] : [200, 503, 504]).toContain(response.status());
   if (response.status() === 200) {
     expect(typeof body.data.response).toBe('string');
     expect(body.data).not.toHaveProperty('audit');
@@ -85,7 +86,9 @@ test('a patient asks AI-Vaidya: through the API, audited, no internal fields in 
   await expect.poll(() => db.aiAudit.count({ where: { patientId: patient.id } })).toBe(before + 1);
   const row = await db.aiAudit.findFirstOrThrow({ where: { patientId: patient.id }, orderBy: { seq: 'desc' } });
   expect(row).toMatchObject({ portal: 'patient', actorRole: 'patient' });
-  expect(row.promptHash).toMatch(/^[0-9a-f]{64}$/);
+  // The service reports the hash of the de-identified prompt; a request it never saw has none.
+  if (response.status() === 200) expect(row.promptHash).toMatch(/^[0-9a-f]{64}$/);
+  else expect(row.promptHash).toBeNull();
 
   // The retired Next.js route is gone: the path is proxied to the API, which has no such route
   // (the old handler answered 405 to a GET).

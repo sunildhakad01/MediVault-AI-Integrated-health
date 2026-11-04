@@ -1,0 +1,35 @@
+# The AI service for an E2E run on the dev stack, answering from the local stub. Same rule as the
+# test stack: no provider key in the container (no env file, and no bind mount of the service
+# folder, which holds .env), every provider endpoint local, nothing leaves the machine.
+#   export AI_SERVICE_VERIFY_KEY=<the API's public key, from services/ai-vaidya/.env>
+#   docker compose -f compose.yml -f compose.e2e-ai.yml up -d --build --no-deps --wait llm-stub ai-vaidya
+#   E2E_AI_ANSWERS=1 npm run test:e2e   # the AI journey must then be answered, not "unavailable"
+services:
+  llm-stub:
+    image: node:24-bookworm-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+    command: ["node", "/load/llm-stub.mjs"]
+    volumes: ["./load:/load:ro"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ai-vaidya:
+    image: medivault-e2e-ai-vaidya:latest
+    env_file: !reset []
+    volumes: !reset []
+    environment:
+      AI_SERVICE_VERIFY_KEY: ${AI_SERVICE_VERIFY_KEY:?pass the API public key}
+      GEMINI_API_KEY: stub
+      GROQ_API_KEY: stub
+      HUGGINGFACE_API_KEY: ""
+      AIKOSH_API_KEY: ""
+      AIVAIDYA_GEMINI_BASE_URL: http://llm-stub:8090
+      AIVAIDYA_GROQ_BASE_URL: http://llm-stub:8090
+      AIVAIDYA_EMBED_PROVIDER: st
+      AIVAIDYA_ST_URL: http://llm-stub:8090
+      AIVAIDYA_ST_MODEL: bge-small-medivault
+      AIVAIDYA_ENABLE_RAG: "true"
+      AIVAIDYA_RERANK_PROVIDER: tfidf
+      AIVAIDYA_PREFLIGHT: "false"

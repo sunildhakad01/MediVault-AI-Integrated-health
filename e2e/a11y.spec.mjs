@@ -29,8 +29,21 @@ const SCREEN_LIMIT_MS = 90_000;
 const withLimit = (p, ms) =>
   Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error(`no result within ${ms / 1000} s`)), ms))]);
 
+// A style or script the Content-Security-Policy blocks fails silently on the page; the crawl hears it.
+const cspViolations = new Set();
+const listening = new WeakSet();
+const listenForCsp = (page, route) => {
+  page.__route = route;
+  if (listening.has(page)) return;
+  listening.add(page);
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /Content Security Policy/i.test(m.text())) cspViolations.add(`${page.__route}: ${m.text().slice(0, 200)}`);
+  });
+};
+
 /** One screen: at most 90 s, retried once; a screen that still fails is recorded as a failure. */
 async function audit(page, route) {
+  listenForCsp(page, route);
   for (let attempt = 1; ; attempt++) {
     try {
       await withLimit(auditOnce(page, route), SCREEN_LIMIT_MS);
@@ -210,6 +223,10 @@ test('hospital admin screens', async ({ page }) => {
 test('platform admin screens', async ({ page }) => {
   await staffSignIn(page, 'e2e.admin@test.mv');
   for (const r of ADMIN) await audit(page, r);
+});
+
+test('no screen trips the Content-Security-Policy', () => {
+  expect([...cspViolations]).toEqual([]);
 });
 
 test('0 serious/critical violations on every screen (Gate 8)', () => {

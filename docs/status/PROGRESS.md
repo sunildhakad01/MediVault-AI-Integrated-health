@@ -1,4 +1,4 @@
-# Progress — current: Phase 12, Gate 12 ▶ (Gate 11 blocked on a human: 11.6, 11.9)
+# Progress — current: Phase 13, soak ▶, then the evidence index (Gates 11 and 12 each wait on a human item)
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -14,9 +14,9 @@
 | 9 Clinical core | ✅ 2026-10-06 | [phase9-gate.md](../validation/reports/phase9-gate.md) |
 | 10 Specialty workspaces (a–f) | ✅ 2026-10-17 (10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ · 10e ✅ 2026-10-07 · 10f ✅ 2026-10-17) | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) · [10e](../validation/reports/phase10e-gate.md) · [10f](../validation/reports/phase10f-gate.md) |
 | 11 AI-Vaidya hardening | ⏳ 11.1–11.5, 11.7–11.8, 11.10–11.13 ✅ · 11.6 and 11.9 blocked on a human (§4) · Gate 11 run 2026-10-25: every code check passes | [phase11-gate.md](../validation/reports/phase11-gate.md) (not passed) |
-| 12 Observability, edge, CI/CD | ⏳ 12.1–12.9 built · Gate 12 ▶ | — |
-| 13 TRL-4 validation | ⏳ | — |
-| 14 Docs & hand-over | ⏳ | — |
+| 12 Observability, edge, CI/CD | ⏳ 12.1–12.9 ✅ · Gate 12 run 2026-11-04: dashboards, 5xx burst → alert, ZAP, Trivy pass · "all workflows green" needs the branch pushed | [phase12-gate.md](../validation/reports/phase12-gate.md) (not passed) |
+| 13 TRL-4 validation | ▶ campaign under way; see the task list | [TRL4_EVIDENCE](../validation/TRL4_EVIDENCE.md) |
+| 14 Docs & hand-over | ⏳ §10 document set written; final STATUS after Phase 13 | — |
 
 Phases 1–10: every task is done; the task lists and evidence are in each phase's gate report (linked above).
 
@@ -46,26 +46,38 @@ Phases 1–10: every task is done; the task lists and evidence are in each phase
 - [x] 12.7 Workflows: ci (+ migration drift, destructive detector, OpenAPI diff), security, e2e, load, release (cosign, SBOM, staging, production behind reviewers) — actionlint clean; not yet run on GitHub
 - [x] 12.8 Runbooks: incident response (CERT-In 6 h), deploy / rollback, key rotation, break-glass review, downtime / paper fallback
 - [x] 12.9 Time sync (NIC / NPL NTP) and 180-day log retention (Loki, Alloy) — `docs/runbooks/time-and-log-retention.md`
-- [ ] 12.10 Gate 12 ▶ — dashboards with live data, synthetic 5xx → alert, ZAP 0 high/medium, Trivy 0 critical (`node scripts/observability/gate12.mjs`); workflows green needs the branch on GitHub
+- [ ] 12.10 Gate 12 — dashboards, synthetic 5xx → alert, ZAP 0 high / medium, Trivy 0 critical all pass ([report](../validation/reports/phase12-gate.md)); blocked on a human: workflows green needs the branch on GitHub
+
+## Phase 13 tasks (brief §6 Phase 13)
+- [x] 13.1 Nurse vitals outside an encounter (the journey needed the feature) — `vitals.test.ts`
+- [x] 13.2 New journeys: patient end to end, hospital operations, two-browser teleconsult, keyboard-only — `e2e/{patient-journey,hospital-ops,teleconsult,keyboard}.spec.mjs`; found N-75 to N-78
+- [ ] 13.3 Full E2E with HTML report (V1, V11) ▶ running on the production web build
+- [x] 13.4 V6 contention: five scenarios pass on two replicas
+- [x] 13.5 V7 OPD surge at the full mix: 1,050 VUs, p95 read 653 ms, p95 write 998 ms, 0 errors; found N-72, N-73, N-74
+- [ ] 13.6 Soak: 30 % for 4 h (brief) — next, on the final images
+- [x] 13.7 V8 dependency-kill drills pass with probes that test what they claim; found N-69, N-71
+- [x] 13.8 V9 restore drill: RTO 275 s on 1.4 GB, restored audit chains verified
+- [x] 13.9 V10 "who opened chart X" and all chains on 1.56 M rows
+- [x] 13.10 V2, V4, V5, V12 evidence — `scripts/validation/test-report.mjs`
+- [ ] 13.11 V3 scans on the final commit — gitleaks history has 12 findings until the human-run purge
+- [ ] 13.12 `docs/validation/TRL4_EVIDENCE.md` from the final reports; gate report
 
 ## Carried into Phase 8+
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering — Phase 12 (STATUS open item 2)
-- Teleconsult media E2E with two browsers (RT-2) — Phase 13; login_history archival (DB-3) — Phase 12
+- login_history archival (DB-3) — Phase 12
 - Handwritten / e-pen prescriptions with structured items; §7.0.16 right-hand Rx/documents column — Phase 10 (STATUS open item 8)
 - Unicode font for generated PDFs (Hindi) — Phase 10 patient outputs (STATUS open item 6)
 - Accessibility lint backlog (95) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md, this file and brief §6 Phase 12–13. Gate 12: stop the dev stack, start the test stack with the edge and
-`compose.observability.yml` (command at the top of `scripts/observability/gate12.mjs`), run it, write `phase12-gate.md`.
-Then Phase 13 (TRL-4 evidence). Gate 11 stays open on two human items: 11.6 (held-out red-flag sensitivity 0.455; clinician
-review, and the user's go-ahead before spending provider quota on the model layer) and 11.9 (clinician review of training
-pairs, then retrain the embedder on the cleaned corpus). Never edit `backend/` js/ts/mts/json during an E2E or gate run (the
-dev API reloads); run `node backend/scripts/e2e-seed.js` before every E2E run.
+Read AGENTS.md and this file. Stop the dev stack (and the host `next start` on :3000), start the test stack with `AI_SERVICE_VERIFY_KEY` exported, run the soak
+(`SOAK=1 SCALE=0.3 RAMP=5m HOLD=4h node backend/scripts/v7-opd-surge.mts`), then V3 and `node scripts/validation/evidence.mjs`. Dev and test stacks share a
+network name: confirm one is stopped first. Gate 11 stays open on 11.6 and 11.9.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1
 - Run [purge-history.md](../../scripts/security/purge-history.md) after rotation — §4.2
 - Review Pinata activity logs + any internet exposure of past deployments — §4.3
 - Push `release/trl4` to GitHub so the workflows run (Gate 12 "all workflows green"); the branch is local only
+- Decide whether a medication reminder missed during an outage should be sent late (N-61, clinical)
 - Clinical review: red-flag rules and labels (11.6), embedder training pairs (11.9), the patient dose rule's over-blocking (N-56)

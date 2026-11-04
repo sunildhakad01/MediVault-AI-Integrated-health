@@ -48,7 +48,7 @@ export const NOTES = {
     web: ['MediVault-main/context/AuthContext.js', 'MediVault-main/pages/login.js', 'MediVault-main/pages/register.js'],
     invariants: [
       'Server-side sessions in a Secure HttpOnly cookie; no token in web storage.',
-      'Staff need TOTP; patients a PIN and an OTP on a new device.',
+      'TOTP is mandatory for doctors and administrators, optional for other staff; patients use a PIN and an OTP on a new device.',
       'OTPs, PINs and passwords are never logged.',
       'Sessions are revoked, never deleted.',
     ],
