@@ -8,8 +8,12 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { root } from './lib/routes.mjs';
 import { contractTypes } from './contract-types.mjs';
+import { moduleDoc, moduleNames } from './modules.mjs';
 import { CAPABILITIES, ROLES } from '../../backend/src/platform/authz/permissions.ts';
 import { ENV } from '../../backend/src/platform/config/spec.ts';
+import { DENTAL_ENCOUNTER, DERM_ENCOUNTER, GENERAL_ENCOUNTER, NUTRITION_ENCOUNTER, PHYSIO_ENCOUNTER, PSYCH_ENCOUNTER } from '../../packages/clinical-core/src/forms/index.ts';
+
+const FORM_BY_WORKSPACE = { GENERAL: GENERAL_ENCOUNTER, NUTRITION: NUTRITION_ENCOUNTER, PHYSIOTHERAPY: PHYSIO_ENCOUNTER, PSYCHOLOGY: PSYCH_ENCOUNTER, DERMATOLOGY: DERM_ENCOUNTER, DENTISTRY: DENTAL_ENCOUNTER };
 
 const sha = (() => {
   try {
@@ -127,8 +131,41 @@ function env() {
   ];
 }
 
+/** docs/modules/<module>.md for every backend domain (scripts/docs/modules.mjs). */
+function moduleGenerators() {
+  const out = {};
+  for (const name of moduleNames()) {
+    out[`docs/modules/${name}.md`] = () => {
+      const { routes, ACTIONS } = registry();
+      const require = createRequire(join(root, 'backend', 'package.json'));
+      const modelNames = require('@prisma/client').Prisma.dmmf.datamodel.models.map((m) => m.name);
+      return moduleDoc(name, { routes, ACTIONS, CAPABILITIES, ROLES, modelNames, header });
+    };
+  }
+  return out;
+}
+
+/** docs/generated/fields-<workspace>.md: the field registry of each workspace's current form (§10). */
+function fieldGenerators() {
+  const storage = (s) => (s.kind === 'observation' ? `observation \`${s.code}\`` : s.kind === 'column' ? `\`${s.table}.${s.column}\`` : `\`${s.table}\` json \`${s.path}\``);
+  const out = {};
+  for (const [workspace, form] of Object.entries(FORM_BY_WORKSPACE)) {
+    out[`docs/generated/fields-${workspace.toLowerCase()}.md`] = () => [
+      ...header(`Fields — ${workspace} (${form.id} v${form.version})`),
+      'Source: the field registry, `packages/clinical-core/src/forms/`. Obligation: M mandatory, C conditional, R recommended, O optional.',
+      '',
+      '| Field | Label | Section | Obligation | Provenance | Unit | Storage |',
+      '|---|---|---|---|---|---|---|',
+      ...form.fields.map((f) => `| \`${f.id}\` | ${cell(f.label)} | ${f.section} | ${f.obligation} | ${f.provenance} | ${cell(f.unit ?? '')} | ${storage(f.storage)} |`),
+    ];
+  }
+  return out;
+}
+
 // Output path (from the repo root) → generator. The first line of each output is ignored by docs:check.
 export const GENERATORS = {
+  ...moduleGenerators(),
+  ...fieldGenerators(),
   'docs/generated/endpoints.md': endpoints,
   'docs/generated/schema.md': schema,
   'docs/generated/permissions.md': permissions,

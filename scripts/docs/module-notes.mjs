@@ -1,0 +1,308 @@
+// The parts of docs/modules/<module>.md that code cannot say: purpose, invariants, known gaps.
+// Everything else in those files is generated (scripts/docs/modules.mjs). Edit here, then npm run docs:gen.
+const BOARD_GAP = 'Operational board: tenant-scoped, not filtered by each patient’s consent (STATUS open items).';
+
+export const NOTES = {
+  accesslog: {
+    title: 'who accessed my record',
+    purpose: 'The patient’s view of the access audit: one line per person per day, with how access was granted.',
+    web: ['MediVault-main/pages/patient/access-log.js'],
+    invariants: ['Read from `access_audit` only; nothing here writes.', 'A patient sees only rows about themself.'],
+  },
+  ai: {
+    title: 'AI-Vaidya through the API',
+    purpose: 'The only way to the AI service: the API decides tier, patient scope and consent, builds context under RLS, signs a 60-second token bound to the body, and writes `ai_audit` for every request.',
+    web: ['MediVault-main/pages/ai-vaidya.js', 'services/ai-vaidya/ (the service itself)'],
+    invariants: [
+      'AI never writes clinical data; a draft reaches a record only when the clinician inserts it into a field they choose.',
+      'Nothing identifiable leaves for an external provider; de-identification happens at the service boundary.',
+      '`ai_audit` is written for every request that reaches the API, refusals included (fail closed).',
+      'Daily caps are counted from `ai_audit`, so they hold across replicas.',
+    ],
+    gaps: [
+      'Emergency detection: held-out sensitivity 0.455 against the 0.95 target; needs clinical review (11.6).',
+      'Retrieval recall@5 65.3 % against the 75 % floor; embedder retrain after clinician review of pairs (11.9).',
+      'Patient dose rule refuses some non-medicine questions (N-56).',
+      'Nurses and pharmacists use the general tier without patient context; their tiers are not built.',
+    ],
+  },
+  announcements: {
+    title: 'platform announcements',
+    purpose: 'Announcements published (or scheduled) by platform administrators and shown to signed-in users.',
+    invariants: ['Only platform administrators publish.', 'Holds no patient data.'],
+  },
+  appointments: {
+    title: 'booking and appointment status',
+    purpose: 'Patient booking with the consent screen, cancellation, and compare-and-set status moves.',
+    web: ['MediVault-main/components/patient/PatientBookAppointment.jsx'],
+    invariants: [
+      'A slot is booked once: the database decides (V6: 200 bookings on 10 slots → 10).',
+      'Booking is idempotent per Idempotency-Key.',
+      'Consent to the clinician is an explicit choice on the booking; psychotherapy notes are never in it.',
+      'Status moves are compare-and-set, along allowed transitions only.',
+    ],
+  },
+  auth: {
+    title: 'sign-in, sessions, MFA, step-up',
+    purpose: 'HTTP surface of the single auth system; the rules live in [platform-auth](platform-auth.md).',
+    web: ['MediVault-main/context/AuthContext.js', 'MediVault-main/pages/login.js', 'MediVault-main/pages/register.js'],
+    invariants: [
+      'Server-side sessions in a Secure HttpOnly cookie; no token in web storage.',
+      'Staff need TOTP; patients a PIN and an OTP on a new device.',
+      'OTPs, PINs and passwords are never logged.',
+      'Sessions are revoked, never deleted.',
+    ],
+  },
+  beds: {
+    title: 'wards, beds, admissions',
+    purpose: 'Wards and numbered beds of the active hospital; admit and discharge.',
+    invariants: ['A bed holds one patient: 50 parallel admissions → 1 succeeds (V6).', 'An occupied bed changes only through discharge.'],
+    gaps: [BOARD_GAP],
+  },
+  billing: {
+    title: 'invoices and payments',
+    purpose: 'Invoices with totals computed on the server in paise, offline payments, Razorpay orders, verification and webhook.',
+    web: ['MediVault-main/components/hospital/HospitalBilling.jsx'],
+    invariants: [
+      'Money is integer paise; the client’s total is never trusted.',
+      'A double payment settles once; a webhook event id is applied once (V6).',
+      'Gateway signatures are always checked.',
+      'Financial rows are never deleted.',
+    ],
+  },
+  breakglass: {
+    title: 'emergency access',
+    purpose: 'Time-boxed emergency access with a stated reason, and the hospital administrator’s review queue.',
+    web: ['MediVault-main/pages/hospital/break-glass.js', 'docs/runbooks/break-glass-review.md'],
+    invariants: [
+      'Every break-glass access is audited with basis BREAK_GLASS and shown to the patient.',
+      'Every session must be reviewed; overdue reviews alert administrators (`breakglass.overdue`).',
+      'Review notes are required.',
+    ],
+  },
+  claims: {
+    title: 'insurance claims',
+    purpose: 'Claim drafts and status transitions at the active hospital.',
+    invariants: ['Rejection and partial approval need a reason.', 'A claim moves along allowed transitions only.'],
+    gaps: ['No TPA integration: claims are tracked, not submitted.'],
+  },
+  config: {
+    title: 'platform reference data',
+    purpose: 'Specializations, departments, insurance providers and platform settings.',
+    invariants: ['Reference rows are deactivated, not deleted, so past records keep their meaning.'],
+  },
+  consents: {
+    title: 'patient consent',
+    purpose: 'Grants to a doctor or a hospital care team, narrowing, revocation, and the consent-scoped clinical summary.',
+    web: ['MediVault-main/components/patient/PatientConsents.jsx', 'backend/src/platform/consent/grants.ts'],
+    invariants: [
+      'Consent is per patient and per category; each clinical read checks it.',
+      'Revocation takes effect on the grantee’s next request.',
+      'Consent events are append-only; a change supersedes a grant, history is kept.',
+    ],
+  },
+  consultations: {
+    title: 'consultation notes',
+    purpose: 'The pre-consult view, the consultation note draft, and timestamped quick notes from a teleconsultation.',
+    invariants: ['Quick notes lock the note row, so two never overwrite each other.', 'Writing needs the treating clinician’s consent (`encounter.write`).'],
+  },
+  dental: {
+    title: 'dentistry workspace',
+    purpose: 'Odontogram as the versioned record, periodontal charts, procedures. Clinical detail: [dentistry](../clinical/dentistry.md).',
+    web: ['MediVault-main/components/clinical/encounter/DentalPanels.tsx', 'MediVault-main/pages/patient/dental.js'],
+    invariants: [
+      'Local anaesthetic above the computed maximum is a hard stop; a procedure needs a consent reference.',
+      'Procedures recorded in error are voided with a reason, never deleted.',
+      'Specialty endpoints are bound to the doctor’s workspace.',
+    ],
+    gaps: ['Limits and rules await clinical review (brief §4).'],
+  },
+  derm: {
+    title: 'dermatology workspace',
+    purpose: 'Lesion records stable across visits, photographs, scores, and the patient’s skin page. Clinical detail: [dermatology](../clinical/dermatology.md).',
+    web: ['MediVault-main/components/clinical/encounter/DermPanels.tsx', 'MediVault-main/pages/patient/skin.js'],
+    invariants: [
+      'A lesion keeps its label across encounters; a resolved lesion stays in the record.',
+      'Genital photographs need their own media consent.',
+      'Diary entries are shown as patient-reported.',
+    ],
+    gaps: ['Limits and rules await clinical review (brief §4).'],
+  },
+  doctors: {
+    title: 'doctor profiles and onboarding',
+    purpose: 'Public directory, the doctor’s profile, the first-login onboarding wizard and signature upload.',
+    web: ['MediVault-main/components/doctor/OnboardingWizard.tsx'],
+    invariants: [
+      'An unverified doctor is refused clinical work.',
+      'Hospital doctors are invited, never self-registered.',
+      'A doctor’s patient list contains only patients whose consent covers them.',
+    ],
+    gaps: ['HPR ID and council numbers are checked by the hospital from documents, not against the registries (deferred).'],
+  },
+  documents: {
+    title: 'generated clinical PDFs',
+    purpose: 'Renders encounter summaries, prescriptions and specialty documents to PDF; run by the worker after signing, stored through the encrypted file store.',
+    invariants: ['Generated from sealed content only; a new signed version gives a new document.', 'Built with no client input reaching markup.'],
+    gaps: ['Scripts other than Latin-1 and Devanagari print as "?"; Hindi labels await a human translator.'],
+  },
+  encounters: {
+    title: 'encounters',
+    purpose: 'The clinical record: open from an appointment, autosave, allergy and medication review, sign, amend. Forms come from `packages/clinical-core`.',
+    web: ['MediVault-main/components/clinical/encounter/EncounterScreen.tsx', 'packages/clinical-core/src/forms/'],
+    invariants: [
+      'A signed version is sealed and immutable; an amendment is a new version with a reason, and the old one stays viewable.',
+      'Signing needs step-up and every required field, confirmation, code and prescription check.',
+      'Computed fields are never stored from input.',
+      'Autosave reports problems but does not block; version conflicts are refused.',
+    ],
+  },
+  erasure: {
+    title: 'data erasure requests',
+    purpose: 'A patient asks a hospital to erase data; the administrator decides against the retention rules.',
+    web: ['MediVault-main/components/hospital/HospitalErasureReview.jsx', 'MediVault-main/pages/patient/erasure.js'],
+    invariants: ['Nothing clinical is deleted by a decision here.', 'A refusal or partial acceptance names the retention rule.'],
+  },
+  hospitals: {
+    title: 'hospitals and reception',
+    purpose: 'Applications, the hospital’s profile, doctors and invitations, departments, appointment board, walk-ins with the duplicate check, revenue and compliance views.',
+    web: ['MediVault-main/components/hospital/HospitalDashboard.jsx', 'MediVault-main/components/hospital/DoctorVerification.tsx'],
+    invariants: [
+      'Everything is scoped to the active hospital; the tenant comes from the database, never from input.',
+      'A possible duplicate patient is answered 409 with candidates until reception confirms a new record.',
+      'A doctor is verified by the hospital before clinical work.',
+    ],
+    gaps: [BOARD_GAP],
+  },
+  images: {
+    title: 'clinical photographs',
+    purpose: 'Photographs for an appointment: GPS metadata stripped, encrypted, with a 512 px thumbnail.',
+    invariants: ['Needs CLINICAL_PHOTOS consent; each download is audited.', 'Patients see only the photographs shown to them.'],
+  },
+  invites: {
+    title: 'staff and doctor invitations',
+    purpose: 'Invitations with a single-use token; accepting sets the credential and enrols MFA.',
+    invariants: ['Staff accounts exist only by invitation.', 'Tokens are stored encrypted, and can be revoked.'],
+  },
+  lab: {
+    title: 'lab orders and reports',
+    purpose: 'Orders from doctors, status moves by lab staff, encrypted report files.',
+    invariants: ['Lists show only patients whose consent or break-glass covers LAB.', 'A status move fails if someone else moved the order first.', 'Report files are virus-scanned, encrypted, and audited on download.'],
+  },
+  notifications: {
+    title: 'in-app notifications',
+    purpose: 'The signed-in user’s notifications, filled by the outbox.',
+    invariants: ['A user sees only their own.', 'No PHI in a notification body beyond what its recipient may see.'],
+  },
+  nutrition: {
+    title: 'nutrition workspace',
+    purpose: 'Intake, versioned diet plans with safety guards, templates, and the patient’s plan and weight log. Clinical detail: [nutrition](../clinical/nutrition.md).',
+    web: ['MediVault-main/components/clinical/encounter/NutritionSummary.tsx', 'MediVault-main/pages/patient/diet-plan.js'],
+    invariants: ['Publishing passes the safety guards, including the eating-concern lockout.', 'Templates keep no patient details.', 'Published versions are immutable.'],
+    gaps: ['Limits and rules await clinical review (brief §4).'],
+  },
+  onboarding: {
+    title: 'application documents',
+    purpose: 'Shared handling of documents uploaded with hospital applications and doctor onboarding.',
+    invariants: ['Documents are withdrawn, never deleted.', 'Stored through the encrypted file store.'],
+  },
+  patients: {
+    title: 'patient profile and banner',
+    purpose: 'Profile, ABHA linking, medication reminders, the duplicate check and the identity banner on every clinical screen.',
+    web: ['MediVault-main/components/patient/PatientRegistration.jsx', 'MediVault-main/components/clinical/PatientBanner.tsx'],
+    invariants: ['The banner is consent-checked: refused means no access shown, never partial identity.', 'A phone number changes only through the verified contact flow.'],
+    gaps: ['Reminders due while the database is unreachable are not sent later (N-61, a clinical decision).'],
+  },
+  pharmacy: {
+    title: 'pharmacy stock',
+    purpose: 'Stock items and an atomic movement ledger at the active hospital.',
+    invariants: ['Stock never goes below zero.', 'Quantity changes only through a movement; items are removed with their history kept.', 'Controlled dispensing needs patient details.'],
+    gaps: [BOARD_GAP],
+  },
+  physio: {
+    title: 'physiotherapy workspace',
+    purpose: 'Body chart, ROM / MMT, precautions, versioned exercise plans and the home programme. Clinical detail: [physiotherapy](../clinical/physiotherapy.md).',
+    web: ['MediVault-main/components/clinical/encounter/PhysioSummary.tsx', 'MediVault-main/pages/patient/exercise-plan.js'],
+    invariants: ['An open red flag blocks publishing a plan.', 'Precautions carry to every session and are checked against exercises.', 'Published versions are immutable.'],
+    gaps: ['The generic exercise library is pending clinical review.'],
+  },
+  platform: {
+    title: 'platform administration',
+    purpose: 'Hospital and doctor decisions, the administrator team, the specialty → workspace map, aggregate statistics.',
+    invariants: ['Platform administrators get aggregates, never clinical records.', 'Decisions that refuse or suspend carry a reason.', 'Role changes sign the person out.'],
+  },
+  prescriptions: {
+    title: 'prescription engine',
+    purpose: 'Structured prescriptions with five safety gates, persisted overrides, and PDFs. Rules in `engine.ts`; patient facts in `facts.ts`.',
+    web: ['MediVault-main/components/clinical/encounter/PrescriptionBuilder.tsx'],
+    invariants: [
+      'Prescribing is derived from the profession (`canPrescribe`), and needs consent and step-up.',
+      'Each hard stop or major finding needs a stated reason, persisted with the actor.',
+      'A double submit gives one row (V6).',
+      'Issued prescriptions are not edited; drafts are cancelled, not deleted.',
+    ],
+    gaps: ['Interaction screening covers the audit-named pairs only; brand matching, dose ranges, Beers and QT lists need the human-supplied drug files.'],
+  },
+  psych: {
+    title: 'psychology workspace',
+    purpose: 'Licence-gated instruments, server scoring, the risk workflow, treatment and safety plans, process notes. Clinical detail: [psychology](../clinical/psychology.md).',
+    web: ['MediVault-main/pages/patient/therapy.js'],
+    invariants: [
+      'An instrument can be administered only when its licence status allows it; no licensed item content is embedded.',
+      'Scores are computed on the server.',
+      'A positive risk screen needs a safety plan before sign-off.',
+      'Process notes are encrypted and author-only; they are never in a consent grant.',
+    ],
+    gaps: ['Instrument licences are human-owned (brief §4).'],
+  },
+  ratings: {
+    title: 'doctor ratings',
+    purpose: 'A patient rates a completed appointment once; the public sees averages and anonymous reviews.',
+    invariants: ['One rating per completed appointment.', 'Reviews are shown without the patient’s identity.'],
+  },
+  records: {
+    title: 'patient document vault',
+    purpose: 'Uploads to the encrypted store and downloads with audit.',
+    web: ['MediVault-main/pages/patient/records.js', 'backend/src/platform/files/store.ts'],
+    invariants: ['Upload is refused while the scanner is down, never stored unscanned (V8).', 'Each file has its own key; every download is audited.', 'Clinician access needs DOCUMENTS consent or break-glass.'],
+  },
+  schedule: {
+    title: 'doctor availability',
+    purpose: 'Weekly hours, leave days, and free slots in the hospital’s time zone.',
+    invariants: ['A schedule is validated first and saved in one transaction.', 'Booked and past slots are never offered.'],
+  },
+  search: {
+    title: 'patient search',
+    purpose: 'Find a patient at the hospital by MRN, phone, ABHA, appointment date, ICD-10 code or name.',
+    invariants: ['Results are limited to the active hospital and audited.'],
+  },
+  staff: {
+    title: 'hospital staff',
+    purpose: 'Staff of the active hospital, added by invitation.',
+    web: ['MediVault-main/components/hospital/HospitalDashboard.jsx'],
+    invariants: ['Deactivating signs the person out everywhere.', 'Contact details are fixed by the invitation.'],
+  },
+  telemed: {
+    title: 'teleconsultation',
+    purpose: 'Socket signalling across replicas (Valkey), waiting room, and short-lived TURN credentials.',
+    web: ['MediVault-main/pages/consult/[appointmentId].js'],
+    invariants: ['The session is checked on every join; only the appointment’s participants may join.', 'Notes stay encrypted on the device until saved, surviving a dropped call.'],
+  },
+  terminology: {
+    title: 'code search',
+    purpose: 'Search over imported code systems for coded entry.',
+    invariants: ['Codes come only from imported files; none are invented.'],
+    gaps: ['ICD-10, SNOMED CT India and LOINC files are human-supplied (brief §4); until imported, clinicians record an uncoded reason.'],
+  },
+  timeline: {
+    title: 'patient timeline',
+    purpose: 'A patient’s record over time, across workspaces, newest first.',
+    web: ['MediVault-main/components/clinical/PatientTimeline.tsx'],
+    invariants: ['Each category appears only under its own consent.'],
+  },
+  vitals: {
+    title: 'vitals outside an encounter',
+    purpose: 'Nurses and doctors record vitals with the GENERAL form’s fields, units and ranges.',
+    web: ['MediVault-main/components/hospital/NurseVitals.tsx'],
+    invariants: ['Needs ENCOUNTERS consent or break-glass; a refusal is audited.', 'Values outside the field’s range are refused per field.', 'Back-dating is limited to 24 hours; future times are refused.'],
+  },
+};
