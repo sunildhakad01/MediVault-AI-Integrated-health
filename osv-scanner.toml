@@ -30,3 +30,8 @@ reason = "postcss inside next 15: build-time only, our own CSS; fixed in next 16
 id = "GHSA-ggr8-5vv4-36mx"
 ignoreUntil = 2027-01-31
 reason = "deepmerge-ts via prisma 6 CLI config loading; fixed in prisma 7 (major); not in the application image"
+
+[[IgnoredVulns]]
+id = "GHSA-7589-6fvf-x4pw"
+ignoreUntil = 2027-01-31
+reason = "effect via prisma 6 CLI config loading (pinned 3.21.0); fixed in effect 3.22.1, reachable through prisma 7 (major); not in the application image"
