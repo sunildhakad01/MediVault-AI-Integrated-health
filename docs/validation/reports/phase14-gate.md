@@ -29,7 +29,7 @@ series cannot be opened until the branch is pushed, which is the owner's decisio
 
 ## Deliberately not done (with reason and where it is tracked)
 - Push, PRs and merge: the owner decides (PROGRESS blockers).
-- Status of older findings: 15 rows still read `IN_PROGRESS` (B-08, B-14, B-18, B-20, B-38, B-40, B-44, DB-3, DB-4, RT-1, RT-2, FE-P1, FE-A11Y, D-1 … D-10, N-05). Several describe work later phases finished; each needs checking against its evidence before it is closed, not a bulk change — next session.
+- Status of older findings: reviewed row by row on 2026-11-25 (`a8a59d4`); B-18, B-40, DB-4, RT-1 and RT-2 closed with their evidence. Ten stay `IN_PROGRESS`, each waiting on a person (B-08, N-05 rotation and purge; B-20 drug files; B-38 the push; B-44, D-5 clinical review) or on named code work (B-14 untitled names, DB-3 login-history archival, FE-P1 `next/image`, FE-A11Y lint-level items).
 - Soak and V12 rerun: the lab host (phase 13 report).
 
 ## New risks / new findings
