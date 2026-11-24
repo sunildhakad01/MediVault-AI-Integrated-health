@@ -73,7 +73,9 @@ const items = {
   ],
 };
 const bundle = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'bundle:secrets'], { cwd: root, encoding: 'utf8', shell: process.platform === 'win32' });
-items.V12.push({ label: `No secrets in the client bundle (npm run bundle:secrets): ${(bundle.stdout ?? '').trim().split('\n').pop() ?? ''}`, count: 1, ok: bundle.status === 0, failed: [] });
+// The script's own verdict: its last line on success, its error when it fails (npm's header is not a reason).
+const said = (bundle.status === 0 ? bundle.stdout : bundle.stderr || bundle.stdout) ?? '';
+items.V12.push({ label: `No secrets in the client bundle (npm run bundle:secrets): ${said.trim().split('\n').pop() ?? ''}`, count: 1, ok: bundle.status === 0, failed: [] });
 
 const out = join(root, 'docs', 'validation', 'reports', 'raw');
 mkdirSync(out, { recursive: true });

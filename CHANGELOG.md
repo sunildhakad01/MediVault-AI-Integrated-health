@@ -18,6 +18,7 @@ The TRL-4 programme ([brief](docs/agent/IMPLEMENTATION_BRIEF.md)): the audited p
 - AI-Vaidya behind the API: signed tokens, de-identification, per-user caches, text-to-SQL guard, safety filter, degraded mode, `ai_audit`, deadline and cost caps.
 - Observability (logs, metrics, dashboards, alerts, traces, 180-day retention), Caddy edge with WAF, CI / CD workflows, runbooks, dead-letter review tool.
 - Validation: adversarial access suite, E2E journeys, k6 contention and surge profiles, dependency-kill drills, restore drill, audit proof.
+- TRL-4 evidence index generated from the reports (`docs/validation/TRL4_EVIDENCE.md`): 11 of 13 items met on 2026-11-24; the gaps are in STATUS.
 
 ### Changed
 - PostgreSQL 17, Valkey 8, Prisma 6, Express 5, Next.js 15, React 19, Node.js 24; money as integer paise.
@@ -28,3 +29,4 @@ The TRL-4 programme ([brief](docs/agent/IMPLEMENTATION_BRIEF.md)): the audited p
 
 ### Security
 - Secrets removed from the working tree. **Credentials still need rotating and the history purging by a human** ([secrets-rotation](docs/runbooks/secrets-rotation.md)).
+- The content-security policy now covers the toast library's styles; the committed E2E report blanks everything typed (passwords, PINs, codes); a Prisma CLI advisory (`effect`) is a dated exception.

@@ -1,4 +1,4 @@
-# Progress — current: Phase 13, soak ▶, then the evidence index (Gates 11 and 12 each wait on a human item)
+# Progress — current: Phase 14 hand-over done; open: soak and V12 rerun (host limits), and human items for Gates 11–13
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -15,8 +15,8 @@
 | 10 Specialty workspaces (a–f) | ✅ 2026-10-17 (10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ · 10e ✅ 2026-10-07 · 10f ✅ 2026-10-17) | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) · [10e](../validation/reports/phase10e-gate.md) · [10f](../validation/reports/phase10f-gate.md) |
 | 11 AI-Vaidya hardening | ⏳ 11.1–11.5, 11.7–11.8, 11.10–11.13 ✅ · 11.6 and 11.9 blocked on a human (§4) · Gate 11 run 2026-10-25: every code check passes | [phase11-gate.md](../validation/reports/phase11-gate.md) (not passed) |
 | 12 Observability, edge, CI/CD | ⏳ 12.1–12.9 ✅ · Gate 12 run 2026-11-04: dashboards, 5xx burst → alert, ZAP, Trivy pass · "all workflows green" needs the branch pushed | [phase12-gate.md](../validation/reports/phase12-gate.md) (not passed) |
-| 13 TRL-4 validation | ▶ campaign under way; see the task list | [TRL4_EVIDENCE](../validation/TRL4_EVIDENCE.md) |
-| 14 Docs & hand-over | ⏳ §10 document set written; final STATUS after Phase 13 | — |
+| 13 TRL-4 validation | ⏳ 11 of 13 V-items met 2026-11-24 · soak not run and V12 rerun pending (host memory / disk) · V3 needs the history purge | [phase13-gate.md](../validation/reports/phase13-gate.md) (not passed) · [TRL4_EVIDENCE](../validation/TRL4_EVIDENCE.md) |
+| 14 Docs & hand-over | ✅ 2026-11-24 §10 set, archive, generated docs, docs:check, final STATUS | [phase14-gate.md](../validation/reports/phase14-gate.md) |
 
 Phases 1–10: every task is done; the task lists and evidence are in each phase's gate report (linked above).
 
@@ -54,13 +54,19 @@ Phases 1–10: every task is done; the task lists and evidence are in each phase
 - [x] 13.3 Full E2E with HTML report (V1, V11): 66 of 66 on the production web build at `ac33c92`, AI journey answered by the local stub; found N-79, N-80, N-81
 - [x] 13.4 V6 contention: five scenarios pass on two replicas
 - [x] 13.5 V7 OPD surge at the full mix: 1,050 VUs, p95 read 653 ms, p95 write 998 ms, 0 errors; found N-72, N-73, N-74
-- [ ] 13.6 Soak: 30 % for 4 h (brief) — next, on the final images
+- [ ] 13.6 Soak: 30 % for 4 h (brief) — not run: the host ran out of memory headroom and C: (page file growth); drift checks added to the driver and proven on a 2.5-min run
 - [x] 13.7 V8 dependency-kill drills pass with probes that test what they claim; found N-69, N-71
-- [x] 13.8 V9 restore drill: RTO 275 s on 1.4 GB, restored audit chains verified
+- [x] 13.8 V9 restore drill on the final images: RTO 576 s on 1.8 GB, restored audit chains verified
 - [x] 13.9 V10 "who opened chart X" and all chains on 1.56 M rows
-- [x] 13.10 V2, V4, V5, V12 evidence — `scripts/validation/test-report.mjs`
-- [ ] 13.11 V3 scans on the final commit — gitleaks history has 12 findings until the human-run purge
-- [ ] 13.12 `docs/validation/TRL4_EVIDENCE.md` from the final reports; gate report
+- [ ] 13.10 V2, V4, V5, V12 evidence — `scripts/validation/test-report.mjs` at `532565a`: V2, V4, V5 ✅ (749 tests); V12 ❌ for want of a client build in that run (deployed bundle passes) — rerun with a build present
+- [x] 13.11 V3 scans at `532565a`: tree, npm audit (one new advisory documented), Semgrep pass; history fails until the human-run purge
+- [x] 13.12 `docs/validation/TRL4_EVIDENCE.md` (11 of 13) and [phase13-gate.md](../validation/reports/phase13-gate.md)
+
+## Phase 14 tasks (brief §6 Phase 14)
+- [x] 14.1 §10 document set (AGENTS, CLAUDE, README, STATUS, ARCHITECTURE, DECISIONS, modules, clinical, generated, runbooks) — `03ad75f`, kept current every phase
+- [x] 14.2 Superseded documents in `docs/archive/2026-10/` with the SUPERSEDED header
+- [x] 14.3 Generated docs regenerated; `npm run docs:check` passes
+- [x] 14.4 Final STATUS (TRL statement with date and SHA) and the programme summary — [phase14-gate.md](../validation/reports/phase14-gate.md); the PR series waits for the branch to be pushed
 
 ## Carried into Phase 8+
 - Operational boards (reception appointments, ward beds, pharmacy ledger) are tenant-scoped only; review per-patient consent filtering — Phase 12 (STATUS open item 2)
@@ -70,9 +76,11 @@ Phases 1–10: every task is done; the task lists and evidence are in each phase
 - Accessibility lint backlog (95) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md and this file. Stop the dev stack (and the host `next start` on :3000), start the test stack with `AI_SERVICE_VERIFY_KEY` exported, run the soak
-(`SOAK=1 SCALE=0.3 RAMP=5m HOLD=4h node backend/scripts/v7-opd-surge.mts`), then V3 and `node scripts/validation/evidence.mjs`. Dev and test stacks share a
-network name: confirm one is stopped first. Gate 11 stays open on 11.6 and 11.9.
+Read AGENTS.md and this file. Free the lab host first (Docker's disk and the page file off C:, or another host; check
+`Get-CimInstance Win32_OperatingSystem` free commit ≥ 10 GB). Then, with only the test stack up (`AI_SERVICE_VERIFY_KEY`
+exported): `SOAK=1 SCALE=0.3 RAMP=5m HOLD=4h node backend/scripts/v7-opd-surge.mts`; a client build
+(`NEXT_DIST_DIR=.next-build npx next build` in MediVault-main) and `node scripts/validation/test-report.mjs`; then
+`node scripts/validation/evidence.mjs`. Dev and test stacks share a network name: one at a time.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1
@@ -81,3 +89,4 @@ network name: confirm one is stopped first. Gate 11 stays open on 11.6 and 11.9.
 - Push `release/trl4` to GitHub so the workflows run (Gate 12 "all workflows green"); the branch is local only
 - Decide whether a medication reminder missed during an outage should be sent late (N-61, clinical)
 - Clinical review: red-flag rules and labels (11.6), embedder training pairs (11.9), the patient dose rule's over-blocking (N-56)
+- Lab host capacity: C: has under 1 GB free with Docker's 76 GB disk and a 27 GB page file on it; move them (Docker Desktop → Resources → Disk image location; E: has 66 GB) before the soak

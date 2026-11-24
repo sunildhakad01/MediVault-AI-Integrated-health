@@ -3,7 +3,7 @@
 A multi-tenant hospital and clinic platform: patient, doctor, hospital and platform-admin portals,
 six specialty consultation workspaces, and the AI-Vaidya clinical assistant.
 
-**Status:** being validated in a laboratory environment on synthetic data (the TRL 4 programme). Not
+**Status:** validated in a laboratory on synthetic data, 11 of 13 TRL 4 items met (TRL 4 not claimed). Not
 certified and not production-ready; no real patient data belongs in it. It is designed to support the
 DPDP Act 2023, ABDM HDM Policy and CERT-In Directions, but has not been assessed against them. Current
 state and what still needs a person: [docs/STATUS.md](docs/STATUS.md).

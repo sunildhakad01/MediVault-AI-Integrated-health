@@ -1,0 +1,134 @@
+{
+  "head": "532565a",
+  "suites": [
+    {
+      "label": "api-unit",
+      "total": 106,
+      "passed": 106,
+      "failed": 0,
+      "minutes": 0.1531
+    },
+    {
+      "label": "api-integration",
+      "total": 256,
+      "passed": 256,
+      "failed": 0,
+      "minutes": 4.243033333333333
+    },
+    {
+      "label": "web",
+      "total": 68,
+      "passed": 68,
+      "failed": 0,
+      "minutes": 0.36816666666666664
+    },
+    {
+      "label": "clinical-core",
+      "total": 201,
+      "passed": 201,
+      "failed": 0,
+      "minutes": 0.03645
+    },
+    {
+      "label": "ai-service",
+      "total": 118,
+      "passed": 118,
+      "failed": 0,
+      "minutes": 0.0812
+    }
+  ],
+  "items": {
+    "V2": [
+      {
+        "label": "Adversarial suite: every route, anonymous, wrong role, cross-tenant, no consent, correct",
+        "count": 14,
+        "ok": true,
+        "failed": []
+      }
+    ],
+    "V4": [
+      {
+        "label": "Golden-value tests for the calculators",
+        "count": 201,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "100 % branches on calc/**: core.ts 100, dentistry.ts 100, dermatology.ts 100, nutrition.ts 100, physiotherapy.ts 100, psychology.ts 100, universal.ts 100",
+        "count": 7,
+        "ok": true,
+        "failed": []
+      }
+    ],
+    "V5": [
+      {
+        "label": "Allergy hard stop",
+        "count": 5,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "Local-anaesthetic maximum hard stop",
+        "count": 15,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "Unsafe-diet guardrail",
+        "count": 7,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "Psychology risk escalation",
+        "count": 11,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "Laterality invariant",
+        "count": 16,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "Computed fields not editable",
+        "count": 3,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "Carry-forward rules",
+        "count": 5,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "Signed encounters immutable",
+        "count": 7,
+        "ok": true,
+        "failed": []
+      }
+    ],
+    "V12": [
+      {
+        "label": "No PHI in logs: canary values never reach stdout / stderr",
+        "count": 1,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "No PHI to an external LLM: de-identification and outbound canaries",
+        "count": 8,
+        "ok": true,
+        "failed": []
+      },
+      {
+        "label": "No secrets in the client bundle (npm run bundle:secrets): > node scripts/security/bundle-secrets.mjs",
+        "count": 1,
+        "ok": false,
+        "failed": []
+      }
+    ]
+  }
+}
