@@ -25,7 +25,7 @@ const C = {
 /**
  * generatePrescriptionPDF
  * @param {Object} options
- * @param {Object} options.prescription   – Sequelize Prescription instance / plain object
+ * @param {Object} options.prescription   – Prescription row (Prisma) / plain object
  * @param {string} options.doctorName
  * @param {string} options.doctorRegNo
  * @param {string} options.doctorSpecialization
