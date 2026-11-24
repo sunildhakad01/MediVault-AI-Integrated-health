@@ -519,7 +519,7 @@ const SlotConfigTab = () => {
         <div className="p-6">
           <div className="flex flex-wrap gap-4 mb-6">
             {["15", "20", "30"].map((mins) => (
-              <label
+              <label htmlFor={`slot-duration-${mins}`}
                 key={mins}
                 className={`flex items-center space-x-3 cursor-pointer px-6 py-4 rounded-xl border-2 transition-all duration-200 flex-1 min-w-[100px] justify-center
                   ${slotDuration === mins
@@ -527,7 +527,7 @@ const SlotConfigTab = () => {
                     : "border-gray-200 bg-white hover:border-teal-300 hover:bg-teal-50"
                   }`}
               >
-                <input
+                <input id={`slot-duration-${mins}`}
                   type="radio"
                   name="slotDuration"
                   value={mins}

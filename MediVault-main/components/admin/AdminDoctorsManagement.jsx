@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useEscape } from "../../hooks/useEscape";
 import { useRouter } from "next/router";
 import {
   FiSearch,
@@ -55,6 +56,7 @@ const DoctorDetailsModal = ({
   const doctorData = doctor;
   const fetchingData = false;
 
+  useEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   const isApproved = doctor?.status === "approved";
@@ -62,7 +64,7 @@ const DoctorDetailsModal = ({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div
+        <div aria-hidden="true"
           className="fixed inset-0 bg-gray-900 bg-opacity-75 transition-opacity backdrop-blur-sm"
           onClick={onClose}
         />
@@ -1029,13 +1031,13 @@ const AdminDoctorsManagement = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <div className="md:col-span-2">
-              <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+              <label htmlFor="admin-doctors-search" className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
                 <FiSearch className="h-4 w-4" />
                 Search Doctors
               </label>
               <div className="relative">
                 <FiSearch className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <Input
+                <Input id="admin-doctors-search"
                   type="text"
                   placeholder="Search by ID, name, or address..."
                   value={searchTerm}
@@ -1045,12 +1047,11 @@ const AdminDoctorsManagement = () => {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+              <label htmlFor="admin-doctors-status" className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
                 <FiFilter className="h-4 w-4" />
                 Filter by Status
               </label>
-              <Select
-                aria-label="Filter doctors by status"
+              <Select id="admin-doctors-status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="border-2 border-blue-200 focus:border-blue-400 rounded-xl shadow-md"
@@ -1061,12 +1062,11 @@ const AdminDoctorsManagement = () => {
               </Select>
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+              <label htmlFor="admin-doctors-sort" className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
                 <FiTrendingUp className="h-4 w-4" />
                 Sort by
               </label>
-              <Select
-                aria-label="Sort doctors by"
+              <Select id="admin-doctors-sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
                 className="border-2 border-blue-200 focus:border-blue-400 rounded-xl shadow-md"

@@ -145,16 +145,17 @@ function ReminderForm({ medicine, prescriptionId, existingReminder, onSaved, onC
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-semibold text-gray-700">Reminder Times (24-h)</label>
+              <p id="reminder-times-label" className="text-xs font-semibold text-gray-700">Reminder Times (24-h)</p>
               <button onClick={addTime} className="text-xs text-cyan-600 hover:text-cyan-800 flex items-center gap-1">
                 <FiPlus size={12} /> Add time
               </button>
             </div>
-            <div className="space-y-2">
+            <div role="group" aria-labelledby="reminder-times-label" className="space-y-2">
               {times.map((t, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <input
                     type="time"
+                    aria-label={`Reminder time ${i + 1}`}
                     value={t}
                     onChange={(e) => updateTime(i, e.target.value)}
                     className="flex-1 border border-gray-300 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-cyan-500 focus:outline-none"

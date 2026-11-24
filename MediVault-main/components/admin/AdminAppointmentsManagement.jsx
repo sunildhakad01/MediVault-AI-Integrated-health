@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useEscape } from "../../hooks/useEscape";
 import { useRouter } from "next/router";
 import {
   FiCalendar,
@@ -51,6 +52,7 @@ const AppointmentDetailsModal = ({
   patientData,
   loading,
 }) => {
+  useEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   const getStatusColor = (status) => {
@@ -82,7 +84,7 @@ const AppointmentDetailsModal = ({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div
+        <div aria-hidden="true"
           className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity backdrop-blur-sm"
           onClick={onClose}
         />
@@ -929,12 +931,12 @@ const AdminAppointmentsManagement = () => {
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-sm font-bold text-indigo-700 mb-2 uppercase tracking-wide">
+              <label htmlFor="admin-appointments-search" className="block text-sm font-bold text-indigo-700 mb-2 uppercase tracking-wide">
                 Search Appointments
               </label>
               <div className="relative">
                 <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-indigo-400" />
-                <Input
+                <Input id="admin-appointments-search"
                   type="text"
                   placeholder="Search by ID, doctor, patient, condition..."
                   value={searchTerm}

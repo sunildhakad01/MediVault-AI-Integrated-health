@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useEscape } from "../../hooks/useEscape";
 import { FiFilter, FiRefreshCw, FiDownload,
   FiChevronLeft, FiChevronRight, FiAlertCircle,
   FiClock, FiUser, FiTarget,
@@ -72,10 +73,11 @@ const formatTimeIST = (dateStr) => {
 // ── Log Detail Panel ──────────────────────────────────────────────────────────
 
 const LogDetailPanel = ({ log, onClose }) => {
+  useEscape(!!log, onClose);
   if (!log) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
+      <div aria-hidden="true" className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full z-10 border-2 border-teal-200 p-6">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">

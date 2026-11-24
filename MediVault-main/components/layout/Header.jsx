@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useEscape } from "../../hooks/useEscape";
 import { useRouter } from "next/router";
 import { useAuth } from "../../context/AuthContext";
 import apiClient from "../../utils/api";
@@ -32,6 +33,7 @@ const Header = ({ onMenuClick, userType }) => {
   const router = useRouter();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  useEscape(showNotifications || showProfile, () => { setShowNotifications(false); setShowProfile(false); });
   const [notifications, setNotifications] = useState([]);
   const [currentTime, setCurrentTime] = useState(null);
   const { isAuthenticated, user, logout } = useAuth();
@@ -378,7 +380,7 @@ const Header = ({ onMenuClick, userType }) => {
 
       {/* Close dropdowns when clicking outside */}
       {(showNotifications || showProfile) && (
-        <div
+        <div aria-hidden="true"
           className="fixed inset-0 z-40 bg-black bg-opacity-20 backdrop-blur-sm"
           onClick={() => {
             setShowNotifications(false);

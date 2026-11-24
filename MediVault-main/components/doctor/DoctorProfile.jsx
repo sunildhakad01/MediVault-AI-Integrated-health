@@ -421,11 +421,11 @@ const DoctorProfile = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="doctor-profile-full-name" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Full Name
             </label>
             {isEditing("personal") ? (
-              <input
+              <input id="doctor-profile-full-name"
                 type="text"
                 value={form.fullName}
                 onChange={(e) => handleFieldChange("fullName", e.target.value)}
@@ -437,11 +437,11 @@ const DoctorProfile = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="doctor-profile-email" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Email
             </label>
             {isEditing("personal") ? (
-              <input
+              <input id="doctor-profile-email"
                 type="email"
                 value={form.email}
                 disabled
@@ -458,13 +458,13 @@ const DoctorProfile = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="doctor-profile-phone" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Phone
             </label>
             {isEditing("personal") ? (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-gray-600 font-medium bg-gray-100 border border-gray-300 px-3 py-2.5 rounded-xl">+91</span>
-                <input
+                <input id="doctor-profile-phone"
                   type="tel"
                   value={form.phone}
                 disabled
@@ -497,11 +497,11 @@ const DoctorProfile = () => {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="doctor-profile-specialization" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Specialization
             </label>
             {isEditing("professional") ? (
-              <input
+              <input id="doctor-profile-specialization"
                 type="text"
                 value={form.specialization}
                 disabled
@@ -515,11 +515,11 @@ const DoctorProfile = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="doctor-profile-experience-years" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Experience (Years)
             </label>
             {isEditing("professional") ? (
-              <input
+              <input id="doctor-profile-experience-years"
                 type="number"
                 min="0"
                 value={form.experienceYears}
@@ -534,12 +534,12 @@ const DoctorProfile = () => {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="doctor-profile-bio" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Bio
             </label>
             {isEditing("professional") ? (
               <div>
-                <textarea
+                <textarea id="doctor-profile-bio"
                   value={form.bio}
                   maxLength={500}
                   onChange={(e) => handleFieldChange("bio", e.target.value)}
@@ -557,13 +557,13 @@ const DoctorProfile = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="doctor-profile-consultation-fee" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Consultation Fee
             </label>
             {isEditing("professional") ? (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-gray-600 font-medium bg-gray-100 border border-gray-300 px-3 py-2.5 rounded-xl">₹</span>
-                <input
+                <input id="doctor-profile-consultation-fee"
                   type="number"
                   min="0"
                   value={form.consultationFee}
@@ -580,11 +580,11 @@ const DoctorProfile = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <label htmlFor="doctor-profile-languages" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Languages Spoken
             </label>
             {isEditing("professional") ? (
-              <input
+              <input id="doctor-profile-languages"
                 type="text"
                 value={form.languages}
                 onChange={(e) => handleFieldChange("languages", e.target.value)}
@@ -602,23 +602,23 @@ const DoctorProfile = () => {
 
           {/* Read-only fields */}
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <p className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Medical Council
-            </label>
+            </p>
             <p className={inputDisabledCls}>{profile.medicalCouncil || "—"}</p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <p className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Registration Number
-            </label>
+            </p>
             <p className={inputDisabledCls}>{profile.registrationNumber || profile.regNumber || "—"}</p>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+            <p className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
               Degree
-            </label>
+            </p>
             <p className={inputDisabledCls}>{profile.degree || profile.qualification || "—"}</p>
           </div>
         </div>
@@ -638,11 +638,11 @@ const DoctorProfile = () => {
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+              <label htmlFor="doctor-profile-clinic-name" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
                 Clinic Name
               </label>
               {isEditing("clinic") ? (
-                <input
+                <input id="doctor-profile-clinic-name"
                   type="text"
                   value={form.clinicName}
                   onChange={(e) => handleFieldChange("clinicName", e.target.value)}
@@ -654,11 +654,11 @@ const DoctorProfile = () => {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+              <label htmlFor="doctor-profile-clinic-address" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
                 Address
               </label>
               {isEditing("clinic") ? (
-                <input
+                <input id="doctor-profile-clinic-address"
                   type="text"
                   value={form.clinicAddress}
                   onChange={(e) => handleFieldChange("clinicAddress", e.target.value)}
@@ -673,11 +673,11 @@ const DoctorProfile = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+              <label htmlFor="doctor-profile-clinic-city" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
                 City
               </label>
               {isEditing("clinic") ? (
-                <input
+                <input id="doctor-profile-clinic-city"
                   type="text"
                   value={form.clinicCity}
                   onChange={(e) => handleFieldChange("clinicCity", e.target.value)}
@@ -689,11 +689,11 @@ const DoctorProfile = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+              <label htmlFor="doctor-profile-clinic-state" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
                 State
               </label>
               {isEditing("clinic") ? (
-                <select
+                <select id="doctor-profile-clinic-state"
                   value={form.clinicState}
                   onChange={(e) => handleFieldChange("clinicState", e.target.value)}
                   className={inputCls}
@@ -709,11 +709,11 @@ const DoctorProfile = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+              <label htmlFor="doctor-profile-clinic-pincode" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
                 Pincode
               </label>
               {isEditing("clinic") ? (
-                <input
+                <input id="doctor-profile-clinic-pincode"
                   type="text"
                   value={form.clinicPincode}
                   onChange={(e) => handleFieldChange("clinicPincode", e.target.value)}
@@ -727,11 +727,11 @@ const DoctorProfile = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+              <label htmlFor="doctor-profile-clinic-phone" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
                 Clinic Phone
               </label>
               {isEditing("clinic") ? (
-                <input
+                <input id="doctor-profile-clinic-phone"
                   type="tel"
                   value={form.clinicPhone}
                   onChange={(e) => handleFieldChange("clinicPhone", e.target.value)}
@@ -746,11 +746,11 @@ const DoctorProfile = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
+              <label htmlFor="doctor-profile-gstin" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">
                 GSTIN
               </label>
               {isEditing("clinic") ? (
-                <input
+                <input id="doctor-profile-gstin"
                   type="text"
                   value={form.gstin}
                 disabled

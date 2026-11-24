@@ -343,8 +343,8 @@ export default function DoctorAvailability() {
                   {!inactive && (
                     <div className="sm:hidden grid grid-cols-2 gap-3 mt-1">
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Start Time</label>
-                        <input
+                        <label htmlFor={`availability-${row.dayOfWeek}-start`} className="block text-xs text-gray-500 mb-1">Start Time</label>
+                        <input id={`availability-${row.dayOfWeek}-start`}
                           type="time"
                           aria-label={`${DAY_NAMES[row.dayOfWeek]} start time`}
                           value={row.startTime}
@@ -353,8 +353,8 @@ export default function DoctorAvailability() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">End Time</label>
-                        <input
+                        <label htmlFor={`availability-${row.dayOfWeek}-end`} className="block text-xs text-gray-500 mb-1">End Time</label>
+                        <input id={`availability-${row.dayOfWeek}-end`}
                           type="time"
                           aria-label={`${DAY_NAMES[row.dayOfWeek]} end time`}
                           value={row.endTime}
@@ -363,8 +363,8 @@ export default function DoctorAvailability() {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Slot Duration</label>
-                        <select
+                        <label htmlFor={`availability-${row.dayOfWeek}-slot-length`} className="block text-xs text-gray-500 mb-1">Slot Duration</label>
+                        <select id={`availability-${row.dayOfWeek}-slot-length`}
                           aria-label={`${DAY_NAMES[row.dayOfWeek]} slot length`}
                           value={row.slotDurationMinutes}
                           onChange={(e) => updateDay(row.dayOfWeek, 'slotDurationMinutes', Number(e.target.value))}
@@ -376,8 +376,8 @@ export default function DoctorAvailability() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Max Patients</label>
-                        <input
+                        <label htmlFor={`availability-${row.dayOfWeek}-max-patients`} className="block text-xs text-gray-500 mb-1">Max Patients</label>
+                        <input id={`availability-${row.dayOfWeek}-max-patients`}
                           type="number"
                           min={1}
                           max={100}

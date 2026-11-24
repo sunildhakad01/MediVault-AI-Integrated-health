@@ -75,6 +75,8 @@ export default tseslint.config(
       ...jsxA11y.flatConfigs.recommended.rules,
       ...next.configs.recommended.rules,
       'react/prop-types': 'off',
+      // Text inside card-style labels sits 3–4 elements deep; the default depth (2) cannot see it.
+      'jsx-a11y/label-has-associated-control': ['error', { depth: 5 }],
     },
   },
   {

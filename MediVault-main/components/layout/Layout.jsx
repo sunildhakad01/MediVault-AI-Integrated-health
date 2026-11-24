@@ -1,6 +1,7 @@
 // AUDIT FIX [Step 4]: AiVaidyaButton was missing from Layout — added so the
 // floating AI assistant button appears on every authenticated portal page.
 import { useState } from "react";
+import { useEscape } from "../../hooks/useEscape";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
 import { useAuth } from "../../context/AuthContext";
@@ -16,6 +17,7 @@ import AiVaidyaButton from "../ai-vaidya/AiVaidyaButton";
 
 const Layout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useEscape(sidebarOpen, () => setSidebarOpen(false));
   const { user } = useAuth();
 
   // Derive userType from live auth state — never from stale localStorage
@@ -95,7 +97,7 @@ const Layout = ({ children }) => {
 
       {/* Enhanced Mobile sidebar backdrop */}
       {sidebarOpen && (
-        <div
+        <div aria-hidden="true"
           className="fixed inset-0 z-40 lg:hidden bg-black bg-opacity-50 backdrop-blur-sm transition-opacity duration-300"
           onClick={() => setSidebarOpen(false)}
         >

@@ -219,7 +219,7 @@ const AdminAnnouncements = () => {
             {/* Message */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-bold text-indigo-700 uppercase tracking-wide">
+                <label htmlFor="admin-announcements-message" className="text-sm font-bold text-indigo-700 uppercase tracking-wide">
                   Message <span className="text-red-500">*</span>
                 </label>
                 <span
@@ -232,7 +232,7 @@ const AdminAnnouncements = () => {
                   {message.length}/{MAX_MSG}
                 </span>
               </div>
-              <textarea
+              <textarea id="admin-announcements-message"
                 value={message}
                 onChange={(e) =>
                   setMessage(e.target.value.slice(0, MAX_MSG))
@@ -246,10 +246,10 @@ const AdminAnnouncements = () => {
 
             {/* Target Audience */}
             <div>
-              <label className="block text-sm font-bold text-indigo-700 uppercase tracking-wide mb-3">
+              <p id="announcement-targets-label" className="block text-sm font-bold text-indigo-700 uppercase tracking-wide mb-3">
                 Target Audience <span className="text-red-500">*</span>
-              </label>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+              </p>
+              <div role="group" aria-labelledby="announcement-targets-label" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                 {TARGET_OPTIONS.map(({ value, label, icon: Icon }) => (
                   <label
                     key={value}

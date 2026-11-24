@@ -1,5 +1,6 @@
 import ApplicationDocumentsReview from "./ApplicationDocumentsReview";
 import { useState, useEffect, useCallback } from "react";
+import { useEscape } from "../../hooks/useEscape";
 import { useRouter } from "next/router";
 import {
   FiSearch,
@@ -90,11 +91,12 @@ const getStatusIcon = (status) => {
 // ─── Confirmation Modal ───────────────────────────────────────────────────────
 
 const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, confirmLabel, confirmClass, loading }) => {
+  useEscape(isOpen, onClose);
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-[60] overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen px-4">
-        <div className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
+        <div aria-hidden="true" className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
         <div
           role="dialog"
           aria-modal="true"
@@ -145,12 +147,13 @@ const ReasonModal = ({ isOpen, onClose, onConfirm, title, confirmLabel, confirmC
     onConfirm(reason.trim());
   };
 
+  useEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[60] overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen px-4">
-        <div className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
+        <div aria-hidden="true" className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
         <div
           role="dialog"
           aria-modal="true"
@@ -209,6 +212,7 @@ const HospitalDetailModal = ({
   onReinstate,
   actionLoading,
 }) => {
+  useEscape(isOpen, onClose);
   if (!isOpen || !hospital) return null;
 
   const { status } = hospital;
@@ -219,7 +223,7 @@ const HospitalDetailModal = ({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div
+        <div aria-hidden="true"
           className="fixed inset-0 bg-gray-900 bg-opacity-75 transition-opacity backdrop-blur-sm"
           onClick={onClose}
         />
@@ -737,12 +741,12 @@ const AdminHospitals = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
             {/* Search */}
             <div className="md:col-span-2">
-              <label className="block text-sm font-bold text-gray-700 mb-2">
+              <label htmlFor="admin-hospitals-search" className="block text-sm font-bold text-gray-700 mb-2">
                 Search Hospitals
               </label>
               <div className="relative">
                 <FiSearch className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <Input
+                <Input id="admin-hospitals-search"
                   type="text"
                   placeholder="Search by name or registration number..."
                   value={searchTerm}
@@ -753,11 +757,10 @@ const AdminHospitals = () => {
             </div>
             {/* Status filter */}
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-1">
+              <label htmlFor="admin-hospitals-status" className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-1">
                 <FiFilter className="h-4 w-4" /> Filter by Status
               </label>
-              <Select
-                aria-label="Filter hospitals by status"
+              <Select id="admin-hospitals-status"
                 value={statusTab}
                 onChange={(e) => setStatusTab(e.target.value)}
                 className="border-2 border-blue-200 focus:border-blue-400 rounded-xl shadow-md"

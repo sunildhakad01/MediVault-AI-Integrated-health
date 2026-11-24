@@ -985,19 +985,13 @@ const DoctorRegistration = () => {
                   }
                   placeholder="Delhi, Noida, Gurugram (comma-separated cities / states)"
                 />
-                <label className="flex items-center gap-3 cursor-pointer group">
-                  <div
+                <label className="flex items-center gap-3 cursor-pointer group rounded focus-within:outline focus-within:outline-2 focus-within:outline-cyan-600">
+                  <div aria-hidden="true"
                     className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
                       freelancer.available_for_home_visits
                         ? "border-cyan-500 bg-cyan-500"
                         : "border-gray-300 group-hover:border-cyan-400"
                     }`}
-                    onClick={() =>
-                      setFreelancer((p) => ({
-                        ...p,
-                        available_for_home_visits: !p.available_for_home_visits,
-                      }))
-                    }
                   >
                     {freelancer.available_for_home_visits && (
                       <FiCheck className="h-3 w-3 text-white" />
@@ -1055,7 +1049,7 @@ const DoctorRegistration = () => {
                   key={key}
                   className="border-2 border-dashed border-gray-200 rounded-xl p-4 hover:border-cyan-300 hover:bg-cyan-50 transition-all duration-200 cursor-pointer group"
                 >
-                  <label className="cursor-pointer block">
+                  <label htmlFor={`doctor-registration-doc-${key}`} className="cursor-pointer block">
                     <div className="flex items-center gap-3">
                       <div
                         className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors ${
@@ -1079,7 +1073,7 @@ const DoctorRegistration = () => {
                         </p>
                       </div>
                     </div>
-                    <input
+                    <input id={`doctor-registration-doc-${key}`}
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png"
                       className="sr-only"

@@ -583,12 +583,13 @@ export default function PatientBookAppointment() {
 
           {/* Consultation mode */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <p id="booking-mode-label" className="block text-sm font-medium text-gray-700 mb-2">
               Consultation Mode <span className="text-red-500">*</span>
-            </label>
-            <div className="grid grid-cols-2 gap-2">
+            </p>
+            <div role="group" aria-labelledby="booking-mode-label" className="grid grid-cols-2 gap-2">
               <button
                 type="button"
+                aria-pressed={consultationType === "in_person"}
                 onClick={() => setConsultationType("in_person")}
                 className={`px-4 py-3 rounded-xl border text-sm font-medium transition-colors ${
                   consultationType === "in_person"
@@ -600,6 +601,7 @@ export default function PatientBookAppointment() {
               </button>
               <button
                 type="button"
+                aria-pressed={consultationType === "online"}
                 onClick={() => setConsultationType("online")}
                 disabled={selectedDoctor?.offersOnlineConsult === false}
                 className={`px-4 py-3 rounded-xl border text-sm font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -640,10 +642,10 @@ export default function PatientBookAppointment() {
 
           {/* Time slot selection */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <p id="booking-slot-label" className="block text-sm font-medium text-gray-700 mb-2">
               Select Time Slot <span className="text-red-500">*</span>
-            </label>
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            </p>
+            <div role="group" aria-labelledby="booking-slot-label" className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {slots.loading && <p className="col-span-full text-sm text-gray-400">Loading free slots…</p>}
               {!appointmentDate && <p className="col-span-full text-sm text-gray-400">Choose a date to see free slots.</p>}
               {slots.note && <p className="col-span-full text-sm text-amber-700">{slots.note}</p>}
@@ -651,6 +653,7 @@ export default function PatientBookAppointment() {
                 <button
                   key={slot}
                   type="button"
+                  aria-pressed={selectedSlot === slot}
                   onClick={() => setSelectedSlot(slot)}
                   className={`flex items-center justify-center gap-1 px-3 py-2.5 text-sm font-medium transition-all ${
                     selectedSlot === slot

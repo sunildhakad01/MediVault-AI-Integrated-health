@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useEscape } from "../../hooks/useEscape";
 import {
   FiUsers, FiPlus, FiEdit2, FiTrash2, FiRefreshCw,
   FiCheck, FiX, FiMail, FiPhone, FiShield,
@@ -27,6 +28,7 @@ const PHONE_RE = /^[6-9]\d{9}$/;
 
 const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", mobile: "", role: "platform_admin" });
+  useEscape(isOpen, onClose);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -63,7 +65,7 @@ const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
+      <div aria-hidden="true" className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full z-10 border-2 border-indigo-100 p-6">
         <div className="flex items-center justify-between mb-5">
           <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
@@ -132,13 +134,13 @@ const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            <p id="team-role-label" className="block text-sm font-medium text-gray-700 mb-1.5">
               <FiShield className="inline h-4 w-4 mr-1" />Role *
-            </label>
-            <div className="space-y-2">
+            </p>
+            <div role="radiogroup" aria-labelledby="team-role-label" className="space-y-2">
               {ROLE_OPTIONS.map((r) => (
-                <label key={r.value} className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${form.role === r.value ? "border-indigo-400 bg-indigo-50" : "border-gray-200 hover:border-gray-300"}`}>
-                  <input
+                <label htmlFor={`team-role-${r.value}`} key={r.value} className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${form.role === r.value ? "border-indigo-400 bg-indigo-50" : "border-gray-200 hover:border-gray-300"}`}>
+                  <input id={`team-role-${r.value}`}
                     type="radio"
                     name="role"
                     value={r.value}

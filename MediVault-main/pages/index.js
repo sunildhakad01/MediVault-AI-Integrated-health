@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useEscape } from "../hooks/useEscape";
 import { useRouter } from "next/router";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -57,6 +58,7 @@ const HomePage = () => {
   });
 
   const [showSignInOptions, setShowSignInOptions] = useState(false);
+  useEscape(showSignInOptions, () => setShowSignInOptions(false));
   const [showComingSoon, setShowComingSoon] = useState(false);
   const whoAreYouRef = useRef(null);
 
@@ -1009,13 +1011,12 @@ const HomePage = () => {
 
     {/* ── Sign In Options Modal ──────────────────────────────────────────── */}
     {showSignInOptions && (
-      <div
+      <div role="presentation"
         className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 backdrop-blur-sm p-4"
-        onClick={() => setShowSignInOptions(false)}
+        onClick={(e) => e.target === e.currentTarget && setShowSignInOptions(false)}
       >
-        <div
+        <div role="dialog" aria-modal="true" aria-labelledby="sign-in-options-title"
           className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-8 relative"
-          onClick={(e) => e.stopPropagation()}
         >
           {/* Close button */}
           <button
@@ -1031,7 +1032,7 @@ const HomePage = () => {
                 <MdLocalHospital className="h-8 w-8 text-emerald-600" />
               </div>
             </div>
-            <h2 className="text-2xl font-bold text-gray-800">Sign In to MediVault</h2>
+            <h2 id="sign-in-options-title" className="text-2xl font-bold text-gray-800">Sign In to MediVault</h2>
             <p className="text-gray-500 text-sm mt-1">Choose your role to continue</p>
           </div>
 

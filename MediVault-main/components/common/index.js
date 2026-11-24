@@ -1,4 +1,5 @@
 import React, { useId } from "react";
+import { useEscape } from "../../hooks/useEscape";
 
 // ─── LoadingSpinner ────────────────────────────────────────────────────────────
 const LoadingSpinner = ({ size = "medium", color = "emerald" }) => {
@@ -107,12 +108,13 @@ export const Modal = ({ isOpen, onClose, title, children, size = "medium" }) => 
   };
   const titleId = useId();
 
+  useEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div
+        <div aria-hidden="true"
           className="fixed inset-0 bg-gray-900 bg-opacity-60 transition-opacity backdrop-blur-sm"
           onClick={onClose}
         />

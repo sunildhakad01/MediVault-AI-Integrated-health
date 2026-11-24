@@ -1,6 +1,7 @@
 // AI-Vaidya — Full-page chat | MediVault Platform
 
 import { useState, useRef, useEffect } from 'react';
+import { useEscape } from '../hooks/useEscape';
 import Head from 'next/head';
 import {
   FiSend, FiTrash2, FiRefreshCw, FiFile, FiImage, FiX,
@@ -50,6 +51,7 @@ export default function AiVaidyaPage() {
   const [input,       setInput]       = useState('');
   const [pendingFile, setPendingFile] = useState(null); // { base64, mimeType, name }
   const [menuOpen,    setMenuOpen]    = useState(false);
+  useEscape(menuOpen, () => setMenuOpen(false));
 
   const messagesEndRef = useRef(null);
   const textareaRef    = useRef(null);
@@ -177,7 +179,7 @@ export default function AiVaidyaPage() {
               </button>
               {menuOpen && (
                 <>
-                  <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+                  <div aria-hidden="true" className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
                   <div className="absolute right-0 top-full mt-1 w-44 bg-white border border-gray-100 rounded-xl shadow-lg z-20 py-1">
                     <button
                       onClick={handleClear}

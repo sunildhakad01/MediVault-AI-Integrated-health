@@ -874,13 +874,13 @@ const DoctorAppointments = () => {
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <div className="md:col-span-2">
-              <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-1">
+              <label htmlFor="doctor-appointments-search" className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-1">
                 <FiSearch className="h-4 w-4 text-blue-600" />
                 Search Appointments
               </label>
               <div className="relative">
                 <FiSearch className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <Input
+                <Input id="doctor-appointments-search"
                   placeholder="Search by appointment ID, patient ID, or reason..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -889,12 +889,11 @@ const DoctorAppointments = () => {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-1">
+              <label htmlFor="doctor-appointments-status" className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-1">
                 <MdVerifiedUser className="h-4 w-4 text-blue-600" />
                 Status Filter
               </label>
-              <Select
-                aria-label="Filter appointments by status"
+              <Select id="doctor-appointments-status"
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="focus:ring-blue-500 focus:border-blue-500 border-2 border-blue-200"
@@ -909,12 +908,11 @@ const DoctorAppointments = () => {
               </Select>
             </div>
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-1">
+              <label htmlFor="doctor-appointments-date" className="block text-sm font-bold text-gray-700 mb-3 flex items-center gap-1">
                 <FiCalendar className="h-4 w-4 text-blue-600" />
                 Date Filter
               </label>
-              <Select
-                aria-label="Filter appointments by date"
+              <Select id="doctor-appointments-date"
                 value={filterDate}
                 onChange={(e) => setFilterDate(e.target.value)}
                 className="focus:ring-blue-500 focus:border-blue-500 border-2 border-blue-200"

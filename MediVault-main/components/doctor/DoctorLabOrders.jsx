@@ -421,10 +421,10 @@ const DoctorLabOrders = () => {
             </div>
 
             {/* Test selection */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+            <div role="group" aria-labelledby="lab-tests-label">
+              <p id="lab-tests-label" className="block text-sm font-semibold text-gray-700 mb-2">
                 Select Tests <span className="text-red-500">*</span>
-              </label>
+              </p>
 
               {/* Selected tests chips */}
               {form.selectedTests.length > 0 && (
@@ -473,6 +473,7 @@ const DoctorLabOrders = () => {
                   type="text"
                   className={inputCls}
                   placeholder="Add custom test name…"
+                  aria-label="Add a custom test"
                   value={form.customTest}
                   onChange={(e) =>
                     setForm((prev) => ({
@@ -500,10 +501,10 @@ const DoctorLabOrders = () => {
 
             {/* Urgency */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <p id="lab-urgency-label" className="block text-sm font-semibold text-gray-700 mb-2">
                 Urgency
-              </label>
-              <div className="flex gap-4">
+              </p>
+              <div role="radiogroup" aria-labelledby="lab-urgency-label" className="flex gap-4">
                 {URGENCY_OPTIONS.map((opt) => (
                   <label
                     key={opt.value}

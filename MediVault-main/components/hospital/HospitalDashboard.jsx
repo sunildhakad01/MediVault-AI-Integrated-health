@@ -1,5 +1,6 @@
 import dynamic from 'next/dynamic';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useEscape } from '../../hooks/useEscape';
 import { useRouter } from 'next/router';
 import toast from 'react-hot-toast';
 import {
@@ -318,8 +319,11 @@ function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
               return (
                 <div
                   key={n.id}
-                  onClick={() => !n.read && markRead(n.id)}
-                  className={`px-5 py-4 flex items-start gap-4 cursor-pointer transition-colors ${n.read ? '' : 'bg-cyan-50 hover:bg-cyan-100'}`}
+                  role={n.read ? undefined : 'button'}
+                  tabIndex={n.read ? undefined : 0}
+                  onClick={n.read ? undefined : () => markRead(n.id)}
+                  onKeyDown={n.read ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); markRead(n.id); } }}
+                  className={`px-5 py-4 flex items-start gap-4 transition-colors ${n.read ? '' : 'cursor-pointer bg-cyan-50 hover:bg-cyan-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-600'}`}
                 >
                   <div className={`flex-shrink-0 mt-0.5 w-2 h-2 rounded-full ${n.read ? 'bg-gray-200' : 'bg-cyan-500'}`} />
                   <div className="flex-1 min-w-0">
@@ -366,8 +370,8 @@ function HospitalNotificationsSection({ hospitalId, onUnreadChange }) {
                 <textarea id="hospitaldashboard-message" value={sendForm.body} onChange={e => setSendForm(f => ({ ...f, body: e.target.value }))} rows={3} placeholder="Notification message" className={inputCls2 + ' resize-none'} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Channels</label>
-                <div className="flex items-center gap-3">
+                <p id="notify-channels-label" className="block text-xs font-semibold text-gray-600 mb-1">Channels</p>
+                <div role="group" aria-labelledby="notify-channels-label" className="flex items-center gap-3">
                   {[['in_app', 'In-App'], ['sms', 'SMS']].map(([val, lbl]) => (
                     <label key={val} className="flex items-center gap-2 cursor-pointer">
                       <input type="checkbox" checked={sendForm.channels.includes(val)} onChange={() => toggleChannel(val)} className="rounded text-cyan-500" />
@@ -405,6 +409,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
   const router = useRouter();
   const [activeSection,  setActiveSection]  = useState(defaultTab);
   const [sidebarOpen,    setSidebarOpen]    = useState(false);
+  useEscape(sidebarOpen, () => setSidebarOpen(false));
   const [hospitalStatus, setHospitalStatus] = useState(null);
   const [hospitalData,   setHospitalData]   = useState({ name: '', type: '', city: '', verificationStatus: '', registrationNumber: '' });
   const [rejectionReason,  setRejectionReason]  = useState('');
@@ -1126,7 +1131,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
       {/* Mobile overlay */}
       {sidebarOpen && (
-        <div
+        <div aria-hidden="true"
           className="fixed inset-0 bg-black bg-opacity-30 z-30 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
@@ -1468,7 +1473,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                                 </span>
                               </td>
                               <td className="px-5 py-4">
-                                <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+                                <div role="presentation" className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
                                   <button
                                     onClick={() => router.push(`/hospital/doctors/${doc.id}`)}
                                     className="p-1.5 text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors text-xs font-medium"
@@ -1627,12 +1632,13 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         <input id="hospitaldashboard-joining-date" type="date" value={regDoctorForm.joiningDate} onChange={e => setRegDoctorForm(f => ({ ...f, joiningDate: e.target.value }))} className={inputCls} />
                       </div>
                       <div className="sm:col-span-2">
-                        <label className="block text-xs font-semibold text-gray-600 mb-1">Languages Spoken</label>
-                        <div className="flex flex-wrap gap-2">
+                        <p id="reg-doctor-languages-label" className="block text-xs font-semibold text-gray-600 mb-1">Languages Spoken</p>
+                        <div role="group" aria-labelledby="reg-doctor-languages-label" className="flex flex-wrap gap-2">
                           {LANGUAGES.map(lang => (
                             <button
                               key={lang}
                               type="button"
+                              aria-pressed={regDoctorForm.languagesSpoken.includes(lang)}
                               onClick={() => setRegDoctorForm(f => ({
                                 ...f,
                                 languagesSpoken: f.languagesSpoken.includes(lang)
@@ -2403,10 +2409,12 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                     <div className="flex items-center gap-4">
                       {/* Logo */}
                       <div className="relative flex-shrink-0">
-                        <div
+                        <button
+                          type="button"
+                          aria-label="Change hospital logo"
                           onClick={() => profileLogoRef.current?.click()}
                           className="w-16 h-16 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-2xl flex items-center justify-center shadow-md cursor-pointer hover:opacity-90 transition-opacity overflow-hidden"
-                          title="Click to change logo"
+                          title="Change logo"
                         >
                           {profileLogoUploading ? (
                             <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -2415,8 +2423,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           ) : (
                             <MdLocalHospital className="h-8 w-8 text-white" />
                           )}
-                        </div>
-                        <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-cyan-500 rounded-full flex items-center justify-center border-2 border-white cursor-pointer" onClick={() => profileLogoRef.current?.click()}>
+                        </button>
+                        <div aria-hidden="true" className="absolute -bottom-1 -right-1 w-5 h-5 bg-cyan-500 rounded-full flex items-center justify-center border-2 border-white cursor-pointer" onClick={() => profileLogoRef.current?.click()}>
                           <FiEdit2 className="h-2.5 w-2.5 text-white" />
                         </div>
                         <input ref={profileLogoRef} type="file" accept=".jpg,.jpeg,.png" className="sr-only" aria-label="Upload hospital logo" onChange={handleLogoUpload} />
@@ -2521,8 +2529,10 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                         ))}
 
                         <div>
-                          <label className="block text-xs font-semibold text-gray-500 mb-1">Emergency Services</label>
+                          <p id="hospital-emergency-label" className="block text-xs font-semibold text-gray-500 mb-1">Emergency Services</p>
                           <button
+                          aria-labelledby="hospital-emergency-label"
+                            aria-pressed={profileForm.emergencyAvailable}
                             onClick={() => profileEditMode && setProfileForm(f => ({ ...f, emergencyAvailable: !f.emergencyAvailable }))}
                             className={`flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-xl transition-colors ${
                               profileForm.emergencyAvailable
@@ -2724,13 +2734,13 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                               />
                             </div>
                             <div>
-                              <label className="block text-xs font-semibold text-gray-500 mb-1">Admin Email (login)</label>
+                              <p className="block text-xs font-semibold text-gray-500 mb-1">Admin Email (login)</p>
                               <p className="text-sm text-gray-800 bg-gray-50 rounded-xl px-3 py-2 border border-gray-100">
                                 {profileData?.adminEmail || <span className="text-gray-400">—</span>}
                               </p>
                             </div>
                             <div>
-                              <label className="block text-xs font-semibold text-gray-500 mb-1">Admin Phone</label>
+                              <p className="block text-xs font-semibold text-gray-500 mb-1">Admin Phone</p>
                               <p className="text-sm text-gray-800 bg-gray-50 rounded-xl px-3 py-2 border border-gray-100">
                                 {profileData?.adminPhone || <span className="text-gray-400">—</span>}
                               </p>
