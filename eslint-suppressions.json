@@ -130,9 +130,6 @@
   "MediVault-main/components/doctor/DoctorPrescribeMedicine.jsx": {
     "@next/next/no-img-element": {
       "count": 2
-    },
-    "jsx-a11y/no-noninteractive-element-interactions": {
-      "count": 1
     }
   },
   "MediVault-main/components/doctor/DoctorProfile.jsx": {
@@ -144,11 +141,8 @@
     }
   },
   "MediVault-main/components/doctor/DoctorRegistration.jsx": {
-    "jsx-a11y/no-noninteractive-element-interactions": {
-      "count": 1
-    },
     "react/no-unescaped-entities": {
-      "count": 3
+      "count": 1
     }
   },
   "MediVault-main/components/doctor/DoctorSignaturePad.jsx": {

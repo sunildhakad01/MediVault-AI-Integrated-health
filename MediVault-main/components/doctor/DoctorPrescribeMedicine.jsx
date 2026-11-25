@@ -42,10 +42,14 @@ function todayFormatted() {
 }
 
 // ── MedicineRow ───────────────────────────────────────────────────────────────
-function MedicineRow({ row, index, onChange, onRemove, showRemove }) {
+export function MedicineRow({ row, index, onChange, onRemove, showRemove }) {
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const wrapRef = useRef(null);
+  // Ids per row: several rows are on screen at once, and each label must name its own field.
+  const rowId = `rx-medicine-${index}`;
+  const listId = `${rowId}-suggestions`;
 
   useEffect(() => {
     function handler(e) {
@@ -61,11 +65,41 @@ function MedicineRow({ row, index, onChange, onRemove, showRemove }) {
       const filtered = COMMON_DRUGS.filter((d) => d.toLowerCase().includes(val.toLowerCase()));
       setSuggestions(filtered.slice(0, 8));
       setOpen(filtered.length > 0);
+      setActive(-1);
     } else {
       setSuggestions([]);
       setOpen(false);
     }
   }
+
+  function pick(drug) {
+    onChange(index, "name", drug);
+    setSuggestions([]);
+    setOpen(false);
+    setActive(-1);
+  }
+
+  // WAI-ARIA combobox with list autocomplete. The name stays free text: the list only suggests.
+  function handleNameKeyDown(e) {
+    const shown = open ? suggestions : [];
+    if (e.key === "ArrowDown" && suggestions.length > 0) {
+      e.preventDefault();
+      setOpen(true);
+      setActive((a) => Math.min(a + 1, suggestions.length - 1));
+    } else if (e.key === "ArrowUp" && shown.length > 0) {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === "Enter" && shown[active]) {
+      e.preventDefault();
+      pick(shown[active]);
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setOpen(false);
+      setActive(-1);
+    }
+  }
+
+  const expanded = open && suggestions.length > 0;
 
   return (
     <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 relative">
@@ -87,25 +121,36 @@ function MedicineRow({ row, index, onChange, onRemove, showRemove }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {/* Medicine Name with autocomplete */}
         <div className="relative sm:col-span-2 lg:col-span-1" ref={wrapRef}>
-          <label htmlFor="doctorprescribemedicine-medicine-name" className="block text-xs font-medium text-gray-600 mb-1">
+          <label htmlFor={`${rowId}-medicine-name`} className="block text-xs font-medium text-gray-600 mb-1">
             Medicine Name <span className="text-red-500">*</span>
           </label>
-          <input id="doctorprescribemedicine-medicine-name"
+          <input id={`${rowId}-medicine-name`}
             type="text"
             className={inputCls}
             placeholder="e.g. Paracetamol"
             value={row.name}
             onChange={(e) => handleNameChange(e.target.value)}
             onFocus={() => { if (suggestions.length > 0) setOpen(true); }}
+            onKeyDown={handleNameKeyDown}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            aria-activedescendant={expanded && active >= 0 ? `${listId}-${active}` : undefined}
             autoComplete="off"
           />
           {open && suggestions.length > 0 && (
-            <ul className="absolute z-30 left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-44 overflow-y-auto text-sm">
-              {suggestions.map((drug) => (
+            <ul id={listId} role="listbox" aria-label="Suggested medicines" className="absolute z-30 left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-44 overflow-y-auto text-sm">
+              {suggestions.map((drug, i) => (
                 <li
                   key={drug}
-                  className="px-3 py-2 cursor-pointer hover:bg-cyan-50 hover:text-cyan-700 transition-colors"
-                  onMouseDown={() => { onChange(index, "name", drug); setSuggestions([]); setOpen(false); }}
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  className={`px-3 py-2 cursor-pointer hover:bg-cyan-50 hover:text-cyan-700 transition-colors ${i === active ? "bg-cyan-50 text-cyan-700" : ""}`}
+                  // mousedown, not click: keeps focus in the input so its blur does not close the list first.
+                  onMouseDown={(e) => { e.preventDefault(); pick(drug); }}
+                  onMouseEnter={() => setActive(i)}
                 >
                   {drug}
                 </li>
@@ -115,28 +160,28 @@ function MedicineRow({ row, index, onChange, onRemove, showRemove }) {
         </div>
 
         <div>
-          <label htmlFor="doctorprescribemedicine-dose" className="block text-xs font-medium text-gray-600 mb-1">Dose</label>
-          <input id="doctorprescribemedicine-dose" type="text" className={inputCls} placeholder="e.g. 500mg" value={row.dose}
+          <label htmlFor={`${rowId}-dose`} className="block text-xs font-medium text-gray-600 mb-1">Dose</label>
+          <input id={`${rowId}-dose`} type="text" className={inputCls} placeholder="e.g. 500mg" value={row.dose}
             onChange={(e) => onChange(index, "dose", e.target.value)} />
         </div>
 
         <div>
-          <label htmlFor="doctorprescribemedicine-frequency" className="block text-xs font-medium text-gray-600 mb-1">Frequency</label>
-          <select id="doctorprescribemedicine-frequency" className={inputCls} value={row.frequency}
+          <label htmlFor={`${rowId}-frequency`} className="block text-xs font-medium text-gray-600 mb-1">Frequency</label>
+          <select id={`${rowId}-frequency`} className={inputCls} value={row.frequency}
             onChange={(e) => onChange(index, "frequency", e.target.value)}>
             {FREQUENCY_OPTIONS.map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
         </div>
 
         <div>
-          <label htmlFor="doctorprescribemedicine-duration" className="block text-xs font-medium text-gray-600 mb-1">Duration</label>
-          <input id="doctorprescribemedicine-duration" type="text" className={inputCls} placeholder="e.g. 5 days" value={row.duration}
+          <label htmlFor={`${rowId}-duration`} className="block text-xs font-medium text-gray-600 mb-1">Duration</label>
+          <input id={`${rowId}-duration`} type="text" className={inputCls} placeholder="e.g. 5 days" value={row.duration}
             onChange={(e) => onChange(index, "duration", e.target.value)} />
         </div>
 
         <div className="sm:col-span-2 lg:col-span-2">
-          <label htmlFor="doctorprescribemedicine-instructions" className="block text-xs font-medium text-gray-600 mb-1">Instructions</label>
-          <input id="doctorprescribemedicine-instructions" type="text" className={inputCls} placeholder="e.g. after food" value={row.instructions}
+          <label htmlFor={`${rowId}-instructions`} className="block text-xs font-medium text-gray-600 mb-1">Instructions</label>
+          <input id={`${rowId}-instructions`} type="text" className={inputCls} placeholder="e.g. after food" value={row.instructions}
             onChange={(e) => onChange(index, "instructions", e.target.value)} />
         </div>
       </div>

@@ -73,7 +73,7 @@ Phases 1–10: every task is done; the task lists and evidence are in each phase
 - login_history archival (DB-3) — Phase 12
 - Handwritten / e-pen prescriptions with structured items; §7.0.16 right-hand Rx/documents column — Phase 10 (STATUS open item 8)
 - Unicode font for generated PDFs (Hindi) — Phase 10 patient outputs (STATUS open item 6)
-- Accessibility lint backlog (5, from 95 on 2026-11-25; E2E + axe rerun pending) and remaining patient-screen translations — STATUS open items 3–4
+- Accessibility lint backlog (3, from 95 on 2026-11-25; E2E + axe rerun pending) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
 Read AGENTS.md and this file. Free the lab host first (Docker's disk and the page file off C:, or another host; check

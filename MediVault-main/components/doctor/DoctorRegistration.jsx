@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   FiArrowLeft,
@@ -11,8 +11,6 @@ import {
   FiClock,
   FiAlertCircle,
   FiBriefcase,
-  FiSearch,
-  FiMapPin,
 } from "react-icons/fi";
 import {
   MdLocalHospital,
@@ -25,6 +23,7 @@ import toast from "react-hot-toast";
 import apiClient, { errorMessage, idempotencyKey } from "../../utils/api";
 import { rupeesToPaise } from "../../utils/money";
 import { useAuth } from "../../context/AuthContext";
+import { Combobox } from "../ui/combobox";
 
 // ─── Static data ────────────────────────────────────────────────────────────
 
@@ -122,10 +121,10 @@ const labelCls = "block text-sm font-medium text-gray-700 mb-1";
 
 // ─── Small helpers ───────────────────────────────────────────────────────────
 
-function Field({ label, required, children }) {
+function Field({ label, required, htmlFor, children }) {
   return (
     <div>
-      <label className={labelCls}>
+      <label htmlFor={htmlFor} className={labelCls}>
         {label}
         {required && <span className="text-red-500 ml-0.5">*</span>}
       </label>
@@ -192,10 +191,8 @@ const DoctorRegistration = () => {
   const [hospitalSearch, setHospitalSearch] = useState("");
   const [hospitalResults, setHospitalResults] = useState([]);
   const [selectedHospital, setSelectedHospital] = useState(null);
-  const [showHospitalDropdown, setShowHospitalDropdown] = useState(false);
   const [hospitalSearching, setHospitalSearching] = useState(false);
   const hospitalSearchTimer = useRef(null);
-  const hospitalDropdownRef = useRef(null);
 
   // ── Self-clinic fields
   const [clinic, setClinic] = useState({
@@ -240,28 +237,22 @@ const DoctorRegistration = () => {
   };
 
   // ── Hospital search (debounced, searches by name or registration number)
-  const handleHospitalSearchChange = (e) => {
-    const val = e.target.value;
+  const handleHospitalSearch = (val) => {
     setHospitalSearch(val);
-    setSelectedHospital(null);
     if (hospitalSearchTimer.current) clearTimeout(hospitalSearchTimer.current);
     if (!val.trim()) {
       setHospitalResults([]);
-      setShowHospitalDropdown(false);
+      setHospitalSearching(false);
       return;
     }
     setHospitalSearching(true);
     hospitalSearchTimer.current = setTimeout(async () => {
       try {
-        // Use relative URL so it always hits the Next.js server (same process as devDataStore),
-        // regardless of NEXT_PUBLIC_API_URL pointing to an Express backend.
         const { data: json } = await apiClient.get("/v1/hospitals", { params: { search: val.trim(), limit: 20 } });
         setHospitalResults(json.data || []);
-        setShowHospitalDropdown(true);
       } catch (err) {
         console.error('[HospitalSearch] error:', err.message);
         setHospitalResults([]);
-        setShowHospitalDropdown(true);
       } finally {
         setHospitalSearching(false);
       }
@@ -269,22 +260,27 @@ const DoctorRegistration = () => {
   };
 
   const handleSelectHospital = (h) => {
+    if (!h) return;
     setSelectedHospital(h);
     setHospitalSearch(h.name);
-    setShowHospitalDropdown(false);
-    setHospitalResults([]);
   };
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handler = (e) => {
-      if (hospitalDropdownRef.current && !hospitalDropdownRef.current.contains(e.target)) {
-        setShowHospitalDropdown(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  // Combobox options: the name, with ID, registration number and city as the second line.
+  const hospitalOptions = useMemo(
+    () =>
+      hospitalResults.map((h) => ({
+        value: h.id,
+        label: h.name,
+        hint: [h.id, h.registrationNumber && `Reg: ${h.registrationNumber}`, h.city && (h.state ? `${h.city}, ${h.state}` : h.city)]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+    [hospitalResults],
+  );
+  const selectedHospitalOption = useMemo(
+    () => (selectedHospital ? { value: selectedHospital.id, label: selectedHospital.name } : null),
+    [selectedHospital],
+  );
 
   // ── Validation
   const validate = () => {
@@ -787,66 +783,17 @@ const DoctorRegistration = () => {
                 Hospital Affiliation
               </h2>
               <div className="grid grid-cols-1 gap-4">
-                <Field label="Search and select hospital" required>
-                  <div className="relative" ref={hospitalDropdownRef}>
-                    <div className="relative">
-                      <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
-                      <input
-                        className={inputCls + " pl-10 pr-10"}
-                        type="text"
-                        value={hospitalSearch}
-                        onChange={handleHospitalSearchChange}
-                        onFocus={() => hospitalResults.length > 0 && setShowHospitalDropdown(true)}
-                        placeholder="Search by hospital name or registration number…"
-                        autoComplete="off"
-                      />
-                      {hospitalSearching && (
-                        <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                          <div className="h-4 w-4 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-                        </div>
-                      )}
-                      {selectedHospital && !hospitalSearching && (
-                        <FiCheck className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-500" />
-                      )}
-                    </div>
-
-                    {/* Dropdown results */}
-                    {showHospitalDropdown && hospitalResults.length > 0 && (
-                      <ul className="absolute z-50 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-64 overflow-y-auto">
-                        {hospitalResults.map((h) => (
-                          <li
-                            key={h.id}
-                            onMouseDown={() => handleSelectHospital(h)}
-                            className="px-4 py-3 cursor-pointer hover:bg-cyan-50 transition-colors border-b border-gray-50 last:border-0"
-                          >
-                            <div className="flex items-start gap-3">
-                              <div className="p-1.5 bg-cyan-100 rounded-lg mt-0.5 flex-shrink-0">
-                                <MdLocalHospital className="h-4 w-4 text-cyan-600" />
-                              </div>
-                              <div>
-                                <p className="text-sm font-semibold text-gray-800">{h.name}</p>
-                                <p className="text-xs text-gray-500 flex items-center gap-2 mt-0.5">
-                                  <span className="font-mono">{h.id}</span>
-                                  {h.registrationNumber && <span>· Reg: {h.registrationNumber}</span>}
-                                  {h.city && (
-                                    <span className="flex items-center gap-0.5">
-                                      <FiMapPin className="h-3 w-3" />{h.city}{h.state ? `, ${h.state}` : ''}
-                                    </span>
-                                  )}
-                                </p>
-                              </div>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {showHospitalDropdown && !hospitalSearching && hospitalResults.length === 0 && hospitalSearch.trim() && (
-                      <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg px-4 py-3 text-sm text-gray-500 text-center">
-                        No registered hospitals found for "{hospitalSearch}"
-                      </div>
-                    )}
-                  </div>
+                <Field label="Search and select hospital" required htmlFor="doctor-registration-hospital">
+                  <Combobox
+                    id="doctor-registration-hospital"
+                    options={hospitalOptions}
+                    value={selectedHospitalOption}
+                    onChange={(o) => (o ? handleSelectHospital(hospitalResults.find((h) => h.id === o.value)) : setSelectedHospital(null))}
+                    onSearch={handleHospitalSearch}
+                    loading={hospitalSearching}
+                    placeholder="Search by hospital name or registration number…"
+                    emptyText={hospitalSearch.trim() ? `No registered hospitals found for "${hospitalSearch.trim()}"` : "Type a hospital name or registration number"}
+                  />
 
                   {selectedHospital ? (
                     <div className="mt-2 flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
