@@ -1,3 +1,5 @@
+# lint-staged runs eslint / prettier through node: their .cmd shims under a path with a space get caret-escaped
+# arguments (^^^"…^^^"), which this host's endpoint security suspends (PROGRESS blockers, 2026-11-26).
 # Chunk the staged-file list so Windows command lines stay under their limit on large commits.
 npx lint-staged --max-arg-length 6000
 sh scripts/security/gitleaks-staged.sh
