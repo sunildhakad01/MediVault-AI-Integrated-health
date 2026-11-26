@@ -2,8 +2,9 @@
 
 Date 2026-11-24 · branch `release/trl4` · SHA `532565a` · index: [TRL4_EVIDENCE](../TRL4_EVIDENCE.md) (generated, 11 of 13 met)
 
-**Not passed.** The soak was not run, V3 fails on git history (a human-run purge), and V12's generated report
-failed because the bundle check had no build to read. Nothing below is relabelled; each gap is in STATUS.
+**Not passed.** The soak met 7 of 8 checks (2026-11-26; memory drift, N-91), and V3 fails on git history (a human-run purge). Update 2026-11-25: V12
+met on a fresh client build (`NEXT_DIST_DIR=.next-build node scripts/validation/test-report.mjs`: 137 client
+files clean) and V1 / V11 rerun with 68 / 68 E2E passing — the index now reads 12 of 13. Nothing below is relabelled; each gap is in STATUS.
 
 ## Closed findings
 | ID | Evidence (test / report) |
@@ -38,14 +39,14 @@ failed because the bundle check had no build to read. Nothing below is relabelle
 | V3 | `node scripts/validation/v3-scans.mjs` | ❌ gitleaks history: 12 findings in 2 pre-programme commits (purge is human-run, §4.2) · ✅ tree 0, npm audit 0 beyond documented exceptions, Semgrep 0; ZAP 0 High / Medium and Trivy 0 critical (Gate 12) |
 | V6 | `node backend/scripts/v6-contention.mts` | ✅ 5 / 5: 200 VUs on 10 slots → 10 bookings; 50 on one bed → 1; double payment → 1; replayed webhook → once; double Rx → 1 |
 | V7 | `SCALE=1 RAMP=15m HOLD=20m node backend/scripts/v7-opd-surge.mts` | ✅ 1,050 VUs on 2 replicas: p95 read 653 ms, p95 write 998 ms, 0 errors of 584,828 requests, seal lag peak 35 s (hold 20 min, the brief's allowance; recorded) |
-| Soak | `SOAK=1 SCALE=0.3 RAMP=5m HOLD=4h …` | ❌ not run. A 2.5-min run proved the drift checks; the 4-h run could not be held on this machine (below) |
+| Soak | `SOAK=1 SCALE=0.3 RAMP=5m HOLD=4h …` | ❌ 7 of 8 (2026-11-26, 4.09 h, 315 VUs): 0.000 % errors of 1,663,302, p95 read 39 / write 68 ms, seal peak 37 s, 0 restarts, p95 drift 46 → 49 ms; **memory drift failed** on worker-2 (334 → 470 MiB, ×1.41) — warm-up per Prometheus (heap flat), N-91. [report](raw/v7-soak-2026-11-25.md), [memory](raw/v7-soak-2026-11-25-memory.md). Run 1 void: host slept |
 | V8 | `node backend/scripts/v8-drills.mts` | ✅ Valkey, ClamAV, LLM providers, one API replica: no 5xx storm, recovery, revoked sessions refused, uploads refused unscanned |
 | V9 | `npm run restore-drill` (test stack) | ✅ RTO 576 s on 1.8 GB (target 30 min), marker present, 12 table checksums identical, chains verify on the restore |
 | V10 | `node backend/scripts/v10-audit.mts` | ✅ "who opened chart X" answered; 1,562,166 access_audit rows verify; tamper detection in the adversarial suite |
 | V13 | `npm run docs:check` | ✅ |
 
 ## Deliberately not done (with reason and where it is tracked)
-- **Soak (30 % for 4 h).** On 2026-11-24 the host had 1.1–1.5 GB of RAM free with the stack up; Windows grew its page file into the last of C: (0.09 GB free) during the test report, and the test stack was stopped to protect its database. Needs the Docker disk and page file on a drive with room (E: has 66 GB), or another host — STATUS open items, PROGRESS blockers.
+- **Soak (30 % for 4 h).** Not possible on 2026-11-24 (C: full); run on 2026-11-26 after Docker's disk moved to E:. Run 1 was void (the host slept; the guard's wake lock was broken). Run 2 met 7 of 8 checks; the memory-drift check failed on worker warm-up (N-91, owner decision on the check).
 - **V12 rerun** for the same reason: the integration suites need memory the host did not have without growing the page file — PROGRESS next session.
 - **History purge** (V3): human-run after credential rotation, brief §4.1–4.2.
 

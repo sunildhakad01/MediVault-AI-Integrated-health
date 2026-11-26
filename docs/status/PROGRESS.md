@@ -1,4 +1,4 @@
-# Progress — current: Phase 14 hand-over done; open: soak and V12 rerun (host limits), and human items for Gates 11–13
+# Progress — current: Phase 14 hand-over done; open: the soak, committing the 2026-11-25 work (blocked on the host), and human items for Gates 11–13
 
 | Phase | Status | Gate evidence |
 |---|---|---|
@@ -15,7 +15,7 @@
 | 10 Specialty workspaces (a–f) | ✅ 2026-10-17 (10a ✅ · 10.P ✅ · 10b ✅ · 10c ✅ 2026-10-06 · 10d ✅ · 10e ✅ 2026-10-07 · 10f ✅ 2026-10-17) | [10a](../validation/reports/phase10a-gate.md) · [10.P](../validation/reports/phase10p-gate.md) · [10b](../validation/reports/phase10b-gate.md) · [10c](../validation/reports/phase10c-gate.md) · [10d](../validation/reports/phase10d-gate.md) · [10e](../validation/reports/phase10e-gate.md) · [10f](../validation/reports/phase10f-gate.md) |
 | 11 AI-Vaidya hardening | ⏳ 11.1–11.5, 11.7–11.8, 11.10–11.13 ✅ · 11.6 and 11.9 blocked on a human (§4) · Gate 11 run 2026-10-25: every code check passes | [phase11-gate.md](../validation/reports/phase11-gate.md) (not passed) |
 | 12 Observability, edge, CI/CD | ⏳ 12.1–12.9 ✅ · Gate 12 run 2026-11-04: dashboards, 5xx burst → alert, ZAP, Trivy pass · "all workflows green" needs the branch pushed | [phase12-gate.md](../validation/reports/phase12-gate.md) (not passed) |
-| 13 TRL-4 validation | ⏳ 11 of 13 V-items met 2026-11-24 · soak not run and V12 rerun pending (host memory / disk) · V3 needs the history purge | [phase13-gate.md](../validation/reports/phase13-gate.md) (not passed) · [TRL4_EVIDENCE](../validation/TRL4_EVIDENCE.md) |
+| 13 TRL-4 validation | ⏳ 12 of 13 V-items met 2026-11-25 · soak not run · V3 needs the history purge | [phase13-gate.md](../validation/reports/phase13-gate.md) (not passed) · [TRL4_EVIDENCE](../validation/TRL4_EVIDENCE.md) |
 | 14 Docs & hand-over | ✅ 2026-11-24 §10 set, archive, generated docs, docs:check, final STATUS | [phase14-gate.md](../validation/reports/phase14-gate.md) |
 
 Phases 1–10: every task is done; the task lists and evidence are in each phase's gate report (linked above).
@@ -54,13 +54,13 @@ Phases 1–10: every task is done; the task lists and evidence are in each phase
 - [x] 13.3 Full E2E with HTML report (V1, V11): 66 of 66 on the production web build at `ac33c92`, AI journey answered by the local stub; found N-79, N-80, N-81
 - [x] 13.4 V6 contention: five scenarios pass on two replicas
 - [x] 13.5 V7 OPD surge at the full mix: 1,050 VUs, p95 read 653 ms, p95 write 998 ms, 0 errors; found N-72, N-73, N-74
-- [ ] 13.6 Soak: 30 % for 4 h (brief) — not run: the host ran out of memory headroom and C: (page file growth); drift checks added to the driver and proven on a 2.5-min run
+- [ ] 13.6 Soak: 30 % for 4 h (brief) — **7 of 8 checks met, not passed.** Run 2 (2026-11-26 01:24–05:29 IST, 315 VUs, 4.09 h, no sleep): p95 read 39 ms, write 68 ms, errors 0.000 % of 1,663,302, seal peak 37 s, 0 restarts, API p95 drift 46 → 49 ms — but the memory check failed: worker-2 334 → 470 MiB (×1.41 > 1.25). Prometheus shows warm-up, not a leak (JS heap flat 47–70 MiB; RSS reached the other worker's ~510 MiB plateau in hour 1, ended at 443): `reports/raw/v7-soak-2026-11-25.md` + `-memory.md`; FINDINGS N-91 asks the owner to decide the check. Run 1 (2026-11-25) was void: the laptop slept twice (the guard's wake lock never took — PS 5.1 parsed 0x80000001 as a negative Int32), 108 of 165 staff sessions idled out → 48.4 % refused, seal peak 1749 s; its report was overwritten by run 2 (same UTC date) — numbers kept here and in N-91
 - [x] 13.7 V8 dependency-kill drills pass with probes that test what they claim; found N-69, N-71
 - [x] 13.8 V9 restore drill on the final images: RTO 576 s on 1.8 GB, restored audit chains verified
 - [x] 13.9 V10 "who opened chart X" and all chains on 1.56 M rows
 - [ ] 13.10 V2, V4, V5, V12 evidence — `scripts/validation/test-report.mjs` at `532565a`: V2, V4, V5 ✅ (749 tests); V12 ❌ for want of a client build in that run (deployed bundle passes) — rerun with a build present
 - [x] 13.11 V3 scans at `532565a`: tree, npm audit (one new advisory documented), Semgrep pass; history fails until the human-run purge
-- [x] 13.12 `docs/validation/TRL4_EVIDENCE.md` (11 of 13) and [phase13-gate.md](../validation/reports/phase13-gate.md)
+- [x] 13.12 `docs/validation/TRL4_EVIDENCE.md` (12 of 13 on 2026-11-25; was 11) and [phase13-gate.md](../validation/reports/phase13-gate.md)
 
 ## Phase 14 tasks (brief §6 Phase 14)
 - [x] 14.1 §10 document set (AGENTS, CLAUDE, README, STATUS, ARCHITECTURE, DECISIONS, modules, clinical, generated, runbooks) — `03ad75f`, kept current every phase
@@ -76,17 +76,21 @@ Phases 1–10: every task is done; the task lists and evidence are in each phase
 - Accessibility lint backlog (3, from 95 on 2026-11-25; E2E + axe rerun pending) and remaining patient-screen translations — STATUS open items 3–4
 
 ## Next session starts with
-Read AGENTS.md and this file. Free the lab host first (Docker's disk and the page file off C:, or another host; check
-`Get-CimInstance Win32_OperatingSystem` free commit ≥ 10 GB). Then, with only the test stack up (`AI_SERVICE_VERIFY_KEY`
-exported): `SOAK=1 SCALE=0.3 RAMP=5m HOLD=4h node backend/scripts/v7-opd-surge.mts`; a client build
-(`NEXT_DIST_DIR=.next-build npx next build` in MediVault-main) and `node scripts/validation/test-report.mjs`; then
-`node scripts/validation/evidence.mjs`. Dev and test stacks share a network name: one at a time.
+Read AGENTS.md and this file. The 2026-11-25 work is committed (57fc2ec, a02c79a, 66e312a and the docs commit after them).
+The commit hook runs again: lint-staged now calls `node node_modules/eslint/bin/eslint.js` (and prettier) directly, because
+the `.cmd` shims under this path with a space were started with caret-escaped arguments (`^^^"…^^^"`) that the host's
+security software suspended. Next: the owner's decision on the soak's memory-drift check (FINDINGS N-91) — rerun the
+soak after a warm-up, or rebaseline the check on hour 2 / the JS heap — then the human items below. For a soak, keep
+the laptop on mains: the guard in the session notes turns AC sleep off for the run and restores it. Dev and test stacks
+share a network name: one at a time. A client build lives in `.next-build`: run the test report as
+`NEXT_DIST_DIR=.next-build node scripts/validation/test-report.mjs`.
 
 ## Blockers needing a human
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1
 - Run [purge-history.md](../../scripts/security/purge-history.md) after rotation — §4.2
 - Review Pinata activity logs + any internet exposure of past deployments — §4.3
-- Push `release/trl4` to GitHub so the workflows run (Gate 12 "all workflows green"); the branch is local only
+- Push `release/trl4` to GitHub so the workflows run (Gate 12 "all workflows green"); the branch is local only. The owner said "not yet" on 2026-11-25
+- Decide the soak's memory-drift check (N-91): worker warm-up in the first-hour baseline
 - Decide whether a medication reminder missed during an outage should be sent late (N-61, clinical)
 - Clinical review: red-flag rules and labels (11.6), embedder training pairs (11.9), the patient dose rule's over-blocking (N-56)
-- Lab host capacity: C: has under 1 GB free with Docker's 76 GB disk and a 27 GB page file on it; move them (Docker Desktop → Resources → Disk image location; E: has 66 GB) before the soak
+- Lab host: the commit-hook block is worked around (lint-staged calls node directly, 2026-11-26); the security software still suspends caret-escaped `cmd.exe` lines. Docker's disk moved to E: on 2026-11-25 (C: 74 GB free; E: about 13 GB free); RAM stays tight under the test stack

@@ -7,7 +7,7 @@ Release-level entries only ([Keep a Changelog](https://keepachangelog.com/)). Pe
 The TRL-4 programme ([brief](docs/agent/IMPLEMENTATION_BRIEF.md)): the audited prototype rebuilt phase by phase, on synthetic data in a lab environment.
 
 ### Added
-- Single auth system: server sessions, CSRF, OTP, TOTP mandatory for doctors and administrators, step-up, invitations.
+- Single auth system: server sessions, CSRF, one-time codes on a new device (staff by e-mail), step-up, invitations.
 - Central policy on every route, DB-resolved tenancy, row-level security, record-level consent, hash-chained access audit, break-glass with review.
 - Encrypted file store in PostgreSQL (per-file keys, virus scan, metadata stripped).
 - Worker on BullMQ, multiple API replicas, teleconsultation across replicas, health and graceful shutdown.
@@ -21,6 +21,7 @@ The TRL-4 programme ([brief](docs/agent/IMPLEMENTATION_BRIEF.md)): the audited p
 - TRL-4 evidence index generated from the reports (`docs/validation/TRL4_EVIDENCE.md`): 11 of 13 items met on 2026-11-24; the gaps are in STATUS.
 
 ### Changed
+- Staff second step: the authenticator app (TOTP) and recovery codes are removed; a new device needs a code e-mailed to the account, step-up asks for the password (owner decision 2026-11-25, DECISIONS; weaker than TOTP).
 - PostgreSQL 17, Valkey 8, Prisma 6, Express 5, Next.js 15, React 19, Node.js 24; money as integer paise.
 - Every image stage after the base runs as an unprivileged user.
 

@@ -48,7 +48,7 @@ const JOURNEYS = [
   ['Psychology workspace', 'psych.spec.mjs'],
   ['Dermatology workspace', 'derm.spec.mjs'],
   ['Dentistry workspace', 'dental.spec.mjs'],
-  ['Hospital onboards a clinician (TOTP enrolment, specialty → workspace)', 'onboarding.spec.mjs'],
+  ['Hospital onboards a clinician (e-mailed device code, specialty → workspace)', 'onboarding.spec.mjs'],
   ['Reception walk-in with duplicate warning; nurse vitals; billing settles; break-glass with review', 'hospital-ops.spec.mjs'],
   ['Teleconsult: notes survive a dropped call', 'teleconsult.spec.mjs'],
   ['V11: axe on every clinical screen', 'a11y.spec.mjs'],

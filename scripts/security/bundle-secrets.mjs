@@ -11,7 +11,7 @@ import { ENV } from '../../backend/src/platform/config/spec.ts';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const dir = join(root, 'MediVault-main', process.env.NEXT_DIST_DIR || '.next', 'static');
 if (!existsSync(dir)) {
-  console.error('bundle-secrets: no client build at MediVault-main/.next/static — run the web build first');
+  console.error(`bundle-secrets: no client build at MediVault-main/${process.env.NEXT_DIST_DIR || '.next'}/static — run the web build first (NEXT_DIST_DIR names another build folder)`);
   process.exit(1);
 }
 
