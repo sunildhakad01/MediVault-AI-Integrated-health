@@ -1,10 +1,9 @@
-/* E2E pass against the live backend on :3002 (session cookies, CSRF, OTP, TOTP).
+/* E2E pass against the live backend on :3002 (session cookies, CSRF, one-time codes).
  * Prints PASS/FAIL per step. Needs Mailpit (dev OTP delivery) and the fixtures
- * from `node scripts/e2e-seed.js` (which also resets the synthetic users' TOTP).
+ * from `node scripts/e2e-seed.js` (which also resets the synthetic users' session PINs).
  *   node scripts/e2e-smoke.js <patientId> <doctorId> <appointmentId>            */
 require('dotenv').config({ path: __dirname + '/../.env', quiet: true });
 const { randomUUID } = require('node:crypto');
-const { generateSync } = require('otplib');
 
 const API = process.env.E2E_API || 'http://localhost:3002/api';
 const MAIL = process.env.E2E_MAILPIT || 'http://127.0.0.1:8025';
@@ -91,14 +90,13 @@ async function otpFor(address, after) {
   r = await patient.post('/v1/auth/login/otp', { otpHandle: r.data?.data?.otpHandle, code: await otpFor('e2e.patient@test.mv', t0) });
   ok('patient signed in with OTP', r.data?.data?.next === 'DONE', JSON.stringify(r.data));
 
-  // 2. Doctor sign-in: password, then mandatory TOTP enrolment
+  // 2. Doctor sign-in: password, then the code e-mailed for this new device
   const doctor = browser();
+  const t1 = new Date(Date.now() - 2000);
   r = await doctor.post('/v1/auth/login', { identifier: 'e2e.doctor@test.mv', secret: PASSWORD });
-  ok('doctor password accepted; TOTP enrolment required', r.data?.data?.next === 'MFA_ENROLLMENT_REQUIRED', JSON.stringify(r.data));
-  r = await doctor.post('/v1/auth/mfa/totp/enroll');
-  const totpSecret = r.data?.data?.secret;
-  r = await doctor.post('/v1/auth/mfa/totp/confirm', { code: generateSync({ secret: totpSecret }) });
-  ok('doctor enrolled TOTP and signed in', r.data?.data?.next === 'DONE', JSON.stringify(r.data));
+  ok('doctor password accepted; new device needs the e-mailed code', r.data?.data?.next === 'OTP_REQUIRED', JSON.stringify(r.data));
+  r = await doctor.post('/v1/auth/login/otp', { otpHandle: r.data?.data?.otpHandle, code: await otpFor('e2e.doctor@test.mv', t1) });
+  ok('doctor signed in with the e-mailed code', r.data?.data?.next === 'DONE', JSON.stringify(r.data));
 
   // 3. Doctor blocked without consent
   const noConsent = await doctor.get(`/v1/consents/summary/${IDS.patientId}`);

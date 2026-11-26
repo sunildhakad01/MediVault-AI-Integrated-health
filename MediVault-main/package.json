@@ -24,7 +24,6 @@
     "dexie": "^4.4.6",
     "next": "^15.5.28",
     "next-intl": "^4.14.9",
-    "qrcode": "^1.5.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-hot-toast": "^2.5.2",

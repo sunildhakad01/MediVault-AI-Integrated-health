@@ -59,7 +59,6 @@
     "ioredis": "^5.3.2",
     "multer": "^2.4.0",
     "nodemailer": "^10.2.1",
-    "otplib": "^13.5.0",
     "pdfkit": "^0.15.2",
     "pino": "^10.4.0",
     "prom-client": "^15.1.3",

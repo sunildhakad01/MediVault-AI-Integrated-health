@@ -25,23 +25,8 @@ import {
 } from '../../platform/auth/http.ts';
 import { mayManageUser } from '../../platform/auth/invites.ts';
 import { open, seal } from '../../platform/crypto/secretbox.ts';
-import {
-  beginTotpEnrolment,
-  consumeRecoveryCode,
-  disableMfa,
-  hasConfirmedTotp,
-  issueRecoveryCodes,
-  verifyTotp,
-} from '../../platform/auth/mfa.ts';
 import { consumeOtp, issueOtp, redeemTicket, ticketFor } from '../../platform/auth/otp.ts';
-import {
-  isPatient,
-  legacyUserType,
-  mfaMandatory,
-  stepUpMs,
-  timeoutsFor,
-  usesPassword,
-} from '../../platform/auth/policy.ts';
+import { isPatient, legacyUserType, stepUpMs, timeoutsFor, usesPassword } from '../../platform/auth/policy.ts';
 import {
   createSession,
   hashToken,
@@ -237,37 +222,27 @@ authRouter.post(
     const device = await deviceFor(req, res, user.userId);
     const base = { userId: user.userId, role: user.role, ip, userAgent: userAgent(req), deviceId: device.id };
 
-    if (!staff) {
-      if (!deviceTrusted(device)) {
-        const contact = user.mobile ?? user.email;
-        if (!contact) return fail(res, 409, 'NO_CONTACT', 'No verified contact on this account; contact support');
-        const otp = await issueOtp(db, 'new_device', contact, user.userId);
-        if (!otp) return tooMany(res);
-        await deliverOtp(contact, otp.code, 'new_device');
-        const { token, session } = await createSession(db, { ...base, stage: 'OTP_PENDING' });
-        startSession(res, token, session);
-        await history(user.userId, body.identifier, req, true, 'otp_pending');
-        return ok(res, { next: 'OTP_REQUIRED', otpHandle: otp.handle, sentTo: maskContact(contact) });
-      }
-      const { token, session } = await createSession(db, { ...base, stage: 'ACTIVE', stepUp: true });
-      startSession(res, token, session);
-      await history(user.userId, body.identifier, req, true, null);
-      return ok(res, { next: 'DONE' });
-    }
-
-    const memberships = await activeMemberships(user.userId);
+    const memberships = staff ? await activeMemberships(user.userId) : [];
     const activeHospitalId = memberships.length === 1 ? (memberships[0]?.hospitalId ?? null) : null;
-    const enrolled = await hasConfirmedTotp(db, user.userId);
-    if (enrolled || mfaMandatory(user.role)) {
-      const { token, session } = await createSession(db, { ...base, activeHospitalId, stage: 'MFA_PENDING' });
+
+    // The second step (owner decision 2026-11-25, DECISIONS): a device's first sign-in needs a one-time code —
+    // staff by e-mail (their accounts are e-mail-bound), patients by SMS or e-mail. A trusted device signs in
+    // with the password or PIN; sensitive actions still ask for it again (step-up).
+    if (!deviceTrusted(device)) {
+      const contact = staff ? user.email : (user.mobile ?? user.email);
+      if (!contact) return fail(res, 409, 'NO_CONTACT', 'No verified contact on this account; contact support');
+      const otp = await issueOtp(db, 'new_device', contact, user.userId);
+      if (!otp) return tooMany(res);
+      await deliverOtp(contact, otp.code, 'new_device');
+      const { token, session } = await createSession(db, { ...base, activeHospitalId, stage: 'OTP_PENDING' });
       startSession(res, token, session);
-      await history(user.userId, body.identifier, req, true, 'mfa_pending');
-      return ok(res, { next: enrolled ? 'MFA_REQUIRED' : 'MFA_ENROLLMENT_REQUIRED' });
+      await history(user.userId, body.identifier, req, true, 'otp_pending');
+      return ok(res, { next: 'OTP_REQUIRED', otpHandle: otp.handle, sentTo: maskContact(contact) });
     }
     const { token, session } = await createSession(db, { ...base, activeHospitalId, stage: 'ACTIVE', stepUp: true });
     startSession(res, token, session);
     await history(user.userId, body.identifier, req, true, null);
-    return ok(res, { next: 'DONE', mfaRecommended: true });
+    return ok(res, { next: 'DONE' });
   },
 );
 
@@ -298,37 +273,6 @@ authRouter.post(
     if (view.deviceId)
       await db.userDevice.update({ where: { id: view.deviceId }, data: { verifiedAt: new Date(), revokedAt: null } });
     const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', stepUp: true });
-    startSession(res, token, session);
-    return ok(res, { next: 'DONE' });
-  },
-);
-
-const MfaBody = z.union([
-  z.strictObject({ code: Code }),
-  z.strictObject({ recoveryCode: z.string().trim().min(10).max(20) }),
-]);
-
-async function secondFactorOk(userId: string, body: z.infer<typeof MfaBody>): Promise<boolean> {
-  return 'code' in body ? verifyTotp(db, userId, body.code) : consumeRecoveryCode(db, userId, body.recoveryCode);
-}
-
-authRouter.post(
-  '/login/mfa',
-  sessionGuarded({ summary: 'Second factor: authenticator or recovery code', body: MfaBody }),
-  auth({ stages: ['MFA_PENDING'] }),
-  async (req, res) => {
-    const body = parse(MfaBody, req, res);
-    if (!body) return;
-    const view = actorOf(req).session;
-    if (!(await hasConfirmedTotp(db, view.userId)))
-      return fail(res, 409, 'MFA_ENROLLMENT_REQUIRED', 'Set up your authenticator app first');
-    if (!(await attemptAllowed('mfa', view.id, 5))) {
-      await revokeSession(db, view, 'mfa_attempts');
-      clearSessionCookies(res);
-      return tooMany(res);
-    }
-    if (!(await secondFactorOk(view.userId, body))) return fail(res, 401, 'INVALID_CODE', 'That code is not valid');
-    const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', mfaVerified: true, stepUp: true });
     startSession(res, token, session);
     return ok(res, { next: 'DONE' });
   },
@@ -395,7 +339,7 @@ authRouter.get(
 authRouter.get(
   '/me',
   sessionGuarded({ summary: 'The current session and account' }),
-  auth({ allowLocked: true, stages: ['ACTIVE', 'MFA_PENDING', 'OTP_PENDING'] }),
+  auth({ allowLocked: true, stages: ['ACTIVE', 'OTP_PENDING'] }),
   async (req, res) => {
     const actor = actorOf(req);
     const view = actor.session;
@@ -421,9 +365,8 @@ authRouter.get(
         },
       },
     });
-    const [memberships, enrolled, ws] = await Promise.all([
+    const [memberships, ws] = await Promise.all([
       activeMemberships(actor.userId),
-      hasConfirmedTotp(db, actor.userId),
       user.doctor ? resolveWorkspace(db, user.doctor.specialization) : Promise.resolve(null),
     ]);
     const t = timeoutsFor(actor.role);
@@ -463,7 +406,6 @@ authRouter.get(
         status: m.hospital.status,
         role: m.role,
       })),
-      mfa: { enrolled, mandatory: mfaMandatory(user.role) },
       needsSessionPin: !isPatient(user.role) && !user.sessionPinHash,
       csrfToken: csrfFor(view.tokenHash),
     });
@@ -493,11 +435,7 @@ authRouter.post(
 
 // ── step-up, idle lock, session PIN ──────────────────────────────────────────
 
-const StepUpBody = z.strictObject({
-  secret: z.string().min(1).max(128),
-  code: Code.optional(),
-  recoveryCode: z.string().trim().min(10).max(20).optional(),
-});
+const StepUpBody = z.strictObject({ secret: z.string().min(1).max(128) });
 
 authRouter.post(
   '/step-up',
@@ -518,11 +456,6 @@ authRouter.post(
     });
     const first = await verifySecret(body.secret, usesPassword(user.role) ? user.passwordHash : user.pinHash);
     if (!first.ok) return invalidCredentials(res);
-    if (await hasConfirmedTotp(db, view.userId)) {
-      const second = body.code ? { code: body.code } : body.recoveryCode ? { recoveryCode: body.recoveryCode } : null;
-      if (!second) return fail(res, 401, 'MFA_REQUIRED', 'Enter the code from your authenticator app');
-      if (!(await secondFactorOk(view.userId, second))) return fail(res, 401, 'INVALID_CODE', 'That code is not valid');
-    }
     const { token, session } = await rotateSession(db, view, { stepUp: true });
     startSession(res, token, session);
     return ok(res, { stepUpValidUntil: new Date((session.stepUpAt ?? Date.now()) + stepUpMs()).toISOString() });
@@ -582,7 +515,7 @@ authRouter.post(
 );
 
 // Change your own password (staff) or PIN (patients). The step-up already
-// proved the current secret (+ TOTP); every other session is signed out.
+// proved the current secret; every other session is signed out.
 const SecretChangeBody = z.strictObject({ secret: z.string().max(128) });
 
 authRouter.post(
@@ -667,100 +600,7 @@ authRouter.delete(
   },
 );
 
-// ── MFA management ───────────────────────────────────────────────────────────
-
-authRouter.post(
-  '/mfa/totp/enroll',
-  sessionGuarded({ summary: 'Start authenticator enrolment' }),
-  auth({ stages: ['ACTIVE', 'MFA_PENDING'] }),
-  async (req, res) => {
-    const actor = actorOf(req);
-    const enrolled = await hasConfirmedTotp(db, actor.userId);
-    if (enrolled) {
-      if (actor.session.stage !== 'ACTIVE')
-        return fail(res, 409, 'MFA_ALREADY_ENROLLED', 'Use your authenticator app to sign in');
-      if (!hasRecentStepUp(actor.session))
-        return fail(res, 403, 'STEP_UP_REQUIRED', 'Confirm your identity to continue');
-    }
-    const user = await db.user.findUniqueOrThrow({
-      where: { userId: actor.userId },
-      select: { email: true, userId: true },
-    });
-    const { secret, otpauthUri } = await beginTotpEnrolment(db, actor.userId, user.email ?? user.userId);
-    return ok(res, { secret, otpauthUri });
-  },
-);
-
-const ConfirmBody = z.strictObject({ code: Code });
-
-authRouter.post(
-  '/mfa/totp/confirm',
-  sessionGuarded({ summary: 'Confirm authenticator enrolment', body: ConfirmBody }),
-  auth({ stages: ['ACTIVE', 'MFA_PENDING'] }),
-  async (req, res) => {
-    const body = parse(ConfirmBody, req, res);
-    if (!body) return;
-    const view = actorOf(req).session;
-    if (!(await attemptAllowed('mfa-confirm', view.id, 10))) return tooMany(res);
-    if (!(await verifyTotp(db, view.userId, body.code, true)))
-      return fail(res, 401, 'INVALID_CODE', 'That code is not valid — check the time on your phone');
-    const recoveryCodes = await issueRecoveryCodes(db, view.userId);
-    const { token, session } = await rotateSession(db, view, { stage: 'ACTIVE', mfaVerified: true, stepUp: true });
-    startSession(res, token, session);
-    await sendNotice(
-      db,
-      view.userId,
-      'authenticator app added',
-      'An authenticator app was added to your account. If this was not you, contact your administrator immediately.',
-    );
-    return ok(res, { recoveryCodes, next: 'DONE' });
-  },
-);
-
-authRouter.post(
-  '/mfa/recovery-codes',
-  sessionGuarded({ summary: 'Issue new recovery codes (fresh step-up)' }),
-  auth(),
-  requireStepUp,
-  async (req, res) => {
-    const actor = actorOf(req);
-    if (!(await hasConfirmedTotp(db, actor.userId)))
-      return fail(res, 409, 'MFA_NOT_ENROLLED', 'Set up an authenticator app first');
-    return ok(res, { recoveryCodes: await issueRecoveryCodes(db, actor.userId) });
-  },
-);
-
-authRouter.delete(
-  '/mfa',
-  sessionGuarded({ summary: 'Turn off two-factor authentication where the role allows it' }),
-  auth(),
-  requireStepUp,
-  async (req, res) => {
-    const actor = actorOf(req);
-    if (mfaMandatory(actor.role))
-      return fail(res, 403, 'MFA_MANDATORY', 'Two-factor authentication is required for your role');
-    await disableMfa(db, actor.userId);
-    return ok(res, { disabled: true });
-  },
-);
-
 // Administrative account actions (step-up; scope checked against the DB).
-authRouter.post(
-  '/users/:userId/mfa-reset',
-  sessionGuarded({ summary: 'Reset a user’s second factor (administrators, fresh step-up)', params: UserIdParams }),
-  auth(),
-  requireStepUp,
-  async (req, res) => {
-    const actor = actorOf(req);
-    const target = String(req.params.userId);
-    if (!(await mayManageUser(db, actor, target))) return fail(res, 404, 'NOT_FOUND', 'User not found');
-    await disableMfa(db, target);
-    await revokeAllForUser(db, target, 'mfa_reset');
-    logger.info(`MFA reset for user ${target} by ${actor.userId}`);
-    return ok(res, { reset: true });
-  },
-);
-
 authRouter.post(
   '/users/:userId/sessions/revoke',
   sessionGuarded({ summary: 'Sign a user out everywhere (administrators, fresh step-up)', params: UserIdParams }),
@@ -1090,17 +930,18 @@ export async function startInvitedSession(
   activeHospitalId: string | null,
 ) {
   const device = await deviceFor(req, res, user.userId);
-  const stage = mfaMandatory(user.role) ? 'MFA_PENDING' : 'ACTIVE';
+  // The invitation came by e-mail: opening it proves the mailbox, so this device counts as verified.
+  await db.userDevice.update({ where: { id: device.id }, data: { verifiedAt: new Date(), revokedAt: null } });
   const { token, session } = await createSession(db, {
     userId: user.userId,
     role: user.role,
-    stage,
-    stepUp: stage === 'ACTIVE',
+    stage: 'ACTIVE',
+    stepUp: true,
     activeHospitalId,
     ip: clientIp(req),
     userAgent: userAgent(req),
     deviceId: device.id,
   });
   startSession(res, token, session);
-  return stage === 'ACTIVE' ? 'DONE' : 'MFA_ENROLLMENT_REQUIRED';
+  return 'DONE';
 }

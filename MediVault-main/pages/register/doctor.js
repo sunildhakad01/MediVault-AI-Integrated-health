@@ -35,7 +35,7 @@ export default function DoctorRegisterInfoPage() {
           <strong>Open the link in the invitation e-mail</strong> and set your password. The link works once and expires.
         </li>
         <li>
-          <strong>Sign in as doctor &amp; hospital staff</strong>, set up your authenticator app, and complete your professional profile (qualification,
+          <strong>Sign in as doctor &amp; hospital staff</strong> (a new device gets a code by e-mail), and complete your professional profile (qualification,
           registration number, specialty).
         </li>
         <li>Your hospital verifies your registration; your account is then active.</li>

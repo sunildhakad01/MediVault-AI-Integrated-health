@@ -32,7 +32,7 @@ apiClient.interceptors.request.use((config) => {
 });
 
 // Requests that must not trigger the re-auth / lock / step-up UI themselves.
-const AUTH_FLOW = /^\/?v1\/(auth\/(login|logout|me|unlock|step-up|register|pin-reset|password-reset|mfa\/totp)|invites\/(lookup|accept))/;
+const AUTH_FLOW = /^\/?v1\/(auth\/(login|logout|me|unlock|step-up|register|pin-reset|password-reset)|invites\/(lookup|accept))/;
 
 apiClient.interceptors.response.use(
   (res) => res,

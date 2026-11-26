@@ -123,7 +123,7 @@ export default function PracticeApplicationForm() {
           <span className="font-mono">{done.id}</span>.
         </p>
         <ol className="list-decimal space-y-1 pl-5">
-          <li>Open the invitation we e-mailed you and set your password and authenticator app.</li>
+          <li>Open the invitation we e-mailed you and set your password.</li>
           <li>A MediVault administrator checks your council registration and practice details.</li>
           <li>Once approved you can see patients at your practice and add your staff.</li>
         </ol>

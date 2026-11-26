@@ -845,7 +845,7 @@ const AdminDashboard = () => {
                       <div className="p-1 bg-emerald-100 rounded-full">
                         <FiCheckCircle className="h-3 w-3 text-emerald-600" />
                       </div>
-                      Password + authenticator app for administrators
+                      Password + e-mailed code on a new device
                     </li>
                   </ul>
                 </div>

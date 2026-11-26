@@ -54,7 +54,7 @@ Prisma schema and migrations in `backend/prisma/`; generated reference: [schema]
 ## Storage and encryption
 
 - Files live in PostgreSQL: chunked, AES-256-GCM with a per-file key wrapped by the KEK; type sniffing, virus scan and metadata stripping on upload (`backend/src/platform/files/store.ts`). No external object store.
-- Small secrets (TOTP, invite tokens): `backend/src/platform/crypto/secretbox.ts`. Rotation: [key-rotation](runbooks/key-rotation.md).
+- Small secrets (invite tokens, and the TOTP secrets kept from before 2026-11-25): `backend/src/platform/crypto/secretbox.ts`. Rotation: [key-rotation](runbooks/key-rotation.md).
 - Backups: pgBackRest full + WAL, encrypted ([backup-restore](runbooks/backup-restore.md)).
 - Browser: nothing auth-related in web storage; autosave drafts and the offline queue are encrypted in IndexedDB.
 
@@ -70,7 +70,7 @@ The API decides tier, patient scope and consent, builds context under RLS, and s
 
 | Control | Where | Evidence |
 |---|---|---|
-| Single auth system, server sessions, TOTP for doctors and administrators | `platform/auth/` | V2, `e2e/auth.spec.mjs` |
+| Single auth system, server sessions, a one-time code on a new device (staff by e-mail; no authenticator app since 2026-11-25) | `platform/auth/` | V2, `e2e/auth.spec.mjs` |
 | Central policy on every route | `platform/http/policy.ts`, `platform/authz/` | adversarial suite (V2) |
 | Row-level security | `platform/db/`, migrations | `data-foundation.test.ts` |
 | Record-level consent, break-glass with review | `platform/consent/`, `modules/breakglass/` | `e2e/patient-journey.spec.mjs` |

@@ -2239,83 +2239,6 @@
         }
       }
     },
-    "/api/v1/auth/login/mfa": {
-      "post": {
-        "operationId": "post_api_v1_auth_login_mfa",
-        "summary": "Second factor: authenticator or recovery code",
-        "tags": [
-          "auth"
-        ],
-        "x-policy": {
-          "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
-        },
-        "x-validated": true,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "code": {
-                        "type": "string",
-                        "pattern": "^\\d{6}$"
-                      }
-                    },
-                    "required": [
-                      "code"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "recoveryCode": {
-                        "type": "string",
-                        "minLength": 10,
-                        "maxLength": 20
-                      }
-                    },
-                    "required": [
-                      "recoveryCode"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/auth/login/otp": {
       "post": {
         "operationId": "post_api_v1_auth_login_otp",
@@ -2434,182 +2357,6 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/mfa": {
-      "delete": {
-        "operationId": "delete_api_v1_auth_mfa",
-        "summary": "Turn off two-factor authentication where the role allows it",
-        "tags": [
-          "auth"
-        ],
-        "x-policy": {
-          "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
-        },
-        "x-validated": true,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/mfa/recovery-codes": {
-      "post": {
-        "operationId": "post_api_v1_auth_mfa_recovery_codes",
-        "summary": "Issue new recovery codes (fresh step-up)",
-        "tags": [
-          "auth"
-        ],
-        "x-policy": {
-          "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
-        },
-        "x-validated": true,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/mfa/totp/confirm": {
-      "post": {
-        "operationId": "post_api_v1_auth_mfa_totp_confirm",
-        "summary": "Confirm authenticator enrolment",
-        "tags": [
-          "auth"
-        ],
-        "x-policy": {
-          "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
-        },
-        "x-validated": true,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "code": {
-                    "type": "string",
-                    "pattern": "^\\d{6}$"
-                  }
-                },
-                "required": [
-                  "code"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/mfa/totp/enroll": {
-      "post": {
-        "operationId": "post_api_v1_auth_mfa_totp_enroll",
-        "summary": "Start authenticator enrolment",
-        "tags": [
-          "auth"
-        ],
-        "x-policy": {
-          "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
-        },
-        "x-validated": true,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [],
-        "responses": {
-          "201": {
             "description": "Success",
             "content": {
               "application/json": {
@@ -3444,15 +3191,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 128
-                  },
-                  "code": {
-                    "type": "string",
-                    "pattern": "^\\d{6}$"
-                  },
-                  "recoveryCode": {
-                    "type": "string",
-                    "minLength": 10,
-                    "maxLength": 20
                   }
                 },
                 "required": [
@@ -3523,56 +3261,6 @@
             }
           }
         },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/users/{userId}/mfa-reset": {
-      "post": {
-        "operationId": "post_api_v1_auth_users_userId_mfa_reset",
-        "summary": "Reset a user’s second factor (administrators, fresh step-up)",
-        "tags": [
-          "auth"
-        ],
-        "x-policy": {
-          "sessionGuard": "session-stage guard in the handler chain (OTP / MFA-pending sessions reach their next step)"
-        },
-        "x-validated": true,
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "userId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64
-            }
-          }
-        ],
         "responses": {
           "201": {
             "description": "Success",
@@ -51634,7 +51322,7 @@
       },
       "post": {
         "operationId": "post_api_v1_platform_team",
-        "summary": "Invite a platform administrator (they set their own password and authenticator)",
+        "summary": "Invite a platform administrator (they set their own password)",
         "tags": [
           "platform"
         ],

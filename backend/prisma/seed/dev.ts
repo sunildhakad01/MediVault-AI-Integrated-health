@@ -2,7 +2,7 @@
 // Idempotent. Every person is synthetic (names combined from a fixed list; no real
 // people). Patient PINs come from SEED_USER_PIN, staff/clinician/admin passwords
 // from SEED_USER_PASSWORD; neither is ever printed. Clinicians and admins enrol
-// TOTP at first sign-in (mandatory, brief §3.3) — the seed creates no factors.
+// the e-mailed code on their first sign-in from a device (DECISIONS 2026-11-25).
 import { PrismaClient, type Role } from '@prisma/client';
 import { hashSecret, passwordProblem, pinProblem } from '../../src/platform/auth/credentials.ts';
 

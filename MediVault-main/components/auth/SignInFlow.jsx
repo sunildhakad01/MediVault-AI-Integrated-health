@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../context/AuthContext';
 
-// Every sign-in stage the API can ask for (brief §3.3):
-// credentials → [OTP for a new patient device] → [TOTP, or TOTP enrolment +
-// recovery codes] → done. Used by the login pages and the re-auth modal.
+// Every sign-in stage the API can ask for: credentials → [a one-time code when this device is new
+// for the account: staff by e-mail, patients by SMS or e-mail] → done (DECISIONS 2026-11-25).
+// Used by the login pages and the re-auth modal.
 
 const input =
   'w-full border border-gray-300 rounded-xl px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500';
@@ -13,18 +13,14 @@ const primary =
 
 const errorText = (err) => err?.response?.data?.error?.message || err?.response?.data?.message || 'Something went wrong. Please try again.';
 
-export default function SignInFlow({ mode = 'patient', initialIdentifier = '', lockIdentifier = false, initialStage = 'credentials', onDone }) {
+export default function SignInFlow({ mode = 'patient', initialIdentifier = '', lockIdentifier = false, onDone }) {
   const auth = useAuth();
   const staff = mode === 'staff';
-  const [stage, setStage] = useState(initialStage);
+  const [stage, setStage] = useState('credentials');
   const [identifier, setIdentifier] = useState(initialIdentifier);
   const [secret, setSecret] = useState('');
   const [code, setCode] = useState('');
-  const [useRecovery, setUseRecovery] = useState(false);
   const [otp, setOtp] = useState(null); // { otpHandle, sentTo }
-  const [enrolment, setEnrolment] = useState(null); // { secret, qr }
-  const [recoveryCodes, setRecoveryCodes] = useState(null);
-  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -44,14 +40,10 @@ export default function SignInFlow({ mode = 'patient', initialIdentifier = '', l
     setCode('');
     switch (data?.next) {
       case 'DONE':
-        return data.recoveryCodes ? (setRecoveryCodes(data.recoveryCodes), setStage('recovery')) : onDone?.();
+        return onDone?.();
       case 'OTP_REQUIRED':
         setOtp({ otpHandle: data.otpHandle, sentTo: data.sentTo });
         return setStage('otp');
-      case 'MFA_REQUIRED':
-        return setStage('mfa');
-      case 'MFA_ENROLLMENT_REQUIRED':
-        return setStage('enrol');
       case 'PIN_RESET_REQUIRED':
         return setStage('pin-reset');
       case 'PASSWORD_SETUP_REQUIRED':
@@ -60,25 +52,6 @@ export default function SignInFlow({ mode = 'patient', initialIdentifier = '', l
         return setError('Unexpected response from the server.');
     }
   };
-
-  useEffect(() => {
-    if (stage !== 'enrol') return undefined;
-    let cancelled = false;
-    auth
-      .enrollTotp()
-      .then(async (data) => {
-        // Only TOTP enrolment needs the QR encoder: loaded then (Phase 8.10).
-        const { default: QRCode } = await import('qrcode');
-        const qr = await QRCode.toDataURL(data.otpauthUri, { margin: 1, width: 200 });
-        if (!cancelled) setEnrolment({ secret: data.secret, qr });
-      })
-      .catch((err) => {
-        if (!cancelled) setError(errorText(err));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [stage, auth]);
 
   const submitCredentials = (e) => {
     e.preventDefault();
@@ -92,6 +65,7 @@ export default function SignInFlow({ mode = 'patient', initialIdentifier = '', l
   const codeInput = (
     <input
       className={`${input} tracking-[0.5em] text-center text-xl`}
+      aria-label="One-time code"
       inputMode="numeric"
       autoComplete="one-time-code"
       maxLength={6}
@@ -159,7 +133,8 @@ export default function SignInFlow({ mode = 'patient', initialIdentifier = '', l
           className="space-y-4"
         >
           <p className="text-sm text-gray-600">
-            This device is new for your account. Enter the 6-digit code sent to <strong>{otp?.sentTo}</strong>.
+            This device is new for your account. Enter the 6-digit code sent to <strong>{otp?.sentTo}</strong>. It is valid for 5
+            minutes.
           </p>
           {codeInput}
           <button type="submit" className={primary} disabled={busy || code.length !== 6}>
@@ -169,87 +144,6 @@ export default function SignInFlow({ mode = 'patient', initialIdentifier = '', l
             Start again
           </button>
         </form>
-      )}
-
-      {stage === 'mfa' && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(async () => route(await auth.verifyMfa(useRecovery ? { recoveryCode: code } : { code })));
-          }}
-          className="space-y-4"
-        >
-          <p className="text-sm text-gray-600">
-            {useRecovery ? 'Enter one of your recovery codes.' : 'Enter the 6-digit code from your authenticator app.'}
-          </p>
-          {useRecovery ? (
-            <input className={input} value={code} onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 20))} placeholder="XXXXX-XXXXX" />
-          ) : (
-            codeInput
-          )}
-          <button type="submit" className={primary} disabled={busy || code.length < 6}>
-            {busy ? 'Checking…' : 'Verify'}
-          </button>
-          <button
-            type="button"
-            className="w-full text-sm text-emerald-700 hover:underline"
-            onClick={() => {
-              setUseRecovery(!useRecovery);
-              setCode('');
-            }}
-          >
-            {useRecovery ? 'Use the authenticator app instead' : 'Use a recovery code'}
-          </button>
-        </form>
-      )}
-
-      {stage === 'enrol' && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(async () => route(await auth.confirmTotp(code)));
-          }}
-          className="space-y-4"
-        >
-          <p className="text-sm text-gray-600">
-            Two-step verification is required for your role. Scan this code with an authenticator app (Google Authenticator, Microsoft
-            Authenticator, Aegis…), then enter the 6-digit code it shows.
-          </p>
-          {enrolment ? (
-            <div className="flex flex-col items-center gap-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- generated data: URL, never fetched */}
-              <img src={enrolment.qr} alt="Authenticator QR code" width={200} height={200} />
-              <p className="text-xs text-gray-500">
-                Can&apos;t scan? Enter this key: <code className="font-mono break-all">{enrolment.secret}</code>
-              </p>
-            </div>
-          ) : (
-            <p className="text-sm text-gray-500">Preparing…</p>
-          )}
-          {codeInput}
-          <button type="submit" className={primary} disabled={busy || !enrolment || code.length !== 6}>
-            {busy ? 'Checking…' : 'Turn on two-step verification'}
-          </button>
-        </form>
-      )}
-
-      {stage === 'recovery' && (
-        <div className="space-y-4">
-          <p className="text-sm text-gray-700">
-            Save these recovery codes somewhere safe and offline. Each one works once if you lose your phone. They will not be shown again.
-          </p>
-          <ul className="grid grid-cols-2 gap-2 font-mono text-sm bg-gray-50 border border-gray-200 rounded-xl p-4">
-            {recoveryCodes?.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-          <label className="flex items-center gap-2 text-sm text-gray-700">
-            <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />I have saved my recovery codes
-          </label>
-          <button type="button" className={primary} disabled={!saved} onClick={() => onDone?.()}>
-            Continue
-          </button>
-        </div>
       )}
 
       {stage === 'pin-reset' && (
@@ -263,7 +157,7 @@ export default function SignInFlow({ mode = 'patient', initialIdentifier = '', l
 
       {stage === 'password-setup' && (
         <div className="space-y-3 text-sm text-gray-700">
-          <p>Staff accounts now sign in with a password and an authenticator app. Set your password using the code we email to you.</p>
+          <p>Staff accounts now sign in with a password. Set your password using the code we email to you.</p>
           <Link href="/forgot-password" className={`${primary} block text-center`}>
             Set my password
           </Link>

@@ -836,8 +836,8 @@ export default function HospitalRegisterPage() {
                   </div>
 
                   <p className="text-sm text-gray-600 bg-cyan-50 border border-cyan-200 rounded-xl px-4 py-3">
-                    We will email an invitation to the administrator address above. The administrator sets a password and an
-                    authenticator app from that email; the account becomes active for your hospital once our team approves the application.
+                    We will email an invitation to the administrator address above. The administrator sets a password from that
+                    email; the account becomes active for your hospital once our team approves the application.
                   </p>
                 </div>
               </div>

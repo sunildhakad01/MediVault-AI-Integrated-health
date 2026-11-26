@@ -3,8 +3,8 @@ import toast from 'react-hot-toast';
 import apiClient from '../../utils/api';
 import { useAuth } from '../../context/AuthContext';
 
-// Account security for every role: change password/PIN, recovery codes,
-// signed-in sessions. Sensitive actions trigger the step-up prompt
+// Account security for every role: change password/PIN and signed-in sessions
+// (a new device confirms with an e-mailed or texted code — DECISIONS 2026-11-25). Sensitive actions trigger the step-up prompt
 // automatically (403 STEP_UP_REQUIRED → AuthPrompts → retry).
 
 const input =
@@ -14,11 +14,10 @@ const ghost = 'px-4 py-2 rounded-xl text-sm font-medium border border-gray-300 t
 const errorText = (err) => err?.response?.data?.error?.message || err?.response?.data?.message || 'Something went wrong';
 
 export default function SecuritySettings() {
-  const { user, me } = useAuth();
+  const { user } = useAuth();
   const staff = user && user.role !== 'patient';
   const [secret, setSecret] = useState('');
   const [again, setAgain] = useState('');
-  const [codes, setCodes] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [busy, setBusy] = useState('');
 
@@ -93,29 +92,6 @@ export default function SecuritySettings() {
           {busy === 'secret' ? 'Saving…' : 'Save'}
         </button>
       </section>
-
-      {me?.mfa?.enrolled && (
-        <section className="space-y-3">
-          <h3 className="font-semibold text-gray-800">Recovery codes</h3>
-          <p className="text-sm text-gray-500">Generating new codes invalidates all the old ones.</p>
-          {codes ? (
-            <ul className="grid grid-cols-2 gap-2 font-mono text-sm bg-gray-50 border rounded-xl p-3">
-              {codes.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-            </ul>
-          ) : (
-            <button
-              type="button"
-              className={ghost}
-              disabled={busy === 'codes'}
-              onClick={() => act('codes', async () => setCodes((await apiClient.post('/v1/auth/mfa/recovery-codes', {})).data.data.recoveryCodes))}
-            >
-              Generate new recovery codes
-            </button>
-          )}
-        </section>
-      )}
 
       <section className="space-y-3">
         <h3 className="font-semibold text-gray-800">Where you&apos;re signed in</h3>

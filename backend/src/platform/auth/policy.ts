@@ -15,9 +15,6 @@ export const PLATFORM_ROLES: readonly Role[] = ['platform_admin', 'super_admin']
 export const isPatient = (role: Role) => role === 'patient';
 export const usesPassword = (role: Role) => role !== 'patient';
 
-/** TOTP is mandatory for admins and for doctors (they prescribe and sign). */
-export const mfaMandatory = (role: Role) => role === 'doctor' || ADMIN_ROLES.includes(role);
-
 const num = (name: string, fallback: number) => {
   const v = Number(process.env[name]);
   return Number.isFinite(v) && v > 0 ? v : fallback;

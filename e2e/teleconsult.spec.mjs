@@ -6,13 +6,13 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { submitSignIn } from './staff-auth.mjs';
 import AxeBuilder from '@axe-core/playwright';
 
 const require = createRequire(import.meta.url);
 require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import.meta.url)), quiet: true });
 const backendRequire = createRequire(new URL('../backend/package.json', import.meta.url));
 const { PrismaClient } = backendRequire('@prisma/client');
-const { generateSync } = require('otplib');
 
 const MAIL = process.env.E2E_MAILPIT || 'http://127.0.0.1:8025';
 const PASSWORD = process.env.SEED_USER_PASSWORD;
@@ -85,13 +85,7 @@ test('teleconsult: the call connects; notes survive a dropped connection and a r
   await d.getByRole('button', { name: 'Doctor & hospital staff' }).click();
   await d.fill('#mv-identifier', 'e2e.doctor@test.mv');
   await d.fill('#mv-secret', PASSWORD);
-  await d.getByRole('button', { name: 'Sign in' }).click();
-  await expect(d.getByAltText('Authenticator QR code')).toBeVisible();
-  const secret = (await d.locator('code').first().textContent()).trim();
-  await d.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret }));
-  await d.getByRole('button', { name: 'Turn on two-step verification' }).click();
-  await d.getByLabel('I have saved my recovery codes').check();
-  await d.getByRole('button', { name: 'Continue' }).click();
+  await submitSignIn(d, 'e2e.doctor@test.mv');
   await d.waitForURL('**/doctor/dashboard/**');
   await d.getByRole('textbox', { name: 'Session PIN' }).fill('482915');
   await d.getByRole('button', { name: 'Set session PIN' }).click();

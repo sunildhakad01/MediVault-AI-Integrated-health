@@ -1536,7 +1536,7 @@ route(hospitalsRouter, {
       select: { userId: true },
     });
     const memberIds = members.map((m) => m.userId);
-    const [doctors, allowed, denied, breakGlass, pendingReview, overdueReview, adminChanges, withMfa, consent] =
+    const [doctors, allowed, denied, breakGlass, pendingReview, overdueReview, adminChanges, withEmail, consent] =
       await Promise.all([
         db.doctor.count({ where: { hospitalId } }),
         db.accessAudit.count({
@@ -1547,14 +1547,9 @@ route(hospitalsRouter, {
         db.breakGlassSession.count({ where: { hospitalId, reviewedAt: null } }),
         db.breakGlassSession.count({ where: { hospitalId, reviewedAt: null, startedAt: { lt: overdueBefore } } }),
         db.adminAudit.count({ where: { actingHospitalId: hospitalId, occurredAt: { gte: since } } }),
+        // A new device is confirmed with a code e-mailed to the account (DECISIONS 2026-11-25).
         memberIds.length
-          ? db.mfaFactor
-              .findMany({
-                where: { userId: { in: memberIds }, confirmedAt: { not: null }, disabledAt: null },
-                select: { userId: true },
-                distinct: ['userId'],
-              })
-              .then((r) => r.length)
+          ? db.user.count({ where: { userId: { in: memberIds }, email: { not: null }, isEmailVerified: true } })
           : Promise.resolve(0),
         db.$queryRaw<
           Array<{ active: bigint; revoked: bigint }>
@@ -1587,9 +1582,9 @@ route(hospitalsRouter, {
         },
         {
           id: 'mfa',
-          label: 'Staff use two-step verification',
-          status: s(withMfa === memberIds.length),
-          detail: `${withMfa} of ${memberIds.length} staff accounts have an authenticator app`,
+          label: 'Staff confirm a new device with an e-mailed code',
+          status: s(withEmail === memberIds.length),
+          detail: `${withEmail} of ${memberIds.length} staff accounts have a verified e-mail address for that code`,
         },
         {
           id: 'admin_audit',

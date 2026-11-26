@@ -174,7 +174,7 @@ export default function AdminSpecialties() {
       <h1 className="text-2xl font-semibold text-gray-900">Specialties and workspaces</h1>
       <p className="text-sm text-gray-700">
         A doctor’s specialty decides the clinical workspace they use. Changes take effect at once for every doctor with
-        that specialty, need your password and authenticator again, and are recorded in the audit log.
+        that specialty, need your password again, and are recorded in the audit log.
       </p>
       {status && (
         <p

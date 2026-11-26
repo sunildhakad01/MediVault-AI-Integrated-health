@@ -86,15 +86,6 @@ export const AuthProvider = ({ children }) => {
     async (otpHandle, code) => afterStep(unwrap(await apiClient.post('/v1/auth/login/otp', { otpHandle, code }))),
     [afterStep],
   );
-  const verifyMfa = useCallback(
-    async (factor) => afterStep(unwrap(await apiClient.post('/v1/auth/login/mfa', factor))),
-    [afterStep],
-  );
-  const enrollTotp = useCallback(async () => unwrap(await apiClient.post('/v1/auth/mfa/totp/enroll', {})), []);
-  const confirmTotp = useCallback(
-    async (code) => afterStep(unwrap(await apiClient.post('/v1/auth/mfa/totp/confirm', { code }))),
-    [afterStep],
-  );
 
   // Signing out removes this session's drafts and queued writes from the device (they are
   // encrypted under a key the server forgets at logout). Unsynced writes are never dropped
@@ -156,8 +147,8 @@ export const AuthProvider = ({ children }) => {
   );
 
   // ── in-session actions ─────────────────────────────────────────────────────
-  const stepUp = useCallback(async (secret, factor = {}) => {
-    const data = unwrap(await apiClient.post('/v1/auth/step-up', { secret, ...factor }));
+  const stepUp = useCallback(async (secret) => {
+    const data = unwrap(await apiClient.post('/v1/auth/step-up', { secret }));
     await refresh();
     return data;
   }, [refresh]);
@@ -197,9 +188,6 @@ export const AuthProvider = ({ children }) => {
     refresh,
     login,
     verifyLoginOtp,
-    verifyMfa,
-    enrollTotp,
-    confirmTotp,
     logout,
     initiateRegistration,
     verifyRegistration,

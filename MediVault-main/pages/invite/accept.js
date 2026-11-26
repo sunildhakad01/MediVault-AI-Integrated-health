@@ -97,8 +97,8 @@ export default function AcceptInvitePage() {
               const res = await apiClient.post('/v1/invites/accept', { token, password, firstName: firstName.trim(), lastName: lastName.trim() });
               setPassword('');
               setAgain('');
+              // Opening the e-mailed invitation verified this device: the account is signed in.
               if (res.data.data.next === 'DONE') await finish();
-              else setStage('mfa');
             });
           }}
         >
@@ -117,8 +117,6 @@ export default function AcceptInvitePage() {
           </button>
         </form>
       )}
-
-      {stage === 'mfa' && <SignInFlow mode="staff" initialStage="enrol" onDone={finish} />}
 
       {stage === 'existing' && !user && (
         <div className="space-y-4 text-sm text-gray-700">

@@ -8,7 +8,6 @@ import { test, expect } from '@playwright/test';
 
 const require = createRequire(import.meta.url);
 require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import.meta.url)), quiet: true });
-const { generateSync } = require('otplib');
 
 const MAIL = process.env.E2E_MAILPIT || 'http://127.0.0.1:8025';
 const PIN = process.env.SEED_USER_PIN;
@@ -17,8 +16,8 @@ const PASSWORD = process.env.SEED_USER_PASSWORD;
 // The patient's trusted-device cookie from the first test, so later tests do not
 // need another OTP (the API caps OTPs at 5 per identifier per hour).
 let trustedDevice = null;
-// The doctor's recovery codes from the enrolment test (a TOTP code cannot be replayed within 30 s).
-let recoveryCodes = [];
+// The doctor's trusted-device cookie from their first sign-in: later sign-ins from it need no code.
+let doctorDevice = null;
 // The synthetic patient's id, read from their own session in the first test.
 let patientId = null;
 
@@ -93,6 +92,8 @@ test('patient: PIN + new-device OTP; cookie flags; nothing in web storage; legac
 });
 
 test('expired session is renewed in place without leaving the page', async ({ page, context }) => {
+  // Waits out a 30-s heartbeat on top of two sign-ins: on a loaded host that overran 90 s (2026-11-25).
+  test.slow();
   // Same browser device as the first test: a trusted device signs in without an OTP.
   await context.addCookies([trustedDevice]);
   await page.goto('/login/');
@@ -109,8 +110,8 @@ test('expired session is renewed in place without leaving the page', async ({ pa
   // The next API call gets 401 → the re-auth modal opens over the same page.
   const urlBefore = page.url();
   await page.evaluate(() => fetch('/api/v1/auth/me/').then(() => undefined));
-  await page.waitForTimeout(31_000); // heartbeat interval: the app notices the dead session
-  await expect(page.getByRole('dialog', { name: 'Your session has expired' })).toBeVisible();
+  // The heartbeat (every 30 s) notices the dead session: wait for the dialog, not a fixed time.
+  await expect(page.getByRole('dialog', { name: 'Your session has expired' })).toBeVisible({ timeout: 60_000 });
   expect(page.url()).toBe(urlBefore);
   await expect(page.locator('#mv-identifier')).toHaveValue('e2e.patient@test.mv');
   await page.fill('#mv-secret', PIN);
@@ -120,25 +121,27 @@ test('expired session is renewed in place without leaving the page', async ({ pa
   await expectNoAuthInWebStorage(page, context);
 });
 
-test('doctor: password + mandatory TOTP enrolment + recovery codes + session PIN', async ({ page, context }) => {
+test('doctor: password, then the code e-mailed for a new browser, then the session PIN', async ({ page, context }) => {
   await page.goto('/login/?as=staff');
   await page.getByRole('button', { name: 'Doctor & hospital staff' }).click();
   await page.fill('#mv-identifier', 'e2e.doctor@test.mv');
   await page.fill('#mv-secret', PASSWORD);
+  const sentAfter = new Date(Date.now() - 1_000);
   await page.getByRole('button', { name: 'Sign in' }).click();
 
-  await expect(page.getByText('Two-step verification is required for your role')).toBeVisible();
-  await expect(page.getByAltText('Authenticator QR code')).toBeVisible();
-  const secret = (await page.locator('code').first().textContent()).trim();
-  await page.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret }));
-  await page.getByRole('button', { name: 'Turn on two-step verification' }).click();
-
-  await expect(page.getByText('Save these recovery codes')).toBeVisible();
-  expect(await page.locator('ul li').count()).toBe(10);
-  recoveryCodes = await page.locator('ul li').allTextContents();
-  await page.getByLabel('I have saved my recovery codes').check();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  // No authenticator app (DECISIONS 2026-11-25): the code goes to the account's e-mail, shown masked.
+  await expect(page.getByText(/This device is new for your account/)).toBeVisible();
+  await expect(page.getByText('e2e.doctor@test.mv')).toHaveCount(0);
+  await expect(page.getByAltText('Authenticator QR code')).toHaveCount(0);
+  const codeBox = page.getByRole('textbox', { name: 'One-time code' });
+  await codeBox.fill('000000');
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'not valid' })).toBeVisible();
+  await codeBox.fill(await otpFor('e2e.doctor@test.mv', sentAfter));
+  await page.getByRole('button', { name: 'Verify' }).click();
   await page.waitForURL('**/doctor/dashboard/**');
+  doctorDevice = (await context.cookies()).find((c) => c.name === '__Host-mv_dev');
+  expect(doctorDevice).toBeTruthy();
 
   await expect(page.getByRole('dialog', { name: 'Set your session PIN' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Session PIN' }).fill('482915');
@@ -149,17 +152,17 @@ test('doctor: password + mandatory TOTP enrolment + recovery codes + session PIN
 });
 
 test('break-glass: doctor opens emergency access, red banner, patient sees it in the access log', async ({ browser }) => {
+  // The doctor's browser from the sign-in test is trusted: password only, no code.
   const doctorContext = await browser.newContext();
+  await doctorContext.addCookies([doctorDevice]);
   const page = await doctorContext.newPage();
   await page.goto('/login/?as=staff');
   await page.getByRole('button', { name: 'Doctor & hospital staff' }).click();
   await page.fill('#mv-identifier', 'e2e.doctor@test.mv');
   await page.fill('#mv-secret', PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('button', { name: 'Use a recovery code' }).click();
-  await page.getByPlaceholder('XXXXX-XXXXX').fill(recoveryCodes[0]);
-  await page.getByRole('button', { name: 'Verify' }).click();
   await page.waitForURL('**/doctor/dashboard/**');
+  await expect(page.getByRole('textbox', { name: 'One-time code' })).toHaveCount(0);
   const dismiss = page.getByRole('button', { name: /Later/ });
   if (await dismiss.isVisible().catch(() => false)) await dismiss.click();
 

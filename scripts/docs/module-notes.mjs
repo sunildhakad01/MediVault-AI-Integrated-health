@@ -43,12 +43,12 @@ export const NOTES = {
     ],
   },
   auth: {
-    title: 'sign-in, sessions, MFA, step-up',
+    title: 'sign-in, sessions, device codes, step-up',
     purpose: 'HTTP surface of the single auth system; the rules live in [platform-auth](platform-auth.md).',
     web: ['MediVault-main/context/AuthContext.js', 'MediVault-main/pages/login.js', 'MediVault-main/pages/register.js'],
     invariants: [
       'Server-side sessions in a Secure HttpOnly cookie; no token in web storage.',
-      'TOTP is mandatory for doctors and administrators, optional for other staff; patients use a PIN and an OTP on a new device.',
+      'Staff sign in with a password, patients with a PIN; a device the account has not used needs a one-time code (staff by e-mail, patients by SMS or e-mail). There is no authenticator app (DECISIONS 2026-11-25). Sensitive actions ask for the password or PIN again (step-up).',
       'OTPs, PINs and passwords are never logged.',
       'Sessions are revoked, never deleted.',
     ],

@@ -1,4 +1,4 @@
-// V11 keyboard-only journey (brief §0.2 V11): a doctor signs in, enrols the authenticator, opens
+// V11 keyboard-only journey (brief §0.2 V11): a doctor signs in (with the e-mailed device code), opens
 // the appointment's encounter, records it and signs it without the mouse. Every control is
 // reached with Tab / Shift+Tab (fails if it is not in the tab order within 120 presses) and used
 // with Enter, Space, arrows or typing; each focused control must show a visible focus indicator.
@@ -6,12 +6,12 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { mailedCode } from './staff-auth.mjs';
 
 const require = createRequire(import.meta.url);
 require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import.meta.url)), quiet: true });
 const backendRequire = createRequire(new URL('../backend/package.json', import.meta.url));
 const { PrismaClient } = backendRequire('@prisma/client');
-const { generateSync } = require('otplib');
 
 const PASSWORD = process.env.SEED_USER_PASSWORD;
 const db = new PrismaClient({ datasources: { db: { url: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL } } });
@@ -89,18 +89,17 @@ test.afterAll(async () => {
 
 test('V11: sign-in → encounter → sign with the keyboard only', async ({ page }) => {
   test.setTimeout(300_000);
-  // Sign-in and authenticator enrolment.
+  // Sign-in, and the e-mailed code for this new browser.
   await page.goto('/login/?as=staff');
   await press(page, page.getByRole('button', { name: 'Doctor & hospital staff' }), 'staff sign-in tab');
   await type(page, page.locator('#mv-identifier'), 'identifier', 'e2e.doctor@test.mv');
   await type(page, page.locator('#mv-secret'), 'password', PASSWORD);
+  const signInAt = new Date(Date.now() - 1_000);
   await press(page, page.getByRole('button', { name: 'Sign in' }), 'Sign in');
-  await expect(page.getByAltText('Authenticator QR code')).toBeVisible();
-  const secret = (await page.locator('code').first().textContent()).trim();
-  await type(page, page.locator('input[autocomplete="one-time-code"]'), 'authenticator code', generateSync({ secret }));
-  await press(page, page.getByRole('button', { name: 'Turn on two-step verification' }), 'turn on 2-step');
-  await press(page, page.getByLabel('I have saved my recovery codes'), 'saved codes', 'Space');
-  await press(page, page.getByRole('button', { name: 'Continue' }), 'Continue');
+  const codeBox = page.getByRole('textbox', { name: 'One-time code' });
+  await expect(codeBox).toBeVisible();
+  await type(page, codeBox, 'one-time code', await mailedCode('e2e.doctor@test.mv', signInAt));
+  await press(page, page.getByRole('button', { name: 'Verify' }), 'Verify');
   await page.waitForURL('**/doctor/dashboard/**');
   await expect(page.getByRole('dialog', { name: 'Set your session PIN' })).toBeVisible();
   await type(page, page.getByRole('textbox', { name: 'Session PIN' }), 'session PIN', '482915');
@@ -143,7 +142,6 @@ test('V11: sign-in → encounter → sign with the keyboard only', async ({ page
   const dialog = page.getByRole('dialog', { name: "Confirm it's you" });
   if (await dialog.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
     await type(page, dialog.getByLabel('Password'), 'step-up password', PASSWORD);
-    await type(page, dialog.getByLabel('Authenticator code or recovery code'), 'step-up code', generateSync({ secret }));
     await press(page, dialog.getByRole('button', { name: 'Confirm' }), 'step-up Confirm');
   }
   await expect(page.getByRole('heading', { name: 'Signed — version 1' })).toBeVisible();

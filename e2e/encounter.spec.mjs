@@ -7,13 +7,13 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { submitSignIn } from './staff-auth.mjs';
 import AxeBuilder from '@axe-core/playwright';
 
 const require = createRequire(import.meta.url);
 require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import.meta.url)), quiet: true });
 const backendRequire = createRequire(new URL('../backend/package.json', import.meta.url));
 const { PrismaClient } = backendRequire('@prisma/client');
-const { generateSync } = require('otplib');
 
 const MAIL = process.env.E2E_MAILPIT || 'http://127.0.0.1:8025';
 const PASSWORD = process.env.SEED_USER_PASSWORD;
@@ -29,7 +29,6 @@ let doctor;
 let appt;
 let ctx;
 let page;
-let totpSecret;
 const axeFindings = [];
 
 /** WCAG 2.1 A + AA (the Gate 8 rule set) on the screen as it is now. */
@@ -60,7 +59,6 @@ async function stepUpIfAsked(p) {
   const dialog = p.getByRole('dialog', { name: "Confirm it's you" });
   if (await dialog.isVisible({ timeout: 2000 }).catch(() => false)) {
     await dialog.getByLabel('Password').fill(PASSWORD);
-    await dialog.getByLabel('Authenticator code or recovery code').fill(generateSync({ secret: totpSecret }));
     await dialog.getByRole('button', { name: 'Confirm' }).click();
   }
 }
@@ -99,7 +97,7 @@ test.beforeAll(async ({ browser }) => {
   });
   await db.consentEvent.create({ data: { grantId: grant.id, patientId: patient.id, type: 'GRANTED', actorUserId: patient.userId, details: { source: 'e2e' } } });
 
-  // Doctor signs in and enrols TOTP afresh (e2e-seed resets it).
+  // Doctor signs in from a new browser (the e-mailed code, read from Mailpit).
   await db.mfaFactor.updateMany({ where: { userId: doctor.userId, disabledAt: null }, data: { disabledAt: new Date() } });
   await db.recoveryCode.updateMany({ where: { userId: doctor.userId, usedAt: null }, data: { usedAt: new Date() } });
   await db.user.update({ where: { userId: doctor.userId }, data: { sessionPinHash: null } });
@@ -109,13 +107,7 @@ test.beforeAll(async ({ browser }) => {
   await page.getByRole('button', { name: 'Doctor & hospital staff' }).click();
   await page.fill('#mv-identifier', 'e2e.doctor@test.mv');
   await page.fill('#mv-secret', PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByAltText('Authenticator QR code')).toBeVisible();
-  totpSecret = (await page.locator('code').first().textContent()).trim();
-  await page.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret: totpSecret }));
-  await page.getByRole('button', { name: 'Turn on two-step verification' }).click();
-  await page.getByLabel('I have saved my recovery codes').check();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await submitSignIn(page, 'e2e.doctor@test.mv');
   await page.waitForURL('**/doctor/dashboard/**');
   await page.getByRole('textbox', { name: 'Session PIN' }).fill('482915');
   await page.getByRole('button', { name: 'Set session PIN' }).click();

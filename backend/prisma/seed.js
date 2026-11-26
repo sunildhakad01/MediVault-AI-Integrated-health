@@ -3,7 +3,7 @@ const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 async function main() {
-  // Administrators are created with `npm run admin:bootstrap` (password + TOTP), never seeded.
+  // Administrators are created with `npm run admin:bootstrap` (password), never seeded.
 
   // Seed default specializations
   const specs = [

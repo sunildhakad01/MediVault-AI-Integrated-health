@@ -1,6 +1,6 @@
 /* Seeds deterministic E2E test users/data directly via Prisma. Idempotent.
  * Credentials come from SEED_USER_PIN (patient) and SEED_USER_PASSWORD (doctor,
- * admin) and are never printed. TOTP is enrolled by the E2E run itself. */
+ * admin) and are never printed. Staff confirm a new browser with the e-mailed code (Mailpit). */
 require('dotenv').config({ path: __dirname + '/../.env' });
 // Fixtures span tenants: use the owner connection (the API runs as mv_app under RLS).
 if (process.env.MIGRATION_DATABASE_URL) process.env.DATABASE_URL = process.env.MIGRATION_DATABASE_URL;
@@ -44,7 +44,7 @@ const { hashSecret, passwordProblem, pinProblem } = require('../src/platform/aut
   const sUser = await upsertUser('e2e.nurse@test.mv', 'nurse', { firstName: 'E2E', lastName: 'Nurse' });
   const bUser = await upsertUser('e2e.billing@test.mv', 'billing_staff', { firstName: 'E2E', lastName: 'Billing' });
   const staffIds = [dUser.userId, aUser.userId, hUser.userId, nUser.userId, tUser.userId, yUser.userId, mUser.userId, oUser.userId, wUser.userId, rUser.userId, sUser.userId, bUser.userId];
-  // Every run starts without TOTP so the E2E flow enrols the factor itself (synthetic users only).
+  // Authenticator factors are no longer used at sign-in (DECISIONS 2026-11-25); old rows stay switched off.
   await prisma.mfaFactor.updateMany({ where: { userId: { in: staffIds }, disabledAt: null }, data: { disabledAt: new Date() } });
   await prisma.recoveryCode.updateMany({ where: { userId: { in: staffIds }, usedAt: null }, data: { usedAt: new Date() } });
 

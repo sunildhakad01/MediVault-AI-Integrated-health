@@ -1,6 +1,6 @@
 // Phase 10 task 10.P (decision 2026-10-06): an independent (solo) doctor registers their
 // practice from the public "Joining as a doctor" page → the invitation e-mail arrives →
-// they create their account and authenticator → "My practice" says it is under review →
+// they create their account → "My practice" says it is under review →
 // a platform administrator approves it in the admin console → the practice is verified and
 // the owner adds a receptionist (fresh step-up). axe on every new screen.
 // Needs: dev stack up (API, worker, web, Mailpit) and `node backend/scripts/e2e-seed.js`.
@@ -8,12 +8,12 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { submitSignIn } from './staff-auth.mjs';
 
 const require = createRequire(import.meta.url);
 require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import.meta.url)), quiet: true });
 const backendRequire = createRequire(new URL('../backend/package.json', import.meta.url));
 const { PrismaClient } = backendRequire('@prisma/client');
-const { generateSync } = require('otplib');
 
 const MAIL = process.env.E2E_MAILPIT || 'http://127.0.0.1:8025';
 const PASSWORD = process.env.SEED_USER_PASSWORD;
@@ -27,8 +27,7 @@ const axeFindings = [];
 
 let ctx;
 let page;
-let ownerSecret;
-let adminSecret;
+let adminSignedIn = false;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -52,16 +51,6 @@ async function inviteLinkFor(address) {
   throw new Error(`no invitation delivered to ${address}`);
 }
 
-async function enrolAuthenticator(p) {
-  await expect(p.getByAltText('Authenticator QR code')).toBeVisible();
-  const secret = (await p.locator('code').first().textContent()).trim();
-  await p.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret }));
-  await p.getByRole('button', { name: 'Turn on two-step verification' }).click();
-  await p.getByLabel('I have saved my recovery codes').check();
-  await p.getByRole('button', { name: 'Continue' }).click();
-  return secret;
-}
-
 async function setSessionPin(p) {
   const pin = p.getByRole('dialog', { name: 'Set your session PIN' });
   if (await pin.waitFor({ timeout: 8_000 }).then(() => true, () => false)) {
@@ -71,11 +60,10 @@ async function setSessionPin(p) {
   }
 }
 
-async function stepUpIfAsked(p, secret) {
+async function stepUpIfAsked(p) {
   const dialog = p.getByRole('dialog', { name: "Confirm it's you" });
   if (await dialog.isVisible({ timeout: 3000 }).catch(() => false)) {
     await dialog.getByLabel('Password').fill(PASSWORD);
-    await dialog.getByLabel('Authenticator code or recovery code').fill(generateSync({ secret }));
     await dialog.getByRole('button', { name: 'Confirm' }).click();
   }
 }
@@ -87,11 +75,9 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  // Leave the seeded admin as e2e-seed does (no TOTP, no session PIN) for specs that enrol it.
+  // Leave the seeded admin as e2e-seed does (no session PIN) for specs that sign it in afresh.
   const admin = await db.user.findFirst({ where: { email: 'e2e.admin@test.mv' }, select: { userId: true } });
-  if (admin && adminSecret) {
-    await db.mfaFactor.updateMany({ where: { userId: admin.userId, disabledAt: null }, data: { disabledAt: new Date() } });
-    await db.recoveryCode.updateMany({ where: { userId: admin.userId, usedAt: null }, data: { usedAt: new Date() } });
+  if (admin && adminSignedIn) {
     await db.user.update({ where: { userId: admin.userId }, data: { sessionPinHash: null } });
   }
   await ctx?.close();
@@ -148,7 +134,7 @@ test('the invitation sets up the account; My Practice shows the application unde
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Repeat password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create my account' }).click();
-  ownerSecret = await enrolAuthenticator(page);
+  // Opening the e-mailed invitation verified this browser: no code is asked.
   await page.waitForURL('**/doctor/dashboard/**');
   await setSessionPin(page);
 
@@ -168,9 +154,8 @@ test('a platform administrator approves the practice, which verifies its doctor'
   await admin.getByRole('button', { name: 'Doctor & hospital staff' }).click();
   await admin.fill('#mv-identifier', 'e2e.admin@test.mv');
   await admin.fill('#mv-secret', PASSWORD);
-  await admin.getByRole('button', { name: 'Sign in' }).click();
-  adminSecret = await enrolAuthenticator(admin);
-  await admin.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await submitSignIn(admin, 'e2e.admin@test.mv');
+  adminSignedIn = true;
   await setSessionPin(admin);
   await admin.goto('/admin/hospitals/');
   const row = admin.getByRole('row').filter({ hasText: practiceName });
@@ -178,7 +163,7 @@ test('a platform administrator approves the practice, which verifies its doctor'
   await axe(admin, 'admin/hospitals with a practice');
   await row.getByRole('button', { name: 'Approve' }).click();
   await admin.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
-  await stepUpIfAsked(admin, adminSecret);
+  await stepUpIfAsked(admin);
   await expect(row.getByText('Approved', { exact: true })).toBeVisible();
   await adminCtx.close();
 
@@ -198,7 +183,7 @@ test('the verified owner adds a receptionist to their practice (step-up)', async
   await page.getByLabel(/^Mobile/).fill(mobile());
   await page.getByLabel(/^E-mail/).fill(`e2e.rec.${tag}@test.mv`);
   await page.getByRole('button', { name: 'Add and invite' }).click();
-  await stepUpIfAsked(page, ownerSecret);
+  await stepUpIfAsked(page);
   await expect(page.getByText('E2E Receptionist was added and sent a sign-in invitation.')).toBeVisible();
   await expect(page.getByText('Receptionist · invited')).toBeVisible();
   await axe(page, 'doctor/practice approved');

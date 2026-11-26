@@ -193,7 +193,7 @@ route(platformRouter, {
 route(platformRouter, {
   method: 'POST',
   path: '/team',
-  summary: 'Invite a platform administrator (they set their own password and authenticator)',
+  summary: 'Invite a platform administrator (they set their own password)',
   ...admins,
   idempotent: true,
   body: z.strictObject({

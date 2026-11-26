@@ -6,12 +6,12 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { test, expect } from '@playwright/test';
+import { submitSignIn } from './staff-auth.mjs';
 
 const require = createRequire(import.meta.url);
 require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import.meta.url)), quiet: true });
 const backendRequire = createRequire(new URL('../backend/package.json', import.meta.url));
 const { PrismaClient } = backendRequire('@prisma/client');
-const { generateSync } = require('otplib');
 
 const PASSWORD = process.env.SEED_USER_PASSWORD;
 // Fixtures span tenants: same connection as backend/scripts/e2e-seed.js.
@@ -47,7 +47,7 @@ test.beforeAll(async ({ browser }) => {
     data: { allergyStatus: 'NOT_YET_ASSESSED', allergyStatusRecordedAt: null, allergyStatusRecordedBy: null },
   });
 
-  // Doctor signs in through the UI, enrolling TOTP afresh (as e2e-seed resets it, so this
+  // Doctor signs in through the UI from a new browser (the e-mailed code; this
   // spec does not depend on run order).
   await db.mfaFactor.updateMany({ where: { userId: doctor.userId, disabledAt: null }, data: { disabledAt: new Date() } });
   await db.recoveryCode.updateMany({ where: { userId: doctor.userId, usedAt: null }, data: { usedAt: new Date() } });
@@ -58,13 +58,7 @@ test.beforeAll(async ({ browser }) => {
   await page.getByRole('button', { name: 'Doctor & hospital staff' }).click();
   await page.fill('#mv-identifier', 'e2e.doctor@test.mv');
   await page.fill('#mv-secret', PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByAltText('Authenticator QR code')).toBeVisible();
-  const secret = (await page.locator('code').first().textContent()).trim();
-  await page.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret }));
-  await page.getByRole('button', { name: 'Turn on two-step verification' }).click();
-  await page.getByLabel('I have saved my recovery codes').check();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await submitSignIn(page, 'e2e.doctor@test.mv');
   await page.waitForURL('**/doctor/dashboard/**');
   await expect(page.getByRole('dialog', { name: 'Set your session PIN' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Session PIN' }).fill('482915');

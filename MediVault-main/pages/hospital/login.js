@@ -4,7 +4,7 @@ import AuthShell from '../../components/auth/AuthShell';
 import SignInFlow from '../../components/auth/SignInFlow';
 import { homeFor, useAuth } from '../../context/AuthContext';
 
-// Hospital administrators and staff: email + password (+ authenticator app).
+// Hospital administrators and staff: email + password (+ an e-mailed code on a new device).
 export default function HospitalLoginPage() {
   const router = useRouter();
   const { refresh } = useAuth();

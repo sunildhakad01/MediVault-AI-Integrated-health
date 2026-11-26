@@ -3,7 +3,7 @@ import AuthShell from '../../components/auth/AuthShell';
 import SignInFlow from '../../components/auth/SignInFlow';
 import { homeFor, useAuth } from '../../context/AuthContext';
 
-// Platform administrators: email + password + mandatory authenticator app.
+// Platform administrators: email + password (+ an e-mailed code on a new device).
 // Anyone else who signs in here lands in their own portal; admin pages
 // themselves are protected by the API, not by this page.
 export default function AdminLoginPage() {

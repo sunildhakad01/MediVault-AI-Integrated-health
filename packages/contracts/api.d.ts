@@ -413,18 +413,6 @@ export interface paths {
       response: unknown;
     };
   };
-  "/api/v1/auth/login/mfa": {
-    post: {
-      path: never;
-      query: never;
-      body: ({
-        code: string;
-      } | {
-        recoveryCode: string;
-      });
-      response: unknown;
-    };
-  };
   "/api/v1/auth/login/otp": {
     post: {
       path: never;
@@ -446,40 +434,6 @@ export interface paths {
   };
   "/api/v1/auth/me": {
     get: {
-      path: never;
-      query: never;
-      body: never;
-      response: unknown;
-    };
-  };
-  "/api/v1/auth/mfa": {
-    delete: {
-      path: never;
-      query: never;
-      body: never;
-      response: unknown;
-    };
-  };
-  "/api/v1/auth/mfa/recovery-codes": {
-    post: {
-      path: never;
-      query: never;
-      body: never;
-      response: unknown;
-    };
-  };
-  "/api/v1/auth/mfa/totp/confirm": {
-    post: {
-      path: never;
-      query: never;
-      body: {
-        code: string;
-      };
-      response: unknown;
-    };
-  };
-  "/api/v1/auth/mfa/totp/enroll": {
-    post: {
       path: never;
       query: never;
       body: never;
@@ -637,8 +591,6 @@ export interface paths {
       query: never;
       body: {
         secret: string;
-        code?: string;
-        recoveryCode?: string;
       };
       response: unknown;
     };
@@ -650,16 +602,6 @@ export interface paths {
       body: {
         secret: string;
       };
-      response: unknown;
-    };
-  };
-  "/api/v1/auth/users/{userId}/mfa-reset": {
-    post: {
-      path: {
-        userId: string;
-      };
-      query: never;
-      body: never;
       response: unknown;
     };
   };

@@ -1,6 +1,6 @@
 // Provisioning of every non-patient account (brief §3.3): an authorised admin
 // invites an email for one role (and hospital); the link is single-use, valid
-// 72 h, and the invitee sets a password and — where mandatory — TOTP.
+// 72 h, and the invitee sets a password; opening the e-mailed link verifies that device.
 import { randomBytes } from 'node:crypto';
 import type { Prisma, PrismaClient, Role } from '@prisma/client';
 import { ADMIN_ROLES, PLATFORM_ROLES, STAFF_ROLES, invitableRoles } from './policy.ts';
@@ -105,7 +105,7 @@ async function mayInviteToOwnPractice(db: PrismaClient, userId: string, role: Ro
 }
 
 /**
- * Whether `actor` may administer `target`'s account (reset MFA, revoke
+ * Whether `actor` may administer `target`'s account (revoke
  * sessions, deactivate). Platform admins manage everyone except super admins;
  * hospital admins manage staff of their active hospital.
  */

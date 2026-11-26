@@ -11,7 +11,7 @@ const SignInFlow = dynamic(() => import('./SignInFlow'), { ssr: false });
 //  • idle lock  — staff workstations lock after 5 min without activity; the page
 //                 stays underneath an opaque overlay and is back after the PIN
 //  • re-auth    — an expired session is renewed in place, same account only
-//  • step-up    — sensitive actions ask for the password/PIN (+ TOTP) again
+//  • step-up    — sensitive actions ask for the password/PIN again
 //  • session PIN — staff are asked once per page load to set their unlock PIN
 
 const input =
@@ -45,7 +45,6 @@ export default function AuthPrompts() {
   const { me, user, lastUser, refresh, logout, unlock, stepUp, setSessionPin } = useAuth();
   const [prompt, setPrompt] = useState(null); // { kind, resolve }
   const [secret, setSecret] = useState('');
-  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [pinNudgeDismissed, setPinNudgeDismissed] = useState(false);
@@ -62,7 +61,6 @@ export default function AuthPrompts() {
     (kind) =>
       new Promise((resolve) => {
         setSecret('');
-        setCode('');
         setError('');
         setPrompt((current) => {
           // A lock already showing also satisfies a re-auth for the same session.
@@ -77,7 +75,6 @@ export default function AuthPrompts() {
     prompt?.resolve(result);
     setPrompt(null);
     setSecret('');
-    setCode('');
     setError('');
   };
 
@@ -208,7 +205,6 @@ export default function AuthPrompts() {
   }
 
   if (prompt?.kind === 'step-up') {
-    const needsCode = !!me?.mfa?.enrolled;
     return (
       <Modal title="Confirm it's you">
         <form
@@ -216,8 +212,7 @@ export default function AuthPrompts() {
           onSubmit={(e) => {
             e.preventDefault();
             submit(async () => {
-              const factor = !needsCode ? {} : code.length === 6 && /^\d+$/.test(code) ? { code } : { recoveryCode: code };
-              await stepUp(secret, factor);
+              await stepUp(secret);
               close(true);
             });
           }}
@@ -233,17 +228,7 @@ export default function AuthPrompts() {
             value={secret}
             onChange={(e) => setSecret(e.target.value)}
           />
-          {needsCode && (
-            <input
-              className={input}
-              aria-label="Authenticator code or recovery code"
-              placeholder="Authenticator code (or a recovery code)"
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => setCode(e.target.value.trim().slice(0, 20))}
-            />
-          )}
-          <button type="submit" className={primary} disabled={busy || !secret || (needsCode && code.length < 6)}>
+          <button type="submit" className={primary} disabled={busy || !secret}>
             {busy ? 'Checking…' : 'Confirm'}
           </button>
           <button type="button" className="w-full text-sm text-gray-600 hover:underline" onClick={() => close(false)}>
@@ -254,7 +239,7 @@ export default function AuthPrompts() {
     );
   }
 
-  // Never over the sign-in pages: recovery codes must be acknowledged first.
+  // Never over the sign-in pages.
   const onAuthPage = /^\/(login|admin\/login|hospital\/login|invite\/|register|forgot-)/.test(router.pathname);
   if (user && me?.needsSessionPin && !pinNudgeDismissed && !onAuthPage) {
     return (

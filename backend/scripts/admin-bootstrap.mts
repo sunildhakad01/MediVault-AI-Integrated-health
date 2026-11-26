@@ -1,13 +1,12 @@
 // npm run admin:bootstrap — creates the first super_admin interactively (brief
-// Phase 3). Requires TOTP enrolment before the account exists. Refuses when a
-// super_admin already exists unless --force-additional is given, which first
-// re-authenticates an existing super_admin (password + TOTP).
+// Phase 3). Refuses when a super_admin already exists unless --force-additional
+// is given, which first re-authenticates an existing super_admin (password).
+// Sign-in on a new device then needs the code e-mailed to the account (DECISIONS 2026-11-25).
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { randomInt } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { hashSecret, passwordProblem, verifySecret } from '../src/platform/auth/credentials.ts';
-import { beginTotpEnrolment, hasConfirmedTotp, issueRecoveryCodes, verifyTotp } from '../src/platform/auth/mfa.ts';
 
 const db = new PrismaClient();
 const rl = createInterface({ input: stdin, output: stdout, terminal: true });
@@ -31,8 +30,7 @@ async function confirmExistingSuperAdmin(): Promise<string> {
   const email = (await rl.question('Existing super_admin email: ')).trim().toLowerCase();
   const user = await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' }, role: 'super_admin', isActive: true } });
   const ok = await verifySecret(await secret('Password: '), user?.passwordHash);
-  if (!user || !ok.ok || !(await hasConfirmedTotp(db, user.userId))) throw new Error('Authentication failed');
-  if (!(await verifyTotp(db, user.userId, await secret('Authenticator code: ')))) throw new Error('Authentication failed');
+  if (!user || !ok.ok) throw new Error('Authentication failed');
   return user.userId;
 }
 
@@ -64,11 +62,9 @@ async function main() {
   }
   const passwordHash = await hashSecret(password);
 
-  // Everything happens in one transaction: if TOTP enrolment is not completed
-  // the account is never created.
-  const recoveryCodes = await db.$transaction(
+  // The account and its audit row are written together.
+  await db.$transaction(
     async (tx) => {
-      const txDb = tx as unknown as PrismaClient;
       const user = await tx.user.create({
         data: {
           userId: `MV-IND-${randomInt(0, 0xffffff).toString(16).toUpperCase().padStart(6, '0')}`,
@@ -81,25 +77,14 @@ async function main() {
           lastName,
         },
       });
-      const enrolment = await beginTotpEnrolment(txDb, user.userId, email);
-      console.log('\nAdd this account to your authenticator app:');
-      console.log(`  otpauth URI : ${enrolment.otpauthUri}`);
-      console.log(`  secret      : ${enrolment.secret}\n`);
-      for (let attempt = 1; ; attempt++) {
-        if (await verifyTotp(txDb, user.userId, await secret('Code from the app: '), true)) break;
-        if (attempt >= 5) throw new Error('TOTP enrolment failed; nothing was created');
-        console.log('That code is not valid — check the time on the device and try again.');
-      }
       await tx.adminAuditLog.create({
         data: { adminId: approvedBy ?? user.userId, action: 'super_admin_bootstrapped', targetType: 'user', targetId: user.userId, metadata: { forceAdditional: force } },
       });
-      return issueRecoveryCodes(txDb, user.userId);
     },
-    { timeout: 15 * 60_000, maxWait: 10_000 },
+    { timeout: 60_000, maxWait: 10_000 },
   );
 
-  console.log('\nsuper_admin created. Recovery codes (each works once — store them offline now; they are not shown again):');
-  for (const code of recoveryCodes) console.log(`  ${code}`);
+  console.log(`\nsuper_admin created. The first sign-in on each device sends a one-time code to ${email}.`);
 }
 
 main()

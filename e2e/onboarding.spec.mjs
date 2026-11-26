@@ -8,6 +8,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { submitSignIn } from './staff-auth.mjs';
 import AxeBuilder from '@axe-core/playwright';
 
 const require = createRequire(import.meta.url);
@@ -15,7 +16,6 @@ require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import
 const backendRequire = createRequire(new URL('../backend/package.json', import.meta.url));
 const { PrismaClient } = backendRequire('@prisma/client');
 const sharp = backendRequire('sharp');
-const { generateSync } = require('otplib');
 
 const PASSWORD = process.env.SEED_USER_PASSWORD;
 const db = new PrismaClient({ datasources: { db: { url: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL } } });
@@ -38,19 +38,13 @@ async function axe(p, label) {
     axeFindings.push(`${label}: ${v.id} (${v.nodes.length}) ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`);
 }
 
-/** Signs a seeded staff member in, enrolling the authenticator and setting the session PIN. */
+/** Signs a seeded staff member in: the e-mailed code for this new browser, then the session PIN. */
 async function staffSignIn(p, email) {
   await p.goto('/login/?as=staff');
   await p.getByRole('button', { name: 'Doctor & hospital staff' }).click();
   await p.fill('#mv-identifier', email);
   await p.fill('#mv-secret', PASSWORD);
-  await p.getByRole('button', { name: 'Sign in' }).click();
-  await expect(p.getByAltText('Authenticator QR code')).toBeVisible();
-  const secret = (await p.locator('code').first().textContent()).trim();
-  await p.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret }));
-  await p.getByRole('button', { name: 'Turn on two-step verification' }).click();
-  await p.getByLabel('I have saved my recovery codes').check();
-  await p.getByRole('button', { name: 'Continue' }).click();
+  await submitSignIn(p, email);
   await p.waitForURL((u) => !u.pathname.startsWith('/login'));
   const pin = p.getByRole('dialog', { name: 'Set your session PIN' });
   if (await pin.waitFor({ timeout: 8_000 }).then(() => true, () => false)) {
@@ -58,24 +52,22 @@ async function staffSignIn(p, email) {
     await p.getByRole('button', { name: 'Set session PIN' }).click();
     await expect(p.getByRole('dialog')).toHaveCount(0);
   }
-  return secret;
 }
 
 /**
- * Both decisions are step-up actions. A sign-in with the authenticator is itself a fresh step-up,
+ * Both decisions are step-up actions. A sign-in is itself a fresh step-up,
  * so the dialog appears only once that window has passed; the refusal without a fresh step-up
  * (STEP_UP_REQUIRED) is asserted in backend/tests/integration/onboarding-api.test.ts.
  */
-async function stepUpIfAsked(p, secret) {
+async function stepUpIfAsked(p) {
   const dialog = p.getByRole('dialog', { name: "Confirm it's you" });
   if (await dialog.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
     await dialog.getByLabel('Password').fill(PASSWORD);
-    await dialog.getByLabel('Authenticator code or recovery code').fill(generateSync({ secret }));
     await dialog.getByRole('button', { name: 'Confirm' }).click();
   }
 }
 
-/** The staff accounts as e2e-seed leaves them (no TOTP, no session PIN), whichever spec ran before. */
+/** The staff accounts as e2e-seed leaves them (no session PIN), whichever spec ran before. */
 async function resetStaff() {
   const staff = await db.user.findMany({ where: { email: { in: STAFF } }, select: { userId: true } });
   const ids = staff.map((u) => u.userId);
@@ -172,12 +164,12 @@ test('the hospital administrator reviews the credentials and verifies the doctor
   test.setTimeout(120_000);
   const hctx = await browser.newContext();
   const h = await hctx.newPage();
-  const secret = await staffSignIn(h, 'e2e.hadmin@test.mv');
+  await staffSignIn(h, 'e2e.hadmin@test.mv');
   await h.goto(`/hospital/doctors/${doctor.id}/`);
   await expect(h.getByRole('button', { name: 'Download council registration certificate' })).toBeVisible();
   await axe(h, 'hospital/doctors/[id] verification');
   await h.getByRole('button', { name: 'Verify credentials' }).click();
-  await stepUpIfAsked(h, secret);
+  await stepUpIfAsked(h);
   await expect(h.getByText('Verified — the doctor can now work clinically.')).toBeVisible();
   await hctx.close();
   expect(await db.doctor.findUniqueOrThrow({ where: { id: doctor.id }, select: { status: true } })).toEqual({ status: 'approved' });
@@ -194,13 +186,13 @@ test('a platform administrator maps a specialty in use that is not in the list (
   test.setTimeout(120_000);
   const actx = await browser.newContext();
   const a = await actx.newPage();
-  const secret = await staffSignIn(a, 'e2e.admin@test.mv');
+  await staffSignIn(a, 'e2e.admin@test.mv');
   await a.goto('/admin/specialties/');
   await expect(a.getByRole('heading', { name: 'Specialties and workspaces' })).toBeVisible();
   await a.getByRole('combobox', { name: `Workspace for ${unmappedSpecialty}`, exact: true }).selectOption('DERMATOLOGY');
   await axe(a, 'admin/specialties');
   await a.getByRole('button', { name: `Map ${unmappedSpecialty}` }).click();
-  await stepUpIfAsked(a, secret);
+  await stepUpIfAsked(a);
   await expect(a.getByText(`${unmappedSpecialty} added to the list, opening Dermatology.`)).toBeVisible();
   await expect(a.getByRole('row').filter({ hasText: unmappedSpecialty })).toContainText('Dermatology');
   await actx.close();

@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
 import { Redis } from 'ioredis';
-import { generateSync } from 'otplib';
 import { startTestDb, type TestDb } from './helpers/db.ts';
 import { hashSecret } from '../../src/platform/auth/credentials.ts';
 import { createInvite } from '../../src/platform/auth/invites.ts';
@@ -22,6 +21,8 @@ const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
 
 let db: TestDb;
 let valkey: StartedTestContainer;
+let mailpit: StartedTestContainer;
+let MAIL = '';
 let redis: Redis;
 const replicas: ChildProcess[] = [];
 let A = '';
@@ -87,6 +88,32 @@ class Browser {
   }
 }
 
+/** The newest one-time code e-mailed to `address` (the suite's own Mailpit). */
+async function mailedCode(address: string): Promise<string> {
+  for (let i = 0; i < 40; i++) {
+    const list = (await (await fetch(`${MAIL}/api/v1/messages?limit=20`)).json()) as {
+      messages: { ID: string; To: { Address: string }[] }[];
+    };
+    const m = list.messages.find((x) => x.To.some((to) => to.Address.toLowerCase() === address));
+    if (m) {
+      const full = (await (await fetch(`${MAIL}/api/v1/message/${m.ID}`)).json()) as { HTML?: string };
+      const code = (full.HTML ?? '').match(/>(\d{6})</)?.[1];
+      if (code) return code;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`no code e-mailed to ${address}`);
+}
+
+/** A browser whose device this user has already confirmed. */
+async function trustedBrowser(userId: string): Promise<Browser> {
+  const device = randomBytes(32).toString('base64url');
+  await db.su.userDevice.create({ data: { userId, deviceHash: sha256(device), verifiedAt: new Date() } });
+  const browser = new Browser();
+  browser.jar.set('__Host-mv_dev', device);
+  return browser;
+}
+
 async function patientWithTrustedDevice(email: string, extra: Record<string, unknown> = {}) {
   const user = await db.su.user.create({
     data: {
@@ -113,7 +140,16 @@ beforeAll(async () => {
     .start();
   const redisUrl = `redis://:${VALKEY_PASSWORD}@${valkey.getHost()}:${valkey.getMappedPort(6379)}`;
   redis = new Redis(redisUrl);
-  const env = { DATABASE_URL: db.urlFor('mv_app'), REDIS_URL: redisUrl, MV_KEK: randomBytes(32).toString('base64') };
+  // Staff confirm a new device with an e-mailed code: a throwaway mail sink for this suite.
+  mailpit = await new GenericContainer('axllent/mailpit:v1.27').withExposedPorts(1025, 8025).start();
+  MAIL = `http://${mailpit.getHost()}:${mailpit.getMappedPort(8025)}`;
+  const env = {
+    DATABASE_URL: db.urlFor('mv_app'),
+    REDIS_URL: redisUrl,
+    MV_KEK: randomBytes(32).toString('base64'),
+    EMAIL_HOST: mailpit.getHost(),
+    EMAIL_PORT: String(mailpit.getMappedPort(1025)),
+  };
   [A, B] = await Promise.all([startReplica(39101, env), startReplica(39102, env)]);
 });
 
@@ -121,6 +157,7 @@ afterAll(async () => {
   for (const r of replicas) r.kill();
   redis?.disconnect();
   await valkey?.stop();
+  await mailpit?.stop();
   await db?.stop();
 });
 
@@ -295,7 +332,7 @@ describe('factors and policy', () => {
     expect(unknown).toEqual(codes);
   });
 
-  test('TOTP is mandatory for admins; step-up gates privileged actions', async () => {
+  test('a new device needs the code e-mailed to the account; step-up asks for the password again', async () => {
     const admin = await db.su.user.create({
       data: {
         userId: 'MV-IND-ADM001',
@@ -306,16 +343,26 @@ describe('factors and policy', () => {
     });
     const b = new Browser();
     let r = await b.call(A, 'POST', '/api/v1/auth/login', { identifier: 'root@test.invalid', secret: PASSWORD });
-    expect(r.data.next).toBe('MFA_ENROLLMENT_REQUIRED');
-    expect((await b.call(B, 'GET', '/api/v1/platform/stats')).status).toBe(401); // not signed in until TOTP
-    r = await b.call(B, 'POST', '/api/v1/auth/mfa/totp/enroll', {});
-    const secret = String(r.data.secret);
-    r = await b.call(A, 'POST', '/api/v1/auth/mfa/totp/confirm', { code: generateSync({ secret }) });
-    const recovery = r.data.recoveryCodes as string[];
-    expect(recovery).toHaveLength(10);
-    expect((await b.call(B, 'GET', '/api/v1/platform/stats')).status).toBe(200);
+    expect(r.data.next).toBe('OTP_REQUIRED');
+    expect(r.data.sentTo).not.toContain('root@'); // masked
+    const otpHandle = String(r.data.otpHandle);
+    expect((await b.call(B, 'GET', '/api/v1/platform/stats')).status).toBe(401); // not signed in until the code
+    expect((await b.call(B, 'POST', '/api/v1/auth/login/otp', { otpHandle, code: '000000' })).code).toBe(
+      'INVALID_CODE',
+    );
+    r = await b.call(B, 'POST', '/api/v1/auth/login/otp', { otpHandle, code: await mailedCode('root@test.invalid') });
+    expect(r.data.next).toBe('DONE');
+    expect((await b.call(A, 'GET', '/api/v1/platform/stats')).status).toBe(200);
 
-    // privileged action with a stale step-up → 403, then step-up → allowed
+    // That device is trusted now: the next sign-in from it needs no code.
+    const sameDevice = new Browser();
+    sameDevice.jar.set('__Host-mv_dev', b.jar.get('__Host-mv_dev') ?? '');
+    expect(
+      (await sameDevice.call(A, 'POST', '/api/v1/auth/login', { identifier: 'root@test.invalid', secret: PASSWORD }))
+        .data.next,
+    ).toBe('DONE');
+
+    // privileged action with a stale step-up → 403; a wrong password is refused; the password → allowed
     await db.su.authSession.updateMany({
       where: { userId: admin.userId, revokedAt: null },
       data: { stepUpAt: new Date(Date.now() - 10 * 60_000) },
@@ -323,11 +370,15 @@ describe('factors and policy', () => {
     await redis.flushall();
     const invite = { email: 'newadmin@test.invalid', role: 'platform_admin' };
     expect((await b.call(A, 'POST', '/api/v1/invites', invite)).code).toBe('STEP_UP_REQUIRED');
-    expect((await b.call(A, 'POST', '/api/v1/auth/step-up', { secret: PASSWORD })).code).toBe('MFA_REQUIRED');
-    expect(
-      (await b.call(A, 'POST', '/api/v1/auth/step-up', { secret: PASSWORD, recoveryCode: recovery[0] })).status,
-    ).toBe(200);
+    expect((await b.call(A, 'POST', '/api/v1/auth/step-up', { secret: `${PASSWORD}x` })).code).toBe(
+      'INVALID_CREDENTIALS',
+    );
+    expect((await b.call(A, 'POST', '/api/v1/auth/step-up', { secret: PASSWORD })).status).toBe(200);
     expect((await b.call(B, 'POST', '/api/v1/invites', invite)).status).toBe(201);
+
+    // The authenticator routes are gone (DECISIONS 2026-11-25).
+    expect((await b.call(A, 'POST', '/api/v1/auth/mfa/totp/enroll', {})).status).toBe(404);
+    expect((await b.call(A, 'POST', '/api/v1/auth/login/mfa', { code: '123456' })).status).toBe(404);
   });
 
   test('issuing a prescription requires a fresh step-up (signing-class action)', async () => {
@@ -339,7 +390,7 @@ describe('factors and policy', () => {
         passwordHash: await hashSecret(PASSWORD),
       },
     });
-    const b = new Browser();
+    const b = await trustedBrowser(nurse.userId);
     expect(
       (await b.call(A, 'POST', '/api/v1/auth/login', { identifier: 'nurse.stepup@test.invalid', secret: PASSWORD }))
         .data.next,
@@ -358,7 +409,7 @@ describe('factors and policy', () => {
     expect(stale.code).toBe('STEP_UP_REQUIRED');
   });
 
-  test('invites are single-use and provision the invited role with mandatory TOTP for doctors', async () => {
+  test('invites are single-use, provision the invited role, and verify the device that opened them', async () => {
     const inviter = await db.su.user.create({
       data: {
         userId: 'MV-IND-ADM002',
@@ -389,7 +440,8 @@ describe('factors and policy', () => {
     ); // breached list
     const r = await b.call(A, 'POST', '/api/v1/invites/accept', { token, password: PASSWORD, firstName: 'Synthetic' });
     expect(r.status).toBe(201);
-    expect(r.data.next).toBe('MFA_ENROLLMENT_REQUIRED');
+    expect(r.data.next).toBe('DONE'); // the e-mailed link proved the mailbox
+    expect((await b.call(B, 'GET', '/api/v1/auth/me')).data.session).toMatchObject({ stage: 'ACTIVE' });
     const created = await db.su.user.findUniqueOrThrow({
       where: { email: 'dr.new@test.invalid' },
       include: { hospitalMemberships: true },

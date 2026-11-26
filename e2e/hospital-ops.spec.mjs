@@ -1,18 +1,18 @@
 // Phase 13 hospital journeys (brief §6 Phase 13): reception books a walk-in and is warned about a
 // duplicate registration; a nurse records vitals; billing creates an invoice and settles it; a
 // doctor opens emergency (break-glass) access and the hospital administrator reviews it.
-// Each staff member signs in through the real UI (password; authenticator enrolment where mandatory).
+// Each staff member signs in through the real UI (password; the e-mailed code on a new browser).
 // Needs: dev stack up (API, worker, web) and `node backend/scripts/e2e-seed.js`.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { confirmNewDevice, setSessionPinIfAsked } from './staff-auth.mjs';
 
 const require = createRequire(import.meta.url);
 require('dotenv').config({ path: fileURLToPath(new URL('../backend/.env', import.meta.url)), quiet: true });
 const backendRequire = createRequire(new URL('../backend/package.json', import.meta.url));
 const { PrismaClient } = backendRequire('@prisma/client');
-const { generateSync } = require('otplib');
 
 const PASSWORD = process.env.SEED_USER_PASSWORD;
 const db = new PrismaClient({ datasources: { db: { url: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL } } });
@@ -31,11 +31,9 @@ async function axe(p, label) {
     axeFindings.push(`${label}: ${v.id} (${v.nodes.length}) ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`);
 }
 
-/** Signs a seeded staff member in from scratch: authenticator enrolment where mandatory, the session PIN if asked. */
+/** Signs a seeded staff member in from scratch: the e-mailed code for this new browser, the session PIN if asked. */
 async function staffSignIn(browser, email) {
   const user = await db.user.findUniqueOrThrow({ where: { email }, select: { userId: true } });
-  await db.mfaFactor.updateMany({ where: { userId: user.userId, disabledAt: null }, data: { disabledAt: new Date() } });
-  await db.recoveryCode.updateMany({ where: { userId: user.userId, usedAt: null }, data: { usedAt: new Date() } });
   await db.user.update({ where: { userId: user.userId }, data: { sessionPinHash: null } });
   const ctx = await browser.newContext();
   const p = await ctx.newPage();
@@ -43,35 +41,26 @@ async function staffSignIn(browser, email) {
   await p.getByRole('button', { name: 'Doctor & hospital staff' }).click();
   await p.fill('#mv-identifier', email);
   await p.fill('#mv-secret', PASSWORD);
+  const startedAt = new Date(Date.now() - 1_000);
   await p.getByRole('button', { name: 'Sign in' }).click();
-  // Two-step verification is mandatory for doctors and administrators (platform/auth/policy.ts).
-  const qr = p.getByAltText('Authenticator QR code');
-  await Promise.race([qr.waitFor({ timeout: 30_000 }), p.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30_000 })]);
-  let secret = null;
-  if (await qr.isVisible()) {
-    secret = (await p.locator('code').first().textContent()).trim();
-    await p.locator('input[autocomplete="one-time-code"]').fill(generateSync({ secret }));
-    await p.getByRole('button', { name: 'Turn on two-step verification' }).click();
-    await p.getByLabel('I have saved my recovery codes').check();
-    await p.getByRole('button', { name: 'Continue' }).click();
-    await p.waitForURL((u) => !u.pathname.startsWith('/login'));
-  }
-  const pin = p.getByRole('dialog', { name: 'Set your session PIN' });
-  if (await pin.waitFor({ timeout: 8_000 }).then(() => true, () => false)) {
-    await p.getByRole('textbox', { name: 'Session PIN' }).fill('482915');
-    await p.getByRole('button', { name: 'Set session PIN' }).click();
-    await expect(p.getByRole('dialog')).toHaveCount(0);
-  }
-  return { ctx, p, secret, userId: user.userId };
+  await confirmNewDevice(p, email, startedAt);
+  await setSessionPinIfAsked(p);
+  return { ctx, p, userId: user.userId };
 }
 
-async function stepUpIfAsked(p, secret) {
+/** Step-up if the server asks for it. `done` (optional) is what success shows: when it appears
+ *  first, no step-up was needed — waiting the full 5 s for the dialog would let a toast expire. */
+async function stepUpIfAsked(p, done) {
   const dialog = p.getByRole('dialog', { name: "Confirm it's you" });
-  if (await dialog.waitFor({ timeout: 5_000 }).then(() => true, () => false)) {
+  const first = await Promise.race([
+    dialog.waitFor({ timeout: 5_000 }).then(() => 'dialog', () => 'none'),
+    ...(done ? [done.waitFor({ timeout: 5_000 }).then(() => 'done', () => 'none')] : []),
+  ]);
+  if (first === 'dialog') {
     await dialog.getByLabel('Password').fill(PASSWORD);
-    await dialog.getByLabel('Authenticator code or recovery code').fill(generateSync({ secret }));
     await dialog.getByRole('button', { name: 'Confirm' }).click();
   }
+  return first;
 }
 
 test.beforeAll(async () => {
@@ -226,8 +215,8 @@ test('break-glass: the doctor opens emergency access and the hospital administra
   await expect(item.getByRole('button', { name: 'Justified', exact: true })).toBeDisabled(); // notes are required
   await item.getByPlaceholder('Review notes (required)').fill('Confirmed with the emergency team: patient unconscious, allergy check needed.');
   await item.getByRole('button', { name: 'Justified', exact: true }).click();
-  await stepUpIfAsked(admin.p, admin.secret);
-  await expect(admin.p.getByText('Review recorded')).toBeVisible();
+  const recorded = admin.p.getByText('Review recorded');
+  if ((await stepUpIfAsked(admin.p, recorded)) !== 'done') await expect(recorded).toBeVisible();
   await expect(admin.p.getByRole('listitem').filter({ hasText: reason })).toHaveCount(0);
   const reviewed = await db.breakGlassSession.findUniqueOrThrow({ where: { id: session.id }, select: { reviewedAt: true, reviewedBy: true, reviewOutcome: true } });
   expect(reviewed).toMatchObject({ reviewedBy: admin.userId, reviewOutcome: 'JUSTIFIED' });
