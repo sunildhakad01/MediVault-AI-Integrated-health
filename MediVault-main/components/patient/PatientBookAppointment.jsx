@@ -112,7 +112,8 @@ function DoctorAvatar({ name, photoUrl, size = "md" }) {
   const iconSize = size === "lg" ? "h-9 w-9" : "h-6 w-6";
   if (photoUrl) {
     return (
-      <img
+      // eslint-disable-next-line @next/next/no-img-element -- a file from the API's encrypted store, fetched with the session; next/image would fetch it server-side without one and cache a copy outside the store
+      <img loading="lazy" decoding="async"
         src={photoUrl}
         alt={name}
         className={`${sizeClass} rounded-full object-cover flex-shrink-0 border-2 border-gray-200`}

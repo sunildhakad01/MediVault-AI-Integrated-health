@@ -394,6 +394,7 @@ const DoctorProfile = () => {
         <div className="flex items-center gap-5 mb-6">
           <div className="w-20 h-20 rounded-2xl bg-gradient-to-r from-teal-100 to-cyan-100 border-2 border-teal-200 flex items-center justify-center overflow-hidden shadow">
             {form.profilePhotoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a file from the API's encrypted store, fetched with the session; next/image would fetch it server-side without one and cache a copy outside the store
               <img
                 src={form.profilePhotoUrl}
                 alt="Profile"
@@ -782,6 +783,7 @@ const DoctorProfile = () => {
         <div className="space-y-4">
           {(form.digitalSignatureUrl || profile.digitalSignatureUrl) ? (
             <div className="border-2 border-dashed border-teal-200 rounded-xl p-4 bg-teal-50 flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a signature from the API's encrypted store or a data: URL just drawn; next/image would cache a copy outside the store */}
               <img
                 src={form.digitalSignatureUrl || profile.digitalSignatureUrl}
                 alt="Digital Signature"

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import {
   FiArrowLeft,
@@ -9,7 +9,6 @@ import {
   FiUpload,
   FiCheck,
   FiClock,
-  FiAlertCircle,
   FiBriefcase,
 } from "react-icons/fi";
 import {
@@ -23,7 +22,6 @@ import toast from "react-hot-toast";
 import apiClient, { errorMessage, idempotencyKey } from "../../utils/api";
 import { rupeesToPaise } from "../../utils/money";
 import { useAuth } from "../../context/AuthContext";
-import { Combobox } from "../ui/combobox";
 
 // ─── Static data ────────────────────────────────────────────────────────────
 
@@ -133,14 +131,18 @@ function Field({ label, required, htmlFor, children }) {
   );
 }
 
-function TextInput({ label, required, icon: Icon, ...props }) {
+// Each control gets an id so its label names it (axe select-name / label).
+function TextInput({ label, required, icon: Icon, id, ...props }) {
+  const auto = useId();
+  const inputId = id || auto;
   return (
-    <Field label={label} required={required}>
+    <Field label={label} required={required} htmlFor={inputId}>
       <div className="relative">
         {Icon && (
           <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
         )}
         <input
+          id={inputId}
           className={inputCls + (Icon ? " pl-10" : "")}
           required={required}
           {...props}
@@ -150,10 +152,12 @@ function TextInput({ label, required, icon: Icon, ...props }) {
   );
 }
 
-function SelectInput({ label, required, children, ...props }) {
+function SelectInput({ label, required, children, id, ...props }) {
+  const auto = useId();
+  const selectId = id || auto;
   return (
-    <Field label={label} required={required}>
-      <select className={inputCls} required={required} {...props}>
+    <Field label={label} required={required} htmlFor={selectId}>
+      <select id={selectId} className={inputCls} required={required} {...props}>
         {children}
       </select>
     </Field>
@@ -166,7 +170,7 @@ const DoctorRegistration = () => {
   const { refresh } = useAuth();
 
   // ── Which top-level path?
-  const [registrationPath, setRegistrationPath] = useState(""); // 'hospital' | 'individual'
+  const [registrationPath, setRegistrationPath] = useState(""); // '' (choosing) | 'individual': hospital doctors are invited (B-01)
   const [requestKey] = useState(idempotencyKey);
 
   // ── Individual sub-type
@@ -186,13 +190,6 @@ const DoctorRegistration = () => {
     languages: "",
     bio: "",
   });
-
-  // ── Hospital path
-  const [hospitalSearch, setHospitalSearch] = useState("");
-  const [hospitalResults, setHospitalResults] = useState([]);
-  const [selectedHospital, setSelectedHospital] = useState(null);
-  const [hospitalSearching, setHospitalSearching] = useState(false);
-  const hospitalSearchTimer = useRef(null);
 
   // ── Self-clinic fields
   const [clinic, setClinic] = useState({
@@ -236,52 +233,6 @@ const DoctorRegistration = () => {
     if (file) setDocs((p) => ({ ...p, [key]: file.name }));
   };
 
-  // ── Hospital search (debounced, searches by name or registration number)
-  const handleHospitalSearch = (val) => {
-    setHospitalSearch(val);
-    if (hospitalSearchTimer.current) clearTimeout(hospitalSearchTimer.current);
-    if (!val.trim()) {
-      setHospitalResults([]);
-      setHospitalSearching(false);
-      return;
-    }
-    setHospitalSearching(true);
-    hospitalSearchTimer.current = setTimeout(async () => {
-      try {
-        const { data: json } = await apiClient.get("/v1/hospitals", { params: { search: val.trim(), limit: 20 } });
-        setHospitalResults(json.data || []);
-      } catch (err) {
-        console.error('[HospitalSearch] error:', err.message);
-        setHospitalResults([]);
-      } finally {
-        setHospitalSearching(false);
-      }
-    }, 350);
-  };
-
-  const handleSelectHospital = (h) => {
-    if (!h) return;
-    setSelectedHospital(h);
-    setHospitalSearch(h.name);
-  };
-
-  // Combobox options: the name, with ID, registration number and city as the second line.
-  const hospitalOptions = useMemo(
-    () =>
-      hospitalResults.map((h) => ({
-        value: h.id,
-        label: h.name,
-        hint: [h.id, h.registrationNumber && `Reg: ${h.registrationNumber}`, h.city && (h.state ? `${h.city}, ${h.state}` : h.city)]
-          .filter(Boolean)
-          .join(' · '),
-      })),
-    [hospitalResults],
-  );
-  const selectedHospitalOption = useMemo(
-    () => (selectedHospital ? { value: selectedHospital.id, label: selectedHospital.name } : null),
-    [selectedHospital],
-  );
-
   // ── Validation
   const validate = () => {
     const c = common;
@@ -297,9 +248,6 @@ const DoctorRegistration = () => {
     if (!c.specialization.trim()) return "Specialization is required.";
     if (!c.consultation_fee) return "Consultation fee is required.";
 
-    if (registrationPath === "hospital" && !selectedHospital) {
-      return "Please select a hospital from the dropdown.";
-    }
 
     if (registrationPath === "individual" && doctorType === "self_clinic") {
       if (!clinic.clinic_name.trim()) return "Clinic name is required.";
@@ -372,7 +320,6 @@ const DoctorRegistration = () => {
   // ─────────────────────────────────────────────────────────────────────────
 
   if (submitted) {
-    const isHospital = registrationPath === "hospital";
     return (
       <div className="min-h-screen bg-gradient-to-br from-teal-900 via-cyan-800 to-blue-900 flex items-center justify-center p-4">
         <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-8 text-center">
@@ -392,17 +339,11 @@ const DoctorRegistration = () => {
 
           {/* Status banner */}
           <div
-            className={`rounded-xl px-4 py-3 mb-6 flex items-center gap-3 ${
-              isHospital
-                ? "bg-blue-50 border border-blue-200 text-blue-800"
-                : "bg-amber-50 border border-amber-200 text-amber-800"
-            }`}
+            className="rounded-xl px-4 py-3 mb-6 flex items-center gap-3 bg-amber-50 border border-amber-200 text-amber-800"
           >
             <FiClock className="h-5 w-5 flex-shrink-0" />
             <span className="text-sm font-medium">
-              {isHospital
-                ? "Awaiting hospital verification — the affiliated hospital admin will review your application."
-                : "Awaiting admin verification — our team will review and approve your profile."}
+              Awaiting admin verification — our team will review and approve your profile.
             </span>
           </div>
 
@@ -511,7 +452,6 @@ const DoctorRegistration = () => {
   // MAIN REGISTRATION FORM
   // ─────────────────────────────────────────────────────────────────────────
 
-  const isHospitalPath = registrationPath === "hospital";
   const isSelfClinic =
     registrationPath === "individual" && doctorType === "self_clinic";
   const isFreelancer =
@@ -525,93 +465,82 @@ const DoctorRegistration = () => {
           <button
             type="button"
             onClick={() => setRegistrationPath("")}
+            aria-label="Back to registration type"
             className="text-gray-400 hover:text-gray-700 transition-colors"
           >
             <FiArrowLeft className="h-5 w-5" />
           </button>
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-lg bg-gradient-to-r from-cyan-500 to-teal-500 flex items-center justify-center shadow">
-              {isHospitalPath ? (
-                <FaHospital className="h-4 w-4 text-white" />
-              ) : (
-                <FaStethoscope className="h-4 w-4 text-white" />
-              )}
+              <FaStethoscope className="h-4 w-4 text-white" />
             </div>
             <div>
               <h1 className="text-lg font-bold text-gray-900 leading-tight">
-                {isHospitalPath
-                  ? "Hospital-Attached Doctor Registration"
-                  : "Individual Doctor Registration"}
+                Individual Doctor Registration
               </h1>
               <p className="text-xs text-gray-400">
-                {isHospitalPath
-                  ? "Affiliated with a hospital"
-                  : doctorType === "self_clinic"
-                  ? "Self Clinic"
-                  : "Freelancer"}
+                {doctorType === "self_clinic" ? "Self Clinic" : "Freelancer"}
               </p>
             </div>
           </div>
         </div>
 
         {/* ── Individual sub-type selector ── */}
-        {!isHospitalPath && (
-          <div className="mb-6 p-4 bg-gray-50 rounded-xl border border-gray-200">
-            <p className="text-sm font-semibold text-gray-700 mb-3">
-              I practice as:
-            </p>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 cursor-pointer group">
-                <div
-                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
-                    doctorType === "self_clinic"
-                      ? "border-cyan-500 bg-cyan-500"
-                      : "border-gray-300 group-hover:border-cyan-400"
-                  }`}
-                >
-                  {doctorType === "self_clinic" && (
-                    <div className="w-2 h-2 rounded-full bg-white" />
-                  )}
-                </div>
-                <input
-                  type="radio"
-                  name="doctorType"
-                  value="self_clinic"
-                  className="sr-only"
-                  checked={doctorType === "self_clinic"}
-                  onChange={() => setDoctorType("self_clinic")}
-                />
-                <span className="text-sm text-gray-700 font-medium">
-                  Self Clinic Owner
-                </span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer group">
-                <div
-                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
-                    doctorType === "freelancer"
-                      ? "border-teal-500 bg-teal-500"
-                      : "border-gray-300 group-hover:border-teal-400"
-                  }`}
-                >
-                  {doctorType === "freelancer" && (
-                    <div className="w-2 h-2 rounded-full bg-white" />
-                  )}
-                </div>
-                <input
-                  type="radio"
-                  name="doctorType"
-                  value="freelancer"
-                  className="sr-only"
-                  checked={doctorType === "freelancer"}
-                  onChange={() => setDoctorType("freelancer")}
-                />
-                <span className="text-sm text-gray-700 font-medium">
-                  Freelancer
-                </span>
-              </label>
-            </div>
+        <div className="mb-6 p-4 bg-gray-50 rounded-xl border border-gray-200">
+          <p className="text-sm font-semibold text-gray-700 mb-3">
+            I practice as:
+          </p>
+          <div className="flex gap-4">
+            <label className="flex items-center gap-2 cursor-pointer group">
+              <div
+                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                  doctorType === "self_clinic"
+                    ? "border-cyan-500 bg-cyan-500"
+                    : "border-gray-300 group-hover:border-cyan-400"
+                }`}
+              >
+                {doctorType === "self_clinic" && (
+                  <div className="w-2 h-2 rounded-full bg-white" />
+                )}
+              </div>
+              <input
+                type="radio"
+                name="doctorType"
+                value="self_clinic"
+                className="sr-only"
+                checked={doctorType === "self_clinic"}
+                onChange={() => setDoctorType("self_clinic")}
+              />
+              <span className="text-sm text-gray-700 font-medium">
+                Self Clinic Owner
+              </span>
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer group">
+              <div
+                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                  doctorType === "freelancer"
+                    ? "border-teal-500 bg-teal-500"
+                    : "border-gray-300 group-hover:border-teal-400"
+                }`}
+              >
+                {doctorType === "freelancer" && (
+                  <div className="w-2 h-2 rounded-full bg-white" />
+                )}
+              </div>
+              <input
+                type="radio"
+                name="doctorType"
+                value="freelancer"
+                className="sr-only"
+                checked={doctorType === "freelancer"}
+                onChange={() => setDoctorType("freelancer")}
+              />
+              <span className="text-sm text-gray-700 font-medium">
+                Freelancer
+              </span>
+            </label>
           </div>
-        )}
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-8">
           {/* ══════════════════════════════════════════════
@@ -726,12 +655,13 @@ const DoctorRegistration = () => {
                 icon={FiBriefcase}
               />
               {/* Consultation fee with ₹ prefix */}
-              <Field label="Consultation Fee (₹)" required>
+              <Field label="Consultation Fee (₹)" required htmlFor="doctor-registration-fee">
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm font-medium pointer-events-none">
                     ₹
                   </span>
                   <input
+                    id="doctor-registration-fee"
                     className={inputCls + " pl-8"}
                     type="number"
                     name="consultation_fee"
@@ -755,8 +685,9 @@ const DoctorRegistration = () => {
               </div>
               {/* Bio with counter */}
               <div className="sm:col-span-2">
-                <Field label="Bio / Professional Summary">
+                <Field label="Bio / Professional Summary" htmlFor="doctor-registration-bio">
                   <textarea
+                    id="doctor-registration-bio"
                     name="bio"
                     className={inputCls}
                     rows={4}
@@ -772,50 +703,6 @@ const DoctorRegistration = () => {
               </div>
             </div>
           </section>
-
-          {/* ══════════════════════════════════════════════
-              SECTION 3 — Hospital Path
-          ══════════════════════════════════════════════ */}
-          {isHospitalPath && (
-            <section>
-              <h2 className="flex items-center gap-2 text-sm font-bold text-gray-800 uppercase tracking-wide mb-4 pb-2 border-b border-gray-100">
-                <MdLocalHospital className="h-4 w-4 text-cyan-500" />
-                Hospital Affiliation
-              </h2>
-              <div className="grid grid-cols-1 gap-4">
-                <Field label="Search and select hospital" required htmlFor="doctor-registration-hospital">
-                  <Combobox
-                    id="doctor-registration-hospital"
-                    options={hospitalOptions}
-                    value={selectedHospitalOption}
-                    onChange={(o) => (o ? handleSelectHospital(hospitalResults.find((h) => h.id === o.value)) : setSelectedHospital(null))}
-                    onSearch={handleHospitalSearch}
-                    loading={hospitalSearching}
-                    placeholder="Search by hospital name or registration number…"
-                    emptyText={hospitalSearch.trim() ? `No registered hospitals found for "${hospitalSearch.trim()}"` : "Type a hospital name or registration number"}
-                  />
-
-                  {selectedHospital ? (
-                    <div className="mt-2 flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
-                      <FiCheck className="h-4 w-4 text-emerald-600 flex-shrink-0" />
-                      <div className="text-xs">
-                        <span className="font-semibold text-emerald-700">{selectedHospital.name}</span>
-                        <span className="text-emerald-600 ml-1">· ID: {selectedHospital.id}</span>
-                        {selectedHospital.registrationNumber && (
-                          <span className="text-emerald-600 ml-1">· Reg: {selectedHospital.registrationNumber}</span>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
-                      <FiAlertCircle className="h-3 w-3 flex-shrink-0" />
-                      Select a hospital — your affiliation request will be sent to the hospital for approval.
-                    </p>
-                  )}
-                </Field>
-              </div>
-            </section>
-          )}
 
           {/* ══════════════════════════════════════════════
               SECTION 3 — Self-Clinic Path

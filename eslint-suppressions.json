@@ -36,9 +36,6 @@
     }
   },
   "MediVault-main/components/admin/AdminDoctorsManagement.jsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
     "no-unused-vars": {
       "count": 2
     },
@@ -49,11 +46,6 @@
   "MediVault-main/components/admin/AdminHospitals.jsx": {
     "react-hooks/set-state-in-effect": {
       "count": 2
-    }
-  },
-  "MediVault-main/components/admin/AdminProfile.jsx": {
-    "@next/next/no-img-element": {
-      "count": 1
     }
   },
   "MediVault-main/components/admin/AdminRevenue.jsx": {
@@ -83,9 +75,6 @@
     }
   },
   "MediVault-main/components/common/index.js": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
     "no-unused-vars": {
       "count": 1
     }
@@ -127,15 +116,7 @@
       "count": 1
     }
   },
-  "MediVault-main/components/doctor/DoctorPrescribeMedicine.jsx": {
-    "@next/next/no-img-element": {
-      "count": 2
-    }
-  },
   "MediVault-main/components/doctor/DoctorProfile.jsx": {
-    "@next/next/no-img-element": {
-      "count": 2
-    },
     "react-hooks/immutability": {
       "count": 1
     }
@@ -143,11 +124,6 @@
   "MediVault-main/components/doctor/DoctorRegistration.jsx": {
     "react/no-unescaped-entities": {
       "count": 1
-    }
-  },
-  "MediVault-main/components/doctor/DoctorSignaturePad.jsx": {
-    "@next/next/no-img-element": {
-      "count": 2
     }
   },
   "MediVault-main/components/hospital/HospitalBeds.jsx": {
@@ -170,9 +146,6 @@
     }
   },
   "MediVault-main/components/hospital/HospitalDashboard.jsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 6
     },
@@ -181,9 +154,6 @@
     }
   },
   "MediVault-main/components/hospital/HospitalDoctorDetail.jsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
     "react-hooks/set-state-in-effect": {
       "count": 2
     }
@@ -202,9 +172,6 @@
     }
   },
   "MediVault-main/components/patient/PatientBookAppointment.jsx": {
-    "@next/next/no-img-element": {
-      "count": 1
-    },
     "no-unused-vars": {
       "count": 1
     }

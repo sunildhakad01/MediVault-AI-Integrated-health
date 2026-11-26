@@ -2419,7 +2419,8 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
                           {profileLogoUploading ? (
                             <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                           ) : profileData?.logoUrl ? (
-                            <img src={profileData.logoUrl} alt="logo" className="w-full h-full object-cover" />
+                            // eslint-disable-next-line @next/next/no-img-element -- a file from the API's encrypted store, fetched with the session; next/image would fetch it server-side without one and cache a copy outside the store
+                            <img src={profileData.logoUrl} alt="" className="w-full h-full object-cover" />
                           ) : (
                             <MdLocalHospital className="h-8 w-8 text-white" />
                           )}
@@ -2758,7 +2759,7 @@ const HospitalDashboard = ({ defaultTab = 'overview' }) => {
 
                         <div className="border-t border-gray-100" />
 
-                        {/* Password, recovery codes, sessions */}
+                        {/* Password, sessions */}
                         <div>
                           <h3 className="font-semibold text-gray-900 mb-3">Sign-in &amp; security</h3>
                           <SecuritySettings />

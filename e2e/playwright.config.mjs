@@ -12,6 +12,9 @@ export default defineConfig({
   use: {
     baseURL: process.env.E2E_WEB_URL || 'http://localhost:3000',
     trace: 'retain-on-failure',
+    // Colour transitions off (`motion-reduce:transition-none`): axe measures the colours a screen
+    // settles on, not a button half-way through its 150 ms fade (N-89).
+    reducedMotion: 'reduce',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
 });

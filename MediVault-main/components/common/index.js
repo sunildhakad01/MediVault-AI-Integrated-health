@@ -1,5 +1,4 @@
 import React, { useId } from "react";
-import { useEscape } from "../../hooks/useEscape";
 
 // ─── LoadingSpinner ────────────────────────────────────────────────────────────
 const LoadingSpinner = ({ size = "medium", color = "emerald" }) => {
@@ -99,43 +98,7 @@ export const Card = ({ children, className = "", padding = "default" }) => {
 };
 
 // ─── Modal ─────────────────────────────────────────────────────────────────────
-export const Modal = ({ isOpen, onClose, title, children, size = "medium" }) => {
-  const sizeClasses = {
-    small: "max-w-md",
-    medium: "max-w-lg",
-    large: "max-w-4xl",
-    xl: "max-w-6xl",
-  };
-  const titleId = useId();
-
-  useEscape(isOpen, onClose);
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div aria-hidden="true"
-          className="fixed inset-0 bg-gray-900 bg-opacity-60 transition-opacity backdrop-blur-sm"
-          onClick={onClose}
-        />
-        <span className="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={title ? titleId : undefined}
-          className={`inline-block align-bottom bg-white rounded-2xl px-4 pt-6 pb-4 text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle ${sizeClasses[size]} sm:w-full sm:p-8`}
-        >
-          {title && (
-            <div className="mb-5 pb-4 border-b border-gray-100">
-              <h3 id={titleId} className="text-xl font-bold text-gray-900">{title}</h3>
-            </div>
-          )}
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-};
+export { Modal } from "./Modal";
 
 // ─── Badge ─────────────────────────────────────────────────────────────────────
 export const Badge = ({ children, variant = "default", size = "medium", className = "" }) => {
@@ -265,6 +228,7 @@ export const FileUpload = ({
         </label>
         {preview && (
           <div className="w-16 h-16 border border-gray-300 rounded-xl overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a local preview (data: URL) of what the user just picked or drew, never fetched */}
             <img src={preview} alt="Preview" className="w-full h-full object-cover" />
           </div>
         )}

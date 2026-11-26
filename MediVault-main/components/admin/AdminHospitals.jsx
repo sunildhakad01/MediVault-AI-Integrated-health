@@ -1,6 +1,6 @@
 import ApplicationDocumentsReview from "./ApplicationDocumentsReview";
 import { useState, useEffect, useCallback } from "react";
-import { useEscape } from "../../hooks/useEscape";
+import { ModalShell, ModalTitle } from "../common/Modal";
 import { useRouter } from "next/router";
 import {
   FiSearch,
@@ -91,23 +91,14 @@ const getStatusIcon = (status) => {
 // ─── Confirmation Modal ───────────────────────────────────────────────────────
 
 const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, confirmLabel, confirmClass, loading }) => {
-  useEscape(isOpen, onClose);
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4">
-        <div aria-hidden="true" className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="adminhospitals-confirm-title"
-          className="relative bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full z-10 border-2 border-gray-100"
-        >
+    <ModalShell isOpen={isOpen} onClose={onClose} className="w-full bg-white rounded-2xl shadow-2xl p-8 max-w-md border-2 border-gray-100">
           <div className="flex items-center space-x-3 mb-4">
             <div className="p-3 bg-gradient-to-r from-teal-500 to-emerald-500 rounded-xl shadow-lg">
               <FiAlertTriangle className="h-6 w-6 text-white" aria-hidden="true" />
             </div>
-            <h3 id="adminhospitals-confirm-title" className="text-xl font-bold text-gray-900">{title}</h3>
+            <ModalTitle className="text-xl font-bold text-gray-900">{title}</ModalTitle>
           </div>
           <p className="text-gray-600 mb-6 leading-relaxed">{message}</p>
           <div className="flex justify-end space-x-3">
@@ -123,9 +114,7 @@ const ConfirmModal = ({ isOpen, onClose, onConfirm, title, message, confirmLabel
               {confirmLabel}
             </Button>
           </div>
-        </div>
-      </div>
-    </div>
+        </ModalShell>
   );
 };
 
@@ -147,24 +136,15 @@ const ReasonModal = ({ isOpen, onClose, onConfirm, title, confirmLabel, confirmC
     onConfirm(reason.trim());
   };
 
-  useEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4">
-        <div aria-hidden="true" className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="adminhospitals-reason-title"
-          className="relative bg-white rounded-2xl shadow-2xl p-8 max-w-lg w-full z-10 border-2 border-gray-100"
-        >
+    <ModalShell isOpen={isOpen} onClose={onClose} className="w-full bg-white rounded-2xl shadow-2xl p-8 max-w-lg border-2 border-gray-100">
           <div className="flex items-center space-x-3 mb-4">
             <div className="p-3 bg-gradient-to-r from-red-500 to-rose-500 rounded-xl shadow-lg">
               <FiAlertTriangle className="h-6 w-6 text-white" aria-hidden="true" />
             </div>
-            <h3 id="adminhospitals-reason-title" className="text-xl font-bold text-gray-900">{title}</h3>
+            <ModalTitle className="text-xl font-bold text-gray-900">{title}</ModalTitle>
           </div>
           <div className="mb-6">
             <label htmlFor="adminhospitals-reason" className="block text-sm font-bold text-gray-700 mb-2">
@@ -194,9 +174,7 @@ const ReasonModal = ({ isOpen, onClose, onConfirm, title, confirmLabel, confirmC
               {confirmLabel}
             </Button>
           </div>
-        </div>
-      </div>
-    </div>
+        </ModalShell>
   );
 };
 
@@ -212,7 +190,6 @@ const HospitalDetailModal = ({
   onReinstate,
   actionLoading,
 }) => {
-  useEscape(isOpen, onClose);
   if (!isOpen || !hospital) return null;
 
   const { status } = hospital;
@@ -221,14 +198,7 @@ const HospitalDetailModal = ({
   const canReinstate = status === "suspended";
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div aria-hidden="true"
-          className="fixed inset-0 bg-gray-900 bg-opacity-75 transition-opacity backdrop-blur-sm"
-          onClick={onClose}
-        />
-        <span className="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
-        <div className="inline-block align-bottom bg-gradient-to-br from-white to-teal-50 rounded-2xl px-6 pt-6 pb-6 text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-5xl sm:w-full border-2 border-teal-200">
+    <ModalShell isOpen={isOpen} onClose={onClose} className="w-full bg-gradient-to-br from-white to-teal-50 rounded-2xl px-6 pt-6 pb-6 text-left overflow-hidden shadow-2xl sm:max-w-5xl sm:w-full border-2 border-teal-200">
           {/* Header */}
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center space-x-4">
@@ -236,17 +206,17 @@ const HospitalDetailModal = ({
                 <MdLocalHospital className="h-8 w-8 text-white" />
               </div>
               <div>
-                <h3 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <ModalTitle className="text-2xl font-bold text-gray-900 flex items-center gap-2">
                   Hospital Details
                   <MdHealthAndSafety className="h-6 w-6 text-teal-600" />
-                </h3>
+                </ModalTitle>
                 <p className="text-gray-600">ID: #{hospital.id}</p>
               </div>
             </div>
             <Button
               variant="outline"
               size="small"
-              onClick={onClose}
+              onClick={onClose} aria-label="Close"
               className="border-2 border-gray-300 hover:bg-gray-50 shadow-md"
             >
               <FiX className="h-5 w-5" />
@@ -431,9 +401,7 @@ const HospitalDetailModal = ({
               </Button>
             )}
           </div>
-        </div>
-      </div>
-    </div>
+        </ModalShell>
   );
 };
 

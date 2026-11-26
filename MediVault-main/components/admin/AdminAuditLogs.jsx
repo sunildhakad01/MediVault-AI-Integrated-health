@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useEscape } from "../../hooks/useEscape";
+import { ModalShell, ModalTitle } from "../common/Modal";
 import { FiFilter, FiRefreshCw, FiDownload,
   FiChevronLeft, FiChevronRight, FiAlertCircle,
   FiClock, FiUser, FiTarget,
@@ -73,18 +73,15 @@ const formatTimeIST = (dateStr) => {
 // ── Log Detail Panel ──────────────────────────────────────────────────────────
 
 const LogDetailPanel = ({ log, onClose }) => {
-  useEscape(!!log, onClose);
   if (!log) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div aria-hidden="true" className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full z-10 border-2 border-teal-200 p-6">
+    <ModalShell isOpen={!!log} onClose={onClose} className="w-full bg-white rounded-2xl shadow-2xl max-w-lg border-2 border-teal-200 p-6">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+          <ModalTitle className="text-lg font-bold text-gray-900 flex items-center gap-2">
             <MdSecurity className="h-5 w-5 text-teal-600" />
             Audit Log Detail
-          </h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">✕</button>
+          </ModalTitle>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600"><span aria-hidden="true">✕</span></button>
         </div>
         <div className="space-y-3 text-sm">
           <Row label="Log ID" value={log.id} mono />
@@ -105,8 +102,7 @@ const LogDetailPanel = ({ log, onClose }) => {
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </ModalShell>
   );
 };
 

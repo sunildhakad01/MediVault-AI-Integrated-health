@@ -539,6 +539,7 @@ export default function DoctorPrescribeMedicine({ pinnedPatient, appointmentId =
                 </p>
                 {signatureUrl && (signatureUrl.startsWith("data:image") || signatureUrl.startsWith("http")) ? (
                   <div className="h-14 border border-gray-200 rounded-xl bg-gray-50 flex items-center px-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a signature from the API's encrypted store or a data: URL just drawn; next/image would cache a copy outside the store */}
                     <img src={signatureUrl} alt="Signature" className="max-h-10 object-contain" />
                   </div>
                 ) : (
@@ -616,6 +617,7 @@ export default function DoctorPrescribeMedicine({ pinnedPatient, appointmentId =
               <div>
                 {handwrittenImage ? (
                   <div className="space-y-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a local preview (data: URL) of what the user just picked or drew, never fetched */}
                     <img
                       src={handwrittenImage}
                       alt="Handwritten prescription"

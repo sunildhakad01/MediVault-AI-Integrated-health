@@ -117,6 +117,7 @@ export default function AdminProfile() {
             <div className="relative">
               <div className="w-20 h-20 rounded-full overflow-hidden border-4 border-indigo-200 shadow-lg bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center">
                 {photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a file from the API's encrypted store, fetched with the session; next/image would fetch it server-side without one and cache a copy outside the store
                   <img src={photoUrl} alt="Profile" className="w-full h-full object-cover" />
                 ) : (
                   <FiUser className="h-10 w-10 text-indigo-400" />
@@ -218,7 +219,7 @@ export default function AdminProfile() {
         </form>
       </Card>
 
-      {/* Section B — Security (password, recovery codes, sessions) */}
+      {/* Section B — Security (password, sessions) */}
       <Card className="border-2 border-amber-100 bg-gradient-to-br from-white to-amber-50">
         <div className="p-6 space-y-5">
           <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">

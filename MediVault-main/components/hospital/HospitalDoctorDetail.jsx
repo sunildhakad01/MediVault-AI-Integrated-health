@@ -194,6 +194,7 @@ export default function HospitalDoctorDetail() {
             <div className="flex items-center gap-4 mb-5">
               <div className="w-16 h-16 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-2xl flex items-center justify-center flex-shrink-0">
                 {doctor.photoUrl
+                  // eslint-disable-next-line @next/next/no-img-element -- a file from the API's encrypted store, fetched with the session; next/image would fetch it server-side without one and cache a copy outside the store
                   ? <img src={doctor.photoUrl} alt={doctor.fullName} className="w-full h-full object-cover rounded-2xl" />
                   : <FaUserMd className="h-7 w-7 text-white" />
                 }

@@ -4,6 +4,7 @@ import * as AlertPrimitive from '@radix-ui/react-alert-dialog';
 import { FiX } from 'react-icons/fi';
 import { cn } from '../../lib/cn';
 import { Button } from './button';
+import { useReturnFocus } from '../../hooks/useReturnFocus';
 
 // Dialogs, confirmations and drawers on Radix: focus is trapped and returned, Escape
 // closes, the background is inert, and every overlay has a title for screen readers.
@@ -25,11 +26,13 @@ export function Dialog({
   children: React.ReactNode;
   className?: string;
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={overlayCls} />
         <DialogPrimitive.Content
+          {...returnFocus}
           className={cn(
             'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2',
             'rounded-2xl bg-white p-6 shadow-xl focus-visible:outline-none',
@@ -80,6 +83,7 @@ export function ConfirmDialog({
   destructive?: boolean;
   onConfirm: () => void | Promise<void>;
 }) {
+  const returnFocus = useReturnFocus();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [prevOpen, setPrevOpen] = React.useState(open);
@@ -104,7 +108,10 @@ export function ConfirmDialog({
     <AlertPrimitive.Root open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className={overlayCls} />
-        <AlertPrimitive.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-xl">
+        <AlertPrimitive.Content
+          {...returnFocus}
+          className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-xl"
+        >
           <AlertPrimitive.Title className="text-lg font-semibold text-gray-900">{title}</AlertPrimitive.Title>
           <AlertPrimitive.Description className="mt-2 text-sm text-gray-700">{description}</AlertPrimitive.Description>
           {error && (
@@ -152,11 +159,13 @@ export function Drawer({
   side?: 'right' | 'left';
   className?: string;
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className={overlayCls} />
         <DialogPrimitive.Content
+          {...returnFocus}
           aria-describedby={undefined}
           className={cn(
             'fixed top-0 z-50 flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl focus-visible:outline-none',

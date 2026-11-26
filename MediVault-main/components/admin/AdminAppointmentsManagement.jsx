@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useEscape } from "../../hooks/useEscape";
+import { ModalShell, ModalTitle } from "../common/Modal";
 import { useRouter } from "next/router";
 import {
   FiCalendar,
@@ -52,7 +52,6 @@ const AppointmentDetailsModal = ({
   patientData,
   loading,
 }) => {
-  useEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   const getStatusColor = (status) => {
@@ -82,35 +81,24 @@ const AppointmentDetailsModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div aria-hidden="true"
-          className="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity backdrop-blur-sm"
-          onClick={onClose}
-        />
-
-        <span className="hidden sm:inline-block sm:align-middle sm:h-screen">
-          &#8203;
-        </span>
-
-        <div className="inline-block align-bottom bg-white rounded-2xl px-6 pt-6 pb-6 text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-5xl sm:w-full border-2 border-teal-200">
+    <ModalShell isOpen={isOpen} onClose={onClose} className="w-full bg-white rounded-2xl px-6 pt-6 pb-6 text-left overflow-hidden shadow-2xl sm:max-w-5xl sm:w-full border-2 border-teal-200">
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center space-x-4">
               <div className="p-3 bg-gradient-to-r from-teal-500 to-cyan-500 rounded-xl shadow-lg">
                 <MdSchedule className="h-8 w-8 text-white" />
               </div>
               <div>
-                <h3 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <ModalTitle className="text-2xl font-bold text-gray-900 flex items-center gap-2">
                   Appointment Details
                   <MdHealthAndSafety className="h-6 w-6 text-teal-600" />
-                </h3>
+                </ModalTitle>
                 <p className="text-teal-600 font-medium">#{appointment?.id}</p>
               </div>
             </div>
             <Button
               variant="outline"
               size="small"
-              onClick={onClose}
+              onClick={onClose} aria-label="Close"
               className="border-2 border-gray-300 hover:bg-gray-50"
             >
               <FiX className="h-4 w-4" />
@@ -377,9 +365,7 @@ const AppointmentDetailsModal = ({
               Export Details
             </Button>
           </div>
-        </div>
-      </div>
-    </div>
+        </ModalShell>
   );
 };
 

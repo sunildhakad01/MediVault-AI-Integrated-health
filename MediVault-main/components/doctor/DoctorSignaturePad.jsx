@@ -236,6 +236,7 @@ export default function DoctorSignaturePad({ initialUrl, onSaved, onClose }) {
             </label>
             {preview && preview.startsWith("data:image") && (
               <div className="rounded-xl border border-gray-200 p-2 bg-white">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a local preview (data: URL) of what the user just picked or drew, never fetched */}
                 <img src={preview} alt="Signature preview" className="max-h-24 object-contain mx-auto" />
               </div>
             )}
@@ -247,6 +248,7 @@ export default function DoctorSignaturePad({ initialUrl, onSaved, onClose }) {
           <div className="rounded-xl border border-teal-200 bg-teal-50 p-3">
             <p className="text-xs font-semibold text-teal-700 mb-1">Current saved signature:</p>
             {initialUrl.startsWith("data:image") || initialUrl.startsWith("http") ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a signature from the API's encrypted store or a data: URL just drawn; next/image would cache a copy outside the store
               <img src={initialUrl} alt="Current signature" className="max-h-20 object-contain" />
             ) : (
               <p className="text-xs text-gray-500">{initialUrl}</p>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useEscape } from "../../hooks/useEscape";
+import { ModalShell, ModalTitle } from "../common/Modal";
 import {
   FiUsers, FiPlus, FiEdit2, FiTrash2, FiRefreshCw,
   FiCheck, FiX, FiMail, FiPhone, FiShield,
@@ -28,7 +28,6 @@ const PHONE_RE = /^[6-9]\d{9}$/;
 
 const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", mobile: "", role: "platform_admin" });
-  useEscape(isOpen, onClose);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -64,15 +63,13 @@ const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div aria-hidden="true" className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full z-10 border-2 border-indigo-100 p-6">
+    <ModalShell isOpen={isOpen} onClose={onClose} className="w-full bg-white rounded-2xl shadow-2xl max-w-lg border-2 border-indigo-100 p-6">
         <div className="flex items-center justify-between mb-5">
-          <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+          <ModalTitle className="text-xl font-bold text-gray-900 flex items-center gap-2">
             <MdAdminPanelSettings className="h-6 w-6 text-indigo-600" />
             {editAdmin ? "Edit Sub-Admin" : "Add Sub-Admin"}
-          </h3>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          </ModalTitle>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600">
             <FiX className="h-5 w-5" />
           </button>
         </div>
@@ -175,8 +172,7 @@ const AdminFormModal = ({ isOpen, onClose, onSave, editAdmin }) => {
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </ModalShell>
   );
 };
 
@@ -223,7 +219,7 @@ export default function AdminTeam() {
           },
           { headers: { "Idempotency-Key": idempotencyKey() } },
         );
-        toast.success("Invitation sent. The new admin sets a password and an authenticator app.");
+        toast.success("Invitation sent. The new admin opens it and sets a password.");
       }
       fetchAdmins();
     } catch (err) {

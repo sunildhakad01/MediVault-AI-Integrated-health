@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useEscape } from "../../hooks/useEscape";
+import { ModalShell, ModalTitle } from "../common/Modal";
 import { useRouter } from "next/router";
 import {
   FiSearch,
@@ -56,41 +56,29 @@ const DoctorDetailsModal = ({
   const doctorData = doctor;
   const fetchingData = false;
 
-  useEscape(isOpen, onClose);
   if (!isOpen) return null;
 
   const isApproved = doctor?.status === "approved";
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div aria-hidden="true"
-          className="fixed inset-0 bg-gray-900 bg-opacity-75 transition-opacity backdrop-blur-sm"
-          onClick={onClose}
-        />
-
-        <span className="hidden sm:inline-block sm:align-middle sm:h-screen">
-          &#8203;
-        </span>
-
-        <div className="inline-block align-bottom bg-gradient-to-br from-white to-blue-50 rounded-2xl px-6 pt-6 pb-6 text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-5xl sm:w-full border-2 border-blue-200">
+    <ModalShell isOpen={isOpen} onClose={onClose} className="w-full bg-gradient-to-br from-white to-blue-50 rounded-2xl px-6 pt-6 pb-6 text-left overflow-hidden shadow-2xl sm:max-w-5xl sm:w-full border-2 border-blue-200">
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center space-x-4">
               <div className="p-4 bg-gradient-to-r from-teal-500 to-cyan-500 rounded-2xl shadow-lg">
                 <FaUserMd className="h-8 w-8 text-white" />
               </div>
               <div>
-                <h3 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <ModalTitle className="text-2xl font-bold text-gray-900 flex items-center gap-2">
                   Doctor Details
                   <MdHealthAndSafety className="h-6 w-6 text-teal-600" />
-                </h3>
+                </ModalTitle>
                 <p className="text-gray-600">ID: #{doctor?.id}</p>
               </div>
             </div>
             <Button
               variant="outline"
               size="small"
-              onClick={onClose}
+              onClick={onClose} aria-label="Close"
               className="border-2 border-gray-300 hover:bg-gray-50 shadow-md"
             >
               <FiX className="h-5 w-5" />
@@ -194,7 +182,7 @@ const DoctorDetailsModal = ({
                         <span className="text-gray-600 font-medium">
                           Consultation Fee:
                         </span>
-                        <span className="font-bold text-green-600">
+                        <span className="font-bold text-green-700">
                           {doctorData?.consultationFee
                             ? `₹${Number(doctorData.consultationFee).toLocaleString("en-IN")}`
                             : "N/A"}
@@ -410,9 +398,7 @@ const DoctorDetailsModal = ({
               </>
             )}
           </div>
-        </div>
-      </div>
-    </div>
+        </ModalShell>
   );
 };
 
@@ -444,6 +430,7 @@ const DoctorCard = ({
         <div className="flex items-start space-x-6">
           <div className="w-20 h-20 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-lg bg-gradient-to-r from-teal-500 to-cyan-500 overflow-hidden">
             {(doctorData?.profileImage || doctorData?.profilePhoto) ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a file from the API's encrypted store, fetched with the session; next/image would fetch it server-side without one and cache a copy outside the store
               <img
                 src={doctorData.profileImage || doctorData.profilePhoto}
                 alt={`Dr. ${doctorName || "Doctor"}`}
