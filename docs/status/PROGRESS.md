@@ -89,7 +89,7 @@ share a network name: one at a time. A client build lives in `.next-build`: run 
 - Rotate every credential in [secrets-rotation.md](../runbooks/secrets-rotation.md) (Pinata first) — §4.1
 - Run [purge-history.md](../../scripts/security/purge-history.md) after rotation — §4.2
 - Review Pinata activity logs + any internet exposure of past deployments — §4.3
-- Push `release/trl4` to GitHub so the workflows run (Gate 12 "all workflows green"); the branch is local only. The owner said "not yet" on 2026-11-25
+- Gate 12 "all workflows green": `release/trl4` was pushed on 2026-11-30 (owner's request; the 184 new commits were scanned with gitleaks first: one stale, already-rotated dev `POSTGRES_PASSWORD` in an old compose file). Check the Actions runs on GitHub; merging into `main` is the owner's pull-request decision
 - Decide the soak's memory-drift check (N-91): worker warm-up in the first-hour baseline
 - Decide whether a medication reminder missed during an outage should be sent late (N-61, clinical)
 - Clinical review: red-flag rules and labels (11.6), embedder training pairs (11.9), the patient dose rule's over-blocking (N-56)
