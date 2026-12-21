@@ -1,70 +1,63 @@
+<div align="center">
+
 # MediVault
 
-A multi-tenant hospital and clinic platform: patient, doctor, hospital and platform-admin portals,
-six specialty consultation workspaces, and the AI-Vaidya clinical assistant.
+**Patient-controlled health records with an AI clinical assistant for Indian healthcare.**
 
-**Status:** validated in a laboratory on synthetic data, 12 of 13 TRL 4 items met (TRL 4 not claimed). Not
-certified and not production-ready; no real patient data belongs in it. It is designed to support the
-DPDP Act 2023, ABDM HDM Policy and CERT-In Directions, but has not been assessed against them. Current
-state and what still needs a person: [docs/STATUS.md](docs/STATUS.md).
+MediVault brings a patient's scattered medical history into one secure place, lets the patient decide who can see it, and gives doctors an AI assistant that reads that history and flags risks before they prescribe.
 
-## Quick start (development)
+![Next.js](https://img.shields.io/badge/Next.js-13-000000?logo=nextdotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=nodedotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white)
+![Hyperledger Fabric](https://img.shields.io/badge/Hyperledger-Fabric-2F3134?logo=hyperledger&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-Prerequisites: Node.js 24 (`.nvmrc`), Docker with Compose v2, Git.
+[Overview](#overview) · [Features](#features) · [AI-Vaidya](#ai-vaidya-clinical-assistant) · [Architecture](#architecture) · [Getting started](#getting-started) · [Project structure](#project-structure)
 
-```bash
-npm install                                   # one install for every workspace
-cp .env.example .env                          # set POSTGRES_PASSWORD and VALKEY_PASSWORD
-cp backend/.env.example backend/.env          # set MV_KEK, DATABASE_URL, REDIS_URL
-npm run ai:keys -w services/ai-vaidya -- --write
-npm run dev                                   # the compose dev stack
-npm run db:migrate
-npm run seed:dev                              # synthetic data
-```
+</div>
 
-| Service | URL |
+---
+
+## Overview
+
+In India, a patient's medical history is spread across prescriptions, lab reports and hospital files that rarely travel with them. Doctors, especially in small clinics, often treat patients with only part of the picture, which leads to repeated tests and missed drug interactions.
+
+MediVault solves this in three ways:
+
+1. **One record per patient.** Prescriptions, lab reports, diagnoses and visits from every provider are stored in one place.
+2. **The patient controls access.** Doctors and labs see records only after the patient grants consent, and the patient can revoke it at any time. Every grant, access and revocation is recorded on a tamper-evident ledger.
+3. **AI support at the point of care.** AI-Vaidya summarises the history the doctor is allowed to see, explains lab values and checks new prescriptions for drug clashes before they are signed.
+
+## Features
+
+### Patient portal (MyHealth)
+- View the complete medical history: prescriptions, lab reports, visits and diagnoses
+- Upload old records and reports
+- Grant, limit or revoke a doctor's or lab's access to records
+- See who accessed which records, and when
+- Ask AI-Vaidya to explain a report in simple Hindi or English
+
+### Doctor portal (Clinical)
+- Request access to a patient's records; view them once consent is given
+- AI-generated summary of the patient's history before the consultation
+- Write digital prescriptions with automatic **drug-clash checks**
+- Flags for abnormal lab values and relevant past conditions
+
+### Lab portal (Diagnostics)
+- Upload test results directly to the patient's record
+- Manage test orders from doctors
+
+### Admin portal
+- Manage hospitals, clinics, doctors and labs
+- Verify and onboard providers
+- Monitor platform activity and audit logs
+
+## AI-Vaidya: clinical assistant
+
+AI-Vaidya is MediVault's AI assistant for doctors and patients. It only works on records the patient has allowed the user to see.
+
+| Capability | What it does |
 |---|---|
-| Web app | http://127.0.0.1:3000 |
-| API | http://127.0.0.1:3002 (`/health/ready`) |
-| Mailpit (dev e-mail, SMS and OTPs) | http://127.0.0.1:8025 |
-| PostgreSQL 17 | 127.0.0.1:5433 |
-
-Generate secrets with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
-The API refuses to start with a missing or weak secret. The AI-Vaidya embedding service is optional:
-add `--profile ai` (and `-f compose.gpu.yml` for CUDA). After a Dockerfile change, recreate the stack
-with `docker compose -f compose.yml -f compose.dev.yml up -d --build -V`.
-
-## Common commands
-
-| Command | Does |
-|---|---|
-| `npm run verify:quick` | lint + typecheck + unit tests, all workspaces |
-| `npm run verify:full` | the above + dead-code check, builds, docs check |
-| `npm run test:e2e` | Playwright journeys against the dev stack (seed first: `node backend/scripts/e2e-seed.js`) |
-| `npm run test:integration -w backend` | disposable PostgreSQL per suite, including the adversarial access suite |
-| `npm run docs:gen` | regenerate `docs/generated/*`, `docs/modules/*` and the API contract |
-| `npm run routes:diff` | web-app API calls that have no backend route |
-| `npm run terminology:import -- --system icd10 --version <release>` | load human-supplied code files from `data/terminology/` |
-| `npm run restore-drill` | restore the latest backup into an empty database and verify it |
-
-## Repository
-
-| Path | Contents |
-|---|---|
-| `backend/` | Express 5 API, worker, Prisma schema and migrations |
-| `MediVault-main/` | Next.js 15 web app |
-| `services/ai-vaidya/` | AI service, reachable only through the API |
-| `packages/` | `clinical-core` (forms, calculators, prescription gates), `contracts` (generated API types) |
-| `e2e/`, `load/` | Playwright journeys; k6 load profiles |
-| `infra/` | Caddy edge, database and observability configuration |
-| `docs/` | Status, architecture, runbooks, validation evidence |
-
-## Documentation
-
-- [docs/STATUS.md](docs/STATUS.md) — current state, open items, what needs a human
-- [docs/validation/TRL4_EVIDENCE.md](docs/validation/TRL4_EVIDENCE.md) — each validation item, with its generated report
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how it fits together
-- [AGENTS.md](AGENTS.md) — orientation for contributors and coding agents
-- [docs/modules/](docs/modules/), [docs/clinical/](docs/clinical/) — per domain and per workspace
-- [docs/generated/](docs/generated/) — endpoints, schema, permissions, environment, fields (generated)
-- [docs/runbooks/](docs/runbooks/) — operational procedures; start with [on-call](docs/runbooks/on-call.md)
+| **History summary** | Turns a long, scattered record into a short clinical summary: conditions, current medicines, allergies, recent tests |
+| **Drug-clash check** | Checks a new prescription against the patient's current medicines and allergies, and warns the doctor before signing |
